@@ -1,23 +1,28 @@
-import { EntityManager } from '@mikro-orm/postgresql';
 import {
 	Injectable,
 	NotFoundException,
 	UnprocessableEntityException
 } from '@nestjs/common';
 
+import { MikroOrmUnitOfWork } from '../../../../../lib/database/mikro.orm.unit.of.work';
 import { Course } from '../../education/model/course.entity';
 import { EducationCatalogStatus } from '../../education/model/education.catalog.status';
 import { Institution } from '../../education/model/institution.entity';
+import { CourseRepository } from '../../education/repository/course.repository';
+import { InstitutionRepository } from '../../education/repository/institution.repository';
 import { GameVersion } from '../../game/model/game.version.entity';
-import { User } from '../../user/model/user.entity';
-import { SupportMessage, SupportMessageVisibility } from '../model/support.message.entity';
+import { GameVersionRepository } from '../../game/repository/game.version.repository';
+import { UserEntityRepository } from '../../user/repository/user.entity.repository';
+import { SupportMessageVisibility } from '../model/support.message.entity';
 import {
-	SupportTicket,
 	SupportTicketCategory,
 	SupportTicketStatus,
 	SupportTicketUrgency
 } from '../model/support.ticket.entity';
-import { SupportTicketEvent, SupportTicketEventType } from '../model/support.ticket.event.entity';
+import { SupportTicketEventType } from '../model/support.ticket.event.entity';
+import { SupportMessageRepository } from '../repository/support.message.repository';
+import { SupportTicketEventRepository } from '../repository/support.ticket.event.repository';
+import { SupportTicketRepository } from '../repository/support.ticket.repository';
 
 export interface CreateSupportTicketCommandData {
 	requesterId: string;
@@ -37,13 +42,22 @@ export interface CreateSupportTicketCommandData {
 @Injectable()
 export class CreateSupportTicketCommand {
 
-	constructor(private readonly entityManager: EntityManager) {}
+	constructor(
+		private readonly unitOfWork: MikroOrmUnitOfWork,
+		private readonly supportTicketRepository: SupportTicketRepository,
+		private readonly supportMessageRepository: SupportMessageRepository,
+		private readonly supportTicketEventRepository: SupportTicketEventRepository,
+		private readonly userRepository: UserEntityRepository,
+		private readonly institutionRepository: InstitutionRepository,
+		private readonly courseRepository: CourseRepository,
+		private readonly gameVersionRepository: GameVersionRepository,
+	) {}
 
 	async execute(data: CreateSupportTicketCommandData): Promise<string> {
 		const messageBody = this.requireText(data.message, 'Message');
 
-		return this.entityManager.transactional(async (transactionalEntityManager) => {
-			const requester = await transactionalEntityManager.findOne(User, { id: data.requesterId });
+		return this.unitOfWork.transactional(async () => {
+			const requester = await this.userRepository.findOneBy({ id: data.requesterId });
 			if (!requester) {
 				throw new NotFoundException('Requester not found.');
 			}
@@ -67,11 +81,10 @@ export class CreateSupportTicketCommand {
 				case SupportTicketCategory.GAME_TECHNICAL_SUPPORT: {
 					subject = this.requireText(subject, 'Subject');
 					if (data.category === SupportTicketCategory.GAME_TECHNICAL_SUPPORT && data.gameVersionId) {
-						gameVersion = await transactionalEntityManager.findOne(
-							GameVersion,
+						gameVersion = await this.gameVersionRepository.findOneBy(
 							{ id: data.gameVersionId },
-							{ populate: ['game'] },
-						) ?? undefined;
+							{ relations: { game: true } },
+						);
 						if (!gameVersion?.isPublished()) {
 							throw new NotFoundException('Game version not found.');
 						}
@@ -89,11 +102,7 @@ export class CreateSupportTicketCommand {
 				}
 				case SupportTicketCategory.UNLISTED_CLASSROOM: {
 					requestedClassroomName = this.requireText(data.requestedClassroomName, 'Classroom name');
-					({ institution, course } = await this.loadCatalogContext(
-						transactionalEntityManager,
-						data.institutionId,
-						data.courseId,
-					));
+					({ institution, course } = await this.loadCatalogContext(data.institutionId, data.courseId));
 					institutionNameSnapshot = institution.name;
 					courseNameSnapshot = course.name;
 					subject = `Unlisted classroom: ${requestedClassroomName}`;
@@ -101,11 +110,7 @@ export class CreateSupportTicketCommand {
 				}
 				case SupportTicketCategory.UNLISTED_GAME: {
 					requestedGameTitle = this.requireText(data.requestedGameTitle, 'Game title');
-					({ institution, course } = await this.loadCatalogContext(
-						transactionalEntityManager,
-						data.institutionId,
-						data.courseId,
-					));
+					({ institution, course } = await this.loadCatalogContext(data.institutionId, data.courseId));
 					institutionNameSnapshot = institution.name;
 					courseNameSnapshot = course.name;
 					subject = `Unlisted game: ${requestedGameTitle}`;
@@ -114,7 +119,7 @@ export class CreateSupportTicketCommand {
 			}
 
 			const now = new Date();
-			const ticket = transactionalEntityManager.create(SupportTicket, {
+			const ticket = this.supportTicketRepository.create({
 				category: data.category,
 				course,
 				courseNameSnapshot,
@@ -134,36 +139,34 @@ export class CreateSupportTicketCommand {
 				subject: this.requireText(subject, 'Subject'),
 				urgency: SupportTicketUrgency.NORMAL,
 			});
-			const firstMessage = transactionalEntityManager.create(SupportMessage, {
+			const firstMessage = this.supportMessageRepository.create({
 				author: requester,
 				body: messageBody,
 				ticket,
 				visibility: SupportMessageVisibility.PUBLIC,
 			});
-			const createdEvent = transactionalEntityManager.create(SupportTicketEvent, {
+			const createdEvent = this.supportTicketEventRepository.create({
 				actor: requester,
 				eventType: SupportTicketEventType.CREATED,
 				newValue: SupportTicketStatus.OPEN,
 				ticket,
 			});
 
-			transactionalEntityManager.persist(ticket);
-			transactionalEntityManager.persist(firstMessage);
-			transactionalEntityManager.persist(createdEvent);
-			await transactionalEntityManager.flush();
+			await this.supportTicketRepository.save(ticket);
+			await this.supportMessageRepository.save(firstMessage);
+			await this.supportTicketEventRepository.save(createdEvent);
 
 			return ticket.id!;
 		});
 	}
 
 	private async loadCatalogContext(
-		entityManager: EntityManager,
 		institutionId?: string,
 		courseId?: string,
 	): Promise<{ institution: Institution; course: Course }> {
 		const normalizedInstitutionId = this.requireText(institutionId, 'Institution');
 		const normalizedCourseId = this.requireText(courseId, 'Course');
-		const institution = await entityManager.findOne(Institution, {
+		const institution = await this.institutionRepository.findOneBy({
 			id: normalizedInstitutionId,
 			status: EducationCatalogStatus.ACTIVE,
 		});
@@ -171,7 +174,7 @@ export class CreateSupportTicketCommand {
 			throw new NotFoundException('Institution not found.');
 		}
 
-		const course = await entityManager.findOne(Course, {
+		const course = await this.courseRepository.findOneBy({
 			id: normalizedCourseId,
 			institution: institution.id,
 			status: EducationCatalogStatus.ACTIVE,

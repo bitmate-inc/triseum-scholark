@@ -342,11 +342,15 @@ export class SupportTicketDetailResponseDto extends SupportTicketListItemRespons
 	@ApiPropertyOptional()
 	requestedClassroomName?: string;
 
+	@ApiPropertyOptional()
+	gameVersion?: string;
+
 	static fromDetail(detail: SupportTicketDetail, includeAdminDetails: boolean): SupportTicketDetailResponseDto {
 		const ticket = detail.ticket;
 		return {
 			...SupportTicketListItemResponseDto.fromEntity(ticket, includeAdminDetails),
 			...(includeAdminDetails ? { eventList: detail.eventList.map(SupportTicketEventResponseDto.fromEntity) } : {}),
+			gameVersion: ticket.gameVersion?.publisherVersion ?? ticket.gameVersionSnapshot,
 			instructorName: ticket.instructorName,
 			messageList: detail.messageList.map(SupportMessageResponseDto.fromEntity),
 			requestedClassroomName: ticket.requestedClassroomName,

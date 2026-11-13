@@ -1,4 +1,4 @@
-import { EntityManager, FilterQuery } from '@mikro-orm/postgresql';
+import { FilterQuery } from '@mikro-orm/postgresql';
 import { Injectable } from '@nestjs/common';
 
 import {
@@ -7,6 +7,7 @@ import {
 	SupportTicketStatus,
 	SupportTicketUrgency
 } from '../model/support.ticket.entity';
+import { SupportTicketRepository } from '../repository/support.ticket.repository';
 
 export interface GetSupportTicketListQueryData {
 	category?: SupportTicketCategory;
@@ -25,21 +26,16 @@ export interface GetSupportTicketListQueryResult {
 @Injectable()
 export class GetSupportTicketListQuery {
 
-	constructor(private readonly entityManager: EntityManager) {}
+	constructor(private readonly supportTicketRepository: SupportTicketRepository) {}
 
 	async executeForRequester(
 		requesterId: string,
 		data: { limit?: number; offset?: number } = {},
 	): Promise<GetSupportTicketListQueryResult> {
-		const [itemList, total] = await this.entityManager.findAndCount(
-			SupportTicket,
-			{ requester: requesterId },
-			{
-				limit: Math.min(Math.max(data.limit ?? 20, 1), 50),
-				offset: Math.max(data.offset ?? 0, 0),
-				orderBy: { lastActivityAt: 'desc' },
-				populate: ['institution', 'course', 'gameVersion.game'],
-			},
+		const [itemList, total] = await this.supportTicketRepository.findRequesterPage(
+			requesterId,
+			Math.min(Math.max(data.limit ?? 20, 1), 50),
+			Math.max(data.offset ?? 0, 0),
 		);
 		return { itemList, total };
 	}
@@ -66,12 +62,11 @@ export class GetSupportTicketListQuery {
 			];
 		}
 
-		const [itemList, total] = await this.entityManager.findAndCount(SupportTicket, where, {
-			limit: Math.min(Math.max(data.limit ?? 50, 1), 100),
-			offset: Math.max(data.offset ?? 0, 0),
-			orderBy: { lastActivityAt: 'desc' },
-			populate: ['requester', 'institution', 'course', 'gameVersion.game'],
-		});
+		const [itemList, total] = await this.supportTicketRepository.findAdminPage(
+			where,
+			Math.min(Math.max(data.limit ?? 50, 1), 100),
+			Math.max(data.offset ?? 0, 0),
+		);
 		return { itemList, total };
 	}
 

@@ -12,17 +12,15 @@ import {
 	Send,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import {
-	type FormEvent,
-	useEffect,
-	useState,
-} from "react";
+import { type FormEvent, useState } from "react";
 
 import styles from "../../../../asset/style/support.module.css";
 import { Link } from "../../../../i18n/navigation";
-import { useAuthGetSessionQuery } from "../../../api/client/api/generated-api";
-import { API_BASE_URL } from "../../../api/shared/config/api.config";
-import type { Course, Institution } from "../../../catalog/shared/model/education";
+import {
+	useAuthGetSessionQuery,
+	useCourseGetCourseListQuery,
+	useInstitutionGetInstitutionListQuery,
+} from "../../../api/client/api/generated-api";
 import {
 	type CreateSupportTicketInput,
 	type SupportTicketCategory,
@@ -54,12 +52,6 @@ function getSupportPath(context: SupportContext): string {
 	return query ? `/support?${query}` : "/support";
 }
 
-function getList<T>(response: unknown, key: string): T[] {
-	if (typeof response !== "object" || response === null) return [];
-	const value = (response as Record<string, unknown>)[key];
-	return Array.isArray(value) ? value as T[] : [];
-}
-
 function formatDate(value: string, locale: string): string {
 	return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 }
@@ -80,63 +72,23 @@ export function SupportDashboard({ initialContext }: { initialContext: SupportCo
 	const [category, setCategory] = useState<SupportTicketCategory>(initialContext.category ?? "general");
 	const [institutionId, setInstitutionId] = useState(initialContext.institutionId ?? "");
 	const [courseId, setCourseId] = useState(initialContext.courseId ?? "");
-	const [institutionList, setInstitutionList] = useState<Institution[]>([]);
-	const [courseList, setCourseList] = useState<Course[]>([]);
-	const [isLoadingInstitutions, setLoadingInstitutions] = useState(false);
-	const [isLoadingCourses, setLoadingCourses] = useState(false);
-	const [catalogError, setCatalogError] = useState(false);
 	const [replyBody, setReplyBody] = useState("");
 	const ticketDetailQuery = useGetUserSupportTicketQuery(selectedTicketId ?? "", { skip: !selectedTicketId });
 	const needsCatalogContext = category === "unlisted_classroom" || category === "unlisted_game";
+	const institutionListQuery = useInstitutionGetInstitutionListQuery(
+		{ limit: 100 },
+		{ skip: !needsCatalogContext },
+	);
+	const courseListQuery = useCourseGetCourseListQuery(
+		{ institutionId, limit: 100 },
+		{ skip: !needsCatalogContext || !institutionId },
+	);
+	const institutionList = institutionListQuery.data?.institutionList ?? [];
+	const courseList = courseListQuery.data?.courseList ?? [];
+	const isLoadingInstitutions = institutionListQuery.isFetching;
+	const isLoadingCourses = courseListQuery.isFetching;
+	const catalogError = institutionListQuery.isError || courseListQuery.isError;
 	const signInBackTo = getSupportPath(initialContext);
-
-	useEffect(() => {
-		if (!needsCatalogContext) return;
-		const controller = new AbortController();
-		setLoadingInstitutions(true);
-		setCatalogError(false);
-		void fetch(`${API_BASE_URL}/api/v1/catalog/institution?limit=100`, {
-			credentials: "include",
-			signal: controller.signal,
-		})
-			.then(async (response) => {
-				if (!response.ok) throw new Error("Institution request failed");
-				return response.json() as Promise<unknown>;
-			})
-			.then((response) => setInstitutionList(getList<Institution>(response, "institutionList")))
-			.catch((error: unknown) => {
-				if (!(error instanceof DOMException && error.name === "AbortError")) setCatalogError(true);
-			})
-			.finally(() => setLoadingInstitutions(false));
-
-		return () => controller.abort();
-	}, [needsCatalogContext]);
-
-	useEffect(() => {
-		if (!needsCatalogContext || !institutionId) {
-			setCourseList([]);
-			return;
-		}
-		const controller = new AbortController();
-		setLoadingCourses(true);
-		setCatalogError(false);
-		const searchParams = new URLSearchParams({ institutionId, limit: "100" });
-		void fetch(`${API_BASE_URL}/api/v1/catalog/course?${searchParams}`, {
-			credentials: "include",
-			signal: controller.signal,
-		})
-			.then(async (response) => {
-				if (!response.ok) throw new Error("Course request failed");
-				return response.json() as Promise<unknown>;
-			})
-			.then((response) => setCourseList(getList<Course>(response, "courseList")))
-			.catch((error: unknown) => {
-				if (!(error instanceof DOMException && error.name === "AbortError")) setCatalogError(true);
-			})
-			.finally(() => setLoadingCourses(false));
-
-		return () => controller.abort();
-	}, [institutionId, needsCatalogContext]);
 
 	const ticketList = ticketListQuery.currentData?.itemList ?? [];
 	const ticketTotal = ticketListQuery.currentData?.total ?? 0;

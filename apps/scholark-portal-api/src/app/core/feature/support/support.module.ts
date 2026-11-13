@@ -10,6 +10,9 @@ import { SupportTicket } from './model/support.ticket.entity';
 import { SupportTicketEvent } from './model/support.ticket.event.entity';
 import { GetSupportTicketListQuery } from './query/get.support.ticket.list.query';
 import { GetSupportTicketQuery } from './query/get.support.ticket.query';
+import { SupportMessageRepository } from './repository/support.message.repository';
+import { SupportTicketEventRepository } from './repository/support.ticket.event.repository';
+import { SupportTicketRepository } from './repository/support.ticket.repository';
 
 @Module({
 	exports: [
@@ -19,6 +22,9 @@ import { GetSupportTicketQuery } from './query/get.support.ticket.query';
 		CreateSupportTicketCommand,
 		GetSupportTicketListQuery,
 		GetSupportTicketQuery,
+		SupportMessageRepository,
+		SupportTicketEventRepository,
+		SupportTicketRepository,
 		MikroOrmModule,
 	],
 	imports: [MikroOrmModule.forFeature([SupportTicket, SupportMessage, SupportTicketEvent])],
@@ -29,6 +35,9 @@ import { GetSupportTicketQuery } from './query/get.support.ticket.query';
 		CreateSupportTicketCommand,
 		GetSupportTicketListQuery,
 		GetSupportTicketQuery,
+		SupportMessageRepository,
+		SupportTicketEventRepository,
+		SupportTicketRepository,
 	],
 })
 export class SupportModule {}

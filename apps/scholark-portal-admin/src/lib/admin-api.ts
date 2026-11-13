@@ -1424,6 +1424,7 @@ export interface AdminSupportTicket {
 	category: AdminSupportCategory;
 	courseName?: string;
 	eventList?: AdminSupportTicketEvent[];
+	gameVersion?: string;
 	gameTitle?: string;
 	id: string;
 	institutionName?: string;

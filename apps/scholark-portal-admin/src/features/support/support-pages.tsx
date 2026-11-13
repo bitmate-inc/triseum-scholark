@@ -263,6 +263,7 @@ export function SupportTicketDetailPage() {
 							<div><dt>Institution</dt><dd>{ticket.institutionName ?? 'Not provided'}</dd></div>
 							<div><dt>Course</dt><dd>{ticket.courseName ?? 'Not provided'}</dd></div>
 							<div><dt>Game</dt><dd>{ticket.gameTitle ?? 'Not provided'}</dd></div>
+							<div><dt>Game version</dt><dd>{ticket.gameVersion ?? 'Not provided'}</dd></div>
 							<div><dt>Classroom</dt><dd>{ticket.requestedClassroomName ?? 'Not provided'}</dd></div>
 							<div><dt>Instructor</dt><dd>{ticket.instructorName ?? 'Not provided'}</dd></div>
 						</dl>

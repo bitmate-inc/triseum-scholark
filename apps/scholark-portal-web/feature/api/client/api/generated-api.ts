@@ -2416,6 +2416,7 @@ export type SupportTicketDetailResponseDto = {
 	eventList?: SupportTicketEventResponseDto[];
 	instructorName?: string;
 	requestedClassroomName?: string;
+	gameVersion?: string;
 };
 export type CreateAdminSupportTicketMessageRequestDto = {
 	body: string;
