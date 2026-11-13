@@ -6,6 +6,7 @@ import {
 	Param,
 	ParseUUIDPipe,
 	Post,
+	Query,
 	UseGuards,
 } from '@nestjs/common';
 import {
@@ -26,7 +27,8 @@ import {
 	CreateSupportTicketMessageRequestDto,
 	CreateSupportTicketRequestDto,
 	SupportTicketDetailResponseDto,
-	SupportTicketListResponseDto
+	SupportTicketListResponseDto,
+	UserSupportTicketListQueryDto,
 } from '../support/support.dto';
 
 @ApiTags('User Support')
@@ -44,9 +46,12 @@ export class UserSupportController {
 
 	@Get()
 	@ApiOkResponse({ type: SupportTicketListResponseDto })
-	async getTicketList(@AuthSession() session: AuthSessionData): Promise<SupportTicketListResponseDto> {
-		const ticketList = await this.getSupportTicketListQuery.executeForRequester(session.user.id);
-		return SupportTicketListResponseDto.fromEntities(ticketList, false);
+	async getTicketList(
+		@AuthSession() session: AuthSessionData,
+		@Query() query: UserSupportTicketListQueryDto,
+	): Promise<SupportTicketListResponseDto> {
+		const result = await this.getSupportTicketListQuery.executeForRequester(session.user.id, query);
+		return SupportTicketListResponseDto.fromEntities(result.itemList, false, result.total);
 	}
 
 	@Post()

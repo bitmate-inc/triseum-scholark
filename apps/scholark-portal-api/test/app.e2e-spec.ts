@@ -71,7 +71,7 @@ describe('AppController (e2e)', () => {
 		const adminAgent = request.agent(app.getHttpServer());
 		await requesterAgent
 			.post('/api/v1/auth/login')
-			.send({ email: 'student2@scholark.com', password: 'password' })
+			.send({ email: 'user2@scholark.com', password: 'password' })
 			.expect(200);
 		await adminAgent
 			.post('/api/v1/auth/login')

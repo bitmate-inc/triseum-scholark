@@ -162,6 +162,25 @@ export class AdminSupportTicketListQueryDto {
 
 }
 
+export class UserSupportTicketListQueryDto {
+
+	@ApiPropertyOptional({ default: 20, maximum: 50, minimum: 1 })
+	@IsOptional()
+	@Type(() => Number)
+	@IsInt()
+	@Min(1)
+	@Max(50)
+	limit?: number;
+
+	@ApiPropertyOptional({ default: 0, minimum: 0 })
+	@IsOptional()
+	@Type(() => Number)
+	@IsInt()
+	@Min(0)
+	offset?: number;
+
+}
+
 export class SupportRequesterResponseDto {
 
 	@ApiProperty({ format: 'uuid' })
@@ -293,13 +312,13 @@ export class SupportTicketListResponseDto {
 	@ApiProperty({ type: [SupportTicketListItemResponseDto] })
 	itemList!: SupportTicketListItemResponseDto[];
 
-	@ApiPropertyOptional()
-	total?: number;
+	@ApiProperty()
+	total!: number;
 
 	static fromEntities(
 		ticketList: SupportTicket[],
 		includeAdminDetails: boolean,
-		total?: number,
+		total: number,
 	): SupportTicketListResponseDto {
 		return {
 			itemList: ticketList.map((ticket) => SupportTicketListItemResponseDto.fromEntity(ticket, includeAdminDetails)),

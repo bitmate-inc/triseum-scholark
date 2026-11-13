@@ -27,16 +27,21 @@ export class GetSupportTicketListQuery {
 
 	constructor(private readonly entityManager: EntityManager) {}
 
-	async executeForRequester(requesterId: string): Promise<SupportTicket[]> {
-		return this.entityManager.find(
+	async executeForRequester(
+		requesterId: string,
+		data: { limit?: number; offset?: number } = {},
+	): Promise<GetSupportTicketListQueryResult> {
+		const [itemList, total] = await this.entityManager.findAndCount(
 			SupportTicket,
 			{ requester: requesterId },
 			{
-				limit: 100,
+				limit: Math.min(Math.max(data.limit ?? 20, 1), 50),
+				offset: Math.max(data.offset ?? 0, 0),
 				orderBy: { lastActivityAt: 'desc' },
 				populate: ['institution', 'course', 'gameVersion.game'],
 			},
 		);
+		return { itemList, total };
 	}
 
 	async executeForAdmin(data: GetSupportTicketListQueryData): Promise<GetSupportTicketListQueryResult> {

@@ -1,4 +1,4 @@
-import { api } from "/home/br0wn/Projects/Work/Toptal/Triseum/scholark/apps/scholark-portal-web/feature/api/client/api/api-base";
+import { api } from "./api-base";
 const injectedRtkApi = api.injectEndpoints({
 	endpoints: (build) => ({
 		adminGetSession: build.query<
@@ -549,6 +549,60 @@ const injectedRtkApi = api.injectEndpoints({
 				body: queryArg.linkAdminPublisherMemberRequestDto,
 			}),
 		}),
+		adminSupportGetTicketList: build.query<
+			AdminSupportGetTicketListApiResponse,
+			AdminSupportGetTicketListApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/admin/support-tickets`,
+				params: {
+					q: queryArg.q,
+					category: queryArg.category,
+					status: queryArg.status,
+					urgency: queryArg.urgency,
+					limit: queryArg.limit,
+					offset: queryArg.offset,
+				},
+			}),
+		}),
+		adminSupportGetTicket: build.query<
+			AdminSupportGetTicketApiResponse,
+			AdminSupportGetTicketApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/admin/support-tickets/${queryArg.ticketId}`,
+			}),
+		}),
+		adminSupportAddMessage: build.mutation<
+			AdminSupportAddMessageApiResponse,
+			AdminSupportAddMessageApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/admin/support-tickets/${queryArg.ticketId}/messages`,
+				method: "POST",
+				body: queryArg.createAdminSupportTicketMessageRequestDto,
+			}),
+		}),
+		adminSupportUpdateStatus: build.mutation<
+			AdminSupportUpdateStatusApiResponse,
+			AdminSupportUpdateStatusApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/admin/support-tickets/${queryArg.ticketId}/status`,
+				method: "PATCH",
+				body: queryArg.updateSupportTicketStatusRequestDto,
+			}),
+		}),
+		adminSupportUpdateUrgency: build.mutation<
+			AdminSupportUpdateUrgencyApiResponse,
+			AdminSupportUpdateUrgencyApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/admin/support-tickets/${queryArg.ticketId}/urgency`,
+				method: "PATCH",
+				body: queryArg.updateSupportTicketUrgencyRequestDto,
+			}),
+		}),
 		authGetSession: build.query<
 			AuthGetSessionApiResponse,
 			AuthGetSessionApiArg
@@ -934,6 +988,46 @@ const injectedRtkApi = api.injectEndpoints({
 				body: queryArg.changePasswordRequestDto,
 			}),
 		}),
+		userSupportGetTicketList: build.query<
+			UserSupportGetTicketListApiResponse,
+			UserSupportGetTicketListApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/user/me/support-tickets`,
+				params: {
+					limit: queryArg.limit,
+					offset: queryArg.offset,
+				},
+			}),
+		}),
+		userSupportCreateTicket: build.mutation<
+			UserSupportCreateTicketApiResponse,
+			UserSupportCreateTicketApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/user/me/support-tickets`,
+				method: "POST",
+				body: queryArg.createSupportTicketRequestDto,
+			}),
+		}),
+		userSupportGetTicket: build.query<
+			UserSupportGetTicketApiResponse,
+			UserSupportGetTicketApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/user/me/support-tickets/${queryArg.ticketId}`,
+			}),
+		}),
+		userSupportAddMessage: build.mutation<
+			UserSupportAddMessageApiResponse,
+			UserSupportAddMessageApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/user/me/support-tickets/${queryArg.ticketId}/messages`,
+				method: "POST",
+				body: queryArg.createSupportTicketMessageRequestDto,
+			}),
+		}),
 	}),
 	overrideExisting: false,
 });
@@ -1265,6 +1359,39 @@ export type AdminPublisherMemberLinkMemberApiArg = {
 	publisherId: string;
 	linkAdminPublisherMemberRequestDto: LinkAdminPublisherMemberRequestDto;
 };
+export type AdminSupportGetTicketListApiResponse =
+/** status 200  */ SupportTicketListResponseDto;
+export type AdminSupportGetTicketListApiArg = {
+	q?: string;
+	category?: SupportTicketCategory;
+	status?: SupportTicketStatus;
+	urgency?: SupportTicketUrgency;
+	limit?: number;
+	offset?: number;
+};
+export type AdminSupportGetTicketApiResponse =
+/** status 200  */ SupportTicketDetailResponseDto;
+export type AdminSupportGetTicketApiArg = {
+	ticketId: string;
+};
+export type AdminSupportAddMessageApiResponse =
+/** status 201  */ SupportTicketDetailResponseDto;
+export type AdminSupportAddMessageApiArg = {
+	ticketId: string;
+	createAdminSupportTicketMessageRequestDto: CreateAdminSupportTicketMessageRequestDto;
+};
+export type AdminSupportUpdateStatusApiResponse =
+/** status 200  */ SupportTicketDetailResponseDto;
+export type AdminSupportUpdateStatusApiArg = {
+	ticketId: string;
+	updateSupportTicketStatusRequestDto: UpdateSupportTicketStatusRequestDto;
+};
+export type AdminSupportUpdateUrgencyApiResponse =
+/** status 200  */ SupportTicketDetailResponseDto;
+export type AdminSupportUpdateUrgencyApiArg = {
+	ticketId: string;
+	updateSupportTicketUrgencyRequestDto: UpdateSupportTicketUrgencyRequestDto;
+};
 export type AuthGetSessionApiResponse = /** status 200  */ UserResponseDto;
 export type AuthGetSessionApiArg = void;
 export type AuthRegisterApiResponse = /** status 201  */ MessageResponseDto;
@@ -1506,6 +1633,28 @@ export type UserChangePasswordApiResponse =
 /** status 200  */ MessageResponseDto;
 export type UserChangePasswordApiArg = {
 	changePasswordRequestDto: ChangePasswordRequestDto;
+};
+export type UserSupportGetTicketListApiResponse =
+/** status 200  */ SupportTicketListResponseDto;
+export type UserSupportGetTicketListApiArg = {
+	limit?: number;
+	offset?: number;
+};
+export type UserSupportCreateTicketApiResponse =
+/** status 201  */ SupportTicketDetailResponseDto;
+export type UserSupportCreateTicketApiArg = {
+	createSupportTicketRequestDto: CreateSupportTicketRequestDto;
+};
+export type UserSupportGetTicketApiResponse =
+/** status 200  */ SupportTicketDetailResponseDto;
+export type UserSupportGetTicketApiArg = {
+	ticketId: string;
+};
+export type UserSupportAddMessageApiResponse =
+/** status 201  */ SupportTicketDetailResponseDto;
+export type UserSupportAddMessageApiArg = {
+	ticketId: string;
+	createSupportTicketMessageRequestDto: CreateSupportTicketMessageRequestDto;
 };
 export type UserResponseDto = {
 	id: string;
@@ -1842,20 +1991,7 @@ export type AdminGameVersionResponseDto = {
 	publisherVersion: string;
 	description?: string;
 	runUrl: string;
-	progressStructure?: {
-		schemaVersion?: number;
-		sectionList?: {
-			sectionIndex: string;
-			label: string;
-			metricConfig: {
-				[key: string]: {
-					label: string;
-					gradeable: boolean;
-					pointsPossible?: number;
-				};
-			};
-		}[];
-	};
+	progressStructure?: object;
 	publishedAt?: string;
 	publicListingList: AdminGamePublicListingResponseDto[];
 	customizationList: AdminGameCustomizationResponseDto[];
@@ -1891,16 +2027,15 @@ export type UpdateAdminGameRequestDto = {
 	summary?: string;
 	title?: string;
 };
+export type AdminGameProgressMetricDefinitionDto = {
+	key: string;
+	label: string;
+	pointsPossible?: number;
+};
 export type AdminGameProgressSectionDefinitionDto = {
 	sectionIndex: string;
 	label: string;
-	metricConfig: {
-		[key: string]: {
-			label: string;
-			gradeable: boolean;
-			pointsPossible?: number;
-		};
-	};
+	metricList: AdminGameProgressMetricDefinitionDto[];
 };
 export type AdminGameProgressStructureDto = {
 	schemaVersion: number;
@@ -2222,6 +2357,76 @@ export type LinkAdminPublisherMemberResponseDto = {
 export type LinkAdminPublisherMemberRequestDto = {
 	email: string;
 };
+export type SupportTicketCategory =
+  | "general"
+  | "game_technical_support"
+  | "unlisted_institution"
+  | "unlisted_classroom"
+  | "unlisted_game";
+export type SupportTicketStatus = "open" | "in_progress" | "resolved";
+export type SupportTicketUrgency = "normal" | "low" | "high";
+export type SupportRequesterResponseDto = {
+	id: string;
+	email: string;
+	name?: string;
+};
+export type SupportTicketListItemResponseDto = {
+	id: string;
+	category: SupportTicketCategory;
+	status: SupportTicketStatus;
+	urgency?: SupportTicketUrgency;
+	subject: string;
+	institutionName?: string;
+	courseName?: string;
+	gameTitle?: string;
+	requester?: SupportRequesterResponseDto;
+	lastActivityAt: string;
+};
+export type SupportTicketListResponseDto = {
+	itemList: SupportTicketListItemResponseDto[];
+	total: number;
+};
+export type SupportMessageVisibility = "public" | "private_note";
+export type SupportMessageResponseDto = {
+	id: string;
+	authorName: string;
+	visibility: SupportMessageVisibility;
+	body: string;
+	createdAt: string;
+};
+export type SupportTicketEventResponseDto = {
+	eventType: string;
+	previousValue?: string;
+	newValue: string;
+	actorName: string;
+	createdAt: string;
+};
+export type SupportTicketDetailResponseDto = {
+	id: string;
+	category: SupportTicketCategory;
+	status: SupportTicketStatus;
+	urgency?: SupportTicketUrgency;
+	subject: string;
+	institutionName?: string;
+	courseName?: string;
+	gameTitle?: string;
+	requester?: SupportRequesterResponseDto;
+	lastActivityAt: string;
+	messageList: SupportMessageResponseDto[];
+	eventList?: SupportTicketEventResponseDto[];
+	instructorName?: string;
+	requestedClassroomName?: string;
+};
+export type CreateAdminSupportTicketMessageRequestDto = {
+	body: string;
+	visibility?: SupportMessageVisibility;
+};
+export type UpdateSupportTicketStatusRequestDto = {
+	status: SupportTicketStatus;
+};
+export type UpdateSupportTicketUrgencyRequestDto = {
+	urgency: SupportTicketUrgency;
+};
 export type MessageResponseDto = {
 	message: string;
 };
@@ -2380,7 +2585,7 @@ export type InstructorProgressSummaryResponseDto = {
 	completionPercent?: number | null;
 	completed?: boolean | null;
 	metrics?: {
-		[key: string]: number | null;
+		[key: string]: any;
 	} | null;
 };
 export type InstructorProgressSectionResponseDto = {
@@ -2388,7 +2593,7 @@ export type InstructorProgressSectionResponseDto = {
 	completionPercent?: number | null;
 	completed?: boolean | null;
 	metrics?: {
-		[key: string]: number | null;
+		[key: string]: any;
 	} | null;
 };
 export type InstructorProgressResponseDto = {
@@ -2442,16 +2647,15 @@ export type InstructorClassroomGameGradingRuleResponseDto = {
 	config: CreateInstructorClassroomGameGradingRuleRequestDto;
 	createdAt: string;
 };
+export type InstructorProgressMetricDefinitionResponseDto = {
+	key: string;
+	label: string;
+	pointsPossible?: number;
+};
 export type InstructorProgressStructureSectionResponseDto = {
 	sectionIndex: string;
 	label: string;
-	metricConfig: {
-		[key: string]: {
-			label: string;
-			gradeable: boolean;
-			pointsPossible?: number;
-		};
-	};
+	metricList: InstructorProgressMetricDefinitionResponseDto[];
 };
 export type InstructorProgressStructureResponseDto = {
 	schemaVersion: number;
@@ -2518,16 +2722,15 @@ export type UserLibraryGameResponseDto = {
 	title: string;
 	slug: string;
 };
+export type UserLibraryProgressMetricDefinitionResponseDto = {
+	key: string;
+	label: string;
+	pointsPossible?: number;
+};
 export type UserLibraryProgressStructureSectionResponseDto = {
 	sectionIndex: string;
 	label: string;
-	metricConfig: {
-		[key: string]: {
-			label: string;
-			gradeable: boolean;
-			pointsPossible?: number;
-		};
-	};
+	metricList: UserLibraryProgressMetricDefinitionResponseDto[];
 };
 export type UserLibraryProgressStructureResponseDto = {
 	schemaVersion: number;
@@ -2550,7 +2753,7 @@ export type UserLibraryProgressSummaryResponseDto = {
 	completionPercent?: number | null;
 	completed?: boolean | null;
 	metrics?: {
-		[key: string]: number | null;
+		[key: string]: any;
 	} | null;
 };
 export type UserLibraryProgressSectionResponseDto = {
@@ -2558,7 +2761,7 @@ export type UserLibraryProgressSectionResponseDto = {
 	completionPercent?: number | null;
 	completed?: boolean | null;
 	metrics?: {
-		[key: string]: number | null;
+		[key: string]: any;
 	} | null;
 };
 export type UserLibraryProgressResponseDto = {
@@ -2639,6 +2842,22 @@ export type ChangePasswordRequestDto = {
 	currentPassword: string;
 	password: string;
 };
+export type CreateSupportTicketRequestDto = {
+	category: SupportTicketCategory;
+	subject?: string;
+	message: string;
+	institutionId?: string;
+	courseId?: string;
+	gameVersionId?: string;
+	requestedInstitutionName?: string;
+	requestedCourseName?: string;
+	instructorName?: string;
+	requestedClassroomName?: string;
+	requestedGameTitle?: string;
+};
+export type CreateSupportTicketMessageRequestDto = {
+	body: string;
+};
 export const {
 	useAdminGetSessionQuery,
 	useAdminGetInstitutionListQuery,
@@ -2690,6 +2909,11 @@ export const {
 	useAdminInstructorAccountCreateInvitationMutation,
 	useAdminInstructorAccountLinkAccountMutation,
 	useAdminPublisherMemberLinkMemberMutation,
+	useAdminSupportGetTicketListQuery,
+	useAdminSupportGetTicketQuery,
+	useAdminSupportAddMessageMutation,
+	useAdminSupportUpdateStatusMutation,
+	useAdminSupportUpdateUrgencyMutation,
 	useAuthGetSessionQuery,
 	useAuthRegisterMutation,
 	useAuthLoginMutation,
@@ -2733,4 +2957,8 @@ export const {
 	useUserGetPaymentAttemptsQuery,
 	useUserRevalidatePaymentAttemptMutation,
 	useUserChangePasswordMutation,
+	useUserSupportGetTicketListQuery,
+	useUserSupportCreateTicketMutation,
+	useUserSupportGetTicketQuery,
+	useUserSupportAddMessageMutation,
 } = injectedRtkApi;

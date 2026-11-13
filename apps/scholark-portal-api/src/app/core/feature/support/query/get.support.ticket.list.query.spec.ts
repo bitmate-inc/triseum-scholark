@@ -36,4 +36,19 @@ describe(GetSupportTicketListQuery.name, () => {
 			],
 		});
 	});
+
+	it('returns the requested requester page and total count', async () => {
+		const itemList = [{ id: 'ticket-21' }] as SupportTicket[];
+		findAndCount.mockResolvedValueOnce([itemList, 42]);
+
+		await expect(query.executeForRequester('requester-id', { limit: 20, offset: 40 })).resolves.toEqual({
+			itemList,
+			total: 42,
+		});
+		expect(findAndCount).toHaveBeenCalledWith(
+			SupportTicket,
+			{ requester: 'requester-id' },
+			expect.objectContaining({ limit: 20, offset: 40 }),
+		);
+	});
 });

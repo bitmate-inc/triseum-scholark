@@ -53,13 +53,16 @@ export type CreateSupportTicketInput = {
 	requestedGameTitle?: string;
 };
 
-type SupportTicketListResponse = { itemList: SupportTicketListItem[]; total?: number };
+type SupportTicketListResponse = { itemList: SupportTicketListItem[]; total: number };
 
 const supportApi = api.injectEndpoints({
 	endpoints: (build) => ({
-		getUserSupportTicketList: build.query<SupportTicketListResponse, void>({
+		getUserSupportTicketList: build.query<SupportTicketListResponse, { limit: number; offset: number }>({
 			providesTags: ["SupportTickets"],
-			query: () => "/api/v1/user/me/support-tickets",
+			query: ({ limit, offset }) => ({
+				params: { limit, offset },
+				url: "/api/v1/user/me/support-tickets",
+			}),
 		}),
 		getUserSupportTicket: build.query<SupportTicketDetail, string>({
 			providesTags: (_result, _error, ticketId) => [{ id: ticketId, type: "SupportTickets" }],

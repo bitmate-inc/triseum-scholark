@@ -10,6 +10,9 @@ node_modules
 !.env.example
 !**/.env.example
 
+# old triseum apps
+apps-triseum/
+
 # Tsimp
 .tsimp
 

@@ -232,9 +232,9 @@ The classifications identify target-roadmap scope, not requirement deletion or i
 ## 4. Student — Support
 
 ### UC-17 — Student requests support
-**Actor:** Student or Instructor / Admin Support
+**Actor:** Signed-in Portal User / Admin Support
 
-1. A signed-in Student or Instructor accesses Support from the portal.
+1. A signed-in portal user accesses Support from the portal.
 2. The requester chooses General, Game technical support, Unlisted institution, Unlisted classroom, or Unlisted game and submits the category-specific details and message. Available ScholArk institution, course, game, and version context is attached to the request.
 3. ScholArk validates and stores the ticket and its initial public message with Normal urgency and Open status.
 4. The requester receives confirmation and can view the ticket, public replies, and status in Support history; requesters can access and reply only to their own tickets.

@@ -3,6 +3,8 @@
 import { Button, buttonVariants } from "@repo/ui/button";
 import {
 	ArrowRight,
+	ChevronLeft,
+	ChevronRight,
 	LifeBuoy,
 	LoaderCircle,
 	MessageSquare,
@@ -41,6 +43,17 @@ type SupportContext = {
 	institutionName?: string;
 };
 
+const TICKET_PAGE_SIZE = 20;
+
+function getSupportPath(context: SupportContext): string {
+	const searchParams = new URLSearchParams();
+	for (const [key, value] of Object.entries(context)) {
+		if (value) searchParams.set(key, value);
+	}
+	const query = searchParams.toString();
+	return query ? `/support?${query}` : "/support";
+}
+
 function getList<T>(response: unknown, key: string): T[] {
 	if (typeof response !== "object" || response === null) return [];
 	const value = (response as Record<string, unknown>)[key];
@@ -55,7 +68,11 @@ export function SupportDashboard({ initialContext }: { initialContext: SupportCo
 	const locale = useLocale();
 	const t = useTranslations("support");
 	const session = useAuthGetSessionQuery();
-	const ticketListQuery = useGetUserSupportTicketListQuery(undefined, { skip: !session.data });
+	const [ticketOffset, setTicketOffset] = useState(0);
+	const ticketListQuery = useGetUserSupportTicketListQuery(
+		{ limit: TICKET_PAGE_SIZE, offset: ticketOffset },
+		{ skip: !session.data },
+	);
 	const [createTicket, createResult] = useCreateUserSupportTicketMutation();
 	const [addMessage, addMessageResult] = useAddUserSupportTicketMessageMutation();
 	const [selectedTicketId, setSelectedTicketId] = useState<string>();
@@ -71,6 +88,7 @@ export function SupportDashboard({ initialContext }: { initialContext: SupportCo
 	const [replyBody, setReplyBody] = useState("");
 	const ticketDetailQuery = useGetUserSupportTicketQuery(selectedTicketId ?? "", { skip: !selectedTicketId });
 	const needsCatalogContext = category === "unlisted_classroom" || category === "unlisted_game";
+	const signInBackTo = getSupportPath(initialContext);
 
 	useEffect(() => {
 		if (!needsCatalogContext) return;
@@ -120,7 +138,8 @@ export function SupportDashboard({ initialContext }: { initialContext: SupportCo
 		return () => controller.abort();
 	}, [institutionId, needsCatalogContext]);
 
-	const ticketList = ticketListQuery.data?.itemList ?? [];
+	const ticketList = ticketListQuery.currentData?.itemList ?? [];
+	const ticketTotal = ticketListQuery.currentData?.total ?? 0;
 	const ticketDetail = ticketDetailQuery.data;
 
 	function startNewRequest() {
@@ -129,6 +148,7 @@ export function SupportDashboard({ initialContext }: { initialContext: SupportCo
 		setCategory(initialContext.category ?? "general");
 		setInstitutionId(initialContext.institutionId ?? "");
 		setCourseId(initialContext.courseId ?? "");
+		setTicketOffset(0);
 		setSelectedTicketId(undefined);
 		setIsComposing(true);
 	}
@@ -165,6 +185,7 @@ export function SupportDashboard({ initialContext }: { initialContext: SupportCo
 
 		try {
 			const createdTicket = await createTicket(input).unwrap();
+			setTicketOffset(0);
 			setSelectedTicketId(createdTicket.id);
 			setIsComposing(false);
 		} catch {
@@ -198,7 +219,7 @@ export function SupportDashboard({ initialContext }: { initialContext: SupportCo
 			) : !session.data ? (
 				<section className={styles.signInPrompt}>
 					<p>{t("signInRequired")}</p>
-					<Link className={buttonVariants()} href="/auth/login">{t("signIn")}<ArrowRight data-icon="inline-end"/></Link>
+					<Link className={buttonVariants()} href={`/auth/login?backTo=${encodeURIComponent(signInBackTo)}`}>{t("signIn")}<ArrowRight data-icon="inline-end"/></Link>
 				</section>
 			) : (
 				<div className={styles.workspace}>
@@ -207,9 +228,9 @@ export function SupportDashboard({ initialContext }: { initialContext: SupportCo
 							<h2>{t("yourTickets")}</h2>
 							<Button onClick={startNewRequest} size="sm" type="button" variant="outline"><Plus aria-hidden="true"/>{t("newRequest")}</Button>
 						</div>
-						{ticketListQuery.isLoading ? <p className={styles.muted}>{t("loading")}</p> : null}
+						{ticketListQuery.isFetching ? <p className={styles.muted}>{t("loading")}</p> : null}
 						{ticketListQuery.isError ? <p className={styles.error} role="alert">{t("loadFailed")}</p> : null}
-						{!ticketListQuery.isLoading && !ticketListQuery.isError && ticketList.length === 0 ? (
+						{!ticketListQuery.isFetching && !ticketListQuery.isError && ticketList.length === 0 ? (
 							<p className={styles.muted}>{t("noTicketsDescription")}</p>
 						) : null}
 						<ul className={styles.ticketList}>
@@ -236,6 +257,35 @@ export function SupportDashboard({ initialContext }: { initialContext: SupportCo
 								</li>
 							))}
 						</ul>
+						{ticketTotal > TICKET_PAGE_SIZE ? (
+							<div className={styles.ticketPagination}>
+								<span>{t("requestRange", {
+									first: ticketOffset + 1,
+									last: Math.min(ticketOffset + ticketList.length, ticketTotal),
+									total: ticketTotal,
+								})}</span>
+								<div>
+									<Button
+										aria-label={t("previousRequests")}
+										disabled={ticketOffset === 0 || ticketListQuery.isFetching}
+										onClick={() => setTicketOffset(Math.max(0, ticketOffset - TICKET_PAGE_SIZE))}
+										size="icon"
+										variant="outline"
+									>
+										<ChevronLeft aria-hidden="true" size={16}/>
+									</Button>
+									<Button
+										aria-label={t("nextRequests")}
+										disabled={ticketOffset + TICKET_PAGE_SIZE >= ticketTotal || ticketListQuery.isFetching}
+										onClick={() => setTicketOffset(ticketOffset + TICKET_PAGE_SIZE)}
+										size="icon"
+										variant="outline"
+									>
+										<ChevronRight aria-hidden="true" size={16}/>
+									</Button>
+								</div>
+							</div>
+						) : null}
 					</aside>
 					<section className={styles.content} aria-live="polite">
 						{isComposing ? (
