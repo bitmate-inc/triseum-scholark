@@ -12,7 +12,7 @@ export function SiteFooter() {
 			<div>
 				<Link href="/catalog">{t("catalog")}</Link>
 				<Link href="/#subjects">{t("subjects")}</Link>
-				<a href="mailto:support@scholark.example">{t("support")}</a>
+				<Link href="/support">{t("support")}</Link>
 			</div>
 		</footer>
 	);

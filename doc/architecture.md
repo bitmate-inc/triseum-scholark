@@ -23,6 +23,7 @@ flowchart TB
         Acquisition["Acquisition and Licensing"]
         Progress["Progress and Grading"]
         Config["Game Version and Configuration"]
+        Support["In-Portal Support Tickets"]
 
         AdminApp --> PortalAPI
         StudentPortal --> PortalAPI
@@ -31,6 +32,7 @@ flowchart TB
         PortalAPI --> Acquisition
         PortalAPI --> Progress
         PortalAPI --> Config
+        PortalAPI --> Support
     end
 
     subgraph Legacy["Legacy Data Source (Optional)"]
@@ -48,7 +50,6 @@ flowchart TB
     end
 
     subgraph External["External Services"]
-        Support["Existing Support Channel"]
         GradeExport["LMS Grade Export<br/>Format and mapping TBD"]
         Stripe["Stripe"]
         InstitutionCode["Institution Acquisition Codes<br/>Generation and ownership TBD"]
@@ -59,7 +60,6 @@ flowchart TB
     Import -. "If approved" .-> PlatformData
     PortalAPI <--> PlatformData
     PortalAPI <--> GameAdapter
-    PortalAPI --> Support
     Progress --> GradeExport
     Acquisition <--> Stripe
     Acquisition <--> InstitutionCode
@@ -69,6 +69,7 @@ flowchart TB
 
 - Provide Student and Instructor portal experiences.
 - Provide a new Admin app for the product's approved operational administration workflows.
+- Provide in-portal Support ticket submission, requester history/replies, and Admin ticket management through the platform API.
 - Authenticate and authorize portal users within their assigned context.
 - Expose Admin-owned data to portals through a documented platform API/data contract.
 - Manage or expose portal acquisition, launch, progress, grading, and configuration workflows according to the source-of-truth matrix established during discovery.
@@ -100,7 +101,7 @@ Prefer serving the game through a ScholArk-controlled HTTPS URL that proxies req
 
 ## Future Architecture
 
-Future phases may add Support, Institution, and Game Publisher portals behind the same platform API and integration boundaries. Any approved legacy data migration is a one-time transition, not a continuing runtime dependency.
+Future phases may add Institution and Game Publisher portals behind the same platform API and integration boundaries. Support ticketing is an in-platform capability; any approved legacy data migration is a one-time transition, not a continuing runtime dependency.
 
 ## Proposed Technology Direction
 
@@ -134,4 +135,4 @@ Milestone 2 must validate this direction against the new product requirements, i
 - Document versioned JSON schemas, transport, validation, retry, and error-handling contracts for game data.
 - Establish expected users, institutions, games, event volumes, retention, and concurrency, then define measurable performance targets.
 - Validate platform ownership of Student and Instructor identities and define Instructor linkage to imported records if legacy data migration is selected.
-- Define active-game rules, grading depth, game-state ownership, and support-request routing.
+- Define active-game rules, grading depth, game-state ownership, and Support operational ownership and ticket-retention policy; Support routing remains within ScholArk.

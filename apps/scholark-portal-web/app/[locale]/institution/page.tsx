@@ -25,7 +25,12 @@ export default async function InstitutionCatalogPage() {
 				<h1>{t("institutionsHeading")}</h1>
 				<p>{t("institutionsDescription")}</p>
 			</header>
-			<AcademicSearch resource="institution" initialItemList={response.institutionList} initialTotalItemCount={response.totalItemCount}/>
+			<AcademicSearch
+				resource="institution"
+				initialItemList={response.institutionList}
+				initialTotalItemCount={response.totalItemCount}
+				supportHref="/support?category=unlisted_institution"
+			/>
 		</main>
 	);
 }

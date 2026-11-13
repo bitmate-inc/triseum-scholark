@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import styles from "../../../../asset/style/site.module.css";
+import { Link } from "../../../../i18n/navigation";
 import { API_BASE_URL } from "../../../api/shared/config/api.config";
 import { AcademicCard } from "../../shared/component/academic-card";
 import type { AcademicItem, AcademicResource } from "../../shared/model/education";
@@ -19,6 +20,7 @@ type AcademicSearchProps = {
 	initialItemList: AcademicItem[];
 	initialTotalItemCount: number;
 	filters?: Record<string, string>;
+	supportHref?: string;
 };
 
 function getResponseList(response: Record<string, unknown>, resource: AcademicResource): AcademicItem[] {
@@ -30,6 +32,7 @@ export function AcademicSearch({
 	initialItemList,
 	initialTotalItemCount,
 	filters = {},
+	supportHref,
 }: AcademicSearchProps) {
 	const t = useTranslations("catalog");
 	const singularResource = t(`resource.${resource}`);
@@ -107,7 +110,12 @@ export function AcademicSearch({
 					{itemList.map((item) => <AcademicCard item={item} resource={resource} key={item.id}/>)}
 				</div>
 			) : (
-				<div className={styles.emptyState}><Search aria-hidden="true"/><h3>{t("noResourceFound", { resource: pluralResource })}</h3><p>{t("tryAnotherSearch")}</p></div>
+				<div className={styles.emptyState}>
+					<Search aria-hidden="true"/>
+					<h3>{t("noResourceFound", { resource: pluralResource })}</h3>
+					<p>{t("tryAnotherSearch")}</p>
+					{supportHref ? <Link className={styles.textLink} href={supportHref}>{t("reportMissingResource", { resource: singularResource })}</Link> : null}
+				</div>
 			)}
 		</div>
 	);

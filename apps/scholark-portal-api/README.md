@@ -21,6 +21,7 @@ src/lib/                        Adapted, app-local reusable primitives
 - `game/` — Games, versions and customizations; acquisition, checkout, payment/webhook processing, licenses, launch tickets, play events, and game state.
 - `media/` — Shared media metadata for image and video assets.
 - `publisher/` — Publisher records and publisher membership.
+- `support/` — Persisted support tickets, requester-visible conversations, Admin-only notes, urgency/status auditing, and requester/Admin queries and commands.
 - `taxonomy/` — Classification terms used to organize and discover games.
 - `user/` — Portal user records and user profile read/update operations.
 

@@ -21,6 +21,9 @@ import { GameAcquisition, GameAcquisitionMechanism } from '../src/app/core/featu
 import { GameAcquisitionEvent } from '../src/app/core/feature/game/model/game.acquisition.event.entity';
 import { GameLicense } from '../src/app/core/feature/game/model/game.license.entity';
 import { GameProgressSnapshot } from '../src/app/core/feature/game/model/game.progress.snapshot.entity';
+import { SupportMessage } from '../src/app/core/feature/support/model/support.message.entity';
+import { SupportTicket } from '../src/app/core/feature/support/model/support.ticket.entity';
+import { SupportTicketEvent } from '../src/app/core/feature/support/model/support.ticket.event.entity';
 import { User, UserStatus } from '../src/app/core/feature/user/model/user.entity';
 import { RedisExpressSessionRevoker } from '../src/app/core/infrastructure/auth/transport/express-session/redis.express-session.revoker';
 import { MailerClient } from '../src/app/core/infrastructure/nodemailer/nodemailer.module';
@@ -61,6 +64,92 @@ describe('AppController (e2e)', () => {
 	it('registers the game progress snapshot entity prototype', () => {
 		const metadata = app.get(MikroORM).getMetadata().get(GameProgressSnapshot);
 		expect(metadata.class).toBe(GameProgressSnapshot);
+	});
+
+	it('keeps requester replies private from Admin notes and reopens resolved tickets', async () => {
+		const requesterAgent = request.agent(app.getHttpServer());
+		const adminAgent = request.agent(app.getHttpServer());
+		await requesterAgent
+			.post('/api/v1/auth/login')
+			.send({ email: 'student2@scholark.com', password: 'password' })
+			.expect(200);
+		await adminAgent
+			.post('/api/v1/auth/login')
+			.send({ email: 'user1@scholark.com', password: 'password' })
+			.expect(200);
+
+		const supportEntityManager = app.get(MikroORM).em.fork();
+		let ticketId: string | undefined;
+		try {
+			const createResponse = await requesterAgent
+				.post('/api/v1/user/me/support-tickets')
+				.send({ category: 'general', message: 'Please help with my account.', subject: `E2E support ${Date.now()}` })
+				.expect(201);
+			ticketId = createResponse.body.id;
+			expect(createResponse.body).toMatchObject({ category: 'general', status: 'open' });
+
+			const listResponse = await adminAgent
+				.get('/api/v1/admin/support-tickets')
+				.query({ category: 'general' })
+				.expect(200);
+			expect(listResponse.body.itemList).toEqual(expect.arrayContaining([
+				expect.objectContaining({ id: ticketId, urgency: 'normal' }),
+			]));
+
+			const urgencyResponse = await adminAgent
+				.patch(`/api/v1/admin/support-tickets/${ticketId}/urgency`)
+				.send({ urgency: 'high' })
+				.expect(200);
+			expect(urgencyResponse.body.urgency).toBe('high');
+
+			const resolvedResponse = await adminAgent
+				.patch(`/api/v1/admin/support-tickets/${ticketId}/status`)
+				.send({ status: 'resolved' })
+				.expect(200);
+			expect(resolvedResponse.body.status).toBe('resolved');
+
+			await adminAgent
+				.post(`/api/v1/admin/support-tickets/${ticketId}/messages`)
+				.send({ body: 'Review the account history.', visibility: 'private_note' })
+				.expect(201);
+
+			const requesterDetail = await requesterAgent
+				.get(`/api/v1/user/me/support-tickets/${ticketId}`)
+				.expect(200);
+			expect(requesterDetail.body.status).toBe('resolved');
+			expect(requesterDetail.body.messageList).toEqual([
+				expect.objectContaining({ body: 'Please help with my account.', visibility: 'public' }),
+			]);
+
+			const requesterReply = await requesterAgent
+				.post(`/api/v1/user/me/support-tickets/${ticketId}/messages`)
+				.send({ body: 'I added the requested detail.' })
+				.expect(201);
+			expect(requesterReply.body.status).toBe('open');
+			expect(requesterReply.body.messageList).toEqual(expect.arrayContaining([
+				expect.objectContaining({ body: 'I added the requested detail.', visibility: 'public' }),
+			]));
+			expect(requesterReply.body.messageList).not.toEqual(expect.arrayContaining([
+				expect.objectContaining({ visibility: 'private_note' }),
+			]));
+
+			const adminDetail = await adminAgent
+				.get(`/api/v1/admin/support-tickets/${ticketId}`)
+				.expect(200);
+			expect(adminDetail.body).toMatchObject({ status: 'open', urgency: 'high' });
+			expect(adminDetail.body.messageList).toEqual(expect.arrayContaining([
+				expect.objectContaining({ body: 'Review the account history.', visibility: 'private_note' }),
+			]));
+			expect(adminDetail.body.eventList).toEqual(expect.arrayContaining([
+				expect.objectContaining({ eventType: 'urgency_changed', newValue: 'high' }),
+			]));
+		} finally {
+			if (ticketId) {
+				await supportEntityManager.nativeDelete(SupportMessage, { ticket: ticketId });
+				await supportEntityManager.nativeDelete(SupportTicketEvent, { ticket: ticketId });
+				await supportEntityManager.nativeDelete(SupportTicket, { id: ticketId });
+			}
+		}
 	});
 
 	it('stores progress from an authenticated game session and returns it in the library', async () => {

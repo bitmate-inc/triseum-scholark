@@ -73,6 +73,9 @@ export default async function GamePage({ params, searchParams }: GamePageProps) 
 	const game = await getGameRequest(slug);
 	if (!game) notFound();
 	const catalogReturnUrl = getCatalogReturnUrl(query.returnTo, locale);
+	const supportParams = new URLSearchParams({ category: "game_technical_support", gameTitle: game.title });
+	const latestVersion = game.gameVersionList[0];
+	if (latestVersion) supportParams.set("gameVersionId", latestVersion.id);
 
 	const fallbackVideo: Media = {
 		type: "video",
@@ -116,7 +119,10 @@ export default async function GamePage({ params, searchParams }: GamePageProps) 
 			<GameVersionList game={game}/>
 			<section className={styles.aboutGame}>
 				<p className={styles.kicker}>{t("aboutGame")}</p>
-				<p>{game.description ?? t("gameMoreInfo")}</p>
+				<div>
+					<p>{game.description ?? t("gameMoreInfo")}</p>
+					<Link className={styles.textLink} href={`/support?${supportParams}`}>{t("needGameHelp")}</Link>
+				</div>
 			</section>
 			<section className={styles.mediaSection}>
 				<div className={styles.sectionHeading}>

@@ -27,13 +27,26 @@ export default async function CoursePage({ params }: CoursePageProps) {
 	if (!course) notFound();
 
 	const classroomResponse = await getClassroomListRequest({ courseId: course.id });
+	const supportParams = new URLSearchParams({
+		category: "unlisted_classroom",
+		courseId: course.id,
+		courseName: course.name,
+		institutionId: course.institution.id,
+		institutionName: course.institution.name,
+	});
 
 	return (
 		<main className={styles.gamePage}>
 			<AcademicMasthead item={course} resource="course" backHref={`/institution/${course.institution.slug}`} backLabel={course.institution.name}/>
 			<section className={styles.academicSection}>
 				<div className={styles.sectionHeading}><div><p className={styles.kicker}>{t("learningSpaces")}</p><h2>{t("classrooms")}</h2></div></div>
-				<AcademicSearch resource="classroom" filters={{ courseId: course.id }} initialItemList={classroomResponse.classroomList} initialTotalItemCount={classroomResponse.totalItemCount}/>
+				<AcademicSearch
+					resource="classroom"
+					filters={{ courseId: course.id }}
+					initialItemList={classroomResponse.classroomList}
+					initialTotalItemCount={classroomResponse.totalItemCount}
+					supportHref={`/support?${supportParams}`}
+				/>
 			</section>
 		</main>
 	);

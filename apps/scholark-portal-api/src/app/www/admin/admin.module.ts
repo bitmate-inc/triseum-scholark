@@ -5,9 +5,10 @@ import { AdminAuthGuard } from './admin.auth.guard';
 import { AdminController } from './admin.controller';
 import { AdminInstructorAccountController } from './admin.instructor.account.controller';
 import { AdminPublisherMemberController } from './admin.publisher.member.controller';
+import { AdminSupportController } from './admin.support.controller';
 
 @Module({
-	controllers: [AdminController, AdminInstructorAccountController, AdminPublisherMemberController],
+	controllers: [AdminController, AdminInstructorAccountController, AdminPublisherMemberController, AdminSupportController],
 	providers: [AdminAuthGuard, LinkAdminPublisherMemberCommand],
 })
 export class AdminModule {}

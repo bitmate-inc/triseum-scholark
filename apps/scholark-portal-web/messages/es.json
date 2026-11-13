@@ -16,7 +16,9 @@
 		"instructorTitle": "Portal de instructor · ScholArk",
 		"instructorDescription": "Administra las aulas asignadas y consulta las licencias de juegos de tus estudiantes.",
 		"publisherTitle": "Portal de editor · ScholArk",
-		"publisherDescription": "Consulta los ingresos por adquisición de tus juegos de ScholArk."
+		"publisherDescription": "Consulta los ingresos por adquisición de tus juegos de ScholArk.",
+		"supportTitle": "Ayuda · ScholArk",
+		"supportDescription": "Envía una solicitud y continúa la conversación en tu portal ScholArk."
 	},
 	"navigation": {
 		"home": "Inicio de ScholArk",
@@ -355,6 +357,7 @@
 		"trySearchAgain": "Vuelve a intentarlo.",
 		"noResourceFound": "No se encontró ningún {resource}",
 		"tryAnotherSearch": "Prueba otra búsqueda.",
+		"reportMissingResource": "Informar de una {resource} que falta",
 		"searchGamesByTitle": "Buscar juegos por título",
 		"searchByGameTitle": "Buscar por título del juego...",
 		"filtersLabel": "Filtros del catálogo",
@@ -404,7 +407,9 @@
 		"classroomGames": "Juegos de aula",
 		"gameCount": "{count, plural, one {# juego} other {# juegos}}",
 		"noGamesAssigned": "No hay juegos asignados",
-		"noGamesAssignedDescription": "Esta aula aún no tiene juegos publicados."
+		"noGamesAssignedDescription": "Esta aula aún no tiene juegos publicados.",
+		"requestMissingGameForCourse": "Informar de un juego que falta para {course}",
+		"requestMissingGame": "Informar de un juego que falta"
 	},
 	"gamePage": {
 		"backToCatalog": "Volver al catálogo",
@@ -414,7 +419,8 @@
 		"gameMoreInfo": "Próximamente habrá más información sobre este juego.",
 		"insideExperience": "Dentro de la experiencia",
 		"mediaLibrary": "Galería multimedia",
-		"mediaCount": "{count} capturas"
+		"mediaCount": "{count} capturas",
+		"needGameHelp": "¿Necesitas ayuda con este juego? Contacta con Soporte de ScholArk."
 	},
 	"academic": {
 		"resourceTypes": {
@@ -498,6 +504,58 @@
 		"classroomDescription": "Consulta los juegos asignados, los periodos de acceso y tu progreso en cada aula.",
 		"standaloneTitle": "Tus juegos independientes.",
 		"standaloneDescription": "Inicia y administra los juegos que obtuviste fuera de un aula."
+	},
+	"support": {
+		"kicker": "Soporte de ScholArk",
+		"title": "¿Cómo podemos ayudarte?",
+		"description": "Envía una solicitud y continúa la conversación aquí.",
+		"newRequest": "Nueva solicitud",
+		"yourTickets": "Tus solicitudes",
+		"noTickets": "Aún no tienes solicitudes de soporte",
+		"noTicketsDescription": "Las solicitudes que envíes aparecerán aquí.",
+		"signInRequired": "Inicia sesión para enviar una solicitud y consultar las respuestas.",
+		"signIn": "Iniciar sesión",
+		"loading": "Cargando soporte...",
+		"loadFailed": "No se pudieron cargar tus solicitudes de soporte.",
+		"tryAgain": "Intentar de nuevo",
+		"submit": "Enviar solicitud",
+		"submitting": "Enviando...",
+		"submissionSuccess": "Tu solicitud está abierta. Aquí podrás consultar las respuestas.",
+		"submissionError": "No se pudo enviar la solicitud. Inténtalo de nuevo.",
+		"categoryLabel": "Tipo de solicitud",
+		"category": {
+			"general": "Ayuda general",
+			"game_technical_support": "Soporte técnico del juego",
+			"unlisted_institution": "Institución no encontrada",
+			"unlisted_classroom": "Aula no encontrada",
+			"unlisted_game": "Juego no encontrado"
+		},
+		"subject": "Asunto",
+		"message": "¿Con qué necesitas ayuda?",
+		"institutionName": "Nombre de la institución",
+		"courseName": "Nombre del curso",
+		"instructorName": "Nombre del docente",
+		"classroomName": "Nombre del aula",
+		"gameTitle": "Nombre del juego",
+		"institution": "Institución",
+		"course": "Curso",
+		"selectInstitution": "Selecciona una institución",
+		"selectCourse": "Selecciona un curso",
+		"noCourses": "No se encontraron cursos activos para esta institución.",
+		"catalogLoadFailed": "No se pudieron cargar las instituciones o los cursos.",
+		"gameContext": "Sobre {game}{version, select, none {} other { · Versión {version}}}",
+		"messageThread": "Conversación",
+		"reply": "Tu respuesta",
+		"replyPlaceholder": "Añade un mensaje a esta solicitud",
+		"sendReply": "Enviar respuesta",
+		"sendingReply": "Enviando...",
+		"replyError": "No se pudo enviar tu respuesta. Inténtalo de nuevo.",
+		"updated": "Actualizado {date}",
+		"status": {
+			"open": "Abierta",
+			"in_progress": "En curso",
+			"resolved": "Resuelta"
+		}
 	},
 	"footer": {
 		"tagline": "Juegos para quienes nunca dejaron de preguntarse por qué.",

@@ -59,7 +59,7 @@ The target MVP includes:
 - Institution-paid acquisition-code redemption that activates a fixed-term license. Institution invoicing is outside the MVP; the new ScholArk platform must define code issuance, revocation, audit, and institution-funded license authority.
 - Read-only Admin reports for completed paid acquisitions and recorded amounts by publisher/game, plus institution-funded codes, redemptions, and license counts/statuses by listing. These reports do not imply institutional billing or quota enforcement.
 - Fresh license acquisition after expiry while preserving prior acquisitions, license terms, game-play records, and game-state records. Licenses are not renewed.
-- Student submission of unlisted institution, course, game, and general support requests to an existing support channel. Support administration and resolution workflows are excluded.
+- In-portal Support ticketing for signed-in Students and Instructors, including general/game technical support and unlisted institution, classroom, and game requests. Requesters can view and reply to their own tickets; Admin users can manage tickets in the Admin inbox, set urgency (Normal, Low, High), change status, send public replies, and add private notes. No external ticketing service, email notification, attachments, assignment, or separate priority workflow is included; retention policy remains to be defined.
 - Launching licensed **web games** from their stored URLs only while the Student has an active license, using agreed authentication and configuration handoff.
 - Student progress, game-state resume behavior, and available grading information for supported Triseum games. Game-state ownership and storage remain blocking discovery decisions.
 - Instructor access to assigned classrooms, students who acquired games, student progress, student grades, and game-play grading rules.
@@ -352,18 +352,18 @@ The current sequence is ordered by known dependencies. Each milestone includes i
 
 ## Milestone 5 - Catalog, Acquisition, and Licensing
 
-**Dependencies:** Identity and academic context; approved Stripe, acquisition-code, license-authority, license-term, Game Version entitlement, fresh-acquisition-after-expiry, catalog, and support-routing decisions.
+**Dependencies:** Identity and academic context; approved Stripe, acquisition-code, license-authority, license-term, Game Version entitlement, fresh-acquisition-after-expiry, catalog, and Support ticket access, required context, and retention decisions.
 
 **Implementation steps**
 
 1. Deliver the licensed-game library, active-license ordering, license status, expiration information, and retained expired-license history.
-2. Implement the for-credit institution, course, classroom, and assigned-game path with unlisted-item support routing.
+2. Implement the for-credit institution, course, classroom, and assigned-game path with in-portal unlisted-item Support ticket creation.
 3. Implement Student-funded Stripe checkout, webhook verification, idempotent fixed-term license activation, and defined failure handling for both acquisition paths.
 4. Implement institution-funded acquisition-code validation and fixed-term license activation for the for-credit path.
 5. Enforce license expiry and retain history. A later purchase or valid institution code creates a separate license through the ordinary acquisition flow; no renewal or extension is permitted.
 6. Implement not-for-credit catalog browsing and license purchase, plus the approved rule for associating a prior personal Student Game and license with a classroom.
 
-**Acceptance gate:** In the agreed test environment, a Student can complete both acquisition paths and both for-credit purchase types and receives the correct fixed-term license and Game Version entitlement exactly once per completed acquisition. Access is allowed before and denied at or after the approved expiry instant; acquiring after expiry creates a separate license while preserving the prior record. Repeated or invalid payment events and acquisition codes cannot activate duplicate or unauthorized access. Unlisted-item and general support submissions reach the approved support destination with the required context. Institution invoicing, refunds, tax, disputes, and full reconciliation operations remain excluded unless added to the pilot baseline.
+**Acceptance gate:** In the agreed test environment, a Student can complete both acquisition paths and both for-credit purchase types and receives the correct fixed-term license and Game Version entitlement exactly once per completed acquisition. Access is allowed before and denied at or after the approved expiry instant; acquiring after expiry creates a separate license while preserving the prior record. Repeated or invalid payment events and acquisition codes cannot activate duplicate or unauthorized access. Support requests persist in ScholArk with required requester and category context; requesters can access only their own tickets and public replies; Admin users can set status and Normal/Low/High urgency, send public replies, and add private notes; private notes are never returned to requesters; and requester replies reopen resolved tickets. Institution invoicing, refunds, tax, disputes, and full reconciliation operations remain excluded unless added to the pilot baseline.
 
 ## Milestone 6 - Game Launch, State, and Data Mapping
 

@@ -1,4 +1,4 @@
-import { api } from "./api-base";
+import { api } from "/home/br0wn/Projects/Work/Toptal/Triseum/scholark/apps/scholark-portal-web/feature/api/client/api/api-base";
 const injectedRtkApi = api.injectEndpoints({
 	endpoints: (build) => ({
 		adminGetSession: build.query<
@@ -1842,7 +1842,20 @@ export type AdminGameVersionResponseDto = {
 	publisherVersion: string;
 	description?: string;
 	runUrl: string;
-	progressStructure?: object;
+	progressStructure?: {
+		schemaVersion?: number;
+		sectionList?: {
+			sectionIndex: string;
+			label: string;
+			metricConfig: {
+				[key: string]: {
+					label: string;
+					gradeable: boolean;
+					pointsPossible?: number;
+				};
+			};
+		}[];
+	};
 	publishedAt?: string;
 	publicListingList: AdminGamePublicListingResponseDto[];
 	customizationList: AdminGameCustomizationResponseDto[];
@@ -1878,15 +1891,16 @@ export type UpdateAdminGameRequestDto = {
 	summary?: string;
 	title?: string;
 };
-export type AdminGameProgressMetricDefinitionDto = {
-	key: string;
-	label: string;
-	pointsPossible?: number;
-};
 export type AdminGameProgressSectionDefinitionDto = {
 	sectionIndex: string;
 	label: string;
-	metricList: AdminGameProgressMetricDefinitionDto[];
+	metricConfig: {
+		[key: string]: {
+			label: string;
+			gradeable: boolean;
+			pointsPossible?: number;
+		};
+	};
 };
 export type AdminGameProgressStructureDto = {
 	schemaVersion: number;
@@ -2366,7 +2380,7 @@ export type InstructorProgressSummaryResponseDto = {
 	completionPercent?: number | null;
 	completed?: boolean | null;
 	metrics?: {
-		[key: string]: any;
+		[key: string]: number | null;
 	} | null;
 };
 export type InstructorProgressSectionResponseDto = {
@@ -2374,7 +2388,7 @@ export type InstructorProgressSectionResponseDto = {
 	completionPercent?: number | null;
 	completed?: boolean | null;
 	metrics?: {
-		[key: string]: any;
+		[key: string]: number | null;
 	} | null;
 };
 export type InstructorProgressResponseDto = {
@@ -2428,15 +2442,16 @@ export type InstructorClassroomGameGradingRuleResponseDto = {
 	config: CreateInstructorClassroomGameGradingRuleRequestDto;
 	createdAt: string;
 };
-export type InstructorProgressMetricDefinitionResponseDto = {
-	key: string;
-	label: string;
-	pointsPossible?: number;
-};
 export type InstructorProgressStructureSectionResponseDto = {
 	sectionIndex: string;
 	label: string;
-	metricList: InstructorProgressMetricDefinitionResponseDto[];
+	metricConfig: {
+		[key: string]: {
+			label: string;
+			gradeable: boolean;
+			pointsPossible?: number;
+		};
+	};
 };
 export type InstructorProgressStructureResponseDto = {
 	schemaVersion: number;
@@ -2503,15 +2518,16 @@ export type UserLibraryGameResponseDto = {
 	title: string;
 	slug: string;
 };
-export type UserLibraryProgressMetricDefinitionResponseDto = {
-	key: string;
-	label: string;
-	pointsPossible?: number;
-};
 export type UserLibraryProgressStructureSectionResponseDto = {
 	sectionIndex: string;
 	label: string;
-	metricList: UserLibraryProgressMetricDefinitionResponseDto[];
+	metricConfig: {
+		[key: string]: {
+			label: string;
+			gradeable: boolean;
+			pointsPossible?: number;
+		};
+	};
 };
 export type UserLibraryProgressStructureResponseDto = {
 	schemaVersion: number;
@@ -2534,7 +2550,7 @@ export type UserLibraryProgressSummaryResponseDto = {
 	completionPercent?: number | null;
 	completed?: boolean | null;
 	metrics?: {
-		[key: string]: any;
+		[key: string]: number | null;
 	} | null;
 };
 export type UserLibraryProgressSectionResponseDto = {
@@ -2542,7 +2558,7 @@ export type UserLibraryProgressSectionResponseDto = {
 	completionPercent?: number | null;
 	completed?: boolean | null;
 	metrics?: {
-		[key: string]: any;
+		[key: string]: number | null;
 	} | null;
 };
 export type UserLibraryProgressResponseDto = {

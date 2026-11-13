@@ -7,6 +7,7 @@ import {
 	Gamepad2,
 	GraduationCap,
 	LayoutDashboard,
+	LifeBuoy,
 	LogOut,
 	Menu,
 	PanelLeftClose,
@@ -46,6 +47,7 @@ import { GameDetailPage, GameListPage } from './features/games/game-pages';
 import { InstitutionDetailPage, InstitutionListPage } from './features/institutions/institution-pages';
 import { InstructorDetailPage, InstructorListPage } from './features/instructors/instructor-pages';
 import { PublisherDetailPage, PublisherListPage } from './features/publishers/publisher-pages';
+import { SupportTicketDetailPage, SupportTicketListPage } from './features/support/support-pages';
 import { TaxonomyListPage } from './features/taxonomy/taxonomy-pages';
 import { UserListPage } from './features/users/user-pages';
 
@@ -79,6 +81,7 @@ const navigation = [
 		items: [
 			{ label: 'Users', path: '/users', icon: Users },
 			{ label: 'Billing', path: '/billing', icon: CreditCard },
+			{ label: 'Support tickets', path: '/support', icon: LifeBuoy },
 		],
 	},
 ];
@@ -98,6 +101,7 @@ const pageDescriptions: Record<string, { eyebrow: string; title: string; detail:
 	'/users': { eyebrow: 'Platform', title: 'Users', detail: 'Search portal accounts and review account status.' },
 	'/billing': { eyebrow: 'Platform', title: 'Billing & acquisitions', detail: 'Review purchases, payment outcomes, and issued game licenses.' },
 	'/billing/reports': { eyebrow: 'Platform', title: 'Acquisition reports', detail: 'Review paid sales and institution-funded license activations.' },
+	'/support': { eyebrow: 'Platform', title: 'Support inbox', detail: 'Review requester conversations, urgency, and resolution status.' },
 };
 
 function AdminPage({ path }: { path: string }) {
@@ -177,7 +181,8 @@ function AdminShell({ user }: { user: AdminUser }) {
 							: location.pathname.startsWith('/acquisition-codes/') ? pageDescriptions['/acquisition-codes']
 								: location.pathname.startsWith('/publishers/') ? pageDescriptions['/publishers']
 									: location.pathname.startsWith('/games/') ? pageDescriptions['/games']
-										: location.pathname.startsWith('/billing/') ? pageDescriptions['/billing'] : pageDescriptions['/']);
+										: location.pathname.startsWith('/billing/') ? pageDescriptions['/billing']
+											: location.pathname.startsWith('/support/') ? pageDescriptions['/support'] : pageDescriptions['/']);
 	const displayName = [user.firstName, user.lastName].filter(Boolean).join(' ') || user.email;
 	const initials = displayName.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((part) => part[0].toUpperCase()).join('');
 
@@ -251,7 +256,9 @@ function AdminShell({ user }: { user: AdminUser }) {
 					<Route element={<BillingListPage/>} path="/billing"/>
 					<Route element={<AcquisitionReportPage/>} path="/billing/reports"/>
 					<Route element={<AcquisitionDetailPage/>} path="/billing/acquisitions/:id"/>
-					{Object.keys(pageDescriptions).filter((path) => !['/institutions', '/classrooms', '/classroom-game-listings', '/courses', '/instructors', '/acquisition-codes', '/publishers', '/games', '/game-listings', '/taxonomy', '/users', '/billing', '/billing/reports'].includes(path)).map((path) => <Route element={<AdminPage path={path}/>} key={path} path={path}/>) }
+					<Route element={<SupportTicketListPage/>} path="/support"/>
+					<Route element={<SupportTicketDetailPage/>} path="/support/:id"/>
+					{Object.keys(pageDescriptions).filter((path) => !['/institutions', '/classrooms', '/classroom-game-listings', '/courses', '/instructors', '/acquisition-codes', '/publishers', '/games', '/game-listings', '/taxonomy', '/users', '/billing', '/billing/reports', '/support'].includes(path)).map((path) => <Route element={<AdminPage path={path}/>} key={path} path={path}/>) }
 					<Route element={<Navigate replace to="/institutions"/>} path="*"/>
 				</Routes>
 				<footer className="app-footer"><span>ScholArk Portal Administration</span><span>v0.1</span></footer>

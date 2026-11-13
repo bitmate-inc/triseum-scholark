@@ -114,6 +114,7 @@
 .instructorList svg { width: 17px; height: 17px; color: #147a74; }
 .academicSection { padding: 76px 0 30px; border-top: 1px solid var(--border); }
 .academicSection + .academicSection { margin-top: 46px; }
+.classroomSupportLinks { display: flex; flex-wrap: wrap; gap: 12px 24px; margin: -20px 0 30px; }
 .classroomGameList { border-top: 1px solid var(--border); }
 .classroomGameItem { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 32px; padding: 28px 0; border-bottom: 1px solid var(--border); }
 .classroomGameMain { min-width: 0; }
@@ -168,6 +169,7 @@
   .versionAction { gap: 10px; width: 100%; padding: 12px 14px; }
   .listingSelectionControls select { width: min(100%, 260px); }
   .classroomGameItem { grid-template-columns: 1fr; gap: 20px; }
+  .classroomSupportLinks { margin-top: -12px; }
   .classroomGameHeading { flex-direction: column; gap: 12px; }
   .classroomGameAction { min-width: 0; align-items: flex-start; }
   .instructorSection { gap: 20px; }

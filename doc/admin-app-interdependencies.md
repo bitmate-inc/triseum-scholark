@@ -42,7 +42,7 @@ This working hypothesis remains unconfirmed until discovery validates the code, 
 | Student acquisitions and Game Licenses | Portal expected; institution-funded authority is open | May supply institution-funded entitlement authority | Record acquisition, term, status, and version entitlement; retain expired terms and create separate licenses for later purchases | Open |
 | Game-play and game-state records | Game produces; Portal expected to persist | No MVP administration dependency expected | Validate, store, version, and associate with Student Game | Validate |
 | Progress, grading, and LMS file export | Portal expected | Supply academic context and stable identifiers | Calculate, display, audit, and export | Validate |
-| Support request destination | ScholArk support process | Supply routing destination and ownership | Validate and route Student submissions | Open |
+| Support tickets and messages | ScholArk Portal API; operational owner to be confirmed | Review and manage tickets, set status/urgency, send public replies, and add private notes | Submit tickets and access only own tickets and public replies | In-portal workflow selected; operational owner and retention policy open |
 
 The Milestone 2 source-of-truth matrix resolves this table. For each domain it must identify logical owner, physical store, permitted readers and writers, stable identifier, retention behavior, and any synchronization rule.
 
@@ -268,7 +268,7 @@ Named ownership, availability, and approval authority must be confirmed rather t
 | AD-06 | Acquisition-code generation, authority, validation, and redemption | Product, Portal, Admin | Institution-funded acquisition |
 | AD-07 | Game Version ownership, classroom selection, configuration versioning, and retirement | Product, Portal, Admin, game owner | Game launch |
 | AD-08 | Historical behavior when Admin records change or disappear | Product, Portal, Admin | Data contract approval |
-| AD-09 | Support-request routing and operational ownership | Product, Portal, support owner | Support workflow |
+| AD-09 | In-portal Support workflow, operational ownership, and ticket retention | Product, Portal, support owner | Support production operation |
 | AD-10 | Admin repository owner, baseline, branching, review, release, and database migration process | Product, Portal, Admin | First coordinated change |
 | AD-11 | Free/instrumented pilot game and temporary administration approach | Product, Portal, Admin, game owner | Pilot fixture implementation |
 | AD-12 | Environment ownership, access, security, monitoring, reconciliation, backup, and recovery | Product, Portal, Admin, operations | Pilot deployment |

@@ -1392,3 +1392,132 @@ export async function revokeAdminAcquisitionCode(id: string, reason: string): Pr
 		throw new Error(message || (response.status === 403 ? 'Administrator access is required.' : 'Acquisition code could not be revoked.'));
 	}
 }
+
+export type AdminSupportCategory =
+	| 'general'
+	| 'game_technical_support'
+	| 'unlisted_institution'
+	| 'unlisted_classroom'
+	| 'unlisted_game';
+
+export type AdminSupportStatus = 'open' | 'in_progress' | 'resolved';
+export type AdminSupportUrgency = 'normal' | 'low' | 'high';
+export type AdminSupportMessageVisibility = 'public' | 'private_note';
+
+export interface AdminSupportTicketMessage {
+	authorName: string;
+	body: string;
+	createdAt: string;
+	id: string;
+	visibility: AdminSupportMessageVisibility;
+}
+
+export interface AdminSupportTicketEvent {
+	actorName: string;
+	createdAt: string;
+	eventType: string;
+	newValue: string;
+	previousValue?: string;
+}
+
+export interface AdminSupportTicket {
+	category: AdminSupportCategory;
+	courseName?: string;
+	eventList?: AdminSupportTicketEvent[];
+	gameTitle?: string;
+	id: string;
+	institutionName?: string;
+	instructorName?: string;
+	lastActivityAt: string;
+	messageList?: AdminSupportTicketMessage[];
+	requestedClassroomName?: string;
+	requester: { email: string; id: string; name?: string };
+	status: AdminSupportStatus;
+	subject: string;
+	urgency: AdminSupportUrgency;
+}
+
+export interface AdminSupportTicketListResponse {
+	itemList: AdminSupportTicket[];
+	total: number;
+}
+
+async function getAdminSupportRequestError(response: Response, fallback: string): Promise<Error> {
+	const body = await response.json().catch(() => undefined) as { message?: string | string[] } | undefined;
+	const message = Array.isArray(body?.message) ? body.message.join(' ') : body?.message;
+	return new Error(message || (response.status === 403 ? 'Administrator access is required.' : fallback));
+}
+
+export async function getAdminSupportTicketList(
+	filter: { category?: string; limit: number; offset: number; q?: string; status?: string; urgency?: string },
+	signal?: AbortSignal,
+): Promise<AdminSupportTicketListResponse> {
+	const searchParams = new URLSearchParams({ limit: String(filter.limit), offset: String(filter.offset) });
+	if (filter.category) searchParams.set('category', filter.category);
+	if (filter.q?.trim()) searchParams.set('q', filter.q.trim());
+	if (filter.status) searchParams.set('status', filter.status);
+	if (filter.urgency) searchParams.set('urgency', filter.urgency);
+
+	const response = await adminFetch(`${apiBase}/admin/support-tickets?${searchParams}`, {
+		credentials: 'include',
+		signal,
+	});
+	if (!response.ok) {
+		throw await getAdminSupportRequestError(response, 'Support requests could not be loaded.');
+	}
+	return await response.json() as AdminSupportTicketListResponse;
+}
+
+export async function getAdminSupportTicket(id: string, signal?: AbortSignal): Promise<AdminSupportTicket> {
+	const response = await adminFetch(`${apiBase}/admin/support-tickets/${encodeURIComponent(id)}`, {
+		credentials: 'include',
+		signal,
+	});
+	if (!response.ok) {
+		throw await getAdminSupportRequestError(response, 'Support request could not be loaded.');
+	}
+	return await response.json() as AdminSupportTicket;
+}
+
+export async function addAdminSupportTicketMessage(
+	ticketId: string,
+	body: string,
+	visibility: AdminSupportMessageVisibility,
+): Promise<AdminSupportTicket> {
+	const response = await adminFetch(`${apiBase}/admin/support-tickets/${encodeURIComponent(ticketId)}/messages`, {
+		body: JSON.stringify({ body, visibility }),
+		credentials: 'include',
+		headers: { 'Content-Type': 'application/json' },
+		method: 'POST',
+	});
+	if (!response.ok) {
+		throw await getAdminSupportRequestError(response, 'The support reply could not be sent.');
+	}
+	return await response.json() as AdminSupportTicket;
+}
+
+export async function updateAdminSupportTicketStatus(ticketId: string, status: AdminSupportStatus): Promise<AdminSupportTicket> {
+	const response = await adminFetch(`${apiBase}/admin/support-tickets/${encodeURIComponent(ticketId)}/status`, {
+		body: JSON.stringify({ status }),
+		credentials: 'include',
+		headers: { 'Content-Type': 'application/json' },
+		method: 'PATCH',
+	});
+	if (!response.ok) {
+		throw await getAdminSupportRequestError(response, 'The support status could not be updated.');
+	}
+	return await response.json() as AdminSupportTicket;
+}
+
+export async function updateAdminSupportTicketUrgency(ticketId: string, urgency: AdminSupportUrgency): Promise<AdminSupportTicket> {
+	const response = await adminFetch(`${apiBase}/admin/support-tickets/${encodeURIComponent(ticketId)}/urgency`, {
+		body: JSON.stringify({ urgency }),
+		credentials: 'include',
+		headers: { 'Content-Type': 'application/json' },
+		method: 'PATCH',
+	});
+	if (!response.ok) {
+		throw await getAdminSupportRequestError(response, 'The support urgency could not be updated.');
+	}
+	return await response.json() as AdminSupportTicket;
+}

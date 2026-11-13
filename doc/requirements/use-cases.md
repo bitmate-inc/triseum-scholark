@@ -123,34 +123,33 @@ The classifications identify target-roadmap scope, not requirement deletion or i
 3. That institution is presented as the default option.
 
 ### UC-08 — Student reports an unlisted institution
-**Actor:** Student / ScholArk Support
+**Actor:** Student / Admin Support
 
 1. Student does not find their institution in the institution list.
-2. Student enters the institution name, course name, and instructor name.
-3. ScholArk generates a message for ScholArk Support.
-4. The message includes the provided information and user information.
-5. ScholArk routes the message to the support destination selected during discovery and confirms submission to the Student.
-6. ScholArk Support resolution and follow-up occur outside the MVP portal.
+2. Student enters the institution name, course name, instructor name, and a message.
+3. ScholArk creates a persistent Support ticket with the requester identity and submitted context.
+4. ScholArk confirms submission and makes the ticket available in the requester's Support history.
+5. Admin Support handles the ticket through the Admin app workflow in UC-17.
 
-### UC-09 — Student reports an unlisted course
-**Actor:** Student / ScholArk Support
+### UC-09 — Student reports an unlisted classroom
+**Actor:** Student / Admin Support
 
 1. Student selects an institution.
-2. Student does not find their course.
-3. Student provides the required course information.
-4. ScholArk generates a message for ScholArk Support.
-5. ScholArk routes the message to the support destination selected during discovery and confirms submission to the Student.
-6. ScholArk Support resolution and follow-up occur outside the MVP portal.
+2. Student selects a course and does not find their classroom.
+3. Student provides the classroom name and a message.
+4. ScholArk creates a persistent Support ticket with the selected institution/course context and requester identity.
+5. ScholArk confirms submission and makes the ticket available in the requester's Support history.
+6. Admin Support handles the ticket through the Admin app workflow in UC-17.
 
 ### UC-10 — Student reports an unlisted game
-**Actor:** Student / ScholArk Support
+**Actor:** Student / Admin Support
 
 1. Student selects an institution and course.
 2. Student does not find the desired game.
-3. Student indicates that the game is not shown.
-4. ScholArk generates a message for ScholArk Support.
-5. ScholArk routes the message to the support destination selected during discovery and confirms submission to the Student.
-6. ScholArk Support resolution and follow-up occur outside the MVP portal.
+3. Student provides the desired game title and a message.
+4. ScholArk creates a persistent Support ticket with the selected institution/course context and requester identity.
+5. ScholArk confirms submission and makes the ticket available in the requester's Support history.
+6. Admin Support handles the ticket through the Admin app workflow in UC-17.
 
 ### UC-11 — Student acquires a game not for educational credit
 **Actor:** Student
@@ -233,13 +232,15 @@ The classifications identify target-roadmap scope, not requirement deletion or i
 ## 4. Student — Support
 
 ### UC-17 — Student requests support
-**Actor:** Student / ScholArk Support
+**Actor:** Student or Instructor / Admin Support
 
-1. Student accesses Support.
-2. Student submits a support request.
-3. ScholArk validates and routes the request to the support destination selected during discovery.
-4. Student receives confirmation that the request was submitted.
-5. Support-agent administration and resolution workflows remain outside the MVP portal.
+1. A signed-in Student or Instructor accesses Support from the portal.
+2. The requester chooses General, Game technical support, Unlisted institution, Unlisted classroom, or Unlisted game and submits the category-specific details and message. Available ScholArk institution, course, game, and version context is attached to the request.
+3. ScholArk validates and stores the ticket and its initial public message with Normal urgency and Open status.
+4. The requester receives confirmation and can view the ticket, public replies, and status in Support history; requesters can access and reply only to their own tickets.
+5. An Admin user reviews and manages tickets in the Admin Support inbox. Admin users can set urgency to Normal, Low, or High, change status among Open, In progress, and Resolved, send public replies, and add private notes. Urgency defaults to Normal; status and urgency changes are recorded with actor and time.
+6. Private notes are never returned to portal users. A requester reply to a Resolved ticket reopens it as Open.
+7. Support is implemented within ScholArk; no external ticketing service, email notification, attachment, assignment, or separate priority workflow is included. Ticket retention/deletion policy remains to be defined.
 
 ---
 

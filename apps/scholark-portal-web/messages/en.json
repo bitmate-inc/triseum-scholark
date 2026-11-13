@@ -16,7 +16,9 @@
 		"instructorTitle": "Instructor portal · ScholArk",
 		"instructorDescription": "Manage assigned classrooms and view student game licenses.",
 		"publisherTitle": "Publisher portal · ScholArk",
-		"publisherDescription": "Review acquisition revenue across your ScholArk games."
+		"publisherDescription": "Review acquisition revenue across your ScholArk games.",
+		"supportTitle": "Support · ScholArk",
+		"supportDescription": "Submit a request and continue the conversation in your ScholArk portal."
 	},
 	"navigation": {
 		"home": "ScholArk home",
@@ -355,6 +357,7 @@
 		"trySearchAgain": "Try your search again.",
 		"noResourceFound": "No {resource} found",
 		"tryAnotherSearch": "Try another search.",
+		"reportMissingResource": "Report a missing {resource}",
 		"searchGamesByTitle": "Search games by title",
 		"searchByGameTitle": "Search by game title...",
 		"filtersLabel": "Catalog filters",
@@ -404,7 +407,9 @@
 		"classroomGames": "Classroom games",
 		"gameCount": "{count, plural, one {# game} other {# games}}",
 		"noGamesAssigned": "No games assigned",
-		"noGamesAssignedDescription": "This classroom does not have any published games yet."
+		"noGamesAssignedDescription": "This classroom does not have any published games yet.",
+		"requestMissingGameForCourse": "Report a missing game for {course}",
+		"requestMissingGame": "Report a missing game"
 	},
 	"gamePage": {
 		"backToCatalog": "Back to catalog",
@@ -414,7 +419,8 @@
 		"gameMoreInfo": "More information about this game is coming soon.",
 		"insideExperience": "Inside the experience",
 		"mediaLibrary": "Media library",
-		"mediaCount": "{count} captures"
+		"mediaCount": "{count} captures",
+		"needGameHelp": "Need help with this game? Contact ScholArk Support."
 	},
 	"academic": {
 		"resourceTypes": {
@@ -498,6 +504,58 @@
 		"classroomDescription": "Follow assigned games, access windows, and your progress in each classroom.",
 		"standaloneTitle": "Your standalone games.",
 		"standaloneDescription": "Run and manage games you acquired outside a classroom."
+	},
+	"support": {
+		"kicker": "ScholArk Support",
+		"title": "How can we help?",
+		"description": "Submit a request and keep its conversation here.",
+		"newRequest": "New request",
+		"yourTickets": "Your requests",
+		"noTickets": "No support requests yet",
+		"noTicketsDescription": "Requests you submit will appear here.",
+		"signInRequired": "Sign in to submit a request and follow its replies.",
+		"signIn": "Sign in",
+		"loading": "Loading support...",
+		"loadFailed": "Your support requests could not be loaded.",
+		"tryAgain": "Try again",
+		"submit": "Submit request",
+		"submitting": "Submitting...",
+		"submissionSuccess": "Your request is open. You can follow replies here.",
+		"submissionError": "Your request could not be submitted. Please try again.",
+		"categoryLabel": "Request type",
+		"category": {
+			"general": "General support",
+			"game_technical_support": "Game technical support",
+			"unlisted_institution": "Institution not listed",
+			"unlisted_classroom": "Classroom not listed",
+			"unlisted_game": "Game not listed"
+		},
+		"subject": "Subject",
+		"message": "What do you need help with?",
+		"institutionName": "Institution name",
+		"courseName": "Course name",
+		"instructorName": "Instructor name",
+		"classroomName": "Classroom name",
+		"gameTitle": "Game title",
+		"institution": "Institution",
+		"course": "Course",
+		"selectInstitution": "Select an institution",
+		"selectCourse": "Select a course",
+		"noCourses": "No active courses found for this institution.",
+		"catalogLoadFailed": "Institution or course options could not be loaded.",
+		"gameContext": "About {game}{version, select, none {} other { · Version {version}}}",
+		"messageThread": "Conversation",
+		"reply": "Your reply",
+		"replyPlaceholder": "Add a message to this request",
+		"sendReply": "Send reply",
+		"sendingReply": "Sending...",
+		"replyError": "Your reply could not be sent. Please try again.",
+		"updated": "Updated {date}",
+		"status": {
+			"open": "Open",
+			"in_progress": "In progress",
+			"resolved": "Resolved"
+		}
 	},
 	"footer": {
 		"tagline": "Games for people who never stopped asking why.",
