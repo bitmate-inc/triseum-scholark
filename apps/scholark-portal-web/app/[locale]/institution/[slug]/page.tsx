@@ -39,12 +39,12 @@ export default async function InstitutionPage({ params }: InstitutionPageProps) 
 		<main className={styles.gamePage}>
 			<AcademicMasthead item={institution} resource="institution" backHref="/institution" backLabel={t("allInstitutions")}/>
 			<section className={styles.academicSection}>
-				<div className={styles.sectionHeading}><div><p className={styles.kicker}>{t("curriculum")}</p><h2>{t("courses")}</h2></div></div>
-				<AcademicSearch resource="course" filters={{ institutionId: institution.id }} initialItemList={courseResponse.courseList} initialTotalItemCount={courseResponse.totalItemCount}/>
-			</section>
-			<section className={styles.academicSection}>
 				<div className={styles.sectionHeading}><div><p className={styles.kicker}>{t("activeLearningSpaces")}</p><h2>{t("classrooms")}</h2></div></div>
 				<AcademicSearch resource="classroom" filters={{ institutionId: institution.id }} initialItemList={classroomResponse.classroomList} initialTotalItemCount={classroomResponse.totalItemCount}/>
+			</section>
+			<section className={styles.academicSection}>
+				<div className={styles.sectionHeading}><div><p className={styles.kicker}>{t("curriculum")}</p><h2>{t("courses")}</h2></div></div>
+				<AcademicSearch resource="course" filters={{ institutionId: institution.id }} initialItemList={courseResponse.courseList} initialTotalItemCount={courseResponse.totalItemCount}/>
 			</section>
 		</main>
 	);

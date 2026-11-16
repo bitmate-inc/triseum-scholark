@@ -1,13 +1,17 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
 	IsEmail,
+	IsIn,
 	IsOptional,
 	IsString,
+	Matches,
 	MaxLength,
 	MinLength,
 } from 'class-validator';
 
+import { CLASSROOM_RETURN_PATH_PATTERN } from '../../core/feature/account/command/send-email/classroom.return.path';
 import { User } from '../../core/feature/user/model/user.entity';
+import type { UserRole } from './get.user.roles.query';
 
 export class EmailRequestDto {
 
@@ -40,6 +44,18 @@ export class RegisterRequestDto extends LoginRequestDto {
 	@IsString()
 	@MaxLength(100)
 	lastName?: string;
+
+	@ApiPropertyOptional({ maxLength: 200, pattern: CLASSROOM_RETURN_PATH_PATTERN.source })
+	@IsOptional()
+	@IsString()
+	@MaxLength(200)
+	@Matches(CLASSROOM_RETURN_PATH_PATTERN)
+	backTo?: string;
+
+	@ApiPropertyOptional({ enum: ['en', 'es'] })
+	@IsOptional()
+	@IsIn(['en', 'es'])
+	locale?: 'en' | 'es';
 
 }
 
@@ -83,17 +99,24 @@ export class UserResponseDto {
 	@ApiPropertyOptional({ nullable: true })
 	lastName?: string;
 
-	@ApiPropertyOptional({ enum: ['student', 'instructor', 'publisher'], isArray: true })
-	userTypeList?: ('student' | 'instructor' | 'publisher')[];
-
-	static fromEntity(user: User, userTypeList?: ('student' | 'instructor' | 'publisher')[]): UserResponseDto {
+	static fromEntity(user: User): UserResponseDto {
 		return {
 			email: user.email,
 			firstName: user.firstName,
 			id: user.id!,
 			lastName: user.lastName,
-			userTypeList,
 		};
+	}
+
+}
+
+export class SessionUserResponseDto extends UserResponseDto {
+
+	@ApiProperty({ enum: ['student', 'instructor', 'publisher_member', 'institution_member'], isArray: true })
+	roles!: UserRole[];
+
+	static fromUser(user: User, roles: UserRole[]): SessionUserResponseDto {
+		return { ...UserResponseDto.fromEntity(user), roles };
 	}
 
 }

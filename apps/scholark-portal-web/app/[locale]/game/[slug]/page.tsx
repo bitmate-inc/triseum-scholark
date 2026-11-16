@@ -32,18 +32,18 @@ function getCatalogReturnUrl(value: string | string[] | undefined, locale: Local
 	const catalogPath = getPathname({ locale, href: "/catalog" });
 	const candidate = Array.isArray(value) ? value[0] : value;
 	if (!candidate?.startsWith("/") || candidate.startsWith("//")) {
-		return catalogPath;
+		return "/catalog";
 	}
 
 	try {
 		const url = new URL(candidate, "https://scholark.invalid");
 		if (url.origin !== "https://scholark.invalid" || url.pathname !== catalogPath) {
-			return catalogPath;
+			return "/catalog";
 		}
 
-		return `${url.pathname}${url.search}`;
+		return `/catalog${url.search}`;
 	} catch {
-		return catalogPath;
+		return "/catalog";
 	}
 }
 

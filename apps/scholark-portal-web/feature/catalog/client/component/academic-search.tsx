@@ -21,6 +21,7 @@ type AcademicSearchProps = {
 	initialTotalItemCount: number;
 	filters?: Record<string, string>;
 	supportHref?: string;
+	searchOnly?: boolean;
 };
 
 function getResponseList(response: Record<string, unknown>, resource: AcademicResource): AcademicItem[] {
@@ -33,6 +34,7 @@ export function AcademicSearch({
 	initialTotalItemCount,
 	filters = {},
 	supportHref,
+	searchOnly = false,
 }: AcademicSearchProps) {
 	const t = useTranslations("catalog");
 	const singularResource = t(`resource.${resource}`);
@@ -42,7 +44,9 @@ export function AcademicSearch({
 	const [totalItemCount, setTotalItemCount] = useState(initialTotalItemCount);
 	const [error, setError] = useState(false);
 	const [isFetching, setIsFetching] = useState(false);
+	const [retryCount, setRetryCount] = useState(0);
 	const debouncedQuery = useDebouncedValue(query, SEARCH_DEBOUNCE_MS).trim();
+	const isSearching = query.trim() !== debouncedQuery || isFetching;
 	const filterQueryString = new URLSearchParams(filters).toString();
 
 	useEffect(() => {
@@ -50,6 +54,7 @@ export function AcademicSearch({
 			setItemList(initialItemList);
 			setTotalItemCount(initialTotalItemCount);
 			setError(false);
+			setIsFetching(false);
 			return;
 		}
 
@@ -75,10 +80,12 @@ export function AcademicSearch({
 				if (requestError instanceof DOMException && requestError.name === "AbortError") return;
 				setError(true);
 			})
-			.finally(() => setIsFetching(false));
+			.finally(() => {
+				if (!controller.signal.aborted) setIsFetching(false);
+			});
 
 		return () => controller.abort();
-	}, [debouncedQuery, filterQueryString, initialItemList, initialTotalItemCount, resource]);
+	}, [debouncedQuery, filterQueryString, initialItemList, initialTotalItemCount, resource, retryCount]);
 
 	return (
 		<div className={styles.academicSearch}>
@@ -90,7 +97,7 @@ export function AcademicSearch({
 					type="search"
 					value={query}
 					onChange={(event) => setQuery(event.target.value)}
-					placeholder={t("searchResourcePlaceholder", { resource: pluralResource })}
+					placeholder={searchOnly && resource === "classroom" ? t("searchClassroomsPlaceholder") : t("searchResourcePlaceholder", { resource: pluralResource })}
 					autoComplete="off"
 				/>
 				{query ? (
@@ -99,16 +106,18 @@ export function AcademicSearch({
 					</Button>
 				) : null}
 			</div>
-			<div className={styles.resultsHeader}>
+			{(!searchOnly || query.trim()) && !isSearching ? <div className={styles.resultsHeader}>
 				<p aria-live="polite">{t("resourceCount", { count: totalItemCount, resource: totalItemCount === 1 ? singularResource : pluralResource })}</p>
-				<span>{isFetching ? t("updatingResults") : debouncedQuery ? t("matchingQuery", { query: debouncedQuery }) : t("allAvailable")}</span>
-			</div>
-			{error ? (
-				<div className={styles.emptyState} role="alert"><h3>{t("couldNotLoadResource", { resource: pluralResource })}</h3><p>{t("trySearchAgain")}</p></div>
+				<span>{debouncedQuery ? t("matchingQuery", { query: debouncedQuery }) : t("allAvailable")}</span>
+			</div> : null}
+			{searchOnly && !query.trim() ? null : isSearching ? (
+				<p className={styles.resultsHeader} role="status">{t("updatingResults")}</p>
+			) : error ? (
+				<div className={styles.emptyState} role="alert"><h3>{t("couldNotLoadResource", { resource: pluralResource })}</h3><p>{t("trySearchAgain")}</p><Button onClick={() => setRetryCount((count) => count + 1)} type="button" variant="outline">{t("retry")}</Button></div>
 			) : itemList.length ? (
-				<div className={styles.gameGrid}>
+				<ul className={styles.academicResultList}>
 					{itemList.map((item) => <AcademicCard item={item} resource={resource} key={item.id}/>)}
-				</div>
+				</ul>
 			) : (
 				<div className={styles.emptyState}>
 					<Search aria-hidden="true"/>

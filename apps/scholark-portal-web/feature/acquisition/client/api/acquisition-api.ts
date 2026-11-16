@@ -21,7 +21,6 @@ const acquisitionApi = api.injectEndpoints({
 			}),
 		}),
 		redeemAcquisitionCode: build.mutation<{ licenseId: string; licenseDurationDays: number }, { classroomGameListingId: string; code: string }>({
-			invalidatesTags: ["Library"],
 			query: ({ classroomGameListingId, code }) => ({
 				body: { code },
 				method: "POST",

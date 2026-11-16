@@ -1392,13 +1392,14 @@ export type AdminSupportUpdateUrgencyApiArg = {
 	ticketId: string;
 	updateSupportTicketUrgencyRequestDto: UpdateSupportTicketUrgencyRequestDto;
 };
-export type AuthGetSessionApiResponse = /** status 200  */ UserResponseDto;
+export type AuthGetSessionApiResponse =
+/** status 200  */ SessionUserResponseDto;
 export type AuthGetSessionApiArg = void;
 export type AuthRegisterApiResponse = /** status 201  */ MessageResponseDto;
 export type AuthRegisterApiArg = {
 	registerRequestDto: RegisterRequestDto;
 };
-export type AuthLoginApiResponse = /** status 200  */ UserResponseDto;
+export type AuthLoginApiResponse = /** status 200  */ SessionUserResponseDto;
 export type AuthLoginApiArg = {
 	loginRequestDto: LoginRequestDto;
 };
@@ -1661,7 +1662,6 @@ export type UserResponseDto = {
 	email: string;
 	firstName?: string | null;
 	lastName?: string | null;
-	userTypeList?: ("student" | "instructor" | "publisher")[];
 };
 export type MediaResponseDto = {
 	type: "image" | "video";
@@ -2428,6 +2428,15 @@ export type UpdateSupportTicketStatusRequestDto = {
 export type UpdateSupportTicketUrgencyRequestDto = {
 	urgency: SupportTicketUrgency;
 };
+export type SessionUserResponseDto = {
+	id: string;
+	email: string;
+	firstName?: string | null;
+	lastName?: string | null;
+	roles: (
+    "student" | "instructor" | "publisher_member" | "institution_member"
+	)[];
+};
 export type MessageResponseDto = {
 	message: string;
 };
@@ -2436,6 +2445,8 @@ export type RegisterRequestDto = {
 	password: string;
 	firstName?: string;
 	lastName?: string;
+	backTo?: string;
+	locale?: "en" | "es";
 };
 export type LoginRequestDto = {
 	email: string;

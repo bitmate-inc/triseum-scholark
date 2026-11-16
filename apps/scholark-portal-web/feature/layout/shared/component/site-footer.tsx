@@ -11,7 +11,7 @@ export function SiteFooter() {
 			<p>{t("tagline")}</p>
 			<div>
 				<Link href="/catalog">{t("catalog")}</Link>
-				<Link href="/#subjects">{t("subjects")}</Link>
+				<Link href="/institution">{t("classrooms")}</Link>
 				<Link href="/support">{t("support")}</Link>
 			</div>
 		</footer>

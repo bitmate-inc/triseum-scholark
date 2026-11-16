@@ -1,5 +1,6 @@
 "use client";
 
+import { Button, buttonVariants } from "@repo/ui/button";
 import { AlertCircle, RefreshCw } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef } from "react";
@@ -10,7 +11,7 @@ import { useGetUserLibraryQuery, useLaunchGameMutation } from "../api/library-ap
 
 export function RunGameView({ id }: { id: string }) {
 	const t = useTranslations("library");
-	const { data, error, isLoading } = useGetUserLibraryQuery();
+	const { data, error, isLoading, refetch } = useGetUserLibraryQuery();
 	const item = data?.itemList.find((libraryItem) => libraryItem.id === id);
 	const [createLaunchTicket, launch] = useLaunchGameMutation();
 	const requestedLicenseId = useRef<string | null>(null);
@@ -32,7 +33,20 @@ export function RunGameView({ id }: { id: string }) {
 		return <main className={styles.page}><RefreshCw className="animate-spin" aria-hidden="true"/><p>{t("preparingGame")}</p></main>;
 	}
 	if (error || !item || item.status !== "active" || launchError) {
-		return <main className={styles.page}><AlertCircle aria-hidden="true"/><h1>{t("gameUnavailable")}</h1><p className={styles.detail}>{t("gameUnavailableDescription")}</p><Link href="/library">{t("returnToLibrary")}</Link></main>;
+		const heading = error ? t("unavailable") : item?.status === "expired" ? t("accessExpired") : item?.status === "scheduled" ? t("accessScheduled") : launchError ? t("launchFailed") : t("gameUnavailable");
+		const description = error ? t("loadFailed") : item?.status === "expired" ? t("accessExpiredDescription") : item?.status === "scheduled" ? t("accessScheduledDescription") : launchError ? t("launchFailedDescription") : t("gameUnavailableDescription");
+		return (
+			<main className={styles.page}>
+				<AlertCircle aria-hidden="true"/>
+				<h1>{heading}</h1>
+				<p className={styles.detail} role="alert">{description}</p>
+				<div className={styles.actions}>
+					{error ? <Button onClick={() => void refetch()} type="button"><RefreshCw data-icon="inline-start"/>{t("tryAgain")}</Button> : null}
+					{!error && launchError ? <Button onClick={() => void createLaunchTicket(id)} type="button"><RefreshCw data-icon="inline-start"/>{t("tryAgain")}</Button> : null}
+					<Link className={buttonVariants({ variant: "outline" })} href={item?.classroom ? "/student" : "/library"}>{item?.classroom ? t("returnToStudentPortal") : t("returnToLibrary")}</Link>
+				</div>
+			</main>
+		);
 	}
 
 	return (
@@ -45,7 +59,7 @@ export function RunGameView({ id }: { id: string }) {
 					<p className={styles.detail}>{t("launchLinkValidity", { seconds: launchData.validForSeconds })}</p>
 					<form action={launchData.launchUrl} method="post">
 						<input name="launchTicket" type="hidden" value={launchData.launchTicket}/>
-						<button className={styles.runLink} type="submit">{t("launchGame")}</button>
+						<Button type="submit">{t("launchGame")}</Button>
 					</form>
 				</>
 			) : (
@@ -53,7 +67,7 @@ export function RunGameView({ id }: { id: string }) {
 					<p className={styles.detail} role="status">
 						<RefreshCw className="animate-spin" aria-hidden="true"/> {t("loadingLaunchLink")}
 					</p>
-					<button className={styles.runLink} disabled type="button">{t("launchGame")}</button>
+					<Button disabled type="button">{t("launchGame")}</Button>
 				</div>
 			)}
 		</main>

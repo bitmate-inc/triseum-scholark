@@ -25,12 +25,19 @@ export default async function InstitutionCatalogPage() {
 				<h1>{t("institutionsHeading")}</h1>
 				<p>{t("institutionsDescription")}</p>
 			</header>
-			<AcademicSearch
-				resource="institution"
-				initialItemList={response.institutionList}
-				initialTotalItemCount={response.totalItemCount}
-				supportHref="/support?category=unlisted_institution"
-			/>
+			<section className={styles.finderSection} aria-labelledby="find-classroom">
+				<h2 id="find-classroom">{t("searchClassrooms")}</h2>
+				<AcademicSearch resource="classroom" initialItemList={[]} initialTotalItemCount={0} searchOnly/>
+			</section>
+			<section className={styles.finderSection} aria-labelledby="browse-institutions">
+				<h2 id="browse-institutions">{t("browseInstitutions")}</h2>
+				<AcademicSearch
+					resource="institution"
+					initialItemList={response.institutionList}
+					initialTotalItemCount={response.totalItemCount}
+					supportHref="/support?category=unlisted_institution"
+				/>
+			</section>
 		</main>
 	);
 }

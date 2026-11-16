@@ -17,6 +17,14 @@ export class GameLicenseRepository extends MikroOrmEntityRepository<GameLicense>
 		super(GameLicense, repository, transactionContext);
 	}
 
+	async hasClassroomLicense(userId: string): Promise<boolean> {
+		const license = await this.repository.findOne(
+			{ classroomGameListing: { $ne: null }, user: userId },
+			{ fields: ['id'] },
+		);
+		return license !== null;
+	}
+
 	async findActiveByUserAndConfiguration(
 		userId: string,
 		gameVersion: GameVersion,

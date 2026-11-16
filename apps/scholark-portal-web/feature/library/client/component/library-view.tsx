@@ -6,9 +6,11 @@ import {
 	BookOpen,
 	Gamepad2,
 	Play,
-	RefreshCw
+	RefreshCw,
+	X
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import { useRef } from "react";
 
 import styles from "../../../../asset/style/library.module.css";
 import { Link } from "../../../../i18n/navigation";
@@ -50,6 +52,7 @@ function getProgressPercentage(item: UserLibraryItem): number | undefined {
 function LibraryItemCard({ item }: { item: UserLibraryItem }) {
 	const locale = useLocale();
 	const t = useTranslations("library");
+	const dialogRef = useRef<HTMLDialogElement>(null);
 	const progress = item.progress;
 	const progressPercentage = getProgressPercentage(item);
 	const sectionList = progress?.sectionList ?? [];
@@ -65,113 +68,140 @@ function LibraryItemCard({ item }: { item: UserLibraryItem }) {
 				<div className={styles.itemHeading}>
 					<div><p className={styles.eyebrow}>{item.gameVersion.publisherVersion}</p><Link className={styles.licenseLink} href={`/game/${item.game.slug}`}><div className={styles.titleLine}><h3>{item.game.title}</h3></div></Link></div>
 				</div>
-				<dl className={styles.facts}>
-					{item.customizationId ? <div><dt>{t("customization")}</dt><dd title={t("fullCustomizationId", { id: item.customizationId })}>{shortId(item.customizationId)}</dd></div> : null}
-				</dl>
+				{item.customizationId ? <dl className={styles.facts}>
+					<div><dt>{t("customization")}</dt><dd title={t("fullCustomizationId", { id: item.customizationId })}>{shortId(item.customizationId)}</dd></div>
+				</dl> : null}
+			</div>
+			<div className={styles.progressSection}>
+				<div className={styles.progressHeading}>
+					<span className={styles.progressSummary}>
+						{t("progress")}
+						<strong>{progressPercentage !== undefined ? `${progressPercentage}%` : t("progressUnavailable")}</strong>
+					</span>
+				</div>
+				{progressPercentage !== undefined ? (
+					<div
+						className={styles.progressTrack}
+						role="progressbar"
+						aria-label={t("overallProgress", { gameTitle: item.game.title })}
+						aria-valuemin={0}
+						aria-valuemax={100}
+						aria-valuenow={progressPercentage}
+						aria-valuetext={t("progressPercentage", { percentage: progressPercentage })}
+					>
+						<span className={styles.progressFill} style={{ width: `${progressPercentage}%` }}/>
+					</div>
+				) : null}
+				{gradeResult ? <span className={styles.gradeSummary}>{t("grade")}: {gradeResult.content.scoreGiven == null ? t("gradeUnavailable") : `${formatNumber(gradeResult.content.scoreGiven, locale)} / ${formatNumber(gradeResult.content.scoreMaximum, locale)}`}</span> : null}
+				{progress || gradeResult ? <button className={styles.detailsButton} onClick={() => dialogRef.current?.showModal()} type="button">{t("progressDetails")}</button> : null}
 			</div>
 			<div className={styles.actions}>
 				<dl className={styles.actionAccess}><dt>{t("access")}</dt><dd>{formatDate(item.startAt, locale)} – {formatDate(item.endAt, locale)}</dd></dl>
 				{item.status === "active" ? <Link className={styles.runLink} href={`/library/${item.id}/run`}><Play aria-hidden="true"/>{t("runGame")}</Link> : <span className={styles.expiredAction}>{item.status === "scheduled" ? t("scheduled") : t("expired")}</span>}
 			</div>
-			{progress ? (
-				<div className={styles.progressSection}>
-					<div className={styles.progressHeading}>
-						<span className={styles.progressSummary}>
-							{t("progress")}
-							{progressPercentage !== undefined ? <strong>{progressPercentage}%</strong> : null}
-						</span>
+			<dialog aria-labelledby={`progress-title-${item.id}`} className={styles.detailDialog} onKeyDown={(event) => {
+				if (event.key === "Escape") {
+					event.preventDefault();
+					dialogRef.current?.close();
+				}
+			}} ref={dialogRef}>
+				<header className={styles.dialogHeader}>
+					<div>
+						<p className={styles.eyebrow}>{item.classroom?.name ?? t("standalone")}</p>
+						<h2 id={`progress-title-${item.id}`}>{item.game.title}</h2>
+						<p>{t("progressDetails")}</p>
 					</div>
-					{progressPercentage !== undefined ? (
-						<div
-							className={styles.progressTrack}
-							role="progressbar"
-							aria-label={t("overallProgress", { gameTitle: item.game.title })}
-							aria-valuemin={0}
-							aria-valuemax={100}
-							aria-valuenow={progressPercentage}
-							aria-valuetext={t("progressPercentage", { percentage: progressPercentage })}
-						>
-							<span className={styles.progressFill} style={{ width: `${progressPercentage}%` }}/>
-						</div>
-					) : null}
-					{sectionList.length || summaryMetricList.length ? (
-						<details className={styles.progressDetails}>
-							<summary>{t("progressDetails")}</summary>
-							<p className={styles.progressContext}>{t("progressSchemaVersion", { version: progress.schemaVersion })}</p>
-							<ul>
-								{sectionList.map((section) => {
-									const structureMatches = progressStructure?.schemaVersion === progress.schemaVersion;
-									const sectionDefinition = structureMatches
-										? progressStructure.sectionList.find((definition) => definition.sectionIndex === section.sectionIndex)
-										: undefined;
-									const metricDefinitionList = sectionDefinition?.metricList ?? [];
-									const metricLineList = metricDefinitionList.map((metric) => {
-										const value = section.metrics?.[metric.key];
-										const formattedValue = value == null
-											? t("progressUnavailable")
-											: metric.pointsPossible == null
-												? formatNumber(value, locale)
-												: `${formatNumber(value, locale)} / ${formatNumber(metric.pointsPossible, locale)}`;
-										return `${metric.label}: ${formattedValue}`;
-									});
-									const unconfiguredMetricLineList = Object.entries(section.metrics ?? {})
-										.filter(([key]) => !metricDefinitionList.some((metric) => metric.key === key))
-										.map(([key, value]) => `${key}: ${value == null ? t("progressUnavailable") : formatNumber(value, locale)}`);
-									if (section.completionPercent != null) {
-										metricLineList.push(`${t("sectionCompletion")}: ${formatNumber(section.completionPercent, locale)}%`);
-									}
+					<button aria-label={t("closeDetails")} className={styles.closeButton} onClick={() => dialogRef.current?.close()} type="button"><X aria-hidden="true"/></button>
+				</header>
+				<div className={styles.dialogBody}>
+					{progress ? (
+						<section className={styles.dialogSection}>
+							<div className={styles.progressHeading}>
+								<h3>{t("progress")}</h3>
+								<strong>{progressPercentage !== undefined ? `${progressPercentage}%` : t("progressUnavailable")}</strong>
+							</div>
+							{progressPercentage !== undefined ? (
+								<div className={styles.progressTrack} role="progressbar" aria-label={t("overallProgress", { gameTitle: item.game.title })} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressPercentage} aria-valuetext={t("progressPercentage", { percentage: progressPercentage })}>
+									<span className={styles.progressFill} style={{ width: `${progressPercentage}%` }}/>
+								</div>
+							) : null}
+							{sectionList.length || summaryMetricList.length ? <div className={styles.progressDetails}>
+								<p className={styles.progressContext}>{t("progressSchemaVersion", { version: progress.schemaVersion })}</p>
+								<ul>
+									{sectionList.map((section) => {
+										const structureMatches = progressStructure?.schemaVersion === progress.schemaVersion;
+										const sectionDefinition = structureMatches
+											? progressStructure.sectionList.find((definition) => definition.sectionIndex === section.sectionIndex)
+											: undefined;
+										const metricDefinitionList = sectionDefinition?.metricList ?? [];
+										const metricLineList = metricDefinitionList.map((metric) => {
+											const value = section.metrics?.[metric.key];
+											const formattedValue = value == null
+												? t("progressUnavailable")
+												: metric.pointsPossible == null
+													? formatNumber(value, locale)
+													: `${formatNumber(value, locale)} / ${formatNumber(metric.pointsPossible, locale)}`;
+											return `${metric.label}: ${formattedValue}`;
+										});
+										const unconfiguredMetricLineList = Object.entries(section.metrics ?? {})
+											.filter(([key]) => !metricDefinitionList.some((metric) => metric.key === key))
+											.map(([key, value]) => `${key}: ${value == null ? t("progressUnavailable") : formatNumber(value, locale)}`);
+										if (section.completionPercent != null) {
+											metricLineList.push(`${t("sectionCompletion")}: ${formatNumber(section.completionPercent, locale)}%`);
+										}
 
-									return (
-										<li key={section.sectionIndex}>
-											<strong>{sectionDefinition?.label ?? t("sectionIndexFallback", { sectionIndex: section.sectionIndex })}</strong>
-											<span>{[...metricLineList, ...unconfiguredMetricLineList].join(" · ") || t("progressUnavailable")}</span>
+										return (
+											<li key={section.sectionIndex}>
+												<strong>{sectionDefinition?.label ?? t("sectionIndexFallback", { sectionIndex: section.sectionIndex })}</strong>
+												<span>{[...metricLineList, ...unconfiguredMetricLineList].join(" · ") || t("progressUnavailable")}</span>
+											</li>
+										);
+									})}
+									{summaryMetricList.length ? (
+										<li>
+											<strong>{t("summaryMetrics")}</strong>
+											<span>{summaryMetricList.map(([key, value]) => `${key}: ${value == null
+												? t("progressUnavailable")
+												: formatNumber(value, locale)}`).join(" · ")}</span>
 										</li>
-									);
-								})}
-								{summaryMetricList.length ? (
-									<li>
-										<strong>{t("summaryMetrics")}</strong>
-										<span>{summaryMetricList.map(([key, value]) => `${key}: ${value == null
-											? t("progressUnavailable")
-											: formatNumber(value, locale)}`).join(" · ")}</span>
-									</li>
-								) : null}
-							</ul>
-						</details>
+									) : null}
+								</ul>
+							</div> : null}
+						</section>
+					) : null}
+					{gradeResult ? (
+						<section className={styles.gradeSection}>
+							<div className={styles.progressHeading}>
+								<span className={styles.progressSummary}>{t("grade")}</span>
+								<strong>{gradeResult.content.scoreGiven == null
+									? t("gradeUnavailable")
+									: `${formatNumber(gradeResult.content.scoreGiven, locale)} / ${formatNumber(gradeResult.content.scoreMaximum, locale)}`}</strong>
+							</div>
+							<div className={styles.gradeMeta}>
+								<span>{t(`gradingStatus.${gradeResult.content.gradingProgress}`)}</span>
+								<span>{t("gradingRuleRevision", { revision: gradeResult.ruleRevision })}</span>
+							</div>
+							{gradeResult.content.sectionResultList.length ? (
+								<div className={styles.progressDetails}>
+									<h4>{t("gradeDetails")}</h4>
+									<ul>
+										{gradeResult.content.sectionResultList.map((section) => (
+											<li key={section.sectionIndex}>
+												<strong>{section.label}</strong>
+												<span>{t("gradeSectionValue", {
+													percentage: formatNumber(section.percentage, locale),
+													points: formatNumber(section.points, locale),
+													pointsPossible: formatNumber(section.pointsPossible, locale),
+												})}</span>
+											</li>
+										))}
+									</ul>
+								</div>
+							) : null}
+						</section>
 					) : null}
 				</div>
-			) : null}
-			{gradeResult ? (
-				<div className={styles.gradeSection}>
-					<div className={styles.progressHeading}>
-						<span className={styles.progressSummary}>{t("grade")}</span>
-						<strong>{gradeResult.content.scoreGiven == null
-							? t("gradeUnavailable")
-							: `${formatNumber(gradeResult.content.scoreGiven, locale)} / ${formatNumber(gradeResult.content.scoreMaximum, locale)}`}</strong>
-					</div>
-					<div className={styles.gradeMeta}>
-						<span>{t(`gradingStatus.${gradeResult.content.gradingProgress}`)}</span>
-						<span>{t("gradingRuleRevision", { revision: gradeResult.ruleRevision })}</span>
-					</div>
-					{gradeResult.content.sectionResultList.length ? (
-						<details className={styles.progressDetails}>
-							<summary>{t("gradeDetails")}</summary>
-							<ul>
-								{gradeResult.content.sectionResultList.map((section) => (
-									<li key={section.sectionIndex}>
-										<strong>{section.label}</strong>
-										<span>{t("gradeSectionValue", {
-											percentage: formatNumber(section.percentage, locale),
-											points: formatNumber(section.points, locale),
-											pointsPossible: formatNumber(section.pointsPossible, locale),
-										})}</span>
-									</li>
-								))}
-							</ul>
-						</details>
-					) : null}
-				</div>
-			) : null}
+			</dialog>
 		</article>
 	);
 }
@@ -212,15 +242,11 @@ function LibraryView({ mode = "classroom" }: { mode?: LibraryMode }) {
 
 	return (
 		<div className={styles.sections}>
-			<nav className={styles.libraryTabs} aria-label={t("gameLibrary")}>
-				<Link href="/library/classroom" aria-current={mode === "classroom" ? "page" : undefined}>{t("classroom")}</Link>
-				<Link href="/library/standalone" aria-current={mode === "standalone" ? "page" : undefined}>{t("standalone")}</Link>
-			</nav>
 			{statusGroupList.length ? statusGroupList.map(({ status, itemList: statusItemList }) => (
 				<section className={styles.librarySection} key={status}>
-					{status === "expired" ? (
+					{status === "expired" || status === "scheduled" ? (
 						<div className={styles.statusHeading}>
-							<h2>{t("expired")}</h2>
+							<h2>{t(status)}</h2>
 							<span>{t("gameCount", { count: statusItemList.length })}</span>
 						</div>
 					) : null}
@@ -228,6 +254,7 @@ function LibraryView({ mode = "classroom" }: { mode?: LibraryMode }) {
 						<div className={styles.classroomGroup} key={`${status}-${classroom.id}`}>
 							<div className={styles.sectionHeading}>
 								<h3><Link className={styles.classroomLink} href={`/classroom/${classroom.slug}`}>{classroom.name}</Link></h3>
+								<span>{t("gameCount", { count: classroomItemList.length })}</span>
 							</div>
 							<div className={styles.list}>{sortLibraryItems(classroomItemList).map((item) => <LibraryItemCard item={item} key={item.id}/>)}</div>
 						</div>

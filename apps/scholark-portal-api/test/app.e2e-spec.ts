@@ -1104,7 +1104,7 @@ describe('AppController (e2e)', () => {
 			.post('/api/v1/auth/login')
 			.send({ email: 'user2@scholark.com', password: 'password' })
 			.expect(200);
-		expect(loginResponse.body.userTypeList).toEqual(expect.arrayContaining(['instructor']));
+		expect(loginResponse.body.roles).toEqual(expect.arrayContaining(['instructor']));
 
 		const classroomResponse = await instructorAgent
 			.get('/api/v1/instructor/me/classrooms')
@@ -1416,7 +1416,7 @@ describe('AppController (e2e)', () => {
 				.post('/api/v1/auth/login')
 				.send({ email, password: 'e2e-secure-password' })
 				.expect(200);
-			expect(loginResponse.body.userTypeList).toEqual(expect.arrayContaining(['instructor']));
+			expect(loginResponse.body.roles).toEqual(expect.arrayContaining(['instructor']));
 			instructorUserId = loginResponse.body.id;
 			await instructorAgent.get('/api/v1/instructor/me/classrooms').expect(200).expect({ classroomList: [] });
 			await instructorAgent.post('/api/v1/auth/logout').expect(200);

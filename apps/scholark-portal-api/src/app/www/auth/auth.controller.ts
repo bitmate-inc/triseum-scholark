@@ -35,8 +35,6 @@ import {
 	SendResetPasswordEmailCommand,
 	SendResetPasswordEmailCommandData
 } from '../../core/feature/account/command/send-email/send.reset-password.email.command';
-import { GetInstructorProfileQuery } from '../../core/feature/education/query/get.instructor.portal.query';
-import { GetPublisherRevenueReportQuery } from '../../core/feature/publisher/query/get.publisher.revenue.report.query';
 import { UserStatus } from '../../core/feature/user/model/user.entity';
 import { GetUserQuery, GetUserQueryData } from '../../core/feature/user/query/get.user.query';
 import { AuthSession } from '../../core/infrastructure/auth/auth.decorator';
@@ -47,9 +45,10 @@ import {
 	MessageResponseDto,
 	RegisterRequestDto,
 	ResetPasswordRequestDto,
+	SessionUserResponseDto,
 	TokenRequestDto,
-	UserResponseDto,
 } from './auth.dto';
+import { GetUserRolesQuery } from './get.user.roles.query';
 import { LoginAuthGuard } from './login.auth.guard';
 import { SessionAuthGuard } from './session.auth.guard';
 
@@ -66,16 +65,15 @@ export class AuthController {
 		private readonly updatePasswordCommand: UpdatePasswordCommand,
 		private readonly verifyEmailAddressCommand: VerifyEmailAddressCommand,
 		private readonly getUserQuery: GetUserQuery,
-		private readonly getInstructorProfileQuery: GetInstructorProfileQuery,
-		private readonly getPublisherRevenueReportQuery: GetPublisherRevenueReportQuery,
+		private readonly getUserRolesQuery: GetUserRolesQuery,
 	) {
 	}
 
 	@Get('session')
 	@ApiOperation({ summary: 'Get the current browser session user' })
-	@ApiOkResponse({ type: UserResponseDto })
+	@ApiOkResponse({ type: SessionUserResponseDto })
 	@UseGuards(SessionAuthGuard)
-	async getSession(@AuthSession() session?: AuthSessionData): Promise<UserResponseDto | null> {
+	async getSession(@AuthSession() session?: AuthSessionData): Promise<SessionUserResponseDto | null> {
 		if (!session) {
 			return null;
 		}
@@ -101,14 +99,14 @@ export class AuthController {
 			throw new UnprocessableEntityException(commandResult.validationResult);
 		}
 
-		await this.verifyAndSendConfirmationEmail(commandResult.user!.email);
+		await this.verifyAndSendConfirmationEmail(commandResult.user!.email, body.backTo, body.locale);
 
 		return { message: 'Check your email to confirm your account' };
 	}
 
 	@Post('login')
 	@ApiOperation({ summary: 'Log in with email and password' })
-	@ApiOkResponse({ type: UserResponseDto })
+	@ApiOkResponse({ type: SessionUserResponseDto })
 	@ApiUnauthorizedResponse({ description: 'Invalid credentials' })
 	@HttpCode(HttpStatus.OK)
 	@UseGuards(LoginAuthGuard)
@@ -116,7 +114,7 @@ export class AuthController {
 		@Body() _body: LoginRequestDto,
 		@AuthSession() session: AuthSessionData,
 		@Req() request: Request,
-	): Promise<UserResponseDto> {
+	): Promise<SessionUserResponseDto> {
 		await new Promise<void>((resolve, reject) => {
 			request.logIn(session, (error: unknown) => error ? reject(error) : resolve());
 		});
@@ -139,25 +137,17 @@ export class AuthController {
 		return { message: 'Logged out' };
 	}
 
-	private async getUserResponse(userId: string): Promise<UserResponseDto> {
-		const [queryResult, instructor, hasPublisherAccess] = await Promise.all([
+	private async getUserResponse(userId: string): Promise<SessionUserResponseDto> {
+		const [queryResult, roles] = await Promise.all([
 			this.getUserQuery.execute(GetUserQueryData.create({ filterBy: { id: userId } })),
-			this.getInstructorProfileQuery.execute(userId),
-			this.getPublisherRevenueReportQuery.hasAccess(userId),
+			this.getUserRolesQuery.execute(userId),
 		]);
 
 		if (!queryResult.user) {
 			throw new NotFoundException();
 		}
 
-		return UserResponseDto.fromEntity(
-			queryResult.user,
-			[
-				'student',
-				...(instructor ? ['instructor' as const] : []),
-				...(hasPublisherAccess ? ['publisher' as const] : []),
-			],
-		);
+		return SessionUserResponseDto.fromUser(queryResult.user, roles);
 	}
 
 	@Post('email/verification')
@@ -234,7 +224,7 @@ export class AuthController {
 		return { message: 'Password updated' };
 	}
 
-	private async verifyAndSendConfirmationEmail(email: string): Promise<void> {
+	private async verifyAndSendConfirmationEmail(email: string, backTo?: string, locale?: 'en' | 'es'): Promise<void> {
 		const commandResult = await this.verifyEmailAddressCommand.execute(
 			VerifyEmailAddressCommandData.create({ email }),
 		);
@@ -242,6 +232,8 @@ export class AuthController {
 		if (commandResult.isSuccess()) {
 			const emailResult = await this.sendConfirmEmailAddressEmailCommand.execute(
 				SendConfirmEmailAddressEmailCommandData.create({
+					backTo,
+					locale,
 					token: commandResult.token!,
 					userId: commandResult.user!.id!,
 				}),

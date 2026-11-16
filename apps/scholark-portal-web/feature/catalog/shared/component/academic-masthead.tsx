@@ -28,27 +28,35 @@ export function AcademicMasthead({ item, resource, backHref, backLabel }: Academ
 	return (
 		<>
 			<Link className={styles.backLink} href={backHref}><ArrowLeft aria-hidden="true"/>{backLabel}</Link>
-			<section className={styles.gameMasthead}>
-				<div className={styles.gameCover}>
-					{item.cover ? <Image src={item.cover.src} alt={item.cover.alt} fill priority sizes="(max-width: 800px) 100vw, 56vw"/> : null}
-				</div>
-				<div className={styles.gameSummary}>
+			<section className={styles.academicMasthead}>
+				<div className={styles.academicMastheadText}>
 					<p className={styles.eyebrow}>{t(`resourceTypes.${resource}`)}</p>
-					<h1>{item.name}</h1>
-					<p className={styles.gameLead}>{item.summary}</p>
-					<div className={styles.tagRow}>
+					<h1 className={styles.academicTitle}>{item.name}</h1>
+					{item.summary ? <p className={styles.academicSummary}>{item.summary}</p> : null}
+					<div className={styles.academicMastheadMeta}>
 						{"code" in item ? <Badge variant="secondary">{item.code}</Badge> : null}
+						{institutionName ? <span><Building2 aria-hidden="true"/>{institutionName}</span> : null}
 					</div>
-					{institutionName ? (
-						<dl className={styles.gameFacts}>
-							<div><dt><Building2 aria-hidden="true"/>{t("institution")}</dt><dd>{institutionName}</dd></div>
-						</dl>
+					{classroom?.courseList.length ? (
+						<div className={styles.academicCourseLinks}>
+							<span>{t("relatedCourses")}</span>
+							{classroom.courseList.map((relatedCourse) => (
+								<Link href={`/course/${relatedCourse.slug}`} key={relatedCourse.id}>{relatedCourse.name}</Link>
+							))}
+						</div>
+					) : null}
+					{item.description && item.description !== item.summary ? (
+						<details className={styles.academicDescription}>
+							<summary>{t("aboutResource", { resource: t(`resourceTypes.${resource}`) })}</summary>
+							<p>{item.description}</p>
+						</details>
 					) : null}
 				</div>
-			</section>
-			<section className={styles.aboutGame}>
-				<p className={styles.kicker}>{t("aboutResource", { resource: t(`resourceTypes.${resource}`) })}</p>
-				<p>{item.description ?? t("resourceMoreInfo", { resource: t(`resourceTypes.${resource}`) })}</p>
+				{item.cover ? (
+					<div className={styles.academicMastheadCover}>
+						<Image src={item.cover.src} alt={item.cover.alt} fill priority sizes="(max-width: 680px) 100vw, 240px"/>
+					</div>
+				) : null}
 			</section>
 		</>
 	);

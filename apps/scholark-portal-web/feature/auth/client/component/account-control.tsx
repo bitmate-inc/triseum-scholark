@@ -3,8 +3,10 @@
 import { Button, buttonVariants } from "@repo/ui/button";
 import {
 	BarChart3,
+	BookOpen,
 	CreditCard,
 	GraduationCap,
+	Library,
 	LogOut,
 	UserRound
 } from "lucide-react";
@@ -23,17 +25,18 @@ export function AccountControl() {
 	const t = useTranslations("account");
 	const user = useAuthGetSessionQuery();
 	const [logout, logoutResult] = useAuthLogoutMutation();
-	const hasInstructorAccess = user.data?.userTypeList?.includes("instructor") ?? false;
-	const hasPublisherAccess = user.data?.userTypeList?.includes("publisher") ?? false;
-	const isInstructorRoute = pathname.includes("/instructor");
-	const isPublisherRoute = pathname.includes("/publisher");
+	const roles = user.data?.roles ?? [];
+	const isRoute = (route: string) => pathname === route || pathname.startsWith(`${route}/`);
 
 	async function signOut() {
 		const response = await logout();
 		if ("data" in response) window.location.assign(getPathname({ locale, href: "/" }));
 	}
 
-	if (!user.data) {
+	if (user.isLoading || user.isUninitialized) return null;
+	if (user.isError && (!("status" in user.error) || user.error.status !== 401)) return null;
+
+	if (!user.data || (user.isError && "status" in user.error && user.error.status === 401)) {
 		return (
 			<Link className={buttonVariants({ variant: "outline", size: "sm" })} href="/auth/login">
 				<UserRound data-icon="inline-start"/>
@@ -44,17 +47,22 @@ export function AccountControl() {
 
 	return (
 		<>
-			<Link className={buttonVariants({ variant: "ghost", size: "sm" })} href="/library">
-				{(isInstructorRoute && hasInstructorAccess) || (isPublisherRoute && hasPublisherAccess) ? t("studentPortal") : t("library")}
+			{roles.includes("student") ? (
+				<Link aria-current={isRoute("/student") ? "page" : undefined} className={buttonVariants({ variant: "ghost", size: "sm" })} href="/student">
+					<BookOpen data-icon="inline-start"/>{t("studentPortal")}
+				</Link>
+			) : null}
+			<Link aria-current={pathname === "/library" ? "page" : undefined} className={buttonVariants({ variant: "ghost", size: "sm" })} href="/library">
+				<Library data-icon="inline-start"/>{t("library")}
 			</Link>
-			{hasInstructorAccess && !isInstructorRoute ? (
-				<Link className={buttonVariants({ variant: "ghost", size: "sm" })} href="/instructor">
+			{roles.includes("instructor") ? (
+				<Link aria-current={isRoute("/instructor") ? "page" : undefined} className={buttonVariants({ variant: "ghost", size: "sm" })} href="/instructor">
 					<GraduationCap data-icon="inline-start"/>
 					{t("instructorPortal")}
 				</Link>
 			) : null}
-			{hasPublisherAccess && !isPublisherRoute ? (
-				<Link className={buttonVariants({ variant: "ghost", size: "sm" })} href="/publisher">
+			{roles.includes("publisher_member") ? (
+				<Link aria-current={isRoute("/publisher") ? "page" : undefined} className={buttonVariants({ variant: "ghost", size: "sm" })} href="/publisher">
 					<BarChart3 data-icon="inline-start"/>
 					{t("publisherPortal")}
 				</Link>

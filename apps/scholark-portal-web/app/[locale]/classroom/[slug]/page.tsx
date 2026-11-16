@@ -46,21 +46,16 @@ export default async function ClassroomPage({ params }: ClassroomPageProps) {
 	return (
 		<main className={styles.gamePage}>
 			<AcademicMasthead item={classroom} resource="classroom" backHref={`/institution/${classroom.institution.slug}`} backLabel={classroom.institution.name}/>
-			{instructorList.length ? (
-				<section className={styles.instructorSection}>
-					<div><p className={styles.kicker}>{t("teachingTeam")}</p><h2>{t("instructors")}</h2></div>
-					<ul className={styles.instructorList}>
-						{instructorList.slice(0, 4).map((instructor) => (
-							<li key={instructor.id}><UserRound aria-hidden="true"/><span>{instructor.name}</span></li>
-						))}
-					</ul>
-				</section>
-			) : null}
 			<section className={styles.academicSection}>
 				<div className={styles.sectionHeading}>
 					<div><p className={styles.kicker}>{t("assignedExperiences")}</p><h2>{t("classroomGames")}</h2></div>
 					<span>{t("gameCount", { count: classroomGameListingList.length })}</span>
 				</div>
+				{classroomGameListingList.length ? (
+					<ClassroomGameListingList classroomGameListingList={classroomGameListingList}/>
+				) : (
+					<div className={styles.emptyState}><h3>{t("noGamesAssigned")}</h3><p>{t("noGamesAssignedDescription")}</p></div>
+				)}
 				<div className={styles.classroomSupportLinks}>
 					{classroom.courseList.length ? classroom.courseList.map((course) => (
 						<Link className={styles.textLink} href={unlistedGameHref(course)} key={course.id}>
@@ -70,12 +65,17 @@ export default async function ClassroomPage({ params }: ClassroomPageProps) {
 						<Link className={styles.textLink} href={unlistedGameHref()}>{t("requestMissingGame")}<ArrowRight aria-hidden="true"/></Link>
 					)}
 				</div>
-				{classroomGameListingList.length ? (
-					<ClassroomGameListingList classroomGameListingList={classroomGameListingList}/>
-				) : (
-					<div className={styles.emptyState}><h3>{t("noGamesAssigned")}</h3><p>{t("noGamesAssignedDescription")}</p></div>
-				)}
 			</section>
+			{instructorList.length ? (
+				<section className={styles.instructorSection}>
+					<div><p className={styles.kicker}>{t("teachingTeam")}</p><h2>{t("instructors")}</h2></div>
+					<ul className={styles.instructorList}>
+						{instructorList.map((instructor) => (
+							<li key={instructor.id}><UserRound aria-hidden="true"/><span>{instructor.name}</span></li>
+						))}
+					</ul>
+				</section>
+			) : null}
 		</main>
 	);
 }

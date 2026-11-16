@@ -10,10 +10,13 @@ import {
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
+import { useDispatch } from "react-redux";
 
 import styles from "../../../../asset/style/billing.module.css";
 import { useRouter } from "../../../../i18n/navigation";
 import { useAuthGetSessionQuery } from "../../../api/client/api/generated-api";
+import type { AppDispatch } from "../../../api/client/store/store";
+import { refreshUserAccess } from "../../../auth/client/lib/refresh-user-access";
 import {
 	type PaymentAttempt,
 	useGetPaymentAttemptsQuery,
@@ -39,6 +42,7 @@ export function BillingPageContent() {
 	const t = useTranslations("billing");
 	const router = useRouter();
 	const session = useAuthGetSessionQuery();
+	const dispatch = useDispatch<AppDispatch>();
 	const { data, error, isLoading, refetch } = useGetPaymentAttemptsQuery(undefined, { skip: !session.data });
 	const [revalidate, revalidation] = useRevalidatePaymentAttemptMutation();
 	const [feedback, setFeedback] = useState<{ attemptId: string; message: string }>();
@@ -53,6 +57,7 @@ export function BillingPageContent() {
 		setFeedback(undefined);
 		try {
 			const result = await revalidate(attempt.id).unwrap();
+			if (result.status === "fulfilled") refreshUserAccess(dispatch);
 			if (result.checkoutUrl) {
 				window.location.assign(result.checkoutUrl);
 				return;

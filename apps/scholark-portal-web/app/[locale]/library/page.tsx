@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
-import { getLocale, getTranslations } from "next-intl/server";
+import { notFound } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 
-import { getPathname } from "../../../i18n/navigation";
 import { isLocale } from "../../../i18n/routing";
+import { LibraryPageContent } from "./library-page-content";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
 	const { locale } = await params;
@@ -12,7 +12,6 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 	return { title: t("libraryTitle"), description: t("libraryDescription") };
 }
 
-export default async function LibraryPage() {
-	const locale = await getLocale();
-	redirect(getPathname({ locale, href: "/library/classroom" }));
+export default function LibraryPage() {
+	return <LibraryPageContent mode="standalone"/>;
 }

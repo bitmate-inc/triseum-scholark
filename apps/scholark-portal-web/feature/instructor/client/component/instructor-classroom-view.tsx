@@ -3,6 +3,7 @@
 import {
 	AlertCircle,
 	ArrowLeft,
+	ArrowRight,
 	Check,
 	RefreshCw,
 	Save
@@ -18,15 +19,14 @@ import {
 	useInstructorCreateClassroomGameGradingRuleMutation,
 	useInstructorGetClassroomQuery,
 } from "../../../api/client/api/generated-api";
+import { StudentDetailsDialog } from "./student-details-dialog";
 
-function formatDate(value: string, locale: string): string {
-	return new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(value));
-}
-
-export function InstructorClassroomView({ classroomId }: { classroomId: string }) {
+export function InstructorClassroomView({ classroomId, gameListingId }: { classroomId: string; gameListingId?: string }) {
 	const locale = useLocale();
 	const t = useTranslations("instructor");
 	const { data, error, isLoading, refetch } = useInstructorGetClassroomQuery({ classroomId });
+	const [studentQuery, setStudentQuery] = useState("");
+	const [progressFilter, setProgressFilter] = useState("all");
 
 	if (isLoading) {
 		return <main className={styles.page}><div className={styles.state}><RefreshCw className={styles.spin} aria-hidden="true"/><p>{t("loadingClassroom")}</p></div></main>;
@@ -46,133 +46,157 @@ export function InstructorClassroomView({ classroomId }: { classroomId: string }
 	}
 
 	const { classroom, classroomGameListingList } = data;
+	if (!gameListingId) {
+		return (
+			<main className={styles.page}>
+				<Link className={styles.backLink} href="/instructor"><ArrowLeft aria-hidden="true"/>{t("backToClassrooms")}</Link>
+				<header className={styles.pageHeader}>
+					<div>
+						<p className={styles.kicker}>{classroom.institution.name}</p>
+						<h1>{classroom.name}</h1>
+						<p className={styles.description}>{t("classroomDetails", { code: classroom.code })}</p>
+					</div>
+					<p className={styles.count}>{t("gameCount", { count: classroomGameListingList.length })}</p>
+				</header>
+				{classroomGameListingList.length ? (
+					<ul className={styles.gameList}>
+						{classroomGameListingList.map((listing) => (
+							<li key={listing.id}>
+								<Link className={styles.gameListLink} href={`/instructor/classrooms/${classroom.id}/games/${listing.id}`}>
+									<span><strong>{listing.gameTitle}</strong><span>{t("publisherVersion", { version: listing.publisherVersion })}</span></span>
+									<span>{t("studentCount", { count: listing.studentList.length })}<ArrowRight aria-hidden="true"/></span>
+								</Link>
+							</li>
+						))}
+					</ul>
+				) : <div className={styles.emptyState}><h2>{t("noGames")}</h2><p>{t("noGamesDescription")}</p></div>}
+			</main>
+		);
+	}
+
+	const selectedGameList = classroomGameListingList.filter((listing) => listing.id === gameListingId);
 
 	return (
 		<main className={styles.page}>
-			<Link className={styles.backLink} href="/instructor"><ArrowLeft aria-hidden="true"/>{t("backToClassrooms")}</Link>
+			<Link className={styles.backLink} href={`/instructor/classrooms/${classroom.id}`}><ArrowLeft aria-hidden="true"/>{t("backToClassroom")}</Link>
 			<header className={styles.pageHeader}>
 				<div>
-					<p className={styles.kicker}>{classroom.institution.name}</p>
-					<h1>{classroom.name}</h1>
-					<p className={styles.description}>{t("classroomDetails", { code: classroom.code })}</p>
+					<p className={styles.kicker}>{classroom.name}</p>
+					<h1>{selectedGameList[0]?.gameTitle ?? t("gameUnavailable")}</h1>
+					{selectedGameList[0] ? <p className={styles.description}>{t("publisherVersion", { version: selectedGameList[0].publisherVersion })}</p> : null}
 				</div>
-				<p className={styles.count}>{t("gameCount", { count: classroomGameListingList.length })}</p>
 			</header>
 
-			{classroomGameListingList.length ? classroomGameListingList.map((listing) => (
-				<section className={styles.gameSection} key={listing.id}>
-					<header className={styles.gameHeader}>
-						<div>
-							<p className={styles.kicker}>{t("publisherVersion", { version: listing.publisherVersion })}</p>
-							<h2>{listing.gameTitle}</h2>
-						</div>
-						<p className={styles.count}>{t("studentCount", { count: listing.studentList.length })}</p>
-					</header>
-					<GradingRuleEditor classroomId={classroom.id} isGradingFinalized={listing.isGradingFinalized} listing={listing} onSaved={() => refetch()}/>
+			{selectedGameList.some((listing) => listing.studentList.length > 0) ? (
+				<div className={styles.rosterFilters}>
+					<label>{t("searchStudents")}
+						<input onChange={(event) => setStudentQuery(event.target.value)} placeholder={t("searchStudentsPlaceholder")} type="search" value={studentQuery}/>
+					</label>
+					<label>{t("filterProgress")}
+						<select onChange={(event) => setProgressFilter(event.target.value)} value={progressFilter}>
+							<option value="all">{t("allProgress")}</option>
+							<option value="unreported">{t("progressUnavailable")}</option>
+							<option value="incomplete">{t("progressBelowFull")}</option>
+							<option value="complete">{t("progressFull")}</option>
+						</select>
+					</label>
+				</div>
+			) : null}
 
-					{listing.studentList.length ? (
-						<div className={styles.tableWrap}>
-							<table className={styles.table}>
-								<thead>
-									<tr>
-										<th scope="col">{t("student")}</th>
-										<th scope="col">{t("progress")}</th>
-										<th scope="col">{t("grade")}</th>
-										<th scope="col">{t("license")}</th>
-										<th scope="col">{t("starts")}</th>
-										<th scope="col">{t("ends")}</th>
-									</tr>
-								</thead>
-								<tbody>
-									{listing.studentList.map((student) => {
-										const fullName = [student.firstName, student.lastName].filter(Boolean).join(" ");
-										const studentName = fullName || t("student");
-										const progress = student.progress?.summary?.completionPercent;
-										const sectionList = student.progress?.sectionList ?? [];
-										const gradeResult = student.gradeResult?.content;
-										return (
-											<tr key={`${student.id}-${student.startAt}`}>
-												<th scope="row">
-													<span className={styles.studentName}>{studentName}</span>
-													<span className={styles.studentEmail}>{student.email}</span>
-												</th>
-												<td>
-													{progress !== undefined && progress !== null ? (
-														<div className={styles.progressCell}>
-															<div className={styles.progressCaption}>
-																<span>{formatNumber(progress, locale)}%</span>
+			{selectedGameList.length ? selectedGameList.map((listing) => {
+				const search = studentQuery.trim().toLocaleLowerCase(locale);
+				const studentList = listing.studentList.filter((student) => {
+					const nameAndEmail = [student.firstName, student.lastName, student.email].filter(Boolean).join(" ").toLocaleLowerCase(locale);
+					const progress = student.progress?.summary?.completionPercent;
+					const matchesProgress = progressFilter === "all"
+						|| (progressFilter === "unreported" && progress == null)
+						|| (progressFilter === "incomplete" && progress != null && progress < 100)
+						|| (progressFilter === "complete" && progress != null && progress >= 100);
+					return (!search || nameAndEmail.includes(search)) && matchesProgress;
+				}).sort((first, second) => {
+					const firstName = [first.lastName, first.firstName, first.email].filter(Boolean).join(" ");
+					const secondName = [second.lastName, second.firstName, second.email].filter(Boolean).join(" ");
+					return firstName.localeCompare(secondName, locale);
+				});
+				return (
+					<section className={styles.gameSection} key={listing.id}>
+						<header className={styles.gameHeader}>
+							<h2>{t("students")}</h2>
+							<p className={styles.count}>{search || progressFilter !== "all" ? t("filteredStudentCount", { shown: studentList.length, total: listing.studentList.length }) : t("studentCount", { count: listing.studentList.length })}</p>
+						</header>
+						<details className={styles.gradingDisclosure}>
+							<summary><strong>{t("gradingRule")}</strong><span>{listing.isGradingFinalized ? t("gradingFinalized") : listing.gradingRule ? t("gradingRevision", { revision: listing.gradingRule.revision }) : t("gradingRuleMissing")}</span></summary>
+							<GradingRuleEditor classroomId={classroom.id} isGradingFinalized={listing.isGradingFinalized} listing={listing} onSaved={() => refetch()}/>
+						</details>
+
+						{studentList.length ? (
+							<div className={styles.tableWrap}>
+								<table className={`${styles.table} ${styles.studentTable}`}>
+									<thead>
+										<tr>
+											<th scope="col">{t("student")}</th>
+											<th scope="col">{t("progress")}</th>
+											<th scope="col">{t("grade")}</th>
+											<th scope="col">{t("details")}</th>
+										</tr>
+									</thead>
+									<tbody>
+										{studentList.map((student) => {
+											const fullName = [student.firstName, student.lastName].filter(Boolean).join(" ");
+											const studentName = fullName || t("student");
+											const progress = student.progress?.summary?.completionPercent;
+											const gradeResult = student.gradeResult?.content;
+											return (
+												<tr key={`${student.id}-${student.startAt}`}>
+													<th scope="row">
+														<span className={styles.studentName}>{studentName}</span>
+														<span className={styles.studentEmail}>{student.email}</span>
+													</th>
+													<td data-label={t("progress")}>
+														{progress !== undefined && progress !== null ? (
+															<div className={styles.progressCell}>
+																<div className={styles.progressCaption}>
+																	<span>{formatNumber(progress, locale)}%</span>
+																</div>
+																<div
+																	className={styles.progressTrack}
+																	role="progressbar"
+																	aria-label={t("studentProgress", { studentName })}
+																	aria-valuemin={0}
+																	aria-valuemax={100}
+																	aria-valuenow={Math.max(0, Math.min(100, progress))}
+																	aria-valuetext={t("progressPercentage", { percentage: formatNumber(progress, locale) })}
+																>
+																	<span className={styles.progressFill} style={{ width: `${Math.max(0, Math.min(100, progress))}%` }}/>
+																</div>
 															</div>
-															<div
-																className={styles.progressTrack}
-																role="progressbar"
-																aria-label={t("studentProgress", { studentName })}
-																aria-valuemin={0}
-																aria-valuemax={100}
-																aria-valuenow={Math.max(0, Math.min(100, progress))}
-																aria-valuetext={t("progressPercentage", { percentage: formatNumber(progress, locale) })}
-															>
-																<span className={styles.progressFill} style={{ width: `${Math.max(0, Math.min(100, progress))}%` }}/>
+														) : <span className={styles.progressUnavailable}>{t("progressUnavailable")}</span>}
+													</td>
+													<td data-label={t("grade")}>
+														{gradeResult ? (
+															<div className={styles.gradeCell}>
+																<strong>{gradeResult.scoreGiven == null
+																	? t("gradeUnavailable")
+																	: `${formatNumber(gradeResult.scoreGiven, locale)} / ${formatNumber(gradeResult.scoreMaximum, locale)}`}</strong>
+																<span>{t(`gradingStatus.${gradeResult.gradingProgress}`)}</span>
 															</div>
-															{sectionList.length ? (
-																<details className={styles.sectionDetails}>
-																	<summary>{t("sectionDetails", { count: sectionList.length })}</summary>
-																	<ul>
-																		{sectionList.map((section) => {
-																			const definition = listing.progressStructure?.sectionList.find(
-																				(item) => item.sectionIndex === section.sectionIndex,
-																			);
-																			const metricList = definition?.metricList ?? [];
-																			const metricText = metricList.map((metric) => {
-																				const value = section.metrics?.[metric.key];
-																				const formattedValue = value == null
-																					? t("progressUnavailable")
-																					: metric.pointsPossible == null
-																						? formatNumber(value, locale)
-																						: `${formatNumber(value, locale)} / ${formatNumber(metric.pointsPossible, locale)}`;
-																				return `${metric.label}: ${formattedValue}`;
-																			}).join(" · ");
-																			return (
-																				<li key={section.sectionIndex}>
-																					<span>{definition?.label ?? section.sectionIndex}</span>
-																					<span>{metricText || (section.completionPercent != null
-																						? `${formatNumber(section.completionPercent, locale)}%`
-																						: t("progressUnavailable"))}</span>
-																				</li>
-																			);
-																		})}
-																	</ul>
-																</details>
-															) : null}
-														</div>
-													) : <span className={styles.progressUnavailable}>{t("progressUnavailable")}</span>}
-												</td>
-												<td>
-													{gradeResult ? (
-														<div className={styles.gradeCell}>
-															<strong>{gradeResult.scoreGiven == null
-																? t("gradeUnavailable")
-																: `${formatNumber(gradeResult.scoreGiven, locale)} / ${formatNumber(gradeResult.scoreMaximum, locale)}`}</strong>
-															<span>{t(`gradingStatus.${gradeResult.gradingProgress}`)}</span>
-														</div>
-													) : <span className={styles.progressUnavailable}>{listing.gradingRule ? t("gradePending") : t("gradingRuleMissing")}</span>}
-												</td>
-												<td><span className={`${styles.status} ${styles[student.licenseStatus]}`}>{t(student.licenseStatus)}</span></td>
-												<td>{formatDate(student.startAt, locale)}</td>
-												<td>{formatDate(student.endAt, locale)}</td>
-											</tr>
-										);
-									})}
-								</tbody>
-							</table>
-						</div>
-					) : (
-						<p className={styles.emptyInline}>{t("noStudents")}</p>
-					)}
-				</section>
-			)) : (
+														) : <span className={styles.progressUnavailable}>{listing.gradingRule ? t("gradePending") : t("gradingRuleMissing")}</span>}
+													</td>
+													<td data-label={t("details")}><StudentDetailsDialog listing={listing} student={student} studentName={studentName}/></td>
+												</tr>
+											);
+										})}
+									</tbody>
+								</table>
+							</div>
+						) : (
+							<p className={styles.emptyInline}>{listing.studentList.length ? t("noMatchingStudents") : t("noStudents")}</p>
+						)}
+					</section>
+				);
+			}) : (
 				<div className={styles.emptyState}>
-					<h2>{t("noGames")}</h2>
-					<p>{t("noGamesDescription")}</p>
+					<p>{t("gameUnavailableDescription")}</p>
 				</div>
 			)}
 		</main>

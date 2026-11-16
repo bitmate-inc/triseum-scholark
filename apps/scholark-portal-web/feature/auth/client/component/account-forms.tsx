@@ -57,6 +57,7 @@ import {
 	useUserGetOwnUserQuery,
 	useUserUpdateProfileMutation,
 } from "../../../api/client/api/generated-api";
+import { getSafeClassroomReturnPath } from "../../shared/classroom-return-path";
 import { getApiErrorMessage } from "../lib/api-error";
 
 function FormCard({ children, description, footer, title }: {
@@ -120,6 +121,10 @@ export function LoginForm({ backTo }: { backTo?: string }) {
 	const locale = useLocale();
 	const t = useTranslations("auth");
 	const [login, result] = useAuthLoginMutation();
+	const classroomBackTo = getSafeClassroomReturnPath(backTo);
+	const registerHref = classroomBackTo
+		? `/auth/register?backTo=${encodeURIComponent(classroomBackTo)}`
+		: "/auth/register";
 
 	async function submit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
@@ -139,7 +144,7 @@ export function LoginForm({ backTo }: { backTo?: string }) {
 		<FormCard
 			title={t("signInTitle")}
 			description={t("signInDescription")}
-			footer={<><Link href="/auth/register">{t("createAccount")}</Link><Link href="/auth/forgot-password">{t("forgotPassword")}</Link></>}
+			footer={<><Link href={registerHref}>{t("createAccount")}</Link><Link href="/auth/forgot-password">{t("forgotPassword")}</Link></>}
 		>
 			<form onSubmit={submit}>
 				<FieldGroup>
@@ -159,10 +164,12 @@ export function LoginForm({ backTo }: { backTo?: string }) {
 	);
 }
 
-export function RegisterForm() {
+export function RegisterForm({ backTo }: { backTo?: string }) {
+	const locale = useLocale();
 	const t = useTranslations("auth");
 	const [register, result] = useAuthRegisterMutation();
 	const [formError, setFormError] = useState<string>();
+	const signInHref = backTo ? `/auth/login?backTo=${encodeURIComponent(backTo)}` : "/auth/login";
 
 	async function submit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
@@ -177,16 +184,18 @@ export function RegisterForm() {
 
 		await register({
 			registerRequestDto: {
+				backTo,
 				email: String(data.get("email")),
 				firstName: String(data.get("firstName")),
 				lastName: String(data.get("lastName")),
+				locale: locale === "es" ? "es" : "en",
 				password,
 			} 
 		});
 	}
 
 	return (
-		<FormCard title={t("registerTitle")} description={t("registerDescription")} footer={<Link href="/auth/login">{t("alreadyHaveAccount")}</Link>}>
+		<FormCard title={t("registerTitle")} description={t("registerDescription")} footer={<Link href={signInHref}>{t("alreadyHaveAccount")}</Link>}>
 			{result.isSuccess ? (
 				<Feedback success={t("registrationSuccess")}/>
 			) : (
@@ -230,10 +239,11 @@ export function VerifyEmailForm() {
 	);
 }
 
-export function ConfirmEmail({ token }: { token?: string }) {
+export function ConfirmEmail({ backTo, token }: { backTo?: string; token?: string }) {
 	const t = useTranslations("auth");
 	const [confirm, result] = useAuthConfirmEmailMutation();
 	const started = useRef(false);
+	const signInHref = backTo ? `/auth/login?backTo=${encodeURIComponent(backTo)}` : "/auth/login";
 
 	useEffect(() => {
 		if (!token || started.current) return;
@@ -242,7 +252,7 @@ export function ConfirmEmail({ token }: { token?: string }) {
 	}, [confirm, token]);
 
 	return (
-		<FormCard title={t("confirmEmailTitle")} description={t("confirmEmailDescription")} footer={<Link href="/auth/login">{t("continueToSignIn")}</Link>}>
+		<FormCard title={t("confirmEmailTitle")} description={t("confirmEmailDescription")} footer={<Link href={signInHref}>{t("continueToSignIn")}</Link>}>
 			{!token ? <Feedback error={{ status: 400, data: { message: t("missingConfirmationToken") } }}/> : null}
 			{result.isLoading || (!result.isSuccess && !result.error && token) ? <p>{t("confirmingEmail")}</p> : null}
 			<Feedback error={result.error} success={result.data?.message}/>
@@ -278,18 +288,21 @@ export function InstructorInvitationAcceptance({ token }: { token?: string }) {
 					loginRequestDto: { email: result.email, password: input.password },
 				});
 				if ("data" in loginResult) {
+					await session.refetch();
 					router.replace("/instructor");
 					return;
 				}
 			}
 
 			if (session.data?.email.trim().toLowerCase() === result.email.toLowerCase()) {
+				await session.refetch();
 				router.replace("/instructor");
 				return;
 			}
 
 			if (session.data) {
-				await logout();
+				await logout().unwrap();
+				await session.refetch();
 			}
 
 			setSuccessMessage(t("accepted"));

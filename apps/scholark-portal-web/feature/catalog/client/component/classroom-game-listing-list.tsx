@@ -6,6 +6,7 @@ import {
 	CheckCircle2,
 	Clock3,
 	KeyRound,
+	LogIn,
 	MonitorPlay,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
@@ -40,15 +41,23 @@ export function ClassroomGameListingList({ classroomGameListingList }: { classro
 	const [redeemingClassroomGameListingId, setRedeemingClassroomGameListingId] = useState<string>();
 	const session = useAuthGetSessionQuery();
 	const library = useGetUserLibraryQuery(undefined, { skip: !session.data });
-	const licenseStateReady = !session.isLoading && (!session.data || (!library.isLoading && !library.error));
+	const sessionUnavailable = session.isError && (!("status" in session.error) || session.error.status !== 401);
+	const licenseStateReady = !session.isLoading && !sessionUnavailable && (!session.data || (!library.isLoading && !library.error));
 
 	return (
 		<div className={styles.classroomGameList}>
+			{sessionUnavailable || (session.data && library.error) ? (
+				<div className={styles.accessError} role="alert">
+					<p>{sessionUnavailable ? t("accountLoadFailed") : t("loadFailed")}</p>
+					<Button onClick={() => void (sessionUnavailable ? session.refetch() : library.refetch())} size="sm" type="button" variant="outline">{t("tryAgain")}</Button>
+				</div>
+			) : null}
 			{classroomGameListingList.map((classroomGameListing) => {
 				const licenseList = (library.data?.itemList ?? []).filter(
 					(item) => item.classroomGameListingId === classroomGameListing.id,
 				);
 				const activeLicense = licenseList.find((item) => item.isActive);
+				const scheduledLicense = licenseList.find((item) => item.status === "scheduled");
 				const institutionFunded = classroomGameListing.designatedPayor === "institution";
 				return (
 					<article className={styles.classroomGameItem} key={classroomGameListing.id}>
@@ -71,14 +80,25 @@ export function ClassroomGameListingList({ classroomGameListingList }: { classro
 							</div>
 						</div>
 						<div className={styles.classroomGameAction}>
-							{redeemingClassroomGameListingId === classroomGameListing.id ? <ClassroomGameListingCodeRedemption classroomGameListingId={classroomGameListing.id} onCancel={() => setRedeemingClassroomGameListingId(undefined)}/> : null}
-							{activeLicense ? <Badge><CheckCircle2 data-icon="inline-start"/>{t("inLibrary")}</Badge> : licenseList.length ? <Badge variant="outline">{t("inLibraryExpired")}</Badge> : null}
-							{!activeLicense && licenseStateReady && institutionFunded ? (
+							{session.data && redeemingClassroomGameListingId === classroomGameListing.id ? <ClassroomGameListingCodeRedemption classroomGameListingId={classroomGameListing.id} onCancel={() => setRedeemingClassroomGameListingId(undefined)}/> : null}
+							{licenseStateReady && activeLicense ? <Badge><CheckCircle2 data-icon="inline-start"/>{t("classroomAcquired")}</Badge> : licenseStateReady && scheduledLicense ? <Badge variant="outline">{t("scheduled")}</Badge> : licenseStateReady && licenseList.length ? <Badge variant="outline">{t("classroomExpired")}</Badge> : null}
+							{licenseStateReady && activeLicense ? (
+								<Link className={buttonVariants({ size: "sm" })} href={`/library/${activeLicense.id}/run`}>
+									<MonitorPlay data-icon="inline-start"/>{t("runGame")}
+								</Link>
+							) : null}
+							{licenseStateReady && scheduledLicense && !activeLicense ? <Link className={buttonVariants({ size: "sm", variant: "outline" })} href="/student">{t("viewStudentPortal")}</Link> : null}
+							{!activeLicense && !scheduledLicense && licenseStateReady && institutionFunded && !session.data ? (
+								<Link className={buttonVariants({ size: "sm", variant: "outline" })} href={`/auth/login?backTo=${encodeURIComponent(`/classroom/${classroomGameListing.classroom.slug}`)}`}>
+									<LogIn data-icon="inline-start"/>{t("signInToRedeemCode")}
+								</Link>
+							) : null}
+							{!activeLicense && !scheduledLicense && licenseStateReady && institutionFunded && session.data ? (
 								<Button onClick={() => setRedeemingClassroomGameListingId(classroomGameListing.id)} size="sm" type="button" variant="outline">
 									<KeyRound data-icon="inline-start"/>{t("redeemCode")}
 								</Button>
 							) : null}
-							{!activeLicense && licenseStateReady && !institutionFunded ? (
+							{!activeLicense && !scheduledLicense && licenseStateReady && !institutionFunded ? (
 								<Link className={buttonVariants({ size: "sm" })} href={`/classroom-game-listing/${classroomGameListing.id}/acquire`}>
 									<MonitorPlay data-icon="inline-start"/>{t("acquire")}
 								</Link>
