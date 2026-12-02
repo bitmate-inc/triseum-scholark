@@ -9,7 +9,7 @@ import {
 	MinLength,
 } from 'class-validator';
 
-import { CLASSROOM_RETURN_PATH_PATTERN } from '../../core/feature/account/command/send-email/classroom.return.path';
+import { SECTION_RETURN_PATH_PATTERN } from '../../core/feature/account/command/send-email/section.return.path';
 import { User } from '../../core/feature/user/model/user.entity';
 import type { UserRole } from './get.user.roles.query';
 
@@ -45,11 +45,11 @@ export class RegisterRequestDto extends LoginRequestDto {
 	@MaxLength(100)
 	lastName?: string;
 
-	@ApiPropertyOptional({ maxLength: 200, pattern: CLASSROOM_RETURN_PATH_PATTERN.source })
+	@ApiPropertyOptional({ maxLength: 200, pattern: SECTION_RETURN_PATH_PATTERN.source })
 	@IsOptional()
 	@IsString()
 	@MaxLength(200)
-	@Matches(CLASSROOM_RETURN_PATH_PATTERN)
+	@Matches(SECTION_RETURN_PATH_PATTERN)
 	backTo?: string;
 
 	@ApiPropertyOptional({ enum: ['en', 'es'] })

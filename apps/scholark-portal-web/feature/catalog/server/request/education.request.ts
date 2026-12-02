@@ -2,15 +2,16 @@ import "server-only";
 
 import { apiFetch, ApiRequestError } from "../../../api/server/request/api-fetch";
 import type {
-	Classroom,
-	ClassroomGameListingListResponse,
-	ClassroomGameListingResponse,
-	ClassroomListResponse,
 	Course,
 	CourseListResponse,
 	EducationListQuery,
 	Institution,
 	InstitutionListResponse,
+	Section,
+	SectionFinderListResponse,
+	SectionGameListingListResponse,
+	SectionGameListingResponse,
+	SectionListResponse,
 } from "../../shared/model/education";
 
 function createQueryString(query: EducationListQuery): string {
@@ -52,30 +53,34 @@ export function getCourseRequest(slug: string) {
 	return getBySlug<Course>("course", slug, "course");
 }
 
-export function getClassroomListRequest(query: EducationListQuery = {}) {
-	return apiFetch<ClassroomListResponse>(`/api/v1/catalog/classroom${createQueryString(query)}`);
+export function getSectionListRequest(query: EducationListQuery = {}) {
+	return apiFetch<SectionListResponse>(`/api/v1/catalog/section${createQueryString(query)}`);
 }
 
-export async function getClassroomRequest(slug: string) {
-	const classroom = await getBySlug<Classroom>("classroom", slug, "classroom");
-	if (!classroom) return undefined;
+export function getSectionFinderListRequest(query: EducationListQuery = {}) {
+	return apiFetch<SectionFinderListResponse>(`/api/v1/catalog/section/finder${createQueryString(query)}`);
+}
+
+export async function getSectionRequest(slug: string) {
+	const section = await getBySlug<Section>("section", slug, "section");
+	if (!section) return undefined;
 
 	return {
-		...classroom,
-		courseList: classroom.courseList ?? [],
-		instructorList: classroom.instructorList ?? [],
-		taxonomyTermList: classroom.taxonomyTermList ?? [],
+		...section,
+		courseList: section.courseList ?? [],
+		instructorList: section.instructorList ?? [],
+		taxonomyTermList: section.taxonomyTermList ?? [],
 	};
 }
 
-export function getClassroomGameListingListRequest(query: EducationListQuery = {}) {
-	return apiFetch<ClassroomGameListingListResponse>(`/api/v1/catalog/classroom-game-listing${createQueryString(query)}`);
+export function getSectionGameListingListRequest(query: EducationListQuery = {}) {
+	return apiFetch<SectionGameListingListResponse>(`/api/v1/catalog/section-game-listing${createQueryString(query)}`);
 }
 
-export async function getClassroomGameListingRequest(id: string) {
+export async function getSectionGameListingRequest(id: string) {
 	try {
-		const response = await apiFetch<ClassroomGameListingResponse>(`/api/v1/catalog/classroom-game-listing/${encodeURIComponent(id)}`);
-		return response.classroomGameListing;
+		const response = await apiFetch<SectionGameListingResponse>(`/api/v1/catalog/section-game-listing/${encodeURIComponent(id)}`);
+		return response.sectionGameListing;
 	} catch (error) {
 		if (error instanceof ApiRequestError && error.status === 404) return undefined;
 		throw error;

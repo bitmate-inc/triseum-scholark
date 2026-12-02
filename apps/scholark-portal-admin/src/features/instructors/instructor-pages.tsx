@@ -29,11 +29,10 @@ import {
 } from 'react-router-dom';
 
 import {
-	type Classroom,
 	createInstructor,
 	type CreateInstructorInput,
-	getAllClassrooms,
 	getAllInstitutions,
+	getAllSections,
 	getInstructor,
 	getInstructorList,
 	type Institution,
@@ -41,9 +40,11 @@ import {
 	type InstructorListResponse,
 	type InstructorProfile,
 	linkInstructorAccount,
+	type Section,
 	sendInstructorInvitation,
 	updateInstructor,
 } from '../../lib/admin-api';
+import { useDebouncedSearch } from '../../lib/use-debounced-search';
 
 const pageSize = 10;
 
@@ -52,6 +53,8 @@ export function InstructorListPage() {
 	const navigate = useNavigate();
 	const institutionId = searchParams.get('institutionId') ?? '';
 	const [search, setSearch] = useState('');
+	const debouncedSearch = useDebouncedSearch(search);
+	const isSearchPending = search.trim() !== debouncedSearch;
 	const [offset, setOffset] = useState(0);
 	const [reloadKey, setReloadKey] = useState(0);
 	const [isCreateOpen, setCreateOpen] = useState(false);
@@ -60,21 +63,30 @@ export function InstructorListPage() {
 	const [isLoading, setLoading] = useState(true);
 
 	useEffect(() => {
+		if (isSearchPending) {
+			setLoading(true);
+			setError(undefined);
+			return;
+		}
 		const controller = new AbortController();
 		setLoading(true);
 		setError(undefined);
-		getInstructorList(search, offset, institutionId, controller.signal)
-			.then(setResult)
+		getInstructorList(debouncedSearch, offset, institutionId, controller.signal)
+			.then((value) => {
+				if (!controller.signal.aborted) setResult(value);
+			})
 			.catch((requestError: unknown) => {
-				if (requestError instanceof DOMException && requestError.name === 'AbortError') {
+				if (controller.signal.aborted) {
 					return;
 				}
 				setError(requestError instanceof Error ? requestError.message : 'Instructors could not be loaded.');
 			})
-			.finally(() => setLoading(false));
+			.finally(() => {
+				if (!controller.signal.aborted) setLoading(false);
+			});
 
 		return () => controller.abort();
-	}, [institutionId, offset, reloadKey, search]);
+	}, [institutionId, offset, reloadKey, isSearchPending, debouncedSearch]);
 
 	const totalItemCount = result?.totalItemCount ?? 0;
 	const firstItem = totalItemCount === 0 ? 0 : offset + 1;
@@ -86,7 +98,7 @@ export function InstructorListPage() {
 				<div>
 					<p className="eyebrow">Education</p>
 					<h1 id="page-title">Instructors</h1>
-					<p className="page-description">Review instructor records and their institution and classroom memberships.</p>
+					<p className="page-description">Review instructor records and their institution and section memberships.</p>
 				</div>
 				<div className="institution-heading-actions">
 					<Button className="refresh-button" onClick={() => setCreateOpen(!isCreateOpen)} size="sm" type="button" variant={isCreateOpen ? 'outline' : 'default'}>
@@ -120,11 +132,11 @@ export function InstructorListPage() {
 				</label>
 			</div>
 			<div className="table-frame">
-				<div className="institution-table-header classroom-table-header instructor-table-header">
+				<div className="institution-table-header section-table-header instructor-table-header">
 					<span>Instructor</span><span>Slug</span><span>Account</span><span/>
 				</div>
 				{error && <div className="inline-error" role="alert"><AlertCircle size={17}/><span>{error}</span><Button onClick={() => setReloadKey(reloadKey + 1)} size="sm" variant="outline">Try again</Button></div>}
-				{isLoading && <div aria-label="Loading instructors" className="table-loading"><span/><span/><span/><span/></div>}
+				{isLoading && <div aria-label="Loading instructors" className="table-loading" role="status"><span/><span/><span/><span/></div>}
 				{!isLoading && !error && result?.instructorList.length === 0 && <div className="empty-state"><div className="empty-mark"><Users size={20}/></div><strong>No instructors found</strong><p>Try a different search or institution.</p></div>}
 				{!isLoading && !error && result && result.instructorList.length > 0 && <div className="institution-rows">{result.instructorList.map((instructor) => <InstructorRow instructor={instructor} key={instructor.id}/>)}</div>}
 			</div>
@@ -141,7 +153,7 @@ export function InstructorListPage() {
 
 function InstructorRow({ instructor }: { instructor: InstructorListItem }) {
 	return (
-		<div className="institution-row classroom-row instructor-row">
+		<div className="institution-row section-row instructor-row">
 			<div className="institution-name-cell">
 				<div className="institution-row-mark"><Users size={17}/></div>
 				<div><Link to={`/instructors/${instructor.id}`}>{instructor.name}</Link><span>{instructor.slug}</span></div>
@@ -170,9 +182,11 @@ export function InstructorDetailPage() {
 		setInstructor(undefined);
 		setError(undefined);
 		getInstructor(id, controller.signal)
-			.then(setInstructor)
+			.then((value) => {
+				if (!controller.signal.aborted) setInstructor(value);
+			})
 			.catch((requestError: unknown) => {
-				if (requestError instanceof DOMException && requestError.name === 'AbortError') {
+				if (controller.signal.aborted) {
 					return;
 				}
 				setError(requestError instanceof Error ? requestError.message : 'Instructor details could not be loaded.');
@@ -185,7 +199,7 @@ export function InstructorDetailPage() {
 		<section className="page-content" aria-labelledby="page-title">
 			<Link className="back-link" to="/instructors"><ArrowLeft size={15}/> Instructors</Link>
 			{error && <div className="detail-error" role="alert"><AlertCircle size={18}/>{error}</div>}
-			{!error && !instructor && <div className="detail-loading">Loading instructor...</div>}
+			{!error && !instructor && <div className="detail-loading" role="status">Loading instructor...</div>}
 			{instructor && <InstructorDetails instructor={instructor}/>}
 		</section>
 	);
@@ -294,8 +308,8 @@ function InstructorDetails({ instructor }: { instructor: InstructorProfile }) {
 				{currentInstructor.institutionList.length > 0 ? <ul className="related-record-list">{currentInstructor.institutionList.map((institution) => <li key={institution.id}><Link to={`/institutions/${institution.id}`}>{institution.name}</Link><small>{institution.slug}</small></li>)}</ul> : <p>No institution memberships.</p>}
 			</div>
 			<div className="detail-section">
-				<h2><GraduationCap size={15}/> Classrooms</h2>
-				{currentInstructor.classroomList.length > 0 ? <ul className="related-record-list">{currentInstructor.classroomList.map((classroom) => <li key={classroom.id}><Link to={`/classrooms/${classroom.id}`}>{classroom.name}</Link><small>{classroom.code} · {classroom.institution.name}</small></li>)}</ul> : <p>No classroom memberships.</p>}
+				<h2><GraduationCap size={15}/> Sections</h2>
+				{currentInstructor.sectionList.length > 0 ? <ul className="related-record-list">{currentInstructor.sectionList.map((section) => <li key={section.id}><Link to={`/sections/${section.id}`}>{section.name}</Link><small>{section.code} · {section.institution.name}</small></li>)}</ul> : <p>No section memberships.</p>}
 			</div>
 		</>
 	);
@@ -315,9 +329,9 @@ function InstructorForm({
 	submitLabel: string;
 }) {
 	const [institutions, setInstitutions] = useState<Institution[]>([]);
-	const [classrooms, setClassrooms] = useState<Classroom[]>([]);
+	const [sections, setSections] = useState<Section[]>([]);
 	const [institutionIdList, setInstitutionIdList] = useState(instructor?.institutionList.map(({ id }) => id) ?? (initialInstitutionId ? [initialInstitutionId] : []));
-	const [classroomIdList, setClassroomIdList] = useState(instructor?.classroomList.map(({ id }) => id) ?? []);
+	const [sectionIdList, setSectionIdList] = useState(instructor?.sectionList.map(({ id }) => id) ?? []);
 	const [name, setName] = useState(instructor?.name ?? '');
 	const [slug, setSlug] = useState(instructor?.slug ?? '');
 	const [slugEdited, setSlugEdited] = useState(Boolean(instructor));
@@ -327,18 +341,21 @@ function InstructorForm({
 
 	useEffect(() => {
 		const controller = new AbortController();
-		Promise.all([getAllInstitutions(controller.signal), getAllClassrooms(controller.signal)])
-			.then(([institutionList, classroomList]) => {
+		Promise.all([getAllInstitutions(controller.signal), getAllSections(controller.signal)])
+			.then(([institutionList, sectionList]) => {
+				if (controller.signal.aborted) return;
 				setInstitutions(institutionList);
-				setClassrooms(classroomList);
+				setSections(sectionList);
 			})
 			.catch((requestError: unknown) => {
-				if (requestError instanceof DOMException && requestError.name === 'AbortError') {
+				if (controller.signal.aborted) {
 					return;
 				}
 				setError(requestError instanceof Error ? requestError.message : 'Instructor memberships could not be loaded.');
 			})
-			.finally(() => setLoadingReferences(false));
+			.finally(() => {
+				if (!controller.signal.aborted) setLoadingReferences(false);
+			});
 
 		return () => controller.abort();
 	}, []);
@@ -353,7 +370,7 @@ function InstructorForm({
 		setSaving(true);
 		try {
 			await onSubmit({
-				classroomIdList,
+				sectionIdList,
 				institutionIdList,
 				name: name.trim(),
 				slug: slug.trim(),
@@ -382,8 +399,8 @@ function InstructorForm({
 				<label>Institutions<select aria-label="Institutions" disabled={isLoadingReferences} multiple onChange={(event) => setInstitutionIdList(selectedIds(event))} size={5} value={institutionIdList}>
 					{institutions.map((institution) => <option key={institution.id} value={institution.id}>{institution.name}{institution.status === 'inactive' ? ' (inactive)' : ''}</option>)}
 				</select></label>
-				<label>Classrooms<select aria-label="Classrooms" disabled={isLoadingReferences} multiple onChange={(event) => setClassroomIdList(selectedIds(event))} size={5} value={classroomIdList}>
-					{classrooms.map((classroom) => <option key={classroom.id} value={classroom.id}>{classroom.name} ({classroom.institution.name})</option>)}
+				<label>Sections<select aria-label="Sections" disabled={isLoadingReferences} multiple onChange={(event) => setSectionIdList(selectedIds(event))} size={5} value={sectionIdList}>
+					{sections.map((section) => <option key={section.id} value={section.id}>{section.name} ({section.institution.name})</option>)}
 				</select></label>
 			</div>
 			{error && <div className="institution-form-error" role="alert"><AlertCircle size={16}/>{error}</div>}

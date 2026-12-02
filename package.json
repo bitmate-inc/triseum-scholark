@@ -19,7 +19,7 @@
     "db:schema:update": "pnpm --filter scholark-portal-api mikro-orm schema:update --safe --run",
     "db:seed": "pnpm --filter scholark-portal-api seed",
     "db:seed:triseum-catalog": "pnpm --filter scholark-portal-api seed:triseum-catalog",
-    "db:seed:triseum-classroom": "pnpm --filter scholark-portal-api seed:triseum-classroom",
+    "db:seed:triseum-section": "pnpm --filter scholark-portal-api seed:triseum-section",
     "db:setup": "run-s db:schema:update db:seed",
     "db:reset": "run-s db:schema:drop db:schema:update",
     "stripe:login": "stripe login",

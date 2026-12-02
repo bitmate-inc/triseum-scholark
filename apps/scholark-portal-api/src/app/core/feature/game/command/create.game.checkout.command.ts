@@ -23,8 +23,8 @@ import { RedisClient } from '../../../infrastructure/redis/redis.module';
 import { StripeClient } from '../../../infrastructure/stripe/stripe.module';
 import { Validator } from '../../../infrastructure/validation/validator/validator';
 import type { Money } from '../../../shared/commerce/model/money.entity';
-import { ClassroomGameListingDesignatedPayor } from '../../education/model/classroom.game.listing.entity';
-import { ClassroomGameListingRepository } from '../../education/repository/classroom.game.listing.repository';
+import { SectionGameListingDesignatedPayor } from '../../education/model/section.game.listing.entity';
+import { SectionGameListingRepository } from '../../education/repository/section.game.listing.repository';
 import { UserEntityRepository } from '../../user/repository/user.entity.repository';
 import { GamePaymentAttempt, GamePaymentAttemptStatus } from '../model/game.payment.attempt.entity';
 import { normalizeLanguageTag } from '../model/public.game.listing.price.group.util';
@@ -47,13 +47,13 @@ export class CreateGameCheckoutCommandData extends StaticFactory {
 
 }
 
-export class CreateClassroomGameListingCheckoutCommandData extends StaticFactory {
+export class CreateSectionGameListingCheckoutCommandData extends StaticFactory {
 
 	@IsUUID()
 	userId!: string;
 
 	@IsUUID()
-	classroomGameListingId!: string;
+	sectionGameListingId!: string;
 
 }
 
@@ -85,7 +85,7 @@ export class CreateGameCheckoutCommand {
 		private readonly gameLicenseRepository: GameLicenseRepository,
 		private readonly userRepository: UserEntityRepository,
 		private readonly paymentAttemptRepository: GamePaymentAttemptRepository,
-		private readonly classroomGameListingRepository: ClassroomGameListingRepository,
+		private readonly sectionGameListingRepository: SectionGameListingRepository,
 		@Inject(StripeClient()) private readonly stripe: Stripe,
 		@Inject(RedisClient()) private readonly redisClient: RedisClientType,
 		@Inject(stripeConfig.KEY) private readonly config: ConfigType<typeof stripeConfig>,
@@ -169,18 +169,18 @@ export class CreateGameCheckoutCommand {
 		});
 	}
 
-	async createClassroomGameListingCheckout(data: CreateClassroomGameListingCheckoutCommandData): Promise<CreateGameCheckoutCommandResult> {
+	async createSectionGameListingCheckout(data: CreateSectionGameListingCheckoutCommandData): Promise<CreateGameCheckoutCommandResult> {
 		const validationResult = await this.validator.validate(data);
 		if (validationResult) {
 			return CreateGameCheckoutCommandResult.fail({ validationResult });
 		}
 
-		const [classroomGameListing, user] = await Promise.all([
-			this.classroomGameListingRepository.findForAcquisition(data.classroomGameListingId),
+		const [sectionGameListing, user] = await Promise.all([
+			this.sectionGameListingRepository.findForAcquisition(data.sectionGameListingId),
 			this.userRepository.findOneBy({ id: data.userId }),
 		]);
 
-		if (!classroomGameListing || !classroomGameListing.canBeAcquired()) {
+		if (!sectionGameListing || !sectionGameListing.canBeAcquired()) {
 			return CreateGameCheckoutCommandResult.unavailableFail();
 		}
 
@@ -188,33 +188,33 @@ export class CreateGameCheckoutCommand {
 			return CreateGameCheckoutCommandResult.userNotFoundFail();
 		}
 
-		const price = classroomGameListing.price;
-		if (classroomGameListing.designatedPayor !== ClassroomGameListingDesignatedPayor.STUDENT || !price
-			|| (classroomGameListing.customization
-				&& (!classroomGameListing.customization.isPublished()
-					|| classroomGameListing.customization.gameVersion.id !== classroomGameListing.gameVersion.id))) {
+		const price = sectionGameListing.price;
+		if (sectionGameListing.designatedPayor !== SectionGameListingDesignatedPayor.STUDENT || !price
+			|| (sectionGameListing.customization
+				&& (!sectionGameListing.customization.isPublished()
+					|| sectionGameListing.customization.gameVersion.id !== sectionGameListing.gameVersion.id))) {
 			return CreateGameCheckoutCommandResult.unavailableFail();
 		}
 
-		const existingLicense = await this.gameLicenseRepository.findByUserAndClassroomGameListing(
+		const existingLicense = await this.gameLicenseRepository.findByUserAndSectionGameListing(
 			user.id!,
-			classroomGameListing.id!,
+			sectionGameListing.id!,
 		);
 
 		if (existingLicense) {
 			return CreateGameCheckoutCommandResult.alreadyAcquiredFail();
 		}
 
-		return this.withCheckoutCreationLock(`scholark:checkout:${user.id}:classroom:${classroomGameListing.id}`, async () => {
+		return this.withCheckoutCreationLock(`scholark:checkout:${user.id}:section:${sectionGameListing.id}`, async () => {
 			const sessionData = {
-				attemptType: 'classroom' as const,
-				cancelUrl: `${this.config.portalUrl}/classroom-game-listing/${classroomGameListing.id}/acquire`,
-				publicListing: { gameTitle: classroomGameListing.gameVersion.game.title, id: classroomGameListing.id, price },
-				classroomGameListingId: classroomGameListing.id!,
-				successUrl: `${this.config.portalUrl}/classroom-game-listing/${classroomGameListing.id}/acquire/success?checkout_session_id={CHECKOUT_SESSION_ID}`,
+				attemptType: 'section' as const,
+				cancelUrl: `${this.config.portalUrl}/section-game-listing/${sectionGameListing.id}/acquire`,
+				publicListing: { gameTitle: sectionGameListing.gameVersion.game.title, id: sectionGameListing.id, price },
+				sectionGameListingId: sectionGameListing.id!,
+				successUrl: `${this.config.portalUrl}/section-game-listing/${sectionGameListing.id}/acquire/success?checkout_session_id={CHECKOUT_SESSION_ID}`,
 				userId: user.id!,
 			};
-			const pendingAttempt = await this.paymentAttemptRepository.findPendingByUserAndClassroomGameListing(user.id!, classroomGameListing.id!);
+			const pendingAttempt = await this.paymentAttemptRepository.findPendingByUserAndSectionGameListing(user.id!, sectionGameListing.id!);
 
 			if (pendingAttempt) {
 				const resumed = await this.resumePendingAttempt(pendingAttempt, sessionData);
@@ -224,14 +224,15 @@ export class CreateGameCheckoutCommand {
 			}
 
 			const attempt = GamePaymentAttempt.create({
-				classroomGameListing,
-				courseType: classroomGameListing.courseType,
-				language: classroomGameListing.language,
-				licenseDurationDays: classroomGameListing.licenseDurationDays,
+				sectionGameListing,
+				courseType: sectionGameListing.courseType,
+				language: sectionGameListing.language,
+				licenseDurationDays: sectionGameListing.licenseDurationDays,
+				licenseEndAt: sectionGameListing.licenseEndAt,
 				price,
 				status: GamePaymentAttemptStatus.PENDING,
 				user,
-				customization: classroomGameListing.customization,
+				customization: sectionGameListing.customization,
 			});
 			await this.paymentAttemptRepository.save(attempt);
 
@@ -339,14 +340,14 @@ export class CreateGameCheckoutCommand {
 	}
 
 	private assertSessionMatchesAttempt(session: Stripe.Checkout.Session, attempt: GamePaymentAttempt): void {
-		const purchaseType = attempt.classroomGameListing ? 'classroom' : 'public';
+		const purchaseType = attempt.sectionGameListing ? 'section' : 'public';
 		const metadata = session.metadata ?? {};
 		const metadataMatchesAttempt =
 			metadata.attemptId === attempt.id
 			&& metadata.userId === attempt.user.id
 			&& metadata.purchaseType === purchaseType
-			&& metadata.listingId === (attempt.publicListing?.id ?? attempt.classroomGameListing?.id)
-			&& metadata.classroomGameListingId === (attempt.classroomGameListing?.id ?? '')
+			&& metadata.listingId === (attempt.publicListing?.id ?? attempt.sectionGameListing?.id)
+			&& metadata.sectionGameListingId === (attempt.sectionGameListing?.id ?? '')
 			&& session.client_reference_id === attempt.user.id;
 		if (!metadataMatchesAttempt) {
 			throw new Error('Stripe Checkout metadata does not match the payment attempt');
@@ -375,10 +376,10 @@ export class CreateGameCheckoutCommand {
 	}
 
 	private createSession(data: {
-		attemptType: 'public' | 'classroom';
+		attemptType: 'public' | 'section';
 		attemptId: string;
 		cancelUrl: string;
-		classroomGameListingId?: string;
+		sectionGameListingId?: string;
 		publicListing: CheckoutListing;
 		successUrl: string;
 		userId: string;
@@ -396,7 +397,7 @@ export class CreateGameCheckoutCommand {
 			}],
 			metadata: {
 				attemptId: data.attemptId,
-				classroomGameListingId: data.classroomGameListingId ?? '',
+				sectionGameListingId: data.sectionGameListingId ?? '',
 				listingId: data.publicListing.id!,
 				purchaseType: data.attemptType,
 				userId: data.userId,
@@ -409,10 +410,10 @@ export class CreateGameCheckoutCommand {
 }
 
 type CheckoutSessionData = {
-	attemptType: 'public' | 'classroom';
+	attemptType: 'public' | 'section';
 	attemptId: string;
 	cancelUrl: string;
-	classroomGameListingId?: string;
+	sectionGameListingId?: string;
 	publicListing: CheckoutListing;
 	successUrl: string;
 	userId: string;

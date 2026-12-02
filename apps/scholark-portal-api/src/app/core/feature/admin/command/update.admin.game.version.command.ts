@@ -14,6 +14,7 @@ export interface UpdateAdminGameVersionCommandData {
 	description?: string;
 	publishedAt?: Date | null;
 	publisherVersion?: string;
+	supportedUntil?: string | null;
 	progressStructure?: GameProgressStructure | null;
 	runUrl?: string;
 }
@@ -26,7 +27,8 @@ export class UpdateAdminGameVersionCommand {
 	) {}
 
 	async execute(gameId: string, versionId: string, data: UpdateAdminGameVersionCommandData): Promise<GameVersion> {
-		if (Object.keys(data).length === 0) {
+		const fieldList = Object.keys(data).filter((field) => data[field as keyof UpdateAdminGameVersionCommandData] !== undefined);
+		if (fieldList.length === 0) {
 			throw new BadRequestException('At least one game version field must be provided.');
 		}
 
@@ -34,8 +36,8 @@ export class UpdateAdminGameVersionCommand {
 		if (!version) {
 			throw new NotFoundException('Game version not found for this game.');
 		}
-		if (version.isPublished()) {
-			throw new ConflictException('Published game versions are immutable.');
+		if (version.isPublished() && fieldList.some((field) => field !== 'supportedUntil')) {
+			throw new ConflictException('Only the support end date can be updated on published game versions.');
 		}
 		const structureValidationError = data.progressStructure
 			? validateGameProgressStructure(data.progressStructure)
@@ -57,11 +59,14 @@ export class UpdateAdminGameVersionCommand {
 		if (data.runUrl !== undefined) {
 			version.runUrl = data.runUrl.trim();
 		}
-		if (Object.prototype.hasOwnProperty.call(data, 'progressStructure')) {
+		if (data.progressStructure !== undefined) {
 			version.progressStructure = data.progressStructure ?? undefined;
 		}
-		if (Object.prototype.hasOwnProperty.call(data, 'publishedAt')) {
+		if (data.publishedAt !== undefined) {
 			version.publishedAt = data.publishedAt ?? undefined;
+		}
+		if (data.supportedUntil !== undefined) {
+			version.supportedUntil = data.supportedUntil;
 		}
 		await this.gameVersionRepository.save(version);
 		return version;

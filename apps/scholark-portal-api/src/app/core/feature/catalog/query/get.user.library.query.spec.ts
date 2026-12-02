@@ -1,5 +1,5 @@
-import { ClassroomGameGradingRule } from '../../education/model/classroom.game.grading.rule.entity';
 import { GameGradeResult } from '../../education/model/game.grade.result.entity';
+import { SectionGameGradingRule } from '../../education/model/section.game.grading.rule.entity';
 import { getGameProgressSnapshotHash } from '../../education/service/game.progress.snapshot.hash';
 import { GameAcquisition } from '../../game/model/game.acquisition.entity';
 import { GameLicense } from '../../game/model/game.license.entity';
@@ -40,9 +40,9 @@ describe(GetUserLibraryQuery.name, () => {
 	});
 
 	it('returns only the latest-rule grade result for the current snapshot', async () => {
-		const classroomGameListing = { id: 'listing-1' };
+		const sectionGameListing = { id: 'listing-1' };
 		const license = {
-			classroomGameListing,
+			sectionGameListing,
 			createdAt: new Date('2026-01-01T00:00:00.000Z'),
 			endAt: new Date('2027-01-01T00:00:00.000Z'),
 			id: 'license-1',
@@ -54,8 +54,8 @@ describe(GetUserLibraryQuery.name, () => {
 			gameLicense: license,
 			schemaVersion: 1,
 		} as GameProgressSnapshot;
-		const latestGradingRule = { classroomGameListing, id: 'rule-2', revision: 2 } as ClassroomGameGradingRule;
-		const olderGradingRule = { classroomGameListing, id: 'rule-1', revision: 1 } as ClassroomGameGradingRule;
+		const latestGradingRule = { sectionGameListing, id: 'rule-2', revision: 2 } as SectionGameGradingRule;
+		const olderGradingRule = { sectionGameListing, id: 'rule-1', revision: 1 } as SectionGameGradingRule;
 		const currentGradeResult = {
 			content: { scoreGiven: 80, scoreMaximum: 100 },
 			createdAt: new Date('2026-02-02T00:00:00.000Z'),
@@ -72,7 +72,7 @@ describe(GetUserLibraryQuery.name, () => {
 			find: jest.fn(async (entity: unknown) => {
 				if (entity === GameLicense) return [license];
 				if (entity === GameProgressSnapshot) return [progressSnapshot];
-				if (entity === ClassroomGameGradingRule) return [latestGradingRule, olderGradingRule];
+				if (entity === SectionGameGradingRule) return [latestGradingRule, olderGradingRule];
 				if (entity === GameGradeResult) return [staleGradeResult, currentGradeResult];
 				return [];
 			}),

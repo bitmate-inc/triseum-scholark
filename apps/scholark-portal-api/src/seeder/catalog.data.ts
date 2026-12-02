@@ -1,6 +1,8 @@
-import { ClassroomGameGradingMethod, type ClassroomGameGradingRuleConfig } from '../app/core/feature/education/model/classroom.game.grading.rule.entity';
-import { ClassroomGameListingDesignatedPayor } from '../app/core/feature/education/model/classroom.game.listing.entity';
+import type { Course } from '../app/core/feature/education/model/course.entity';
 import { EducationCatalogStatus } from '../app/core/feature/education/model/education.catalog.status';
+import { SectionGameGradingMethod, type SectionGameGradingRuleConfig } from '../app/core/feature/education/model/section.game.grading.rule.entity';
+import { SectionGameListingDesignatedPayor } from '../app/core/feature/education/model/section.game.listing.entity';
+import type { GameAcquisitionMechanism } from '../app/core/feature/game/model/game.acquisition.entity';
 import type { GameProgressSnapshotContent } from '../app/core/feature/game/model/game.progress.snapshot.entity';
 import type { GameProgressStructure } from '../app/core/feature/game/model/game.progress.structure';
 import type { Media } from '../app/core/feature/media/model/media';
@@ -92,6 +94,7 @@ export interface InstructorSeed {
 }
 
 export interface CourseSeed {
+	courseType?: Course['courseType'];
 	id: string;
 	institutionSlug: string;
 	name: string;
@@ -103,13 +106,12 @@ export interface CourseSeed {
 	status: EducationCatalogStatus;
 }
 
-export interface ClassroomSeed {
+export interface SectionSeed {
 	id: string;
 	institutionSlug: string;
 	name: string;
 	code: string;
 	language: string;
-	courseType: 'standard' | 'game-based';
 	slug: string;
 	cover?: Media;
 	summary?: string;
@@ -120,12 +122,12 @@ export interface ClassroomSeed {
 	taxonomyTermKeyList: string[];
 }
 
-export interface ClassroomGameListingSeed {
+export interface SectionGameListingSeed {
 	id: string;
-	classroomSlug: string;
+	sectionSlug: string;
 	gameSlug: string;
 	gameVersionSeedId: string;
-	designatedPayor: ClassroomGameListingDesignatedPayor;
+	designatedPayor: SectionGameListingDesignatedPayor;
 	customizationSeedId?: string;
 }
 
@@ -135,14 +137,16 @@ export interface UserGameLicenseSeed {
 	language: string;
 	publicListingSeedId: string;
 	customizationSeedId?: string;
-	classroomGameListingSeedId?: string;
+	sectionGameListingSeedId?: string;
+	acquisitionMechanism?: GameAcquisitionMechanism;
+	acquiredAt?: Date;
 	startAt: Date;
 	endAt: Date;
 }
 
 export interface AcquisitionCodeSeed {
 	code: string;
-	classroomGameListingSeedId: string;
+	sectionGameListingSeedId: string;
 	expiresAt: Date;
 }
 
@@ -153,12 +157,12 @@ export interface GameProgressSnapshotSeed {
 	content: GameProgressSnapshotContent;
 }
 
-export interface ClassroomGameGradingRuleSeed {
+export interface SectionGameGradingRuleSeed {
 	id: string;
-	classroomGameListingSeedId: string;
+	sectionGameListingSeedId: string;
 	createdByEmail: string;
 	revision: number;
-	config: ClassroomGameGradingRuleConfig;
+	config: SectionGameGradingRuleConfig;
 }
 
 type TaxonomyTermSeedInput = Pick<TaxonomyTermSeed, 'label' | 'slug' | 'type'> & {
@@ -194,6 +198,10 @@ export const publisherSeedList: PublisherSeed[] = [
 export const publisherMemberSeedList: PublisherMemberSeed[] = [
 	{
 		email: 'user1@scholark.com',
+		publisherSlug: 'triseum',
+	},
+	{
+		email: 'user2@scholark.com',
 		publisherSlug: 'triseum',
 	},
 ];
@@ -433,7 +441,7 @@ export const gameVersionSeedList: GameVersionSeed[] = gameSeedList.flatMap((game
 			gameSlug: game.slug,
 			id: '00000000-0000-4000-8000-000000000311',
 			publishedAt: new Date('2026-03-01T00:00:00.000Z'),
-			description: 'Expanded content and updated classroom activities.',
+			description: 'Expanded content and updated section activities.',
 			publisherVersion: '1.4.0',
 			runUrl: 'https://play.triseum.com/arte-mecenas',
 		},
@@ -618,6 +626,7 @@ export const courseSeedList: CourseSeed[] = [
 		institutionSlug: 'northbridge-university',
 		name: 'Renaissance Art and Society',
 		slug: 'renaissance-art-and-society',
+		courseType: 'game-based',
 		status: EducationCatalogStatus.ACTIVE,
 		summary: 'Explore how art, money, and influence shaped Renaissance Florence.',
 	},
@@ -633,13 +642,14 @@ export const courseSeedList: CourseSeed[] = [
 		institutionSlug: 'northbridge-university',
 		name: 'European Cultural History',
 		slug: 'european-cultural-history',
+		courseType: 'game-based',
 		status: EducationCatalogStatus.ACTIVE,
 		summary: 'Read Europe through the ideas, institutions, and objects its people left behind.',
 	},
 	{
 		code: 'MATH-150',
 		cover: {
-			alt: 'Mathematical formulas on a classroom board',
+			alt: 'Mathematical formulas on a section board',
 			src: 'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?auto=format&fit=crop&w=1600&q=85',
 			type: 'image',
 		},
@@ -648,13 +658,14 @@ export const courseSeedList: CourseSeed[] = [
 		institutionSlug: 'riverside-college',
 		name: 'Foundations of Calculus',
 		slug: 'foundations-of-calculus',
+		courseType: 'game-based',
 		status: EducationCatalogStatus.ACTIVE,
 		summary: 'Build an intuitive foundation for limits, continuity, and calculus.',
 	},
 	...createAdditionalCourseSeedList(),
 ];
 
-function createAdditionalClassroomSeedList(): ClassroomSeed[] {
+function createAdditionalSectionSeedList(): SectionSeed[] {
 	const taxonomyTermKeyList = [
 		`${TaxonomyType.Subject}:data-science`,
 		`${TaxonomyType.Subject}:history`,
@@ -666,24 +677,23 @@ function createAdditionalClassroomSeedList(): ClassroomSeed[] {
 		const institutionCourseList = courseSeedList.filter(
 			(course) => course.institutionSlug === institution.slug,
 		);
-		const classroomCount = 2 + (institutionIndex % 3);
+		const sectionCount = 2 + (institutionIndex % 3);
 
-		return Array.from({ length: classroomCount }, (_, classroomIndex) => ({
-			code: `${institution.slug.slice(0, 8).toUpperCase()}-${classroomIndex + 1}`,
-			courseType: 'standard' as const,
+		return Array.from({ length: sectionCount }, (_, sectionIndex) => ({
+			code: `${institution.slug.slice(0, 8).toUpperCase()}-${sectionIndex + 1}`,
 			courseSlugList: [
-				institutionCourseList[classroomIndex % institutionCourseList.length].slug,
-				...(classroomIndex % 2 === 0 && institutionCourseList.length > 1
-					? [institutionCourseList[(classroomIndex + 1) % institutionCourseList.length].slug]
+				institutionCourseList[sectionIndex % institutionCourseList.length].slug,
+				...(sectionIndex % 2 === 0 && institutionCourseList.length > 1
+					? [institutionCourseList[(sectionIndex + 1) % institutionCourseList.length].slug]
 					: []),
 			],
-			description: `An active ${institution.name} classroom for collaborative applied learning.`,
-			id: `00000000-0000-4000-8000-${String(550 + institutionIndex * 10 + classroomIndex).padStart(12, '0')}`,
+			description: `An active ${institution.name} section for collaborative applied learning.`,
+			id: `00000000-0000-4000-8000-${String(550 + institutionIndex * 10 + sectionIndex).padStart(12, '0')}`,
 			institutionSlug: institution.slug,
 			instructorSlugList: [...institution.instructorSlugList],
 			language: 'en',
-			name: `${institution.name} ${classroomIndex + 1}`,
-			slug: `${institution.slug}-classroom-${classroomIndex + 1}`,
+			name: `${institution.name} ${sectionIndex + 1}`,
+			slug: `${institution.slug}-section-${sectionIndex + 1}`,
 			status: EducationCatalogStatus.ACTIVE,
 			summary: `A course section hosted by ${institution.name}.`,
 			taxonomyTermKeyList: [taxonomyTermKeyList[institutionIndex % taxonomyTermKeyList.length]],
@@ -691,10 +701,9 @@ function createAdditionalClassroomSeedList(): ClassroomSeed[] {
 	});
 }
 
-export const classroomSeedList: ClassroomSeed[] = [
+export const sectionSeedList: SectionSeed[] = [
 	{
 		code: 'FLORENCE-01',
-		courseType: 'game-based',
 		cover: {
 			alt: 'Florence skyline and cathedral',
 			src: 'https://images.unsplash.com/photo-1541370976299-4d24ebbc9077?auto=format&fit=crop&w=1600&q=85',
@@ -717,7 +726,6 @@ export const classroomSeedList: ClassroomSeed[] = [
 	},
 	{
 		code: 'LIMITS-01',
-		courseType: 'game-based',
 		cover: {
 			alt: 'Students collaborating on mathematics',
 			src: 'https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=1600&q=85',
@@ -735,56 +743,56 @@ export const classroomSeedList: ClassroomSeed[] = [
 		summary: 'A hands-on calculus lab for exploring limits through models and play.',
 		taxonomyTermKeyList: [`${TaxonomyType.Subject}:calculus`],
 	},
-	...createAdditionalClassroomSeedList(),
+	...createAdditionalSectionSeedList(),
 ];
 
-export const classroomGameListingSeedList: ClassroomGameListingSeed[] = [
+export const sectionGameListingSeedList: SectionGameListingSeed[] = [
 	{
-		classroomSlug: 'florence-seminar-fall-2026',
+		sectionSlug: 'florence-seminar-fall-2026',
 		gameSlug: 'arte-mecenas',
 		gameVersionSeedId: '00000000-0000-4000-8000-000000000312',
-		designatedPayor: ClassroomGameListingDesignatedPayor.STUDENT,
+		designatedPayor: SectionGameListingDesignatedPayor.STUDENT,
 		customizationSeedId: '00000000-0000-4000-8000-000000000322',
 		id: '00000000-0000-4000-8000-000000000231',
 	},
 	{
-		classroomSlug: 'florence-seminar-fall-2026',
+		sectionSlug: 'florence-seminar-fall-2026',
 		gameSlug: 'shadow-of-the-plague',
 		gameVersionSeedId: gameVersionSeedList.find((version) => version.gameSlug === 'shadow-of-the-plague')!.id,
-		designatedPayor: ClassroomGameListingDesignatedPayor.STUDENT,
+		designatedPayor: SectionGameListingDesignatedPayor.STUDENT,
 		id: '00000000-0000-4000-8000-000000000232',
 	},
 	{
-		classroomSlug: 'limits-lab-fall-2026',
+		sectionSlug: 'limits-lab-fall-2026',
 		gameSlug: 'variant-limits',
 		gameVersionSeedId: '00000000-0000-4000-8000-000000000313',
-		designatedPayor: ClassroomGameListingDesignatedPayor.STUDENT,
+		designatedPayor: SectionGameListingDesignatedPayor.STUDENT,
 		id: '00000000-0000-4000-8000-000000000233',
 	},
-	...createAdditionalClassroomGameListingSeedList(),
+	...createAdditionalSectionGameListingSeedList(),
 ];
 
-function createAdditionalClassroomGameListingSeedList(): ClassroomGameListingSeed[] {
+function createAdditionalSectionGameListingSeedList(): SectionGameListingSeed[] {
 	const contractGameSlugList = ['arte-mecenas', 'variant-limits', 'econland'];
 
-	return classroomSeedList.slice(2).flatMap((classroom, classroomIndex) => {
-		const firstGameSlug = contractGameSlugList[classroomIndex % contractGameSlugList.length];
-		const gameSlugList = classroomIndex % 2 === 0
-			? [firstGameSlug, contractGameSlugList[(classroomIndex + 1) % contractGameSlugList.length]]
+	return sectionSeedList.slice(2).flatMap((section, sectionIndex) => {
+		const firstGameSlug = contractGameSlugList[sectionIndex % contractGameSlugList.length];
+		const gameSlugList = sectionIndex % 2 === 0
+			? [firstGameSlug, contractGameSlugList[(sectionIndex + 1) % contractGameSlugList.length]]
 			: [firstGameSlug];
 
 		return gameSlugList.map((gameSlug, gameIndex) => {
 			const gameVersion = gameVersionSeedList.find((seed) => seed.gameSlug === gameSlug)!;
 
 			return {
-				classroomSlug: classroom.slug,
+				sectionSlug: section.slug,
 				gameSlug,
 				gameVersionSeedId: gameVersion.id,
-				designatedPayor: classroom.institutionSlug === 'pinecrest-community-college'
-					|| institutionSeedList.slice(2).findIndex((institution) => institution.slug === classroom.institutionSlug) % 3 === 0
-					? ClassroomGameListingDesignatedPayor.INSTITUTION
-					: ClassroomGameListingDesignatedPayor.STUDENT,
-				id: `00000000-0000-4000-8000-${String(800 + classroomIndex * 10 + gameIndex).padStart(12, '0')}`,
+				designatedPayor: section.institutionSlug === 'pinecrest-community-college'
+					|| institutionSeedList.slice(2).findIndex((institution) => institution.slug === section.institutionSlug) % 3 === 0
+					? SectionGameListingDesignatedPayor.INSTITUTION
+					: SectionGameListingDesignatedPayor.STUDENT,
+				id: `00000000-0000-4000-8000-${String(800 + sectionIndex * 10 + gameIndex).padStart(12, '0')}`,
 			};
 		});
 	});
@@ -792,7 +800,7 @@ function createAdditionalClassroomGameListingSeedList(): ClassroomGameListingSee
 
 export const userGameLicenseSeedList: UserGameLicenseSeed[] = [
 	{
-		classroomGameListingSeedId: '00000000-0000-4000-8000-000000000231',
+		sectionGameListingSeedId: '00000000-0000-4000-8000-000000000231',
 		customizationSeedId: '00000000-0000-4000-8000-000000000322',
 		email: 'user1@scholark.com',
 		endAt: new Date('2026-10-30T23:59:59.999Z'),
@@ -802,7 +810,7 @@ export const userGameLicenseSeedList: UserGameLicenseSeed[] = [
 		startAt: new Date('2026-06-01T00:00:00.000Z'),
 	},
 	{
-		classroomGameListingSeedId: '00000000-0000-4000-8000-000000000232',
+		sectionGameListingSeedId: '00000000-0000-4000-8000-000000000232',
 		email: 'user1@scholark.com',
 		endAt: new Date('2026-12-15T23:59:59.999Z'),
 		language: 'en',
@@ -827,7 +835,7 @@ export const userGameLicenseSeedList: UserGameLicenseSeed[] = [
 		startAt: new Date('2026-09-01T00:00:00.000Z'),
 	},
 	{
-		classroomGameListingSeedId: '00000000-0000-4000-8000-000000000233',
+		sectionGameListingSeedId: '00000000-0000-4000-8000-000000000233',
 		email: 'student2@scholark.com',
 		endAt: new Date('2026-12-20T23:59:59.999Z'),
 		language: 'en',
@@ -860,11 +868,11 @@ export const gameProgressSnapshotSeedList: GameProgressSnapshotSeed[] = [
 	},
 ];
 
-export const classroomGameGradingRuleSeedList: ClassroomGameGradingRuleSeed[] = [
+export const sectionGameGradingRuleSeedList: SectionGameGradingRuleSeed[] = [
 	{
-		classroomGameListingSeedId: '00000000-0000-4000-8000-000000000231',
+		sectionGameListingSeedId: '00000000-0000-4000-8000-000000000231',
 		config: {
-			method: ClassroomGameGradingMethod.POINTS,
+			method: SectionGameGradingMethod.POINTS,
 			progressSchemaVersion: 1,
 			schemaVersion: 1,
 			scoreMaximum: 100,
@@ -879,12 +887,12 @@ export const classroomGameGradingRuleSeedList: ClassroomGameGradingRuleSeed[] = 
 export const acquisitionCodeSeedList: AcquisitionCodeSeed[] = [
 	{
 		code: 'PINECREST-ARTE-2026-DEMO',
-		classroomGameListingSeedId: classroomGameListingSeedList.find((classroomGameListing) =>
-			classroomGameListing.gameSlug === 'arte-mecenas'
-			&& classroomGameListing.designatedPayor === ClassroomGameListingDesignatedPayor.INSTITUTION
-			&& classroomSeedList.some((classroom) =>
-				classroom.slug === classroomGameListing.classroomSlug
-				&& classroom.institutionSlug === 'pinecrest-community-college',
+		sectionGameListingSeedId: sectionGameListingSeedList.find((sectionGameListing) =>
+			sectionGameListing.gameSlug === 'arte-mecenas'
+			&& sectionGameListing.designatedPayor === SectionGameListingDesignatedPayor.INSTITUTION
+			&& sectionSeedList.some((section) =>
+				section.slug === sectionGameListing.sectionSlug
+				&& section.institutionSlug === 'pinecrest-community-college',
 			),
 		)!.id,
 		expiresAt: new Date('2027-12-31T23:59:59.999Z'),

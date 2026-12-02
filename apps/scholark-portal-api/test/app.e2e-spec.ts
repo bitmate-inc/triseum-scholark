@@ -8,15 +8,15 @@ import { AccountIdentity } from '../src/app/core/feature/account/model/account.i
 import { AcquisitionCode } from '../src/app/core/feature/education/model/acquisition.code.entity';
 import { AcquisitionCodeRedemption } from '../src/app/core/feature/education/model/acquisition.code.redemption.entity';
 import { digestAcquisitionCode, getAcquisitionCodeSuffix } from '../src/app/core/feature/education/model/acquisition.code.util';
-import { Classroom } from '../src/app/core/feature/education/model/classroom.entity';
-import { ClassroomGameGradingRule } from '../src/app/core/feature/education/model/classroom.game.grading.rule.entity';
-import { ClassroomGameListing , ClassroomGameListingDesignatedPayor } from '../src/app/core/feature/education/model/classroom.game.listing.entity';
 import { EducationCatalogStatus } from '../src/app/core/feature/education/model/education.catalog.status';
 import { GameGradeResult } from '../src/app/core/feature/education/model/game.grade.result.entity';
 import { Institution } from '../src/app/core/feature/education/model/institution.entity';
 import { Instructor } from '../src/app/core/feature/education/model/instructor.entity';
 import { InstructorInvitation } from '../src/app/core/feature/education/model/instructor.invitation.entity';
 import { InstructorUser } from '../src/app/core/feature/education/model/instructor.user.entity';
+import { Section } from '../src/app/core/feature/education/model/section.entity';
+import { SectionGameGradingRule } from '../src/app/core/feature/education/model/section.game.grading.rule.entity';
+import { SectionGameListing , SectionGameListingDesignatedPayor } from '../src/app/core/feature/education/model/section.game.listing.entity';
 import { GameAcquisition, GameAcquisitionMechanism } from '../src/app/core/feature/game/model/game.acquisition.entity';
 import { GameAcquisitionEvent } from '../src/app/core/feature/game/model/game.acquisition.event.entity';
 import { GameLicense } from '../src/app/core/feature/game/model/game.license.entity';
@@ -165,7 +165,7 @@ describe('AppController (e2e)', () => {
 		const license = await entityManager.findOne(
 			GameLicense,
 			{
-				classroomGameListing: '00000000-0000-4000-8000-000000000233',
+				sectionGameListing: '00000000-0000-4000-8000-000000000233',
 				endAt: { $gt: now },
 				startAt: { $lte: now },
 				user: user!,
@@ -295,19 +295,19 @@ describe('AppController (e2e)', () => {
 		const entityManager = app.get(MikroORM).em.fork();
 		const user = await entityManager.findOne(User, { email: 'user1@scholark.com' });
 		const baseLicense = await entityManager.findOne(GameLicense, { user: user! }, { populate: ['gameVersion.game'] });
-		const classroomGameListing = await entityManager.findOne(ClassroomGameListing, {
-			designatedPayor: ClassroomGameListingDesignatedPayor.INSTITUTION,
+		const sectionGameListing = await entityManager.findOne(SectionGameListing, {
+			designatedPayor: SectionGameListingDesignatedPayor.INSTITUTION,
 		});
 		expect(user).toBeDefined();
 		expect(baseLicense).toBeDefined();
-		expect(classroomGameListing).toBeDefined();
+		expect(sectionGameListing).toBeDefined();
 
 		const now = new Date();
 		const rawCode = `REPORT-E2E-${Date.now()}`;
 		const acquisitionCode = entityManager.create(AcquisitionCode, {
 			codeDigest: digestAcquisitionCode(rawCode),
 			codeSuffix: getAcquisitionCodeSuffix(rawCode),
-			classroomGameListing: classroomGameListing!,
+			sectionGameListing: sectionGameListing!,
 			expiresAt: new Date(now.getTime() + 86_400_000),
 		});
 		const codeRedemption = entityManager.create(AcquisitionCodeRedemption, {
@@ -324,12 +324,12 @@ describe('AppController (e2e)', () => {
 			user: user!,
 		});
 		const institutionLicense = entityManager.create(GameLicense, {
-			classroomGameListing: classroomGameListing!,
-			courseType: classroomGameListing!.courseType,
-			customization: classroomGameListing!.customization,
+			sectionGameListing: sectionGameListing!,
+			courseType: sectionGameListing!.courseType,
+			customization: sectionGameListing!.customization,
 			endAt: new Date(now.getTime() + 86_400_000),
-			gameVersion: classroomGameListing!.gameVersion,
-			language: classroomGameListing!.language,
+			gameVersion: sectionGameListing!.gameVersion,
+			language: sectionGameListing!.language,
 			startAt: new Date(now.getTime() - 86_400_000),
 			user: user!,
 		});
@@ -340,7 +340,7 @@ describe('AppController (e2e)', () => {
 			user: user!,
 		});
 		const institutionAcquisition = entityManager.create(GameAcquisition, {
-			classroomGameListing: classroomGameListing!,
+			sectionGameListing: sectionGameListing!,
 			codeRedemption,
 			license: institutionLicense,
 			mechanism: GameAcquisitionMechanism.INSTITUTION_FUNDED,
@@ -360,7 +360,7 @@ describe('AppController (e2e)', () => {
 				.query({ from, to })
 				.expect(200);
 			const publisherRow = response.body.publisherReportList.find((item: { gameId: string }) => item.gameId === baseLicense!.gameVersion.game.id);
-			const institutionRow = response.body.institutionReportList.find((item: { listingId: string }) => item.listingId === classroomGameListing!.id);
+			const institutionRow = response.body.institutionReportList.find((item: { listingId: string }) => item.listingId === sectionGameListing!.id);
 
 			expect(publisherRow).toMatchObject({
 				currency: 'USD',
@@ -414,17 +414,17 @@ describe('AppController (e2e)', () => {
 			.expect(200);
 
 		const entityManager = app.get(MikroORM).em.fork();
-		const classroomGameListing = await entityManager.findOne(ClassroomGameListing, {
-			designatedPayor: ClassroomGameListingDesignatedPayor.INSTITUTION,
+		const sectionGameListing = await entityManager.findOne(SectionGameListing, {
+			designatedPayor: SectionGameListingDesignatedPayor.INSTITUTION,
 		});
 		const user = await entityManager.findOne(User, { email: 'user1@scholark.com' });
-		expect(classroomGameListing).toBeDefined();
+		expect(sectionGameListing).toBeDefined();
 		expect(user).toBeDefined();
 		const rawCode = `E2E-${Date.now()}`;
 		const code = entityManager.create(AcquisitionCode, {
 			codeDigest: digestAcquisitionCode(rawCode),
 			codeSuffix: getAcquisitionCodeSuffix(rawCode),
-			classroomGameListing: classroomGameListing!,
+			sectionGameListing: sectionGameListing!,
 			expiresAt: new Date(Date.now() + 60_000),
 		});
 		const redemption = entityManager.create(AcquisitionCodeRedemption, {
@@ -444,7 +444,7 @@ describe('AppController (e2e)', () => {
 				expect.objectContaining({
 					code: `******-******-**${getAcquisitionCodeSuffix(rawCode)}`,
 					gameTitle: expect.any(String),
-					classroomName: expect.any(String),
+					sectionName: expect.any(String),
 					institutionName: expect.any(String),
 					redemptionList: [expect.objectContaining({ userEmail: user!.email })],
 				}),
@@ -599,7 +599,7 @@ describe('AppController (e2e)', () => {
 		}
 	});
 
-	it('creates and updates classrooms with course associations and status guards', async () => {
+	it('creates and updates sections with course associations and status guards', async () => {
 		const agent = request.agent(app.getHttpServer());
 		await agent
 			.post('/api/v1/auth/login')
@@ -607,48 +607,57 @@ describe('AppController (e2e)', () => {
 			.expect(200);
 
 		const suffix = Date.now();
-		const institutionSlug = `e2e-classroom-institution-${suffix}`;
-		const courseSlug = `e2e-classroom-course-${suffix}`;
-		const classroomSlug = `e2e-classroom-${suffix}`;
+		const institutionSlug = `e2e-section-institution-${suffix}`;
+		const courseSlug = `e2e-section-course-${suffix}`;
+		const sectionSlug = `e2e-section-${suffix}`;
 		let institutionId: string | undefined;
 		try {
 			const institutionResponse = await agent
 				.post('/api/v1/admin/institutions')
-				.send({ name: 'E2E Classroom Institution', slug: institutionSlug })
+				.send({ name: 'E2E Section Institution', slug: institutionSlug })
 				.expect(201);
 			institutionId = institutionResponse.body.institution.id;
 
 			const courseResponse = await agent
 				.post('/api/v1/admin/courses')
-				.send({ code: 'E2E-CLASS-COURSE', institutionId, name: 'E2E Classroom Course', slug: courseSlug })
+				.send({ code: 'E2E-CLASS-COURSE', courseType: 'game-based', institutionId, name: 'E2E Section Course', slug: courseSlug })
 				.expect(201);
 			const courseId = courseResponse.body.course.id;
 
+			await agent
+				.post('/api/v1/admin/sections')
+				.send({ code: 'E2E-NO-COURSE', institutionId, language: 'en', name: 'Section without course', slug: `${sectionSlug}-unlinked` })
+				.expect(400);
+
 			const createResponse = await agent
-				.post('/api/v1/admin/classrooms')
-				.send({ code: 'E2E-CLASSROOM', courseIdList: [courseId], courseType: 'game-based', institutionId, language: 'en', name: 'E2E Classroom', slug: classroomSlug })
+				.post('/api/v1/admin/sections')
+				.send({ code: 'E2E-SECTION', courseIdList: [courseId], institutionId, language: 'en', name: 'E2E Section', slug: sectionSlug })
 				.expect(201);
-			const classroomId = createResponse.body.classroom.id;
-			expect(createResponse.body.classroom.courseType).toBe('game-based');
-			expect(createResponse.body.classroom.language).toBe('en');
-			expect(createResponse.body.classroom.courseList).toEqual(
-				expect.arrayContaining([expect.objectContaining({ id: courseId })]),
+			const sectionId = createResponse.body.section.id;
+			expect(createResponse.body.section.language).toBe('en');
+			expect(createResponse.body.section.courseList).toEqual(
+				expect.arrayContaining([expect.objectContaining({ id: courseId, courseType: 'game-based' })]),
 			);
 
 			await agent
-				.post('/api/v1/admin/classrooms')
-				.send({ code: 'E2E-OTHER-CLASS', courseType: 'standard', institutionId, language: 'en', name: 'Duplicate Classroom', slug: classroomSlug })
+				.post('/api/v1/admin/sections')
+				.send({ code: 'E2E-OTHER-CLASS', courseIdList: [courseId], institutionId, language: 'en', name: 'Duplicate Section', slug: sectionSlug })
 				.expect(409);
+
+			await agent.patch(`/api/v1/admin/courses/${courseId}`).send({ courseType: 'standard' }).expect(200);
+
+			await agent.patch(`/api/v1/admin/sections/${sectionId}`)
+				.send({ courseIdList: [] })
+				.expect(400);
 
 			const updateResponse = await agent
-				.patch(`/api/v1/admin/classrooms/${classroomId}`)
-				.send({ courseIdList: [courseId], courseType: 'standard', instructorIdList: [], language: 'es', name: 'Updated E2E Classroom', taxonomyTermIdList: [] })
+				.patch(`/api/v1/admin/sections/${sectionId}`)
+				.send({ courseIdList: [courseId], instructorIdList: [], language: 'es', name: 'Updated E2E Section', taxonomyTermIdList: [] })
 				.expect(200);
-			expect(updateResponse.body.classroom.name).toBe('Updated E2E Classroom');
-			expect(updateResponse.body.classroom.courseType).toBe('standard');
-			expect(updateResponse.body.classroom.language).toBe('es');
-			expect(updateResponse.body.classroom.courseList).toEqual(
-				expect.arrayContaining([expect.objectContaining({ id: courseId })]),
+			expect(updateResponse.body.section.name).toBe('Updated E2E Section');
+			expect(updateResponse.body.section.language).toBe('es');
+			expect(updateResponse.body.section.courseList).toEqual(
+				expect.arrayContaining([expect.objectContaining({ id: courseId, courseType: 'standard' })]),
 			);
 
 			await agent
@@ -656,7 +665,7 @@ describe('AppController (e2e)', () => {
 				.send({ status: 'inactive' })
 				.expect(409);
 			await agent
-				.patch(`/api/v1/admin/classrooms/${classroomId}`)
+				.patch(`/api/v1/admin/sections/${sectionId}`)
 				.send({ status: 'inactive' })
 				.expect(200);
 			await agent
@@ -668,7 +677,7 @@ describe('AppController (e2e)', () => {
 				.send({ status: 'inactive' })
 				.expect(200);
 			await agent
-				.patch(`/api/v1/admin/classrooms/${classroomId}`)
+				.patch(`/api/v1/admin/sections/${sectionId}`)
 				.send({ status: 'active' })
 				.expect(409);
 
@@ -681,12 +690,12 @@ describe('AppController (e2e)', () => {
 				.send({ status: 'active' })
 				.expect(200);
 			await agent
-				.patch(`/api/v1/admin/classrooms/${classroomId}`)
+				.patch(`/api/v1/admin/sections/${sectionId}`)
 				.send({ status: 'active' })
 				.expect(200);
 		} finally {
 			if (institutionId) {
-				await app.get(MikroORM).em.getConnection().execute('DELETE FROM classroom WHERE institution_id = ?', [institutionId]);
+				await app.get(MikroORM).em.getConnection().execute('DELETE FROM section WHERE institution_id = ?', [institutionId]);
 				await app.get(MikroORM).em.getConnection().execute('DELETE FROM course WHERE institution_id = ?', [institutionId]);
 				await app.get(MikroORM).em.getConnection().execute('DELETE FROM institution WHERE id = ?', [institutionId]);
 			}
@@ -793,15 +802,15 @@ describe('AppController (e2e)', () => {
 		const publisherSlug = `e2e-game-publisher-${suffix}`;
 		const gameSlug = `e2e-game-${suffix}`;
 		const institutionSlug = `e2e-listing-institution-${suffix}`;
-		const classroomSlug = `e2e-listing-classroom-${suffix}`;
+		const sectionSlug = `e2e-listing-section-${suffix}`;
 		let publisherId: string | undefined;
 		let gameId: string | undefined;
 		let gameVersionId: string | undefined;
 		let publicListingId: string | undefined;
 		let institutionId: string | undefined;
-		let classroomId: string | undefined;
-		let classroomGameListingId: string | undefined;
-		let replacementClassroomGameListingId: string | undefined;
+		let sectionId: string | undefined;
+		let sectionGameListingId: string | undefined;
+		let replacementSectionGameListingId: string | undefined;
 		try {
 			const publisherResponse = await agent
 				.post('/api/v1/admin/publishers')
@@ -814,11 +823,15 @@ describe('AppController (e2e)', () => {
 				.send({ name: 'E2E Listing Institution', slug: institutionSlug })
 				.expect(201);
 			institutionId = institutionResponse.body.institution.id;
-			const classroomResponse = await agent
-				.post('/api/v1/admin/classrooms')
-				.send({ code: 'E2E-LISTING', courseType: 'standard', institutionId, language: 'en', name: 'E2E Listing Classroom', slug: classroomSlug })
+			const courseResponse = await agent.post('/api/v1/admin/courses')
+				.send({ code: 'E2E-LISTING-COURSE', courseType: 'game-based', institutionId, name: 'Listing Course', slug: `${sectionSlug}-course` })
 				.expect(201);
-			classroomId = classroomResponse.body.classroom.id;
+			const courseId = courseResponse.body.course.id;
+			const sectionResponse = await agent
+				.post('/api/v1/admin/sections')
+				.send({ code: 'E2E-LISTING', courseIdList: [courseId], institutionId, language: 'en', name: 'E2E Listing Section', slug: sectionSlug })
+				.expect(201);
+			sectionId = sectionResponse.body.section.id;
 
 			const createResponse = await agent
 				.post('/api/v1/admin/games')
@@ -926,7 +939,7 @@ describe('AppController (e2e)', () => {
 				.expect(409);
 
 			const listingInput = {
-				classroomId,
+				sectionId,
 				designatedPayor: 'student',
 				endAt: '2027-01-01T00:00:00.000Z',
 				gameVersionId,
@@ -936,13 +949,14 @@ describe('AppController (e2e)', () => {
 				startAt: '2026-10-01T00:00:00.000Z',
 			};
 			const listingResponse = await agent
-				.post('/api/v1/admin/classroom-game-listings')
+				.post('/api/v1/admin/section-game-listings')
 				.send(listingInput)
 				.expect(201);
-			classroomGameListingId = listingResponse.body.classroomGameListing.id;
-			expect(listingResponse.body.classroomGameListing).toMatchObject({
-				classroomId,
-				courseType: 'standard',
+			sectionGameListingId = listingResponse.body.sectionGameListing.id;
+			expect(listingResponse.body.sectionGameListing).toMatchObject({
+				sectionId,
+				courseId,
+				courseType: 'game-based',
 				designatedPayor: 'student',
 				gameVersionId,
 				includedLicenseQuantity: 5,
@@ -952,26 +966,57 @@ describe('AppController (e2e)', () => {
 				startAt: listingInput.startAt,
 				endAt: listingInput.endAt,
 			});
+			const listingPath = `/api/v1/admin/section-game-listings/${sectionGameListingId}`;
+			const institutionTerms = {
+				designatedPayor: 'institution',
+				price: null,
+				includedLicenseQuantity: 5,
+				includedLicensePrice: { currency: 'USD', minorUnitAmount: 6000 },
+				additionalLicensePrice: { currency: 'USD', minorUnitAmount: 1500 },
+			};
+			await agent.patch(listingPath)
+				.send({ designatedPayor: 'institution', price: null })
+				.expect(400);
+			await agent.patch(listingPath).send(institutionTerms).expect(200);
+			const institutionListing = await agent.get(listingPath).expect(200);
+			expect(institutionListing.body.sectionGameListing).toMatchObject({
+				designatedPayor: 'institution',
+				includedLicenseQuantity: institutionTerms.includedLicenseQuantity,
+				includedLicensePrice: institutionTerms.includedLicensePrice,
+				additionalLicensePrice: institutionTerms.additionalLicensePrice,
+			});
+			expect(institutionListing.body.sectionGameListing.price ?? null).toBeNull();
+			await agent.patch(listingPath).send({
+				designatedPayor: 'student',
+				price: listingInput.price,
+				includedLicenseQuantity: null,
+				includedLicensePrice: null,
+				additionalLicensePrice: null,
+			}).expect(200);
+			const studentListing = await agent.get(listingPath).expect(200);
+			expect(studentListing.body.sectionGameListing.price).toEqual(listingInput.price);
+			expect(studentListing.body.sectionGameListing.includedLicensePrice ?? null).toBeNull();
+			expect(studentListing.body.sectionGameListing.additionalLicensePrice ?? null).toBeNull();
 			await agent
-				.patch(`/api/v1/admin/classroom-game-listings/${classroomGameListingId}`)
+				.patch(`/api/v1/admin/section-game-listings/${sectionGameListingId}`)
 				.send({ endAt: '2027-02-01T00:00:00.000Z' })
 				.expect(200);
 			await agent
-				.patch(`/api/v1/admin/classroom-game-listings/${classroomGameListingId}`)
+				.patch(`/api/v1/admin/section-game-listings/${sectionGameListingId}`)
 				.send({ publishedAt: '2000-01-01T00:00:00.000Z' })
 				.expect(200);
 			await agent
-				.patch(`/api/v1/admin/classroom-game-listings/${classroomGameListingId}`)
+				.patch(`/api/v1/admin/section-game-listings/${sectionGameListingId}`)
 				.send({ endAt: '2027-03-01T00:00:00.000Z' })
 				.expect(409);
 			const replacementResponse = await agent
-				.post('/api/v1/admin/classroom-game-listings')
+				.post('/api/v1/admin/section-game-listings')
 				.send({ ...listingInput, endAt: '2027-06-01T00:00:00.000Z', publishedAt: '2000-01-01T00:00:00.000Z', startAt: '2027-02-01T00:00:00.000Z' })
 				.expect(201);
-			replacementClassroomGameListingId = replacementResponse.body.classroomGameListing.id;
-			expect(replacementClassroomGameListingId).not.toBe(classroomGameListingId);
+			replacementSectionGameListingId = replacementResponse.body.sectionGameListing.id;
+			expect(replacementSectionGameListingId).not.toBe(sectionGameListingId);
 			await agent
-				.post('/api/v1/admin/classroom-game-listings')
+				.post('/api/v1/admin/section-game-listings')
 				.send({ ...listingInput, endAt: listingInput.startAt })
 				.expect(400);
 			await agent
@@ -979,11 +1024,11 @@ describe('AppController (e2e)', () => {
 				.send({ available: true, gameVersionId, priceGroupList: [{ languageList: ['en'], price: { currency: 'USD', minorUnitAmount: 500 } }] })
 				.expect(404);
 		} finally {
-			if (classroomGameListingId) {
-				await app.get(MikroORM).em.getConnection().execute('DELETE FROM classroom_game_listing WHERE id = ?', [classroomGameListingId]);
+			if (sectionGameListingId) {
+				await app.get(MikroORM).em.getConnection().execute('DELETE FROM section_game_listing WHERE id = ?', [sectionGameListingId]);
 			}
-			if (replacementClassroomGameListingId) {
-				await app.get(MikroORM).em.getConnection().execute('DELETE FROM classroom_game_listing WHERE id = ?', [replacementClassroomGameListingId]);
+			if (replacementSectionGameListingId) {
+				await app.get(MikroORM).em.getConnection().execute('DELETE FROM section_game_listing WHERE id = ?', [replacementSectionGameListingId]);
 			}
 			if (publicListingId) {
 				await app.get(MikroORM).em.getConnection().execute('DELETE FROM public_game_listing WHERE id = ?', [publicListingId]);
@@ -994,8 +1039,8 @@ describe('AppController (e2e)', () => {
 			if (publisherId) {
 				await app.get(MikroORM).em.getConnection().execute('DELETE FROM publisher WHERE id = ?', [publisherId]);
 			}
-			if (classroomId) {
-				await app.get(MikroORM).em.getConnection().execute('DELETE FROM classroom WHERE id = ?', [classroomId]);
+			if (sectionId) {
+				await app.get(MikroORM).em.getConnection().execute('DELETE FROM section WHERE id = ?', [sectionId]);
 			}
 			if (institutionId) {
 				await app.get(MikroORM).em.getConnection().execute('DELETE FROM institution WHERE id = ?', [institutionId]);
@@ -1003,7 +1048,7 @@ describe('AppController (e2e)', () => {
 		}
 	});
 
-	it('creates and updates instructors with institution and classroom memberships', async () => {
+	it('creates and updates instructors with institution and section memberships', async () => {
 		const agent = request.agent(app.getHttpServer());
 		await agent
 			.post('/api/v1/auth/login')
@@ -1012,10 +1057,10 @@ describe('AppController (e2e)', () => {
 
 		const suffix = Date.now();
 		const institutionSlug = `e2e-instructor-institution-${suffix}`;
-		const classroomSlug = `e2e-instructor-classroom-${suffix}`;
+		const sectionSlug = `e2e-instructor-section-${suffix}`;
 		const instructorSlug = `e2e-instructor-${suffix}`;
 		let institutionId: string | undefined;
-		let classroomId: string | undefined;
+		let sectionId: string | undefined;
 		let instructorId: string | undefined;
 		try {
 			const institutionResponse = await agent
@@ -1024,16 +1069,21 @@ describe('AppController (e2e)', () => {
 				.expect(201);
 			institutionId = institutionResponse.body.institution.id;
 
-			const classroomResponse = await agent
-				.post('/api/v1/admin/classrooms')
-				.send({ code: 'E2E-INSTRUCTOR', courseType: 'standard', institutionId, language: 'en', name: 'E2E Instructor Classroom', slug: classroomSlug })
+			const courseResponse = await agent.post('/api/v1/admin/courses')
+				.send({ code: 'E2E-INSTRUCTOR-COURSE', institutionId, name: 'Instructor Course', slug: `${sectionSlug}-course` })
 				.expect(201);
-			classroomId = classroomResponse.body.classroom.id;
+			const courseId = courseResponse.body.course.id;
+
+			const sectionResponse = await agent
+				.post('/api/v1/admin/sections')
+				.send({ code: 'E2E-INSTRUCTOR', courseIdList: [courseId], institutionId, language: 'en', name: 'E2E Instructor Section', slug: sectionSlug })
+				.expect(201);
+			sectionId = sectionResponse.body.section.id;
 
 			const createResponse = await agent
 				.post('/api/v1/admin/instructors')
 				.send({
-					classroomIdList: [classroomId],
+					sectionIdList: [sectionId],
 					institutionIdList: [institutionId],
 					name: 'E2E Instructor',
 					slug: instructorSlug,
@@ -1043,8 +1093,8 @@ describe('AppController (e2e)', () => {
 			expect(createResponse.body.instructor.institutionList).toEqual(
 				expect.arrayContaining([expect.objectContaining({ id: institutionId })]),
 			);
-			expect(createResponse.body.instructor.classroomList).toEqual(
-				expect.arrayContaining([expect.objectContaining({ id: classroomId })]),
+			expect(createResponse.body.instructor.sectionList).toEqual(
+				expect.arrayContaining([expect.objectContaining({ id: sectionId })]),
 			);
 			const unlinkedInstructorListResponse = await agent
 				.get('/api/v1/admin/instructors')
@@ -1061,14 +1111,14 @@ describe('AppController (e2e)', () => {
 
 			const updateResponse = await agent
 				.patch(`/api/v1/admin/instructors/${instructorId}`)
-				.send({ classroomIdList: [], institutionIdList: [], name: 'Updated E2E Instructor' })
+				.send({ sectionIdList: [], institutionIdList: [], name: 'Updated E2E Instructor' })
 				.expect(200);
 			expect(updateResponse.body.instructor.name).toBe('Updated E2E Instructor');
 			expect(updateResponse.body.instructor.institutionList).toHaveLength(0);
-			expect(updateResponse.body.instructor.classroomList).toHaveLength(0);
+			expect(updateResponse.body.instructor.sectionList).toHaveLength(0);
 		} finally {
-			if (classroomId) {
-				await app.get(MikroORM).em.getConnection().execute('DELETE FROM classroom WHERE id = ?', [classroomId]);
+			if (sectionId) {
+				await app.get(MikroORM).em.getConnection().execute('DELETE FROM section WHERE id = ?', [sectionId]);
 			}
 			if (institutionId) {
 				await app.get(MikroORM).em.getConnection().execute('DELETE FROM institution WHERE id = ?', [institutionId]);
@@ -1079,7 +1129,7 @@ describe('AppController (e2e)', () => {
 		}
 	});
 
-	it('assigns user2 to classrooms where user1 has acquired classroom games', async () => {
+	it('assigns user2 to sections where user1 has acquired section games', async () => {
 		const adminAgent = request.agent(app.getHttpServer());
 		await adminAgent
 			.post('/api/v1/auth/login')
@@ -1106,23 +1156,23 @@ describe('AppController (e2e)', () => {
 			.expect(200);
 		expect(loginResponse.body.roles).toEqual(expect.arrayContaining(['instructor']));
 
-		const classroomResponse = await instructorAgent
-			.get('/api/v1/instructor/me/classrooms')
+		const sectionResponse = await instructorAgent
+			.get('/api/v1/instructor/me/sections')
 			.expect(200);
-		const classroomSlugList = classroomResponse.body.classroomList.map(({ slug }: { slug: string }) => slug);
-		expect(classroomSlugList).toEqual(expect.arrayContaining([
+		const sectionSlugList = sectionResponse.body.sectionList.map(({ slug }: { slug: string }) => slug);
+		expect(sectionSlugList).toEqual(expect.arrayContaining([
 			'florence-seminar-fall-2026',
-			'triseum-demo-classroom',
+			'triseum-demo-section',
 		]));
-		const classroom = classroomResponse.body.classroomList.find(
+		const section = sectionResponse.body.sectionList.find(
 			({ slug }: { slug: string }) => slug === 'florence-seminar-fall-2026',
 		);
-		expect(classroom).toBeDefined();
-		const classroomId = classroom.id;
-		const classroomDetailResponse = await instructorAgent
-			.get(`/api/v1/instructor/me/classrooms/${classroomId}`)
+		expect(section).toBeDefined();
+		const sectionId = section.id;
+		const sectionDetailResponse = await instructorAgent
+			.get(`/api/v1/instructor/me/sections/${sectionId}`)
 			.expect(200);
-		const mecenasListing = classroomDetailResponse.body.classroomGameListingList.find(
+		const mecenasListing = sectionDetailResponse.body.sectionGameListingList.find(
 			(item: { id: string }) => item.id === '00000000-0000-4000-8000-000000000231',
 		);
 		const seededLearner = mecenasListing.studentList.find(
@@ -1135,41 +1185,41 @@ describe('AppController (e2e)', () => {
 		});
 	});
 
-	it('grades a classroom game from progress using an instructor rule', async () => {
+	it('grades a section game from progress using an instructor rule', async () => {
 		const instructorAgent = request.agent(app.getHttpServer());
 		await instructorAgent
 			.post('/api/v1/auth/login')
 			.send({ email: 'user2@scholark.com', password: 'password' })
 			.expect(200);
 
-		const classroomListResponse = await instructorAgent.get('/api/v1/instructor/me/classrooms').expect(200);
-		const classroomContextList = await Promise.all(classroomListResponse.body.classroomList.map(async (classroom: { id: string }) => {
-			const classroomResponse = await instructorAgent
-				.get(`/api/v1/instructor/me/classrooms/${classroom.id}`)
+		const sectionListResponse = await instructorAgent.get('/api/v1/instructor/me/sections').expect(200);
+		const sectionContextList = await Promise.all(sectionListResponse.body.sectionList.map(async (section: { id: string }) => {
+			const sectionResponse = await instructorAgent
+				.get(`/api/v1/instructor/me/sections/${section.id}`)
 				.expect(200);
 
-			return { classroom, listingList: classroomResponse.body.classroomGameListingList };
+			return { section, listingList: sectionResponse.body.sectionGameListingList };
 		}));
-		const classroomContext = classroomContextList.find(({ listingList }) => listingList.some(
+		const sectionContext = sectionContextList.find(({ listingList }) => listingList.some(
 			(item: { studentList: unknown[]; gradingRule?: unknown }) => item.studentList.length > 0 && !item.gradingRule,
 		));
-		const classroom = classroomContext?.classroom;
-		const listing = classroomContext?.listingList.find(
+		const section = sectionContext?.section;
+		const listing = sectionContext?.listingList.find(
 			(item: { studentList: unknown[]; gradingRule?: unknown }) => item.studentList.length > 0 && !item.gradingRule,
 		);
 		expect(listing).toBeDefined();
-		expect(classroom).toBeDefined();
+		expect(section).toBeDefined();
 
 		const entityManager = app.get(MikroORM).em.fork();
 		const learner = await entityManager.findOne(User, { email: 'user1@scholark.com' });
 		const license = await entityManager.findOne(GameLicense, {
 			user: learner!,
-			classroomGameListing: listing.id,
+			sectionGameListing: listing.id,
 		});
 		expect(license).toBeDefined();
-		const classroomGameListing = await entityManager.findOne(ClassroomGameListing, { id: listing.id });
-		expect(classroomGameListing).toBeDefined();
-		const originalListingEndAt = classroomGameListing!.endAt;
+		const sectionGameListing = await entityManager.findOne(SectionGameListing, { id: listing.id });
+		expect(sectionGameListing).toBeDefined();
+		const originalListingEndAt = sectionGameListing!.endAt;
 
 		const gradingRuleIdList: string[] = [];
 		const learnerAgent = request.agent(app.getHttpServer());
@@ -1201,7 +1251,7 @@ describe('AppController (e2e)', () => {
 				.expect(200);
 
 			const createRuleResponse = await instructorAgent
-				.post(`/api/v1/instructor/me/classrooms/${classroom.id}/game-listings/${listing.id}/grading-rules`)
+				.post(`/api/v1/instructor/me/sections/${section.id}/game-listings/${listing.id}/grading-rules`)
 				.send({
 					method: 'points',
 					progressSchemaVersion: 1,
@@ -1213,10 +1263,10 @@ describe('AppController (e2e)', () => {
 			gradingRuleIdList.push(createRuleResponse.body.id);
 			expect(createRuleResponse.body.revision).toBe(1);
 
-			const updatedClassroomResponse = await instructorAgent
-				.get(`/api/v1/instructor/me/classrooms/${classroom.id}`)
+			const updatedSectionResponse = await instructorAgent
+				.get(`/api/v1/instructor/me/sections/${section.id}`)
 				.expect(200);
-			const updatedListing = updatedClassroomResponse.body.classroomGameListingList.find(
+			const updatedListing = updatedSectionResponse.body.sectionGameListingList.find(
 				(item: { id: string }) => item.id === listing.id,
 			);
 			const learnerResult = updatedListing.studentList.find((student: { id: string }) => student.id === learner!.id);
@@ -1244,9 +1294,9 @@ describe('AppController (e2e)', () => {
 				})
 				.expect(200);
 			const updatedSnapshotGradeResponse = await instructorAgent
-				.get(`/api/v1/instructor/me/classrooms/${classroom.id}`)
+				.get(`/api/v1/instructor/me/sections/${section.id}`)
 				.expect(200);
-			const updatedSnapshotListing = updatedSnapshotGradeResponse.body.classroomGameListingList.find(
+			const updatedSnapshotListing = updatedSnapshotGradeResponse.body.sectionGameListingList.find(
 				(item: { id: string }) => item.id === listing.id,
 			);
 			const updatedSnapshotLearner = updatedSnapshotListing.studentList.find((student: { id: string }) => student.id === learner!.id);
@@ -1254,7 +1304,7 @@ describe('AppController (e2e)', () => {
 			expect(await entityManager.count(GameGradeResult, { gameLicense: license! })).toBe(2);
 
 			const revisedRuleResponse = await instructorAgent
-				.post(`/api/v1/instructor/me/classrooms/${classroom.id}/game-listings/${listing.id}/grading-rules`)
+				.post(`/api/v1/instructor/me/sections/${section.id}/game-listings/${listing.id}/grading-rules`)
 				.send({
 					method: 'points',
 					progressSchemaVersion: 1,
@@ -1266,10 +1316,10 @@ describe('AppController (e2e)', () => {
 			gradingRuleIdList.push(revisedRuleResponse.body.id);
 			expect(revisedRuleResponse.body.revision).toBe(2);
 
-			const revisedClassroomResponse = await instructorAgent
-				.get(`/api/v1/instructor/me/classrooms/${classroom.id}`)
+			const revisedSectionResponse = await instructorAgent
+				.get(`/api/v1/instructor/me/sections/${section.id}`)
 				.expect(200);
-			const revisedListing = revisedClassroomResponse.body.classroomGameListingList.find(
+			const revisedListing = revisedSectionResponse.body.sectionGameListingList.find(
 				(item: { id: string }) => item.id === listing.id,
 			);
 			expect(revisedListing.isGradingFinalized).toBe(false);
@@ -1281,12 +1331,12 @@ describe('AppController (e2e)', () => {
 			expect(await entityManager.count(GameGradeResult, { gameLicense: license! })).toBe(3);
 
 			const progressSnapshot = await entityManager.findOne(GameProgressSnapshot, { gameLicense: license! });
-			const latestGradingRule = await entityManager.findOne(ClassroomGameGradingRule, { id: revisedRuleResponse.body.id });
+			const latestGradingRule = await entityManager.findOne(SectionGameGradingRule, { id: revisedRuleResponse.body.id });
 			const frozenAt = new Date(Math.max(
 				progressSnapshot!.updatedAt!.getTime(),
 				latestGradingRule!.createdAt!.getTime(),
 			) + 1);
-			await entityManager.nativeUpdate(ClassroomGameListing, { id: listing.id }, { endAt: frozenAt });
+			await entityManager.nativeUpdate(SectionGameListing, { id: listing.id }, { endAt: frozenAt });
 
 			await gameAgent
 				.put('/api/v1/game/progress')
@@ -1298,10 +1348,10 @@ describe('AppController (e2e)', () => {
 				.expect(200);
 			expect(await entityManager.count(GameGradeResult, { gameLicense: license! })).toBe(3);
 
-			const frozenClassroomResponse = await instructorAgent
-				.get(`/api/v1/instructor/me/classrooms/${classroom.id}`)
+			const frozenSectionResponse = await instructorAgent
+				.get(`/api/v1/instructor/me/sections/${section.id}`)
 				.expect(200);
-			const frozenListing = frozenClassroomResponse.body.classroomGameListingList.find(
+			const frozenListing = frozenSectionResponse.body.sectionGameListingList.find(
 				(item: { id: string }) => item.id === listing.id,
 			);
 			expect(frozenListing.isGradingFinalized).toBe(true);
@@ -1313,7 +1363,7 @@ describe('AppController (e2e)', () => {
 			});
 
 			await instructorAgent
-				.post(`/api/v1/instructor/me/classrooms/${classroom.id}/game-listings/${listing.id}/grading-rules`)
+				.post(`/api/v1/instructor/me/sections/${section.id}/game-listings/${listing.id}/grading-rules`)
 				.send({
 					method: 'points',
 					progressSchemaVersion: 1,
@@ -1336,15 +1386,15 @@ describe('AppController (e2e)', () => {
 				.send({ email: 'user1@scholark.com', password: 'password' })
 				.expect(200);
 			await studentAgent
-				.post(`/api/v1/instructor/me/classrooms/${classroom.id}/game-listings/${listing.id}/grading-rules`)
+				.post(`/api/v1/instructor/me/sections/${section.id}/game-listings/${listing.id}/grading-rules`)
 				.send({})
 				.expect(403);
 		} finally {
-			await entityManager.nativeUpdate(ClassroomGameListing, { id: listing.id }, { endAt: originalListingEndAt });
+			await entityManager.nativeUpdate(SectionGameListing, { id: listing.id }, { endAt: originalListingEndAt });
 			await entityManager.nativeDelete(GameGradeResult, { gameLicense: license! });
 			await entityManager.nativeDelete(GameProgressSnapshot, { gameLicense: license! });
 			if (gradingRuleIdList.length > 0) {
-				await entityManager.nativeDelete(ClassroomGameGradingRule, { id: { $in: gradingRuleIdList } });
+				await entityManager.nativeDelete(SectionGameGradingRule, { id: { $in: gradingRuleIdList } });
 			}
 		}
 	});
@@ -1371,7 +1421,7 @@ describe('AppController (e2e)', () => {
 		try {
 			const instructorResponse = await adminAgent
 				.post('/api/v1/admin/instructors')
-				.send({ classroomIdList: [], institutionIdList: [], name: 'E2E Invited Instructor', slug })
+				.send({ sectionIdList: [], institutionIdList: [], name: 'E2E Invited Instructor', slug })
 				.expect(201);
 			instructorId = instructorResponse.body.instructor.id;
 
@@ -1418,7 +1468,7 @@ describe('AppController (e2e)', () => {
 				.expect(200);
 			expect(loginResponse.body.roles).toEqual(expect.arrayContaining(['instructor']));
 			instructorUserId = loginResponse.body.id;
-			await instructorAgent.get('/api/v1/instructor/me/classrooms').expect(200).expect({ classroomList: [] });
+			await instructorAgent.get('/api/v1/instructor/me/sections').expect(200).expect({ sectionList: [] });
 			await instructorAgent.post('/api/v1/auth/logout').expect(200);
 
 			await request(app.getHttpServer())
@@ -1440,7 +1490,7 @@ describe('AppController (e2e)', () => {
 		}
 	});
 
-	it('lists classroom game listings for administration', async () => {
+	it('lists section game listings for administration', async () => {
 		const agent = request.agent(app.getHttpServer());
 		await agent
 			.post('/api/v1/auth/login')
@@ -1448,11 +1498,11 @@ describe('AppController (e2e)', () => {
 			.expect(200);
 
 		const response = await agent
-			.get('/api/v1/admin/classroom-game-listings')
+			.get('/api/v1/admin/section-game-listings')
 			.query({ limit: 10, offset: 0 })
 			.expect(200);
 
-		expect(response.body).toHaveProperty('classroomGameListingList');
+		expect(response.body).toHaveProperty('sectionGameListingList');
 	});
 
 	it('revokes persisted Passport sessions by user', async () => {
@@ -1467,7 +1517,7 @@ describe('AppController (e2e)', () => {
 		await agent.get('/api/v1/user/me').expect(401);
 	});
 
-	it('rejects acquiring a classroom listing already in the student library', async () => {
+	it('rejects acquiring a section listing already in the student library', async () => {
 		const agent = request.agent(app.getHttpServer());
 		await agent
 			.post('/api/v1/auth/login')
@@ -1475,7 +1525,7 @@ describe('AppController (e2e)', () => {
 			.expect(200);
 
 		await agent
-			.post('/api/v1/catalog/classroom-game-listing/00000000-0000-4000-8000-000000000232/acquisition')
+			.post('/api/v1/catalog/section-game-listing/00000000-0000-4000-8000-000000000232/acquisition')
 			.expect(422);
 	});
 
@@ -1487,7 +1537,7 @@ describe('AppController (e2e)', () => {
 			.expect(200);
 
 		await agent
-			.post('/api/v1/catalog/classroom-game-listing/00000000-0000-4000-8000-000000000800/redeem-code')
+			.post('/api/v1/catalog/section-game-listing/00000000-0000-4000-8000-000000000800/redeem-code')
 			.send({ code: '' })
 			.expect(400);
 	});
@@ -1505,41 +1555,41 @@ describe('AppController (e2e)', () => {
 			.expect(200);
 
 		const entityManager = app.get(MikroORM).em.fork();
-		const seedClassroomGameListing = await entityManager.findOne(
-			ClassroomGameListing,
+		const seedSectionGameListing = await entityManager.findOne(
+			SectionGameListing,
 			{ id: '00000000-0000-4000-8000-000000000941' },
-			{ populate: ['classroom.institution', 'gameVersion'] },
+			{ populate: ['section.institution', 'section.courseList', 'gameVersion'] },
 		);
-		expect(seedClassroomGameListing).toBeDefined();
+		expect(seedSectionGameListing).toBeDefined();
 		const suffix = `${Date.now()}`;
-		const classroom = entityManager.create(Classroom, {
+		const section = entityManager.create(Section, {
 			code: `LEDGER-${suffix}`,
-			courseType: 'standard',
-			institution: seedClassroomGameListing!.classroom.institution,
+			institution: seedSectionGameListing!.section.institution,
 			language: 'en',
 			name: `Ledger test ${suffix}`,
 			slug: `ledger-test-${suffix}`,
 			status: EducationCatalogStatus.ACTIVE,
 		});
+		section.courseList.set(seedSectionGameListing!.section.courseList.getItems());
 		const now = new Date();
-		const classroomGameListing = entityManager.create(ClassroomGameListing, {
-			classroom,
-			courseType: seedClassroomGameListing!.courseType,
-			designatedPayor: ClassroomGameListingDesignatedPayor.INSTITUTION,
+		const sectionGameListing = entityManager.create(SectionGameListing, {
+			section,
+			courseType: seedSectionGameListing!.courseType,
+			designatedPayor: SectionGameListingDesignatedPayor.INSTITUTION,
 			endAt: new Date(now.getTime() + 86_400_000),
-			gameVersion: seedClassroomGameListing!.gameVersion,
-			language: seedClassroomGameListing!.language,
+			gameVersion: seedSectionGameListing!.gameVersion,
+			language: seedSectionGameListing!.language,
 			licenseDurationDays: 120,
 			publishedAt: now,
 			startAt: new Date(now.getTime() - 60_000),
 		});
-		entityManager.persist([classroom, classroomGameListing]);
+		entityManager.persist([section, sectionGameListing]);
 		await entityManager.flush();
-		const classroomGameListingId = classroomGameListing.id!;
+		const sectionGameListingId = sectionGameListing.id!;
 
 		const createResponse = await adminAgent
 			.post('/api/v1/admin/acquisition-codes')
-			.send({ classroomGameListingId, expiresAt: new Date(Date.now() + 86_400_000).toISOString(), quantity: 1 })
+			.send({ sectionGameListingId, expiresAt: new Date(Date.now() + 86_400_000).toISOString(), quantity: 1 })
 			.expect(201);
 		const rawCode = createResponse.body.codeList[0] as string;
 		const codeEntity = await entityManager.findOne(AcquisitionCode, { codeDigest: digestAcquisitionCode(rawCode) });
@@ -1547,7 +1597,7 @@ describe('AppController (e2e)', () => {
 		expect(codeEntity?.id).toBeDefined();
 
 		const redemptionResponse = await studentAgent
-			.post(`/api/v1/catalog/classroom-game-listing/${classroomGameListingId}/redeem-code`)
+			.post(`/api/v1/catalog/section-game-listing/${sectionGameListingId}/redeem-code`)
 			.send({ code: rawCode })
 			.expect(200);
 		expect(redemptionResponse.body.licenseDurationDays).toBe(120);
@@ -1558,9 +1608,9 @@ describe('AppController (e2e)', () => {
 			.get(`/api/v1/admin/acquisition-codes/${codeEntity!.id}`)
 			.expect(200);
 		expect(detailResponse.body).toEqual(expect.objectContaining({
-			classroomName: classroom.name,
+			sectionName: section.name,
 			code: `******-******-**${getAcquisitionCodeSuffix(rawCode)}`,
-			institutionName: seedClassroomGameListing!.classroom.institution.name,
+			institutionName: seedSectionGameListing!.section.institution.name,
 			redemptionList: [expect.objectContaining({ userEmail: 'student2@scholark.com' })],
 			eventList: expect.arrayContaining([
 				expect.objectContaining({ eventType: 'code_issued', actorType: 'admin' }),

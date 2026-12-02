@@ -1,0 +1,584 @@
+import { Button } from '@repo/ui/button';
+import {
+	AlertCircle,
+	ArrowLeft,
+	Check,
+	ChevronLeft,
+	ChevronRight,
+	ExternalLink,
+	Gamepad2,
+	Plus,
+	RefreshCw,
+	Search,
+	X,
+} from 'lucide-react';
+import {
+	type FormEvent,
+	useEffect,
+	useState
+} from 'react';
+import {
+	Link,
+	useNavigate,
+	useParams,
+	useSearchParams
+} from 'react-router-dom';
+
+import {
+	type AdminGameListingPrice,
+	type AdminGameVersionOption,
+	createAdminSectionGameListing,
+	type CreateAdminSectionGameListingInput,
+	getAllAdminGameVersions,
+	getAllSections,
+	getSectionGameListing,
+	getSectionGameListingList,
+	type Section,
+	type SectionGameListing,
+	type SectionGameListingDetail,
+	type SectionGameListingListResponse,
+	updateAdminSectionGameListing,
+} from '../../lib/admin-api';
+import { formatLicenseTerms } from '../../lib/format-license-terms';
+import { gameVersionSupportSuffix } from '../../lib/game-version-support';
+import { useDebouncedSearch } from '../../lib/use-debounced-search';
+import { GenerateListingAcquisitionCode } from '../acquisition-codes/acquisition-code-generation';
+
+const pageSize = 10;
+const dateTimeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+function listingState(sectionGameListing: SectionGameListing): string {
+	const now = Date.now();
+	if (!sectionGameListing.publishedAt || new Date(sectionGameListing.publishedAt).getTime() > now) {
+		return 'unpublished';
+	}
+	if (new Date(sectionGameListing.endAt).getTime() < now) {
+		return 'expired';
+	}
+	if (new Date(sectionGameListing.startAt).getTime() > now) {
+		return 'scheduled';
+	}
+	return 'active';
+}
+
+function formatDate(value?: string): string {
+	return value ? dateTimeFormat.format(new Date(value)) : 'Not published';
+}
+
+function formatPrice(price?: { currency: string; minorUnitAmount: number }): string {
+	if (!price) {
+		return 'No student price';
+	}
+	return new Intl.NumberFormat(undefined, {
+		currency: price.currency,
+		style: 'currency',
+	}).format(price.minorUnitAmount / 100);
+}
+
+function customizationOptionLabel(customization: AdminGameVersionOption['customizationList'][number], index: number): string {
+	const publicationDate = customization.publishedAt ? new Date(customization.publishedAt) : undefined;
+	const publicationLabel = !publicationDate
+		? 'Draft'
+		: publicationDate.getTime() > Date.now()
+			? `Scheduled ${dateTimeFormat.format(publicationDate)}`
+			: `Published ${dateTimeFormat.format(publicationDate)}`;
+	const createdLabel = customization.createdAt ? ` · added ${dateTimeFormat.format(new Date(customization.createdAt))}` : '';
+	return `Customization ${index + 1} · ${publicationLabel}${createdLabel}`;
+}
+
+function sectionCustomizationLabel(sectionGameListing: SectionGameListing): string {
+	if (!sectionGameListing.customizationId) {
+		return 'Default game configuration';
+	}
+
+	const createdLabel = sectionGameListing.customizationCreatedAt
+		? ` · added ${dateTimeFormat.format(new Date(sectionGameListing.customizationCreatedAt))}`
+		: '';
+	if (!sectionGameListing.customizationPublishedAt) {
+		return `Draft game customization${createdLabel}`;
+	}
+
+	const publishedAt = new Date(sectionGameListing.customizationPublishedAt);
+	const statusLabel = publishedAt.getTime() > Date.now()
+		? `Scheduled ${dateTimeFormat.format(publishedAt)}`
+		: `Published ${dateTimeFormat.format(publishedAt)}`;
+	return `Game customization · ${statusLabel}${createdLabel}`;
+}
+
+export function SectionGameListingListPage() {
+	const [searchParams] = useSearchParams();
+	const navigate = useNavigate();
+	const institutionId = searchParams.get('institutionId') ?? '';
+	const sectionId = searchParams.get('sectionId') ?? '';
+	const [search, setSearch] = useState('');
+	const debouncedSearch = useDebouncedSearch(search);
+	const isSearchPending = search.trim() !== debouncedSearch;
+	const [offset, setOffset] = useState(0);
+	const [reloadKey, setReloadKey] = useState(0);
+	const [result, setResult] = useState<SectionGameListingListResponse>();
+	const [isCreateOpen, setCreateOpen] = useState(false);
+	const [error, setError] = useState<string>();
+	const [isLoading, setLoading] = useState(true);
+
+	useEffect(() => {
+		if (isSearchPending) {
+			setLoading(true);
+			setError(undefined);
+			return;
+		}
+		const controller = new AbortController();
+		setLoading(true);
+		setError(undefined);
+		getSectionGameListingList(debouncedSearch, offset, institutionId, sectionId, controller.signal)
+			.then((value) => {
+				if (!controller.signal.aborted) setResult(value);
+			})
+			.catch((requestError: unknown) => {
+				if (controller.signal.aborted) {
+					return;
+				}
+				setError(requestError instanceof Error ? requestError.message : 'Section games could not be loaded.');
+			})
+			.finally(() => {
+				if (!controller.signal.aborted) setLoading(false);
+			});
+
+		return () => controller.abort();
+	}, [sectionId, institutionId, offset, reloadKey, isSearchPending, debouncedSearch]);
+
+	const totalItemCount = result?.totalItemCount ?? 0;
+	const firstItem = totalItemCount === 0 ? 0 : offset + 1;
+	const lastItem = Math.min(offset + pageSize, totalItemCount);
+
+	return (
+		<section className="page-content" aria-labelledby="page-title">
+			<div className="page-heading">
+				<div>
+					<p className="eyebrow">Education</p>
+					<h1 id="page-title">Section game listings</h1>
+					<p className="page-description">Manage game access terms for specific sections.</p>
+				</div>
+				<div className="institution-heading-actions">
+					<Button onClick={() => setCreateOpen(!isCreateOpen)} size="sm" type="button" variant={isCreateOpen ? 'outline' : 'default'}>{isCreateOpen ? <X size={14}/> : <Plus size={14}/>} {isCreateOpen ? 'Cancel' : 'Add listing'}</Button>
+					<Button className="refresh-button" onClick={() => setReloadKey(reloadKey + 1)} size="sm" type="button" variant="outline"><RefreshCw size={15}/> Refresh</Button>
+				</div>
+			</div>
+			{isCreateOpen && <SectionGameListingForm
+				initialSectionId={sectionId}
+				initialGameVersionId=""
+				institutionId={institutionId}
+				onCancel={() => setCreateOpen(false)}
+				onSubmit={async (input) => {
+					const listing = await createAdminSectionGameListing(toCreateSectionGameListingInput(input));
+					setCreateOpen(false);
+					navigate(`/section-game-listings/${listing.id}`);
+				}}
+			/>}
+			{institutionId && <p className="filter-context">Filtered by institution <Link to={`/institutions/${institutionId}`}>view institution <ExternalLink size={13}/></Link></p>}
+			{sectionId && <p className="filter-context">Filtered by section <Link to={`/sections/${sectionId}`}>view section <ExternalLink size={13}/></Link></p>}
+			<div className="table-toolbar">
+				<label className="search-field">
+					<Search aria-hidden="true" size={17}/>
+					<input aria-label="Search section game listings" onChange={(event) => {
+						setSearch(event.target.value);
+						setOffset(0);
+					}} placeholder="Search games, sections" value={search}/>
+				</label>
+			</div>
+			<div className="table-frame">
+				<div className="institution-table-header section-game-listing-table-header">
+					<span>Game</span><span>Section</span><span>Institution</span><span>Status</span><span/>
+				</div>
+				{error && <div className="inline-error" role="alert"><AlertCircle size={17}/><span>{error}</span><Button onClick={() => setReloadKey(reloadKey + 1)} size="sm" variant="outline">Try again</Button></div>}
+				{isLoading && <div aria-label="Loading section games" className="table-loading" role="status"><span/><span/><span/><span/></div>}
+				{!isLoading && !error && result?.sectionGameListingList.length === 0 && <div className="empty-state"><div className="empty-mark"><Gamepad2 size={20}/></div><strong>No section games found</strong><p>Try a different search or institution.</p></div>}
+				{!isLoading && !error && result && result.sectionGameListingList.length > 0 && <div className="institution-rows">{result.sectionGameListingList.map((sectionGameListing) => <SectionGameListingRow sectionGameListing={sectionGameListing} key={sectionGameListing.id}/>)}</div>}
+			</div>
+			<div className="table-pagination">
+				<span>{totalItemCount === 0 ? 'No section games' : `Showing ${firstItem}–${lastItem} of ${totalItemCount}`}</span>
+				<div>
+					<Button aria-label="Previous page" disabled={offset === 0 || isLoading} onClick={() => setOffset(Math.max(0, offset - pageSize))} size="icon" variant="outline"><ChevronLeft size={16}/></Button>
+					<Button aria-label="Next page" disabled={offset + pageSize >= totalItemCount || isLoading} onClick={() => setOffset(offset + pageSize)} size="icon" variant="outline"><ChevronRight size={16}/></Button>
+				</div>
+			</div>
+		</section>
+	);
+}
+
+type SectionGameListingFormInput = Omit<CreateAdminSectionGameListingInput, 'customizationId' | 'includedLicenseQuantity' | 'price' | 'includedLicensePrice' | 'additionalLicensePrice' | 'licenseDurationDays' | 'licenseEndAt' | 'publishedAt'> & {
+	customizationId?: string | null;
+	includedLicenseQuantity?: number | null;
+	price?: AdminGameListingPrice | null;
+	includedLicensePrice?: AdminGameListingPrice | null;
+	additionalLicensePrice?: AdminGameListingPrice | null;
+	licenseDurationDays?: number | null;
+	licenseEndAt?: string | null;
+	publishedAt?: string | null;
+};
+
+function toCreateSectionGameListingInput(input: SectionGameListingFormInput): CreateAdminSectionGameListingInput {
+	const { customizationId, includedLicenseQuantity, price, includedLicensePrice, additionalLicensePrice, licenseDurationDays, licenseEndAt, publishedAt, ...fields } = input;
+	return {
+		...fields,
+		...(customizationId ? { customizationId } : {}),
+		...(typeof includedLicenseQuantity === 'number' ? { includedLicenseQuantity } : {}),
+		...(price ? { price } : {}),
+		...(includedLicensePrice ? { includedLicensePrice } : {}),
+		...(additionalLicensePrice ? { additionalLicensePrice } : {}),
+		licenseDurationDays: licenseDurationDays ?? undefined,
+		licenseEndAt: licenseEndAt ?? undefined,
+		publishedAt: publishedAt ?? undefined,
+	};
+}
+
+function SectionGameListingForm({
+	existingListing,
+	initialTerms = existingListing,
+	initialSectionId,
+	initialGameVersionId,
+	institutionId,
+	onCancel,
+	onSubmit,
+}: {
+	existingListing?: SectionGameListing;
+	initialTerms?: SectionGameListing;
+	initialSectionId: string;
+	initialGameVersionId: string;
+	institutionId: string;
+	onCancel: () => void;
+	onSubmit: (input: SectionGameListingFormInput) => Promise<void>;
+}) {
+	const [sectionList, setSectionList] = useState<Section[]>([]);
+	const [gameVersionList, setGameVersionList] = useState<AdminGameVersionOption[]>([]);
+	const [sectionId, setSectionId] = useState(initialSectionId);
+	const [courseId, setCourseId] = useState(initialTerms?.courseId ?? '');
+	const [gameVersionId, setGameVersionId] = useState(existingListing?.gameVersionId ?? initialGameVersionId);
+	const [designatedPayor, setDesignatedPayor] = useState<SectionGameListing['designatedPayor']>(initialTerms?.designatedPayor ?? 'student');
+	const [priceAmount, setPriceAmount] = useState(priceInputValue(initialTerms?.price));
+	const [includedLicenseAmount, setIncludedLicenseAmount] = useState(priceInputValue(initialTerms?.includedLicensePrice));
+	const [additionalLicenseAmount, setAdditionalLicenseAmount] = useState(priceInputValue(initialTerms?.additionalLicensePrice));
+	const isInstitutionPaid = designatedPayor === 'institution';
+	const [includedLicenseQuantity, setIncludedLicenseQuantity] = useState(initialTerms?.includedLicenseQuantity == null ? '' : String(initialTerms.includedLicenseQuantity));
+	const [licenseMode, setLicenseMode] = useState<'days' | 'fixed' | undefined>(initialTerms ? (initialTerms.licenseEndAt ? 'fixed' : 'days') : undefined);
+	const [licenseEndAt, setLicenseEndAt] = useState(() => initialTerms?.licenseEndAt ? toLocalDateTimeInput(new Date(initialTerms.licenseEndAt)) : '');
+	const [licenseDurationDays, setLicenseDurationDays] = useState(String(initialTerms?.licenseDurationDays ?? 120));
+	const [customizationId, setCustomizationId] = useState(initialTerms?.customizationId ?? '');
+	const [startAt, setStartAt] = useState(() => toLocalDateTimeInput(existingListing ? new Date(existingListing.startAt) : new Date()));
+	const [endAt, setEndAt] = useState(() => {
+		const date = existingListing ? new Date(existingListing.endAt) : new Date();
+		if (!existingListing) {
+			date.setDate(date.getDate() + 90);
+		}
+		return toLocalDateTimeInput(date);
+	});
+	const [publishedAt, setPublishedAt] = useState(() => existingListing?.publishedAt ? toLocalDateTimeInput(new Date(existingListing.publishedAt)) : '');
+	const [error, setError] = useState<string>();
+	const [isLoading, setLoading] = useState(true);
+	const [isSaving, setSaving] = useState(false);
+	const selectedSection = sectionList.find((section) => section.id === sectionId);
+	const courseList = selectedSection?.courseList ?? [];
+	const selectedCourse = courseList.length === 1 ? courseList[0] : courseList.find((course) => course.id === courseId);
+	const selectedGameVersion = gameVersionList.find((version) => version.id === gameVersionId);
+
+	useEffect(() => {
+		const controller = new AbortController();
+		Promise.all([getAllSections(controller.signal, institutionId), getAllAdminGameVersions(controller.signal)])
+			.then(([sections, gameVersions]) => {
+				if (controller.signal.aborted) return;
+				const availableSections = sections.filter((section) => (section.status === 'active' || section.id === existingListing?.sectionId)
+					&& (!institutionId || section.institution.id === institutionId));
+				setSectionList(availableSections);
+				setGameVersionList(gameVersions);
+				setSectionId((current) => availableSections.some((section) => section.id === current)
+					? current
+					: availableSections[0]?.id ?? '');
+				setGameVersionId((current) => gameVersions.some((version) => version.id === current)
+					? current
+					: gameVersions.find((version) => version.id === initialGameVersionId)?.id ?? gameVersions[0]?.id ?? '');
+			})
+			.catch((requestError: unknown) => {
+				if (controller.signal.aborted) {
+					return;
+				}
+				setError(requestError instanceof Error ? requestError.message : 'Listing options could not be loaded.');
+			})
+			.finally(() => {
+				if (!controller.signal.aborted) setLoading(false);
+			});
+
+		return () => controller.abort();
+	}, [existingListing?.sectionId, initialGameVersionId, institutionId]);
+
+	async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
+		event.preventDefault();
+		setError(undefined);
+		if (new Date(endAt).getTime() <= new Date(startAt).getTime()) {
+			setError('Listing end date must be after its start date.');
+			return;
+		}
+
+		if (!licenseMode) {
+			setError('Choose how the license expires.');
+			return;
+		}
+		if (licenseMode === 'fixed' && (licenseEndAt <= startAt || (publishedAt && licenseEndAt <= publishedAt))) {
+			setError('The license end date must be after the listing start and publication dates.');
+			return;
+		}
+
+		setSaving(true);
+		try {
+			await onSubmit({
+				sectionId,
+				courseId: selectedCourse?.id,
+				customizationId: customizationId.trim() || (existingListing ? null : undefined),
+				designatedPayor,
+				endAt: new Date(endAt).toISOString(),
+				gameVersionId,
+				includedLicenseQuantity: isInstitutionPaid ? Number(includedLicenseQuantity) : existingListing ? null : undefined,
+				includedLicensePrice: isInstitutionPaid ? usdPrice(includedLicenseAmount) : existingListing ? null : undefined,
+				additionalLicensePrice: isInstitutionPaid ? usdPrice(additionalLicenseAmount) : existingListing ? null : undefined,
+				licenseDurationDays: licenseMode === 'days' ? Number(licenseDurationDays) : null,
+				licenseEndAt: licenseMode === 'fixed' ? new Date(licenseEndAt).toISOString() : null,
+				price: designatedPayor === 'student'
+					? usdPrice(priceAmount)
+					: existingListing ? null : undefined,
+				publishedAt: publishedAt ? new Date(publishedAt).toISOString() : existingListing ? null : undefined,
+				startAt: new Date(startAt).toISOString(),
+			});
+		} catch (requestError) {
+			setError(requestError instanceof Error ? requestError.message : 'Listing could not be saved.');
+		} finally {
+			setSaving(false);
+		}
+	}
+
+	return (
+		<form className="institution-form section-game-listing-form" onSubmit={handleSubmit}>
+			<div className="institution-form-fields">
+				<div className="game-listing-form-section-heading institution-form-description"><h3>Assignment</h3><p>Choose the section and game version this listing belongs to.</p></div>
+				<label>Section<select disabled={isLoading} onChange={(event) => {
+					setSectionId(event.target.value);
+					setCourseId('');
+				}} required value={sectionId}>
+					<option disabled value="">Select a section</option>
+					{sectionList.map((section) => <option key={section.id} value={section.id}>{section.institution.name} · {section.name}</option>)}
+				</select></label>
+				<label>Game version<select disabled={isLoading} onChange={(event) => {
+					setGameVersionId(event.target.value);
+					setCustomizationId('');
+				}} required value={gameVersionId}>
+					<option disabled value="">Select a game version</option>
+					{gameVersionList.map((version) => <option key={version.id} value={version.id}>{version.gameTitle} · Version {version.publisherVersion}{gameVersionSupportSuffix(version)}</option>)}
+				</select></label>
+				<label>Game customization<select disabled={isLoading || !selectedGameVersion} onChange={(event) => setCustomizationId(event.target.value)} value={customizationId}>
+					<option value="">Use default game configuration</option>
+					{customizationId && selectedGameVersion && !selectedGameVersion.customizationList.some((customization) => customization.id === customizationId) && <option value={customizationId}>Current customization unavailable</option>}
+					{selectedGameVersion?.customizationList.map((customization, index) => <option key={customization.id} value={customization.id}>{customizationOptionLabel(customization, index)}</option>)}
+				</select><span>{selectedGameVersion?.customizationList.length ? 'Choose a saved configuration for this version, or use its default.' : 'No saved customizations are available for this version; the default will be used.'}</span></label>
+				{selectedGameVersion && <div className="game-listing-version-reference institution-form-description">
+					<span>Selected version</span>
+					<Link to={`/games/${selectedGameVersion.gameId}#game-version-${selectedGameVersion.id}`}>
+						{selectedGameVersion.gameTitle} · Version {selectedGameVersion.publisherVersion}{gameVersionSupportSuffix(selectedGameVersion)}<ExternalLink aria-hidden="true" size={14}/>
+					</Link>
+				</div>}
+				<label>Section language<input readOnly value={selectedSection?.language ?? ''}/></label>
+				{courseList.length > 1
+					? <label>Course<select onChange={(event) => setCourseId(event.target.value)} required value={selectedCourse?.id ?? ''}>
+						<option disabled value="">Select a course</option>
+						{courseList.map((course) => <option key={course.id} value={course.id}>{course.name} · {course.courseType === 'game-based' ? 'Game-based' : 'Standard'}</option>)}
+					</select></label>
+					: <label>Course type<input readOnly value={selectedCourse ? (selectedCourse.courseType === 'game-based' ? 'Game-based' : 'Standard') : ''}/></label>}
+				<div className="game-listing-form-section-heading institution-form-description"><h3>Access terms</h3><p>Set who pays and how long the license lasts.</p></div>
+				<label>Designated payor<select onChange={(event) => setDesignatedPayor(event.target.value as SectionGameListing['designatedPayor'])} value={designatedPayor}>
+					<option value="student">Student</option>
+					<option value="institution">Institution</option>
+				</select></label>
+				<fieldset className="section-game-terms">
+					<legend>License expiration</legend>
+					<div className="section-game-license-options">
+						<label><input checked={licenseMode === 'days'} name="license-expiration" onChange={() => setLicenseMode('days')} required type="radio" value="days"/>Duration in days</label>
+						<label><input checked={licenseMode === 'fixed'} name="license-expiration" onChange={() => setLicenseMode('fixed')} required type="radio" value="fixed"/>Fixed end date and time</label>
+					</div>
+					{licenseMode === 'days'
+						? <label>License duration (days)<input min="1" onChange={(event) => setLicenseDurationDays(event.target.value)} required step="1" type="number" value={licenseDurationDays}/><span>Measured from the date each license is granted.</span></label>
+						: licenseMode === 'fixed' && <label>License end date and time<input min={startAt} onChange={(event) => setLicenseEndAt(event.target.value)} required type="datetime-local" value={licenseEndAt}/><span>All licenses expire at this time. New checkouts and code redemptions close by this time.</span></label>}
+				</fieldset>
+				{selectedSection && courseList.length === 0 && <p className="game-empty-note">Link a course to this section before saving the listing.</p>}
+				{isInstitutionPaid ? <fieldset className="section-game-terms">
+					<legend>Institution pricing (USD)</legend>
+					<div className="section-game-pricing-fields">
+						<label>Included licenses<input min="0" onChange={(event) => setIncludedLicenseQuantity(event.target.value)} required step="1" type="number" value={includedLicenseQuantity}/><span>Licenses covered by the package.</span></label>
+						<label>Package price<input min="0" onChange={(event) => setIncludedLicenseAmount(event.target.value)} required step="0.01" type="number" value={includedLicenseAmount}/><span>Total price for the included licenses.</span></label>
+						<label>Price per additional license<input min="0" onChange={(event) => setAdditionalLicenseAmount(event.target.value)} required step="0.01" type="number" value={additionalLicenseAmount}/><span>Applies to each license granted above the included quantity.</span></label>
+					</div>
+				</fieldset> : <label>Student price (USD)<input min="0" onChange={(event) => setPriceAmount(event.target.value)} required step="0.01" type="number" value={priceAmount}/><span>Charged to each student at checkout.</span></label>}
+				<div className="game-listing-form-section-heading institution-form-description"><h3>Availability</h3><p>Choose when this assignment opens and whether it is published.</p></div>
+				<label>Starts<input onChange={(event) => setStartAt(event.target.value)} required type="datetime-local" value={startAt}/></label>
+				<label>Ends<input min={startAt} onChange={(event) => setEndAt(event.target.value)} required type="datetime-local" value={endAt}/><span>Must be after the start date.</span></label>
+				<label>Publish at<input onChange={(event) => setPublishedAt(event.target.value)} type="datetime-local" value={publishedAt}/><span>Leave blank to keep this listing in draft.</span></label>
+			</div>
+			{!isLoading && (sectionList.length === 0 || gameVersionList.length === 0) && <p className="game-empty-note">An active section and a game version are required.</p>}
+			{error && <div className="institution-form-error" role="alert"><AlertCircle size={16}/>{error}</div>}
+			<div className="institution-form-actions">
+				<Button disabled={isSaving} onClick={onCancel} size="sm" type="button" variant="outline"><X size={14}/> Cancel</Button>
+				<Button disabled={!selectedCourse || isLoading || isSaving || sectionList.length === 0 || gameVersionList.length === 0} size="sm" type="submit"><Check size={14}/>{isSaving ? 'Saving...' : existingListing ? 'Save listing' : 'Create listing'}</Button>
+			</div>
+		</form>
+	);
+}
+
+function priceInputValue(price?: AdminGameListingPrice): string {
+	return price ? (price.minorUnitAmount / 100).toFixed(2) : '';
+}
+
+function usdPrice(amount: string): AdminGameListingPrice {
+	return { currency: 'USD', minorUnitAmount: Math.round(Number(amount) * 100) };
+}
+
+function toLocalDateTimeInput(date: Date): string {
+	const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
+	return localDate.toISOString().slice(0, 16);
+}
+
+function SectionGameListingRow({ sectionGameListing }: { sectionGameListing: SectionGameListing }) {
+	const state = listingState(sectionGameListing);
+	return (
+		<div className="institution-row section-row section-game-listing-row">
+			<div className="institution-name-cell">
+				<div className="institution-row-mark"><Gamepad2 size={17}/></div>
+				<div><Link to={`/section-game-listings/${sectionGameListing.id}`}>{sectionGameListing.gameTitle}</Link><span>{sectionGameListing.publisher.name} · {sectionGameListing.language} · {sectionGameListing.courseType.replaceAll('-', ' ')}</span></div>
+			</div>
+			<Link className="listing-section" to={`/sections/${sectionGameListing.sectionId}`}>{sectionGameListing.sectionName}</Link>
+			<Link className="listing-institution" to={`/institutions/${sectionGameListing.institution.id}`}>{sectionGameListing.institution.name}</Link>
+			<span className={`listing-state state-${state}`}>{state}</span>
+			<Link aria-label={`Open ${sectionGameListing.gameTitle} listing`} className="row-open" to={`/section-game-listings/${sectionGameListing.id}`}><ExternalLink size={15}/></Link>
+		</div>
+	);
+}
+
+export function SectionGameListingDetailPage() {
+	const { id = '' } = useParams();
+	const [detail, setDetail] = useState<SectionGameListingDetail>();
+	const [error, setError] = useState<string>();
+
+	useEffect(() => {
+		const controller = new AbortController();
+		setDetail(undefined);
+		setError(undefined);
+		getSectionGameListing(id, controller.signal)
+			.then((value) => {
+				if (!controller.signal.aborted) setDetail(value);
+			})
+			.catch((requestError: unknown) => {
+				if (controller.signal.aborted) {
+					return;
+				}
+				setError(requestError instanceof Error ? requestError.message : 'Section game details could not be loaded.');
+			});
+
+		return () => controller.abort();
+	}, [id]);
+
+	return (
+		<section className="page-content" aria-labelledby="page-title">
+			<Link className="back-link" to="/section-game-listings"><ArrowLeft size={15}/> Section games</Link>
+			{error && <div className="detail-error" role="alert"><AlertCircle size={18}/>{error}</div>}
+			{!error && !detail && <div className="detail-loading" role="status">Loading section game...</div>}
+			{detail && <SectionGameListingDetails key={detail.sectionGameListing.id} {...detail}/>}
+		</section>
+	);
+}
+
+function SectionGameListingDetails({ sectionGameListing: initialSectionGameListing, userList }: SectionGameListingDetail) {
+	const [sectionGameListing, setSectionGameListing] = useState(initialSectionGameListing);
+	const state = listingState(sectionGameListing);
+	const isPublished = Boolean(sectionGameListing.publishedAt && new Date(sectionGameListing.publishedAt).getTime() <= Date.now());
+	const navigate = useNavigate();
+	const [isEditing, setEditing] = useState(false);
+	const [isReplacementOpen, setReplacementOpen] = useState(false);
+	return (
+		<>
+			<div className="detail-heading">
+				<div className="detail-mark"><Gamepad2 size={22}/></div>
+				<div>
+					<p className="eyebrow">Education / Section games</p>
+					<h1 id="page-title">{sectionGameListing.gameTitle}</h1>
+					<p className="page-description">{sectionGameListing.sectionName} · {sectionGameListing.institution.name}</p>
+				</div>
+				<span className={`listing-state state-${state}`}>{state}</span>
+				{isPublished
+					? <Button className="refresh-button" onClick={() => setReplacementOpen(!isReplacementOpen)} size="sm" type="button" variant={isReplacementOpen ? 'default' : 'outline'}>{isReplacementOpen ? <X size={14}/> : <Plus size={14}/>} {isReplacementOpen ? 'Cancel replacement' : 'Create replacement'}</Button>
+					: <Button className="refresh-button" onClick={() => setEditing(!isEditing)} size="sm" type="button" variant={isEditing ? 'default' : 'outline'}>{isEditing ? <X size={14}/> : <Check size={14}/>} {isEditing ? 'Cancel edit' : 'Edit listing'}</Button>}
+			</div>
+			{isEditing && <SectionGameListingForm
+				existingListing={sectionGameListing}
+				initialSectionId={sectionGameListing.sectionId}
+				initialGameVersionId={sectionGameListing.gameVersionId}
+				institutionId={sectionGameListing.institution.id}
+				onCancel={() => setEditing(false)}
+				onSubmit={async (input) => {
+					setSectionGameListing(await updateAdminSectionGameListing(sectionGameListing.id, input));
+					setEditing(false);
+				}}
+			/>}
+			{isReplacementOpen && <SectionGameListingForm
+				initialTerms={sectionGameListing}
+				initialSectionId={sectionGameListing.sectionId}
+				initialGameVersionId={sectionGameListing.gameVersionId}
+				institutionId={sectionGameListing.institution.id}
+				onCancel={() => setReplacementOpen(false)}
+				onSubmit={async (input) => {
+					const replacement = await createAdminSectionGameListing(toCreateSectionGameListingInput(input));
+					navigate(`/section-game-listings/${replacement.id}`);
+				}}
+			/>}
+			<div className="detail-section">
+				<h2>Listing profile</h2>
+				<dl className="detail-grid">
+					<div><dt>Institution</dt><dd><Link to={`/institutions/${sectionGameListing.institution.id}`}>{sectionGameListing.institution.name}<ExternalLink size={13}/></Link></dd></div>
+					<div><dt>Section</dt><dd><Link to={`/sections/${sectionGameListing.sectionId}`}>{sectionGameListing.sectionName}<ExternalLink size={13}/></Link></dd></div>
+					<div><dt>Listing publication</dt><dd>{formatDate(sectionGameListing.publishedAt)}</dd></div>
+					<div><dt>Game publication</dt><dd>{formatDate(sectionGameListing.gamePublishedAt)}</dd></div>
+					<div><dt>Starts</dt><dd>{formatDate(sectionGameListing.startAt)}</dd></div>
+					<div><dt>Ends</dt><dd>{formatDate(sectionGameListing.endAt)}</dd></div>
+					<div><dt>Publisher</dt><dd><Link to={`/publishers/${sectionGameListing.publisher.id}`}>{sectionGameListing.publisher.name}<ExternalLink aria-hidden="true" size={13}/></Link></dd></div>
+				</dl>
+			</div>
+			<div className="detail-section">
+				<h2>Listing terms</h2>
+				<dl className="detail-grid">
+					<div><dt>Designated payor</dt><dd>{sectionGameListing.designatedPayor}</dd></div>
+					{sectionGameListing.designatedPayor === 'institution' ? <>
+						<div><dt>Included licenses</dt><dd>{sectionGameListing.includedLicenseQuantity ?? '—'}</dd></div>
+						<div><dt>Package price</dt><dd>{sectionGameListing.includedLicensePrice ? formatPrice(sectionGameListing.includedLicensePrice) : '—'}</dd></div>
+						<div><dt>Price per additional license</dt><dd>{sectionGameListing.additionalLicensePrice ? formatPrice(sectionGameListing.additionalLicensePrice) : '—'}</dd></div>
+					</> : <div><dt>Student price</dt><dd>{formatPrice(sectionGameListing.price)}</dd></div>}
+					<div><dt>License duration</dt><dd>{formatLicenseTerms(sectionGameListing)}</dd></div>
+					<div><dt>Game version</dt><dd><Link to={`/games/${sectionGameListing.gameId}#game-version-${sectionGameListing.gameVersionId}`}>{sectionGameListing.gameTitle} · Version {sectionGameListing.publisherVersion}{gameVersionSupportSuffix(sectionGameListing)}<ExternalLink aria-hidden="true" size={13}/></Link></dd></div>
+					<div><dt>Customization</dt><dd>{sectionCustomizationLabel(sectionGameListing)}{sectionGameListing.customizationId && <> · <Link to={`/games/${sectionGameListing.gameId}#game-version-${sectionGameListing.gameVersionId}`}>View game version</Link></>}</dd></div>
+					<div><dt>Language</dt><dd>{sectionGameListing.language}</dd></div>
+					<div><dt>Course type</dt><dd>{sectionGameListing.courseType.replaceAll('-', ' ')}</dd></div>
+				</dl>
+			</div>
+			{sectionGameListing.designatedPayor === 'institution' && <section className="detail-section" aria-labelledby="section-game-acquisition-code-title">
+				<h2 id="section-game-acquisition-code-title">Acquisition code</h2>
+				<GenerateListingAcquisitionCode sectionGameListingId={sectionGameListing.id}/>
+			</section>}
+			<section className="detail-section" aria-labelledby="section-game-users-title">
+				<h2 id="section-game-users-title">Users ({userList.length})</h2>
+				{userList.length === 0
+					? <p className="section-related-empty">No users have acquired this section game.</p>
+					: <ul className="related-record-list">
+						{userList.map((user) => {
+							const name = [user.firstName, user.lastName].filter(Boolean).join(' ');
+							return <li key={user.id}>
+								<span>{name || user.email}</span>
+								{name && <small title={user.email}>{user.email}</small>}
+							</li>;
+						})}
+					</ul>}
+			</section>
+		</>
+	);
+}

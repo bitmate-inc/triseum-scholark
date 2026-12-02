@@ -48,10 +48,11 @@ import {
 	type Publisher,
 	updateAdminGame,
 	updateAdminGameVersion,
-	type UpdateAdminGameVersionInput,
 	updateAdminPublicGameListing,
 	type UpdateAdminPublicGameListingInput,
 } from '../../lib/admin-api';
+import { gameVersionSupportSuffix } from '../../lib/game-version-support';
+import { useDebouncedSearch } from '../../lib/use-debounced-search';
 
 const pageSize = 10;
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
@@ -93,6 +94,8 @@ export function GameListPage() {
 	const publisherId = searchParams.get('publisherId') ?? '';
 	const [publisher, setPublisher] = useState<Publisher>();
 	const [search, setSearch] = useState('');
+	const debouncedSearch = useDebouncedSearch(search);
+	const isSearchPending = search.trim() !== debouncedSearch;
 	const [publication, setPublication] = useState('');
 	const [offset, setOffset] = useState(0);
 	const [reloadKey, setReloadKey] = useState(0);
@@ -107,26 +110,37 @@ export function GameListPage() {
 			return;
 		}
 		const controller = new AbortController();
-		getPublisher(publisherId, controller.signal).then(setPublisher).catch(() => setPublisher(undefined));
+		getPublisher(publisherId, controller.signal).then((value) => {
+			if (!controller.signal.aborted) setPublisher(value);
+		}).catch(() => setPublisher(undefined));
 		return () => controller.abort();
 	}, [publisherId]);
 
 	useEffect(() => {
+		if (isSearchPending) {
+			setLoading(true);
+			setError(undefined);
+			return;
+		}
 		const controller = new AbortController();
 		setLoading(true);
 		setError(undefined);
-		getAdminGameList(search, offset, publication, publisherId, controller.signal)
-			.then(setResult)
+		getAdminGameList(debouncedSearch, offset, publication, publisherId, controller.signal)
+			.then((value) => {
+				if (!controller.signal.aborted) setResult(value);
+			})
 			.catch((requestError: unknown) => {
-				if (requestError instanceof DOMException && requestError.name === 'AbortError') {
+				if (controller.signal.aborted) {
 					return;
 				}
 				setError(requestError instanceof Error ? requestError.message : 'Games could not be loaded.');
 			})
-			.finally(() => setLoading(false));
+			.finally(() => {
+				if (!controller.signal.aborted) setLoading(false);
+			});
 
 		return () => controller.abort();
-	}, [offset, publication, publisherId, reloadKey, search]);
+	}, [offset, publication, publisherId, reloadKey, isSearchPending, debouncedSearch]);
 
 	const totalItemCount = result?.totalItemCount ?? 0;
 	const firstItem = totalItemCount === 0 ? 0 : offset + 1;
@@ -189,7 +203,7 @@ export function GameListPage() {
 			<div className="table-frame">
 				<div className="institution-table-header game-table-header"><span>Game</span><span>Publisher</span><span>Publication</span><span/></div>
 				{error && <div className="inline-error" role="alert"><AlertCircle size={17}/><span>{error}</span><Button onClick={() => setReloadKey(reloadKey + 1)} size="sm" variant="outline">Try again</Button></div>}
-				{isLoading && <div aria-label="Loading games" className="table-loading"><span/><span/><span/><span/></div>}
+				{isLoading && <div aria-label="Loading games" className="table-loading" role="status"><span/><span/><span/><span/></div>}
 				{!isLoading && !error && result?.gameList.length === 0 && <div className="empty-state"><div className="empty-mark"><Gamepad2 size={20}/></div><strong>No games found</strong><p>Try a different search or publication filter.</p></div>}
 				{!isLoading && !error && result && result.gameList.length > 0 && <div className="institution-rows">{result.gameList.map((game) => <GameRow game={game} key={game.id}/>)}</div>}
 			</div>
@@ -228,9 +242,11 @@ export function GameDetailPage() {
 		setGame(undefined);
 		setError(undefined);
 		getAdminGame(id, controller.signal)
-			.then(setGame)
+			.then((value) => {
+				if (!controller.signal.aborted) setGame(value);
+			})
 			.catch((requestError: unknown) => {
-				if (requestError instanceof DOMException && requestError.name === 'AbortError') {
+				if (controller.signal.aborted) {
 					return;
 				}
 				setError(requestError instanceof Error ? requestError.message : 'Game details could not be loaded.');
@@ -243,7 +259,7 @@ export function GameDetailPage() {
 		<section className="page-content" aria-labelledby="page-title">
 			<Link className="back-link" to="/games"><ArrowLeft size={15}/> Games</Link>
 			{error && <div className="detail-error" role="alert"><AlertCircle size={18}/>{error}</div>}
-			{!error && !game && <div className="detail-loading">Loading game...</div>}
+			{!error && !game && <div className="detail-loading" role="status">Loading game...</div>}
 			{game && <GameDetails game={game}/>}
 		</section>
 	);
@@ -340,6 +356,7 @@ function GameDetails({ game }: { game: AdminGameProfile }) {
 								...input,
 								progressStructure: input.progressStructure ?? undefined,
 								publishedAt: input.publishedAt ?? undefined,
+								supportedUntil: input.supportedUntil ?? undefined,
 							});
 							setCurrentGame(updatedGame);
 							setVersionFormOpen(false);
@@ -355,7 +372,7 @@ function GameDetails({ game }: { game: AdminGameProfile }) {
 						<div className="game-version-table-header"><span>Version</span><span>Publication</span><span>Listings</span></div>
 						<div className="game-version-row-list">
 							{currentGame.versionList.map((version) => <button aria-pressed={selectedVersion?.id === version.id} className={`game-version-row${selectedVersion?.id === version.id ? ' is-selected' : ''}`} disabled={Boolean(isVersionFormOpen || (editingVersionId && editingVersionId !== version.id))} key={version.id} onClick={() => selectVersion(version.id)} type="button">
-								<span className="game-version-version-cell"><strong>Version {version.publisherVersion}</strong><small>{version.description || 'No version description'}</small></span>
+								<span className="game-version-version-cell"><strong>Version {version.publisherVersion}{gameVersionSupportSuffix(version)}</strong><small>{version.description || 'No version description'}</small></span>
 								<span className={`publication-state state-${publicationState(version.publishedAt)}`}>{publicationLabel(version.publishedAt)}</span>
 								<span className="game-version-listing-count"><strong>{version.publicListingList.length}</strong><small>{version.publicListingList.length === 1 ? 'listing' : 'listings'}</small></span>
 							</button>)}
@@ -366,29 +383,33 @@ function GameDetails({ game }: { game: AdminGameProfile }) {
 				{editingVersionId && <p className="game-version-selection-note" role="status">Save or cancel the version edit to switch versions.</p>}
 				{selectedVersion && <section aria-labelledby={`game-version-${selectedVersion.id}-heading`} className="game-version-detail" id={`game-version-${selectedVersion.id}`}>
 					<div className="game-version-detail-heading">
-						<div><p className="eyebrow">Selected version</p><h2 id={`game-version-${selectedVersion.id}-heading`}>Version {selectedVersion.publisherVersion}</h2></div>
+						<div><p className="eyebrow">Selected version</p><h2 id={`game-version-${selectedVersion.id}-heading`}>Version {selectedVersion.publisherVersion}{gameVersionSupportSuffix(selectedVersion)}</h2></div>
 						<div className="game-version-detail-actions">
 							<span className={`publication-state state-${publicationState(selectedVersion.publishedAt)}`}>{publicationLabel(selectedVersion.publishedAt)}</span>
-							{!isPublished(selectedVersion.publishedAt) && <Button disabled={isVersionFormOpen || Boolean(editingVersionId && !isEditingSelectedVersion)} onClick={() => {
+							<Button disabled={isVersionFormOpen || Boolean(editingVersionId && !isEditingSelectedVersion)} onClick={() => {
 								if (isEditingSelectedVersion) {
 									setEditingVersionId(undefined);
 								} else {
 									selectVersion(selectedVersion.id);
 									setEditingVersionId(selectedVersion.id);
 								}
-							}} size="sm" type="button" variant="outline">{isEditingSelectedVersion ? <X size={13}/> : <Pencil size={13}/>} {isEditingSelectedVersion ? 'Cancel edit' : 'Edit version'}</Button>}
+							}} size="sm" type="button" variant="outline">{isEditingSelectedVersion ? <X size={13}/> : <Pencil size={13}/>} {isEditingSelectedVersion ? 'Cancel edit' : isPublished(selectedVersion.publishedAt) ? 'Edit support date' : 'Edit version'}</Button>
 						</div>
 					</div>
 					<div className="game-version-metadata">
 						<div><span>Public listings</span><strong>{selectedVersion.publicListingList.length} {selectedVersion.publicListingList.length === 1 ? 'listing' : 'listings'}</strong></div>
+						<div><span>Supported through (UTC)</span><strong>{selectedVersion.supportedUntil ?? 'No end date set'}</strong></div>
 						<div><span>Runtime</span><a href={selectedVersion.runUrl} rel="noreferrer" target="_blank">Open runtime <ExternalLink size={13}/></a></div>
 					</div>
 					{selectedVersion.description && <p className="game-version-description">{selectedVersion.description}</p>}
-					{isPublished(selectedVersion.publishedAt) && <p className="game-version-readonly-note" role="note">Published versions are immutable. Add a new version to make changes.</p>}
+					{isPublished(selectedVersion.publishedAt) && <p className="game-version-readonly-note" role="note">The support date can be updated after publication.</p>}
 					{isEditingSelectedVersion && <GameVersionForm
 						onCancel={() => setEditingVersionId(undefined)}
 						onSubmit={async (input) => {
-							setCurrentGame(await updateAdminGameVersion(currentGame.id, selectedVersion.id, input as UpdateAdminGameVersionInput));
+							const updates = isPublished(selectedVersion.publishedAt)
+								? { supportedUntil: input.supportedUntil }
+								: input;
+							setCurrentGame(await updateAdminGameVersion(currentGame.id, selectedVersion.id, updates));
 							setEditingVersionId(undefined);
 						}}
 						version={selectedVersion}
@@ -643,8 +664,9 @@ function GameProgressSectionEditor({
 	);
 }
 
-type AdminGameVersionFormInput = Omit<CreateAdminGameVersionInput, 'publishedAt' | 'progressStructure'> & {
+type AdminGameVersionFormInput = Omit<CreateAdminGameVersionInput, 'publishedAt' | 'progressStructure' | 'supportedUntil'> & {
 	publishedAt?: string | null;
+	supportedUntil?: string | null;
 	progressStructure?: AdminGameProgressStructure | null;
 };
 
@@ -657,6 +679,8 @@ function GameVersionForm({
 	onSubmit: (input: AdminGameVersionFormInput) => Promise<void>;
 	version?: AdminGameProfile['versionList'][number];
 }) {
+	const isSupportOnly = isPublished(version?.publishedAt);
+	const [supportedUntil, setSupportedUntil] = useState(version?.supportedUntil ?? '');
 	const [publisherVersion, setPublisherVersion] = useState(version?.publisherVersion ?? '');
 	const [description, setDescription] = useState(version?.description ?? '');
 	const [runUrl, setRunUrl] = useState(version?.runUrl ?? '');
@@ -683,6 +707,7 @@ function GameVersionForm({
 				publishedAt: publishedAt ? new Date(publishedAt).toISOString() : version ? null : undefined,
 				progressStructure,
 				publisherVersion: publisherVersion.trim(),
+				supportedUntil: supportedUntil || (version ? null : undefined),
 				runUrl: runUrl.trim(),
 			});
 		} catch (requestError) {
@@ -695,67 +720,70 @@ function GameVersionForm({
 	return (
 		<form className="institution-form game-version-form" onSubmit={handleSubmit}>
 			<div className="game-version-form-intro">
-				<strong>{version ? 'Runtime version details' : 'Set up a runtime version'}</strong>
-				<p>Connect this publisher version to the hosted game runtime. Published versions are immutable.</p>
+				<strong>{isSupportOnly ? 'Update the support date' : version ? 'Runtime version details' : 'Set up a runtime version'}</strong>
+				{!isSupportOnly && <p>Connect this publisher version to the hosted game runtime.</p>}
 			</div>
 			<div className="institution-form-fields game-version-form-fields">
-				<label>Publisher version<input autoComplete="off" maxLength={120} onChange={(event) => setPublisherVersion(event.target.value)} required value={publisherVersion}/></label>
-				<label>Runtime URL<input autoComplete="url" onChange={(event) => setRunUrl(event.target.value)} placeholder="https://games.example.edu/runtime" required type="url" value={runUrl}/><span>Use the HTTPS URL that serves this game version.</span></label>
-				<label className="institution-form-description">Description<textarea maxLength={10000} onChange={(event) => setDescription(event.target.value)} rows={2} value={description}/></label>
-				<div className="game-progress-builder">
-					{isProgressStructureEnabled ? (
-						<>
-							<div className="game-progress-builder-heading">
-								<div><strong>Progress structure</strong><p>Section indices follow order. Only metrics with possible points count toward grades.</p></div>
-								<div className="game-progress-builder-controls">
-									<label>Schema version<input min="1" onChange={(event) => setProgressSchemaVersion(Math.max(1, Number(event.target.value) || 1))} required step="1" type="number" value={progressSchemaVersion}/></label>
-									<Button onClick={() => setProgressSectionList((current) => appendProgressSectionDraft(current))} size="sm" type="button" variant="outline"><Plus size={14}/> Add section</Button>
-									<Button aria-label="Remove progress structure" onClick={() => setProgressStructureEnabled(false)} size="icon" title="Remove progress structure" type="button" variant="ghost"><Trash2/></Button>
+				<label>Supported through (UTC)<input onChange={(event) => setSupportedUntil(event.target.value)} type="date" value={supportedUntil}/><span>Leave blank if there is no scheduled support end date.</span></label>
+				{!isSupportOnly && <>
+					<label>Publisher version<input autoComplete="off" maxLength={120} onChange={(event) => setPublisherVersion(event.target.value)} required value={publisherVersion}/></label>
+					<label>Runtime URL<input autoComplete="url" onChange={(event) => setRunUrl(event.target.value)} placeholder="https://games.example.edu/runtime" required type="url" value={runUrl}/><span>Use the HTTPS URL that serves this game version.</span></label>
+					<label className="institution-form-description">Description<textarea maxLength={10000} onChange={(event) => setDescription(event.target.value)} rows={2} value={description}/></label>
+					<div className="game-progress-builder">
+						{isProgressStructureEnabled ? (
+							<>
+								<div className="game-progress-builder-heading">
+									<div><strong>Progress structure</strong><p>Section indices follow order. Only metrics with possible points count toward grades.</p></div>
+									<div className="game-progress-builder-controls">
+										<label>Schema version<input min="1" onChange={(event) => setProgressSchemaVersion(Math.max(1, Number(event.target.value) || 1))} required step="1" type="number" value={progressSchemaVersion}/></label>
+										<Button onClick={() => setProgressSectionList((current) => appendProgressSectionDraft(current))} size="sm" type="button" variant="outline"><Plus size={14}/> Add section</Button>
+										<Button aria-label="Remove progress structure" onClick={() => setProgressStructureEnabled(false)} size="icon" title="Remove progress structure" type="button" variant="ghost"><Trash2/></Button>
+									</div>
 								</div>
+								{progressSectionList.length > 0 ? (
+									<div className="game-progress-section-list">
+										{progressSectionList.map((section, index) => (
+											<GameProgressSectionEditor
+												key={section.id}
+												section={section}
+												sectionIndex={String(index)}
+												siblingIndex={index}
+												siblingCount={progressSectionList.length}
+												onAddSection={(parentSectionId) => setProgressSectionList((current) => appendProgressSectionDraft(current, parentSectionId))}
+												onAddMetric={(sectionId) => setProgressSectionList((current) => updateProgressSectionDraftList(current, sectionId, (currentSection) => ({
+													...currentSection,
+													metricList: [...currentSection.metricList, createProgressMetricDraft()],
+												})))}
+												onMoveSection={(sectionId, offset) => setProgressSectionList((current) => moveProgressSectionDraft(current, sectionId, offset))}
+												onRemoveMetric={(sectionId, metricId) => setProgressSectionList((current) => updateProgressSectionDraftList(current, sectionId, (currentSection) => ({
+													...currentSection,
+													metricList: currentSection.metricList.filter((metric) => metric.id !== metricId),
+												})))}
+												onRemoveSection={(sectionId) => setProgressSectionList((current) => removeProgressSectionDraft(current, sectionId))}
+												onToggle={(sectionId, isExpanded) => setProgressSectionList((current) => updateProgressSectionDraftList(current, sectionId, (currentSection) => ({ ...currentSection, isExpanded })))}
+												onUpdateLabel={(sectionId, label) => setProgressSectionList((current) => updateProgressSectionDraftList(current, sectionId, (currentSection) => ({ ...currentSection, label })))}
+												onUpdateMetric={(sectionId, metricId, update) => setProgressSectionList((current) => updateProgressSectionDraftList(current, sectionId, (currentSection) => ({
+													...currentSection,
+													metricList: currentSection.metricList.map((metric) => metric.id === metricId ? { ...metric, ...update } : metric),
+												})))}
+											/>
+										))}
+									</div>
+								) : <p className="game-progress-empty">No sections configured. This structure can still be used with summary-only progress.</p>}
+							</>
+						) : (
+							<div className="game-progress-disabled">
+								<div><strong>No progress structure configured</strong><p>Configure this version before sending section-level progress from the game.</p></div>
+								<Button onClick={() => setProgressStructureEnabled(true)} size="sm" type="button" variant="outline"><Plus size={14}/> Configure progress structure</Button>
 							</div>
-							{progressSectionList.length > 0 ? (
-								<div className="game-progress-section-list">
-									{progressSectionList.map((section, index) => (
-										<GameProgressSectionEditor
-											key={section.id}
-											section={section}
-											sectionIndex={String(index)}
-											siblingIndex={index}
-											siblingCount={progressSectionList.length}
-											onAddSection={(parentSectionId) => setProgressSectionList((current) => appendProgressSectionDraft(current, parentSectionId))}
-											onAddMetric={(sectionId) => setProgressSectionList((current) => updateProgressSectionDraftList(current, sectionId, (currentSection) => ({
-												...currentSection,
-												metricList: [...currentSection.metricList, createProgressMetricDraft()],
-											})))}
-											onMoveSection={(sectionId, offset) => setProgressSectionList((current) => moveProgressSectionDraft(current, sectionId, offset))}
-											onRemoveMetric={(sectionId, metricId) => setProgressSectionList((current) => updateProgressSectionDraftList(current, sectionId, (currentSection) => ({
-												...currentSection,
-												metricList: currentSection.metricList.filter((metric) => metric.id !== metricId),
-											})))}
-											onRemoveSection={(sectionId) => setProgressSectionList((current) => removeProgressSectionDraft(current, sectionId))}
-											onToggle={(sectionId, isExpanded) => setProgressSectionList((current) => updateProgressSectionDraftList(current, sectionId, (currentSection) => ({ ...currentSection, isExpanded })))}
-											onUpdateLabel={(sectionId, label) => setProgressSectionList((current) => updateProgressSectionDraftList(current, sectionId, (currentSection) => ({ ...currentSection, label })))}
-											onUpdateMetric={(sectionId, metricId, update) => setProgressSectionList((current) => updateProgressSectionDraftList(current, sectionId, (currentSection) => ({
-												...currentSection,
-												metricList: currentSection.metricList.map((metric) => metric.id === metricId ? { ...metric, ...update } : metric),
-											})))}
-										/>
-									))}
-								</div>
-							) : <p className="game-progress-empty">No sections configured. This structure can still be used with summary-only progress.</p>}
-						</>
-					) : (
-						<div className="game-progress-disabled">
-							<div><strong>No progress structure configured</strong><p>Configure this version before sending section-level progress from the game.</p></div>
-							<Button onClick={() => setProgressStructureEnabled(true)} size="sm" type="button" variant="outline"><Plus size={14}/> Configure progress structure</Button>
-						</div>
-					)}
-				</div>
-				<label>Publication date<input onChange={(event) => setPublishedAt(event.target.value)} type="datetime-local" value={publishedAt}/><span>Leave blank to save as a draft.</span></label>
-				<div className="game-version-date-shortcuts institution-form-description">
-					<Button onClick={() => setPublishedAt(toDateTimeInput(new Date().toISOString()))} size="sm" type="button" variant="outline">Publish now</Button>
-					<Button disabled={!publishedAt} onClick={() => setPublishedAt('')} size="sm" type="button" variant="outline">Clear date</Button>
-				</div>
+						)}
+					</div>
+					<label>Publication date<input onChange={(event) => setPublishedAt(event.target.value)} type="datetime-local" value={publishedAt}/><span>Leave blank to save as a draft.</span></label>
+					<div className="game-version-date-shortcuts institution-form-description">
+						<Button onClick={() => setPublishedAt(toDateTimeInput(new Date().toISOString()))} size="sm" type="button" variant="outline">Publish now</Button>
+						<Button disabled={!publishedAt} onClick={() => setPublishedAt('')} size="sm" type="button" variant="outline">Clear date</Button>
+					</div>
+				</>}
 			</div>
 			{error && <div className="institution-form-error" role="alert"><AlertCircle size={16}/>{error}</div>}
 			<div className="institution-form-actions">
@@ -982,7 +1010,7 @@ function GameListingForm({
 				</div>
 				<div className="game-listing-version-reference">
 					<span>Game version</span>
-					<Link to={`/games/${gameId}#game-version-${version.id}`}>{gameTitle} · Version {version.publisherVersion}<ExternalLink aria-hidden="true" size={14}/></Link>
+					<Link to={`/games/${gameId}#game-version-${version.id}`}>{gameTitle} · Version {version.publisherVersion}{gameVersionSupportSuffix(version)}<ExternalLink aria-hidden="true" size={14}/></Link>
 				</div>
 				<form className="institution-form game-listing-form" onSubmit={handleSubmit}>
 					{isClosingPublishedListing ? <>
@@ -1079,16 +1107,19 @@ function GameForm({
 		const controller = new AbortController();
 		getAllPublishers(controller.signal)
 			.then((publisherList) => {
+				if (controller.signal.aborted) return;
 				setPublishers(publisherList);
 				setPublisherId((current) => current || initialPublisherId || publisherList[0]?.id || '');
 			})
 			.catch((requestError: unknown) => {
-				if (requestError instanceof DOMException && requestError.name === 'AbortError') {
+				if (controller.signal.aborted) {
 					return;
 				}
 				setError(requestError instanceof Error ? requestError.message : 'Publishers could not be loaded.');
 			})
-			.finally(() => setLoadingPublishers(false));
+			.finally(() => {
+				if (!controller.signal.aborted) setLoadingPublishers(false);
+			});
 
 		return () => controller.abort();
 	}, [game, initialPublisherId]);

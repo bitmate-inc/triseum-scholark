@@ -2,12 +2,12 @@ import type Stripe from 'stripe';
 
 import { GamePaymentAttemptStatus } from '../model/game.payment.attempt.entity';
 import {
-	CreateClassroomGameListingCheckoutCommandData,
 	CreateGameCheckoutCommand,
-	CreateGameCheckoutCommandData
+	CreateGameCheckoutCommandData,
+	CreateSectionGameListingCheckoutCommandData
 } from './create.game.checkout.command';
 
-function createContext(purchaseType: 'public' | 'classroom', sessionOverrides: Partial<Stripe.Checkout.Session> = {}) {
+function createContext(purchaseType: 'public' | 'section', sessionOverrides: Partial<Stripe.Checkout.Session> = {}, licenseEndAt?: Date) {
 	const user = { id: '00000000-0000-4000-8000-000000000001' };
 	const game = {
 		id: '00000000-0000-4000-8000-000000000002',
@@ -29,7 +29,7 @@ function createContext(purchaseType: 'public' | 'classroom', sessionOverrides: P
 		priceGroupList: { getItems: () => [priceGroup] },
 		publishedAt: new Date(Date.now() - 1000),
 	};
-	const classroomGameListing = {
+	const sectionGameListing = {
 		canBeAcquired: jest.fn().mockReturnValue(true),
 		customization: undefined,
 		designatedPayor: 'student',
@@ -38,11 +38,12 @@ function createContext(purchaseType: 'public' | 'classroom', sessionOverrides: P
 		id: '00000000-0000-4000-8000-000000000004',
 		isAvailable: jest.fn().mockReturnValue(true),
 		language: 'en',
-		licenseDurationDays: 180,
+		licenseDurationDays: licenseEndAt ? undefined : 180,
+		licenseEndAt,
 		price: priceGroup.price,
 	};
 	const attempt = {
-		classroomGameListing: purchaseType === 'classroom' ? classroomGameListing : undefined,
+		sectionGameListing: purchaseType === 'section' ? sectionGameListing : undefined,
 		courseType: 'standard',
 		id: '00000000-0000-4000-8000-000000000005',
 		price: { currency: 'USD', minorUnitAmount: 1200 },
@@ -59,8 +60,8 @@ function createContext(purchaseType: 'public' | 'classroom', sessionOverrides: P
 		id: 'cs_test_existing',
 		metadata: {
 			attemptId: attempt.id,
-			classroomGameListingId: purchaseType === 'classroom' ? classroomGameListing.id : '',
-			listingId: purchaseType === 'public' ? publicListing.id : classroomGameListing.id,
+			sectionGameListingId: purchaseType === 'section' ? sectionGameListing.id : '',
+			listingId: purchaseType === 'public' ? publicListing.id : sectionGameListing.id,
 			purchaseType,
 			userId: user.id,
 		},
@@ -72,7 +73,7 @@ function createContext(purchaseType: 'public' | 'classroom', sessionOverrides: P
 	} as Stripe.Checkout.Session;
 	const paymentAttemptRepository = {
 		findPendingByUserAndPublicListing: jest.fn().mockResolvedValue(purchaseType === 'public' ? attempt : undefined),
-		findPendingByUserAndClassroomGameListing: jest.fn().mockResolvedValue(purchaseType === 'classroom' ? attempt : undefined),
+		findPendingByUserAndSectionGameListing: jest.fn().mockResolvedValue(purchaseType === 'section' ? attempt : undefined),
 		findById: jest.fn().mockResolvedValue(undefined),
 		markPendingAsFailed: jest.fn().mockResolvedValue(true),
 		save: jest.fn().mockImplementation(async (entity) => {
@@ -103,11 +104,11 @@ function createContext(purchaseType: 'public' | 'classroom', sessionOverrides: P
 		{ findForAcquisition: jest.fn().mockResolvedValue(publicListing) } as never,
 		{
 			findActiveByUserAndConfiguration: jest.fn().mockResolvedValue(undefined),
-			findByUserAndClassroomGameListing: jest.fn().mockResolvedValue(undefined),
+			findByUserAndSectionGameListing: jest.fn().mockResolvedValue(undefined),
 		} as never,
 		{ findOneBy: jest.fn().mockResolvedValue(user) } as never,
 		paymentAttemptRepository as never,
-		{ findForAcquisition: jest.fn().mockResolvedValue(classroomGameListing) } as never,
+		{ findForAcquisition: jest.fn().mockResolvedValue(sectionGameListing) } as never,
 		stripe as unknown as Stripe,
 		redisClient as never,
 		{ portalUrl: 'https://portal.example.test' } as never,
@@ -116,7 +117,7 @@ function createContext(purchaseType: 'public' | 'classroom', sessionOverrides: P
 
 	return {
 		attempt,
-		classroomGameListing,
+		sectionGameListing,
 		command,
 		fulfillGamePaymentCommand,
 		paymentAttemptRepository,
@@ -128,11 +129,11 @@ function createContext(purchaseType: 'public' | 'classroom', sessionOverrides: P
 }
 
 describe(CreateGameCheckoutCommand.name, () => {
-	it.each(['public', 'classroom'] as const)('reuses the existing open %s Checkout Session', async (purchaseType) => {
+	it.each(['public', 'section'] as const)('reuses the existing open %s Checkout Session', async (purchaseType) => {
 		const context = createContext(purchaseType);
 		const result = purchaseType === 'public'
 			? await context.command.createGameCheckout(CreateGameCheckoutCommandData.create({ language: 'en', publicListingId: context.publicListing.id, userId: context.user.id }))
-			: await context.command.createClassroomGameListingCheckout(CreateClassroomGameListingCheckoutCommandData.create({ classroomGameListingId: context.classroomGameListing.id, userId: context.user.id }));
+			: await context.command.createSectionGameListingCheckout(CreateSectionGameListingCheckoutCommandData.create({ sectionGameListingId: context.sectionGameListing.id, userId: context.user.id }));
 
 		expect(result.checkoutSessionId).toBe('cs_test_existing');
 		expect(result.checkoutUrl).toBe('https://checkout.stripe.test/existing');
@@ -171,6 +172,22 @@ describe(CreateGameCheckoutCommand.name, () => {
 		expect(context.paymentAttemptRepository.save).toHaveBeenCalledWith(expect.objectContaining({
 			publicListingEndAtSnapshot: context.publicListing.endAt,
 			publicListingEndAtSnapshotted: true,
+		}));
+	});
+
+	it('snapshots the fixed license end date on a new section checkout', async () => {
+		const licenseEndAt = new Date(Date.now() + 86_400_000);
+		const context = createContext('section', {}, licenseEndAt);
+		context.paymentAttemptRepository.findPendingByUserAndSectionGameListing.mockResolvedValue(undefined);
+
+		await context.command.createSectionGameListingCheckout(CreateSectionGameListingCheckoutCommandData.create({
+			sectionGameListingId: context.sectionGameListing.id,
+			userId: context.user.id,
+		}));
+
+		expect(context.paymentAttemptRepository.save).toHaveBeenCalledWith(expect.objectContaining({
+			licenseDurationDays: undefined,
+			licenseEndAt,
 		}));
 	});
 

@@ -8,7 +8,7 @@ import {
 
 import { GameLicense } from '../../game/model/game.license.entity';
 import { GameProgressSnapshot, type GameProgressSnapshotContent } from '../../game/model/game.progress.snapshot.entity';
-import { ClassroomGameGradingRule } from './classroom.game.grading.rule.entity';
+import { SectionGameGradingRule } from './section.game.grading.rule.entity';
 
 export type GameGradeActivityProgress = 'unknown' | 'in_progress' | 'completed';
 export type GameGradeProgress = 'not_ready' | 'pending' | 'fully_graded' | 'incompatible';
@@ -40,8 +40,8 @@ export class GameGradeResult {
 	@ManyToOne(() => GameLicense, { deleteRule: 'restrict' })
 	gameLicense!: GameLicense;
 
-	@ManyToOne(() => ClassroomGameGradingRule, { deleteRule: 'restrict' })
-	gradingRule!: ClassroomGameGradingRule;
+	@ManyToOne(() => SectionGameGradingRule, { deleteRule: 'restrict' })
+	gradingRule!: SectionGameGradingRule;
 
 	@ManyToOne(() => GameProgressSnapshot, { deleteRule: 'restrict' })
 	progressSnapshot!: GameProgressSnapshot;

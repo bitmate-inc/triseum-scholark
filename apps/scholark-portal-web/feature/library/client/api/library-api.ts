@@ -10,6 +10,7 @@ export type UserLibraryItem = {
 	gameVersion: {
 		id: string;
 		publisherVersion: string;
+		supportedUntil?: string;
 		runUrl: string;
 		progressStructure?: {
 			schemaVersion: number;
@@ -23,12 +24,12 @@ export type UserLibraryItem = {
 	language: string;
 	courseType: string;
 	customizationId?: string;
-	classroom?: {
+	section?: {
 		id: string;
 		name: string;
 		slug: string;
 	};
-	classroomGameListingId?: string;
+	sectionGameListingId?: string;
 	progress?: {
 		schemaVersion: number;
 		updatedAt: string;

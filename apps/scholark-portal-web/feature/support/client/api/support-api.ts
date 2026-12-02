@@ -4,7 +4,7 @@ export type SupportTicketCategory =
 	| "general"
 	| "game_technical_support"
 	| "unlisted_institution"
-	| "unlisted_classroom"
+	| "unlisted_section"
 	| "unlisted_game";
 
 export type SupportTicketStatus = "open" | "in_progress" | "resolved";
@@ -36,7 +36,7 @@ export type SupportTicketDetail = SupportTicketListItem & {
 	eventList?: { actorName: string; createdAt: string; eventType: string; newValue: string; previousValue?: string }[];
 	instructorName?: string;
 	messageList: SupportTicketMessage[];
-	requestedClassroomName?: string;
+	requestedSectionName?: string;
 };
 
 export type CreateSupportTicketInput = {
@@ -49,7 +49,7 @@ export type CreateSupportTicketInput = {
 	requestedInstitutionName?: string;
 	requestedCourseName?: string;
 	instructorName?: string;
-	requestedClassroomName?: string;
+	requestedSectionName?: string;
 	requestedGameTitle?: string;
 };
 

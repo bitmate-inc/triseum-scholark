@@ -16,6 +16,7 @@ export interface CreateAdminGameVersionCommandData {
 	gameId: string;
 	publishedAt?: Date;
 	publisherVersion: string;
+	supportedUntil?: string;
 	progressStructure?: GameProgressStructure;
 	runUrl: string;
 }
@@ -52,6 +53,7 @@ export class CreateAdminGameVersionCommand {
 			description: data.description?.trim() || undefined,
 			game,
 			publishedAt: data.publishedAt,
+			supportedUntil: data.supportedUntil,
 			publisherVersion,
 			progressStructure: data.progressStructure,
 			runUrl: data.runUrl.trim(),

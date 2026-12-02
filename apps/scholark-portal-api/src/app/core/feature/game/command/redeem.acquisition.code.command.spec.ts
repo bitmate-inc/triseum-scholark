@@ -1,7 +1,7 @@
 import { Validator } from '../../../infrastructure/validation/validator/validator';
-import { ClassroomGameListingDesignatedPayor } from '../../education/model/classroom.game.listing.entity';
+import { SectionGameListingDesignatedPayor } from '../../education/model/section.game.listing.entity';
 import { AcquisitionCodeRepository } from '../../education/repository/acquisition.code.repository';
-import { ClassroomGameListingRepository } from '../../education/repository/classroom.game.listing.repository';
+import { SectionGameListingRepository } from '../../education/repository/section.game.listing.repository';
 import { UserEntityRepository } from '../../user/repository/user.entity.repository';
 import { GameAcquisitionEventType } from '../model/game.acquisition.event.entity';
 import { GameAcquisitionEventRepository } from '../repository/game.acquisition.event.repository';
@@ -10,23 +10,24 @@ import { GameLicenseRepository } from '../repository/game.license.repository';
 import { RedeemAcquisitionCodeCommand, RedeemAcquisitionCodeCommandData } from './redeem.acquisition.code.command';
 
 const userId = '00000000-0000-4000-8000-000000000001';
-const classroomGameListingId = '00000000-0000-4000-8000-000000000002';
+const sectionGameListingId = '00000000-0000-4000-8000-000000000002';
 
-function createDependencies() {
-	const classroomGameListing = {
-		classroom: { institution: {} },
+function createDependencies(licenseEndAt?: Date) {
+	const sectionGameListing = {
+		section: { institution: {} },
 		canBeAcquired: jest.fn().mockReturnValue(true),
 		courseType: 'standard',
-		designatedPayor: ClassroomGameListingDesignatedPayor.INSTITUTION,
+		designatedPayor: SectionGameListingDesignatedPayor.INSTITUTION,
 		gameVersion: { id: 'version-id' },
-		id: classroomGameListingId,
+		id: sectionGameListingId,
 		isAvailable: () => true,
 		language: 'en',
-		licenseDurationDays: 30,
+		licenseDurationDays: licenseEndAt ? undefined : 30,
+		licenseEndAt,
 		price: undefined,
 	};
 	const acquisitionCode = {
-		classroomGameListing,
+		sectionGameListing,
 		expiresAt: new Date(Date.now() + 86_400_000),
 		id: '00000000-0000-4000-8000-000000000004',
 	};
@@ -42,10 +43,10 @@ function createDependencies() {
 			claim: jest.fn().mockResolvedValue(redemption),
 			findForRedemption: jest.fn().mockResolvedValue(acquisitionCode),
 		} as unknown as AcquisitionCodeRepository,
-		classroomGameListingRepository: {
-			findForAcquisition: jest.fn().mockResolvedValue(classroomGameListing),
-			findForLicenseIssuance: jest.fn().mockResolvedValue(classroomGameListing),
-		} as unknown as ClassroomGameListingRepository,
+		sectionGameListingRepository: {
+			findForAcquisition: jest.fn().mockResolvedValue(sectionGameListing),
+			findForLicenseIssuance: jest.fn().mockResolvedValue(sectionGameListing),
+		} as unknown as SectionGameListingRepository,
 		gameAcquisitionRepository: {
 			save: jest.fn().mockImplementation(async (value) => value),
 		} as unknown as GameAcquisitionRepository,
@@ -53,7 +54,7 @@ function createDependencies() {
 			save: jest.fn().mockImplementation(async (value) => value),
 		} as unknown as GameAcquisitionEventRepository,
 		gameLicenseRepository: {
-			findByUserAndClassroomGameListing: jest.fn().mockResolvedValue(undefined),
+			findByUserAndSectionGameListing: jest.fn().mockResolvedValue(undefined),
 			save: jest.fn().mockImplementation(async (value) => value),
 		} as unknown as GameLicenseRepository,
 		unitOfWork: {
@@ -66,7 +67,7 @@ function createDependencies() {
 	const command = new RedeemAcquisitionCodeCommand(
 		new Validator(),
 		dependencies.acquisitionCodeRepository,
-		dependencies.classroomGameListingRepository,
+		dependencies.sectionGameListingRepository,
 		dependencies.gameAcquisitionRepository,
 		dependencies.acquisitionEventRepository,
 		dependencies.gameLicenseRepository,
@@ -74,7 +75,7 @@ function createDependencies() {
 		dependencies.userRepository,
 	);
 
-	return { command, dependencies, acquisitionCode, classroomGameListing, redemption };
+	return { command, dependencies, acquisitionCode, sectionGameListing, redemption };
 }
 
 describe(RedeemAcquisitionCodeCommand.name, () => {
@@ -82,26 +83,26 @@ describe(RedeemAcquisitionCodeCommand.name, () => {
 		const { command, dependencies } = createDependencies();
 
 		const result = await command.execute(RedeemAcquisitionCodeCommandData.create({
-			classroomGameListingId: 'not-a-classroom-id',
+			sectionGameListingId: 'not-a-section-id',
 			code: '',
 			userId: 'not-a-user-id',
 		}));
 
 		expect(result.validationResult?.errorList).toBeDefined();
-		expect(dependencies.classroomGameListingRepository.findForLicenseIssuance).not.toHaveBeenCalled();
+		expect(dependencies.sectionGameListingRepository.findForLicenseIssuance).not.toHaveBeenCalled();
 	});
 
 	it('creates an institution-funded license and claims the code', async () => {
-		const { command, dependencies, classroomGameListing, redemption } = createDependencies();
+		const { command, dependencies, sectionGameListing, redemption } = createDependencies();
 
 		const result = await command.execute(RedeemAcquisitionCodeCommandData.create({
-			classroomGameListingId,
+			sectionGameListingId,
 			code: 'VALID-CODE',
 			userId,
 		}));
 
 		expect(result.isSuccess()).toBe(true);
-		expect(result.classroomGameListing).toBe(classroomGameListing);
+		expect(result.sectionGameListing).toBe(sectionGameListing);
 		expect(result.license).toBeDefined();
 		expect(dependencies.acquisitionCodeRepository.claim).toHaveBeenCalledWith(
 			expect.objectContaining({ id: '00000000-0000-4000-8000-000000000004' }),
@@ -120,18 +121,31 @@ describe(RedeemAcquisitionCodeCommand.name, () => {
 		);
 	});
 
+	it('uses the listing’s fixed end date when redeeming a code', async () => {
+		const licenseEndAt = new Date(Date.now() + 86_400_000);
+		const { command } = createDependencies(licenseEndAt);
+
+		const result = await command.execute(RedeemAcquisitionCodeCommandData.create({
+			sectionGameListingId,
+			code: 'VALID-CODE',
+			userId,
+		}));
+
+		expect(result.license?.endAt).toEqual(licenseEndAt);
+	});
+
 	it('allows the same code to be redeemed by multiple users', async () => {
 		const { command, dependencies } = createDependencies();
 		const otherUserId = '00000000-0000-4000-8000-000000000005';
 
 		const firstResult = await command.execute(RedeemAcquisitionCodeCommandData.create({
-			classroomGameListingId,
+			sectionGameListingId,
 			code: 'VALID-CODE',
 			userId,
 		}));
 		(dependencies.userRepository.findOneBy as jest.Mock).mockResolvedValue({ id: otherUserId });
 		const secondResult = await command.execute(RedeemAcquisitionCodeCommandData.create({
-			classroomGameListingId,
+			sectionGameListingId,
 			code: 'VALID-CODE',
 			userId: otherUserId,
 		}));
@@ -143,11 +157,11 @@ describe(RedeemAcquisitionCodeCommand.name, () => {
 	});
 
 	it('rejects a code for a student-funded assignment', async () => {
-		const { command, classroomGameListing } = createDependencies();
-		classroomGameListing.designatedPayor = ClassroomGameListingDesignatedPayor.STUDENT;
+		const { command, sectionGameListing } = createDependencies();
+		sectionGameListing.designatedPayor = SectionGameListingDesignatedPayor.STUDENT;
 
 		const result = await command.execute(RedeemAcquisitionCodeCommandData.create({
-			classroomGameListingId,
+			sectionGameListingId,
 			code: 'VALID-CODE',
 			userId,
 		}));
@@ -155,16 +169,16 @@ describe(RedeemAcquisitionCodeCommand.name, () => {
 		expect(result.validationResult?.errorMessage).toContain('invalid or unavailable');
 	});
 
-	it('rejects a code used for a different classroom listing', async () => {
-		const { command, dependencies, classroomGameListing } = createDependencies();
-		const otherClassroomGameListingId = '00000000-0000-4000-8000-000000000006';
-		(dependencies.classroomGameListingRepository.findForLicenseIssuance as jest.Mock).mockResolvedValue({
-			...classroomGameListing,
-			id: otherClassroomGameListingId,
+	it('rejects a code used for a different section listing', async () => {
+		const { command, dependencies, sectionGameListing } = createDependencies();
+		const otherSectionGameListingId = '00000000-0000-4000-8000-000000000006';
+		(dependencies.sectionGameListingRepository.findForLicenseIssuance as jest.Mock).mockResolvedValue({
+			...sectionGameListing,
+			id: otherSectionGameListingId,
 		});
 
 		const result = await command.execute(RedeemAcquisitionCodeCommandData.create({
-			classroomGameListingId: otherClassroomGameListingId,
+			sectionGameListingId: otherSectionGameListingId,
 			code: 'VALID-CODE',
 			userId,
 		}));
@@ -178,7 +192,7 @@ describe(RedeemAcquisitionCodeCommand.name, () => {
 		(dependencies.acquisitionCodeRepository.claim as jest.Mock).mockResolvedValue(false);
 
 		const result = await command.execute(RedeemAcquisitionCodeCommandData.create({
-			classroomGameListingId,
+			sectionGameListingId,
 			code: 'VALID-CODE',
 			userId,
 		}));

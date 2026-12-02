@@ -4,10 +4,10 @@ import { Injectable } from '@nestjs/common';
 
 import { addOrderBy, addPagination } from '../../../../../lib/database/mikro.orm.query';
 import type { PaginationDto } from '../../../../../lib/entity/query/query.dto';
-import { ClassroomGameListing } from '../../education/model/classroom.game.listing.entity';
+import { SectionGameListing } from '../../education/model/section.game.listing.entity';
 import { PublicGameListing } from '../../game/model/public.game.listing.entity';
 
-export type AdminGameListingType = 'public' | 'classroom';
+export type AdminGameListingType = 'public' | 'section';
 
 export interface GetAdminGameListingListQueryData {
 	filterBy?: { q?: string; type: AdminGameListingType };
@@ -20,12 +20,12 @@ export class GetAdminGameListingListQuery {
 	constructor(
 		@InjectRepository(PublicGameListing)
 		private readonly publicGameListingRepository: EntityRepository<PublicGameListing>,
-		@InjectRepository(ClassroomGameListing)
-		private readonly classroomGameListingRepository: EntityRepository<ClassroomGameListing>,
+		@InjectRepository(SectionGameListing)
+		private readonly sectionGameListingRepository: EntityRepository<SectionGameListing>,
 	) {}
 
 	async execute(data: GetAdminGameListingListQueryData): Promise<{
-		listingList: (PublicGameListing | ClassroomGameListing)[];
+		listingList: (PublicGameListing | SectionGameListing)[];
 		totalItemCount: number;
 	}> {
 		const listingType = data.filterBy?.type ?? 'public';
@@ -56,9 +56,9 @@ export class GetAdminGameListingListQuery {
 			return { listingList, totalItemCount };
 		}
 
-		const queryBuilder = this.classroomGameListingRepository.createQueryBuilder('listing')
-			.leftJoinAndSelect('listing.classroom', 'classroom')
-			.leftJoinAndSelect('classroom.institution', 'institution')
+		const queryBuilder = this.sectionGameListingRepository.createQueryBuilder('listing')
+			.leftJoinAndSelect('listing.section', 'section')
+			.leftJoinAndSelect('section.institution', 'institution')
 			.leftJoinAndSelect('listing.gameVersion', 'gameVersion')
 			.leftJoinAndSelect('gameVersion.game', 'game')
 			.leftJoinAndSelect('game.publisher', 'publisher');
@@ -69,8 +69,8 @@ export class GetAdminGameListingListQuery {
 				$or: [
 					{ gameVersion: { game: { title: { $ilike: searchPattern } } } },
 					{ gameVersion: { game: { slug: { $ilike: searchPattern } } } },
-					{ classroom: { name: { $ilike: searchPattern } } },
-					{ classroom: { institution: { name: { $ilike: searchPattern } } } },
+					{ section: { name: { $ilike: searchPattern } } },
+					{ section: { institution: { name: { $ilike: searchPattern } } } },
 					{
 						gameVersion: { game: { publisher: { name: { $ilike: searchPattern } } } },
 					},

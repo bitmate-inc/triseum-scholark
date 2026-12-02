@@ -10,6 +10,9 @@ import type { Media } from '../../media/model/media';
 import { EducationCatalogStatus } from './education.catalog.status';
 import { Institution } from './institution.entity';
 
+export const courseTypeList = ['standard', 'game-based'] as const;
+export type CourseType = typeof courseTypeList[number];
+
 @Entity({ tableName: 'course' })
 @Unique({ properties: ['institution', 'code'] })
 export class Course {
@@ -25,6 +28,9 @@ export class Course {
 
 	@Property()
 	code!: string;
+
+	@Property({ type: 'string', default: 'standard' })
+	courseType: CourseType = 'standard';
 
 	@Property({ unique: true })
 	slug!: string;

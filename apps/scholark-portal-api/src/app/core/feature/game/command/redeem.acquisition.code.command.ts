@@ -14,9 +14,9 @@ import { Currency } from '../../../shared/commerce/model/currency';
 import { Money } from '../../../shared/commerce/model/money.entity';
 import { AcquisitionCode } from '../../education/model/acquisition.code.entity';
 import { digestAcquisitionCode } from '../../education/model/acquisition.code.util';
-import { ClassroomGameListing , ClassroomGameListingDesignatedPayor } from '../../education/model/classroom.game.listing.entity';
+import { SectionGameListing , SectionGameListingDesignatedPayor } from '../../education/model/section.game.listing.entity';
 import { AcquisitionCodeRepository } from '../../education/repository/acquisition.code.repository';
-import { ClassroomGameListingRepository } from '../../education/repository/classroom.game.listing.repository';
+import { SectionGameListingRepository } from '../../education/repository/section.game.listing.repository';
 import { UserEntityRepository } from '../../user/repository/user.entity.repository';
 import { GameAcquisition, GameAcquisitionMechanism } from '../model/game.acquisition.entity';
 import {
@@ -35,7 +35,7 @@ export class RedeemAcquisitionCodeCommandData extends StaticFactory {
 	userId!: string;
 
 	@IsUUID()
-	classroomGameListingId!: string;
+	sectionGameListingId!: string;
 
 	@IsString()
 	@IsNotEmpty()
@@ -45,7 +45,7 @@ export class RedeemAcquisitionCodeCommandData extends StaticFactory {
 
 export class RedeemAcquisitionCodeCommandResult extends CommandResult {
 
-	classroomGameListing?: ClassroomGameListing;
+	sectionGameListing?: SectionGameListing;
 
 	license?: GameLicense;
 
@@ -57,13 +57,13 @@ export class RedeemAcquisitionCodeCommandResult extends CommandResult {
 
 	static unavailableFail() {
 		return this.fail({
-			validationResult: ValidationResult.createFromErrorMessage('Classroom game listing is unavailable'),
+			validationResult: ValidationResult.createFromErrorMessage('Section game listing is unavailable'),
 		});
 	}
 
 	static alreadyAcquiredFail() {
 		return this.fail({
-			validationResult: ValidationResult.createFromErrorMessage('Classroom game listing already acquired'),
+			validationResult: ValidationResult.createFromErrorMessage('Section game listing already acquired'),
 		});
 	}
 
@@ -75,7 +75,7 @@ export class RedeemAcquisitionCodeCommand {
 	constructor(
 		private readonly validator: Validator,
 		private readonly acquisitionCodeRepository: AcquisitionCodeRepository,
-		private readonly classroomGameListingRepository: ClassroomGameListingRepository,
+		private readonly sectionGameListingRepository: SectionGameListingRepository,
 		private readonly gameAcquisitionRepository: GameAcquisitionRepository,
 		private readonly acquisitionEventRepository: GameAcquisitionEventRepository,
 		private readonly gameLicenseRepository: GameLicenseRepository,
@@ -93,27 +93,30 @@ export class RedeemAcquisitionCodeCommand {
 			return RedeemAcquisitionCodeCommandResult.fail({ validationResult });
 		}
 
-		const classroomGameListing = await this.classroomGameListingRepository.findForLicenseIssuance(data.classroomGameListingId);
+		const sectionGameListing = await this.sectionGameListingRepository.findForLicenseIssuance(data.sectionGameListingId);
 		const user = await this.userRepository.findOneBy({ id: data.userId });
 		const acquisitionCode = await this.acquisitionCodeRepository.findForRedemption(digestAcquisitionCode(data.code));
 
-		if (!classroomGameListing || !user || !classroomGameListing.canBeAcquired()
-			|| (classroomGameListing.customization && !classroomGameListing.customization.isPublished())) {
+		if (!sectionGameListing || !user || !sectionGameListing.canBeAcquired()
+			|| (sectionGameListing.customization && !sectionGameListing.customization.isPublished())) {
 			return RedeemAcquisitionCodeCommandResult.unavailableFail();
 		}
 
-		if (!this.isInstitutionFunded(classroomGameListing, acquisitionCode)) {
+		if (!this.isInstitutionFunded(sectionGameListing, acquisitionCode)) {
 			return RedeemAcquisitionCodeCommandResult.invalidCodeFail();
 		}
 
 		const now = new Date();
+		if (sectionGameListing.licenseEndAt != null && sectionGameListing.licenseEndAt <= now) {
+			return RedeemAcquisitionCodeCommandResult.unavailableFail();
+		}
 		if (acquisitionCode.expiresAt <= now) {
 			return RedeemAcquisitionCodeCommandResult.invalidCodeFail();
 		}
 
-		const existingLicense = await this.gameLicenseRepository.findByUserAndClassroomGameListing(
+		const existingLicense = await this.gameLicenseRepository.findByUserAndSectionGameListing(
 			data.userId,
-			classroomGameListing.id!,
+			sectionGameListing.id!,
 		);
 		if (existingLicense) {
 			return RedeemAcquisitionCodeCommandResult.alreadyAcquiredFail();
@@ -124,20 +127,21 @@ export class RedeemAcquisitionCodeCommand {
 			return RedeemAcquisitionCodeCommandResult.invalidCodeFail();
 		}
 
-		const license = await this.gameLicenseRepository.save(GameLicense.createForDuration(
-			classroomGameListing.licenseDurationDays,
+		const license = await this.gameLicenseRepository.save(GameLicense.createForListing(
+			sectionGameListing,
 			{
-				classroomGameListing: classroomGameListing,
-				customization: classroomGameListing.customization,
-				courseType: classroomGameListing.courseType,
-				gameVersion: classroomGameListing.gameVersion,
-				language: classroomGameListing.language,
+				sectionGameListing: sectionGameListing,
+				customization: sectionGameListing.customization,
+				courseType: sectionGameListing.courseType,
+				gameVersion: sectionGameListing.gameVersion,
+				language: sectionGameListing.language,
 				user,
 			},
+			now,
 		));
 
 		const acquisition = await this.gameAcquisitionRepository.save(GameAcquisition.create({
-			classroomGameListing: classroomGameListing,
+			sectionGameListing: sectionGameListing,
 			codeRedemption: redemption,
 			license,
 			mechanism: GameAcquisitionMechanism.INSTITUTION_FUNDED,
@@ -153,16 +157,16 @@ export class RedeemAcquisitionCodeCommand {
 			metadata: { redemptionId: redemption.id },
 		}));
 
-		return RedeemAcquisitionCodeCommandResult.success({ classroomGameListing, license });
+		return RedeemAcquisitionCodeCommandResult.success({ sectionGameListing, license });
 	}
 
 	private isInstitutionFunded(
-		classroomGameListing: ClassroomGameListing,
+		sectionGameListing: SectionGameListing,
 		acquisitionCode?: AcquisitionCode,
 	): acquisitionCode is AcquisitionCode {
 		return !!acquisitionCode
-			&& acquisitionCode.classroomGameListing?.id === classroomGameListing.id
-			&& classroomGameListing.designatedPayor === ClassroomGameListingDesignatedPayor.INSTITUTION;
+			&& acquisitionCode.sectionGameListing?.id === sectionGameListing.id
+			&& sectionGameListing.designatedPayor === SectionGameListingDesignatedPayor.INSTITUTION;
 	}
 
 }

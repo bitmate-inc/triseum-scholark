@@ -20,7 +20,7 @@ function getCategory(value: string | undefined): SupportTicketCategory | undefin
 		"general",
 		"game_technical_support",
 		"unlisted_institution",
-		"unlisted_classroom",
+		"unlisted_section",
 		"unlisted_game",
 	];
 	return categoryList.find((category) => category === value);

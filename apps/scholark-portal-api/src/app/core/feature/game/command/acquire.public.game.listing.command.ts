@@ -86,7 +86,7 @@ export class AcquirePublicListingCommand {
 			? paymentAttempt.publicListingEndAtSnapshot
 			: publicListing?.endAt;
 
-		if (!publicListing || !paymentAttemptCreatedAt
+		if (!publicListing || paymentAttempt.licenseDurationDays == null || !paymentAttemptCreatedAt
 			|| paymentAttempt.publicListing?.id !== publicListing.id
 			|| paymentAttempt.user.id !== data.userId
 			|| !publicListing.canBeAcquired(paymentAttemptCreatedAt, listingEndAt)
@@ -125,7 +125,7 @@ export class AcquirePublicListingCommand {
 			return AcquirePublicListingCommandResult.alreadyAcquiredFail();
 		}
 
-		let license = GameLicense.createForDuration(data.paymentAttempt.licenseDurationDays, {
+		let license = GameLicense.createForDuration(paymentAttempt.licenseDurationDays, {
 			courseType,
 			gameVersion,
 			language: data.paymentAttempt.language,

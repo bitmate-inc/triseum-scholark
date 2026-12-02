@@ -7,9 +7,9 @@ import {
 
 import { EducationCatalogStatus } from '../../education/model/education.catalog.status';
 import { Institution } from '../../education/model/institution.entity';
-import { ClassroomRepository } from '../../education/repository/classroom.repository';
 import { CourseRepository } from '../../education/repository/course.repository';
 import { InstitutionRepository } from '../../education/repository/institution.repository';
+import { SectionRepository } from '../../education/repository/section.repository';
 
 export interface UpdateAdminInstitutionCommandData {
 	description?: string;
@@ -26,7 +26,7 @@ export class UpdateAdminInstitutionCommand {
 	constructor(
 		private readonly institutionRepository: InstitutionRepository,
 		private readonly courseRepository: CourseRepository,
-		private readonly classroomRepository: ClassroomRepository,
+		private readonly sectionRepository: SectionRepository,
 	) {}
 
 	async execute(id: string, data: UpdateAdminInstitutionCommandData): Promise<Institution> {
@@ -59,12 +59,12 @@ export class UpdateAdminInstitutionCommand {
 			institution.websiteUrl = data.websiteUrl.trim() || undefined;
 		}
 		if (data.status === EducationCatalogStatus.INACTIVE) {
-			const [activeCourseCount, activeClassroomCount] = await Promise.all([
+			const [activeCourseCount, activeSectionCount] = await Promise.all([
 				this.courseRepository.countActiveByInstitution(id),
-				this.classroomRepository.countActiveByInstitution(id),
+				this.sectionRepository.countActiveByInstitution(id),
 			]);
-			if (activeCourseCount > 0 || activeClassroomCount > 0) {
-				throw new ConflictException('Deactivate or reassign active courses and classrooms before deactivating this institution.');
+			if (activeCourseCount > 0 || activeSectionCount > 0) {
+				throw new ConflictException('Deactivate or reassign active courses and sections before deactivating this institution.');
 			}
 		}
 		if (typeof data.status !== 'undefined') {

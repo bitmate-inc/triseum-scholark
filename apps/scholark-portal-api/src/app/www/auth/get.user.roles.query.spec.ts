@@ -4,11 +4,11 @@ import type { GetPublisherRevenueReportQuery } from '../../core/feature/publishe
 import { GetUserRolesQuery } from './get.user.roles.query';
 
 describe('GetUserRolesQuery', () => {
-	const hasClassroomLicense = jest.fn();
+	const hasSectionLicense = jest.fn();
 	const getInstructor = jest.fn();
 	const hasPublisherAccess = jest.fn();
 	const query = new GetUserRolesQuery(
-		{ hasClassroomLicense } as unknown as GameLicenseRepository,
+		{ hasSectionLicense } as unknown as GameLicenseRepository,
 		{ execute: getInstructor } as unknown as GetInstructorProfileQuery,
 		{ hasAccess: hasPublisherAccess } as unknown as GetPublisherRevenueReportQuery,
 	);
@@ -19,12 +19,12 @@ describe('GetUserRolesQuery', () => {
 		[false, true, false, ['instructor']],
 		[false, false, true, ['publisher_member']],
 		[true, true, true, ['student', 'instructor', 'publisher_member']],
-	])('derives roles from classroom, instructor, and publisher access', async (student, instructor, publisher, expected) => {
-		hasClassroomLicense.mockResolvedValue(student);
+	])('derives roles from section, instructor, and publisher access', async (student, instructor, publisher, expected) => {
+		hasSectionLicense.mockResolvedValue(student);
 		getInstructor.mockResolvedValue(instructor ? { id: 'instructor-1' } : undefined);
 		hasPublisherAccess.mockResolvedValue(publisher);
 		expect(await query.execute('user-1')).toEqual(expected);
-		expect(hasClassroomLicense).toHaveBeenLastCalledWith('user-1');
+		expect(hasSectionLicense).toHaveBeenLastCalledWith('user-1');
 		expect(getInstructor).toHaveBeenLastCalledWith('user-1');
 		expect(hasPublisherAccess).toHaveBeenLastCalledWith('user-1');
 	});

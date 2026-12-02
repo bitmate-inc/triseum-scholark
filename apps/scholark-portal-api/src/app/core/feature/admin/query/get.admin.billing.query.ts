@@ -74,7 +74,7 @@ export class GetAdminAcquisitionListQuery {
 			populate: [
 				'user',
 				'license.gameVersion.game',
-				'license.classroomGameListing.classroom.institution',
+				'license.sectionGameListing.section.institution',
 				'paymentAttempt',
 				'codeRedemption.acquisitionCode',
 			] as never,
@@ -108,9 +108,9 @@ export class GetAdminPaymentAttemptListQuery {
 			.leftJoinAndSelect('paymentAttempt.publicListing', 'publicListing')
 			.leftJoinAndSelect('publicListing.gameVersion', 'publicGameVersion')
 			.leftJoinAndSelect('publicGameVersion.game', 'publicGame')
-			.leftJoinAndSelect('paymentAttempt.classroomGameListing', 'classroomGameListing')
-			.leftJoinAndSelect('classroomGameListing.gameVersion', 'classroomGameListingVersion')
-			.leftJoinAndSelect('classroomGameListingVersion.game', 'classroomGameListingTitle');
+			.leftJoinAndSelect('paymentAttempt.sectionGameListing', 'sectionGameListing')
+			.leftJoinAndSelect('sectionGameListing.gameVersion', 'sectionGameListingVersion')
+			.leftJoinAndSelect('sectionGameListingVersion.game', 'sectionGameListingTitle');
 
 		if (data.filterBy?.status) {
 			queryBuilder.andWhere({ status: data.filterBy.status });
@@ -121,7 +121,7 @@ export class GetAdminPaymentAttemptListQuery {
 			const searchPattern = `%${normalizeCatalogSearchQuery(searchQuery)}%`;
 			const searchFields = [
 				'"user"."email"', '"user"."first_name"', '"user"."last_name"', '"publicGame"."title"',
-				'"classroomGameListingTitle"."title"',
+				'"sectionGameListingTitle"."title"',
 			];
 			const predicates = searchFields.map((field) =>
 				`translate(lower(${field}), '${DIACRITIC_CHARACTER_LIST}', '${ASCII_CHARACTER_LIST}') like ?`,

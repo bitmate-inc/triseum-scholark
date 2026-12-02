@@ -112,6 +112,12 @@ export class CreateAdminGameVersionRequestDto {
 	@IsDateString()
 	publishedAt?: string;
 
+	@ApiPropertyOptional({ format: 'date' })
+	@IsOptional()
+	@IsDateString({ strict: true })
+	@Matches(/^\d{4}-\d{2}-\d{2}$/)
+	supportedUntil?: string;
+
 }
 
 export class UpdateAdminGameVersionRequestDto {
@@ -144,5 +150,11 @@ export class UpdateAdminGameVersionRequestDto {
 	@IsOptional()
 	@IsDateString()
 	publishedAt?: string | null;
+
+	@ApiPropertyOptional({ format: 'date', nullable: true })
+	@IsOptional()
+	@IsDateString({ strict: true })
+	@Matches(/^\d{4}-\d{2}-\d{2}$/)
+	supportedUntil?: string | null;
 
 }

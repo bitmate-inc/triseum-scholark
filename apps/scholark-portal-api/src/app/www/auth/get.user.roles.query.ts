@@ -16,13 +16,13 @@ export class GetUserRolesQuery {
 	) {}
 
 	async execute(userId: string): Promise<UserRole[]> {
-		const [hasClassroomLicense, instructor, hasPublisherAccess] = await Promise.all([
-			this.gameLicenseRepository.hasClassroomLicense(userId),
+		const [hasSectionLicense, instructor, hasPublisherAccess] = await Promise.all([
+			this.gameLicenseRepository.hasSectionLicense(userId),
 			this.getInstructorProfileQuery.execute(userId),
 			this.getPublisherRevenueReportQuery.hasAccess(userId),
 		]);
 		const roles: UserRole[] = [];
-		if (hasClassroomLicense) roles.push('student');
+		if (hasSectionLicense) roles.push('student');
 		if (instructor) roles.push('instructor');
 		if (hasPublisherAccess) roles.push('publisher_member');
 		return roles;

@@ -7,7 +7,11 @@ import {
 
 import { GetListRequestQueryParamsDto } from '../../../lib/http/request-query.dto';
 import { GetCatalogCourseListFilterByDto, GetCatalogCourseListQueryResult } from '../../core/feature/catalog/query/get.catalog.course.query';
-import { Course } from '../../core/feature/education/model/course.entity';
+import {
+	Course,
+	type CourseType,
+	courseTypeList
+} from '../../core/feature/education/model/course.entity';
 import { EducationCatalogStatus } from '../../core/feature/education/model/education.catalog.status';
 import { MediaResponseDto } from '../media/media.dto';
 import { InstitutionResponseDto } from './institution.dto';
@@ -48,6 +52,9 @@ export class CourseResponseDto {
 	@ApiProperty()
 	code!: string;
 
+	@ApiProperty({ enum: courseTypeList })
+	courseType!: CourseType;
+
 	@ApiProperty()
 	slug!: string;
 
@@ -66,6 +73,7 @@ export class CourseResponseDto {
 	static fromEntity(course: Course): CourseResponseDto {
 		return {
 			code: course.code,
+			courseType: course.courseType,
 			cover: course.cover,
 			description: course.description,
 			id: course.id!,

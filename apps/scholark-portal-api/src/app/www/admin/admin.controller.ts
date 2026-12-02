@@ -22,9 +22,8 @@ import {
 	ApiTags,
 } from '@nestjs/swagger';
 
+import { GetListRequestQueryParamsDto } from '../../../lib/http/request-query.dto';
 import { CreateAdminAcquisitionCodesCommand } from '../../core/feature/admin/command/create.admin.acquisition.codes.command';
-import { CreateAdminClassroomCommand } from '../../core/feature/admin/command/create.admin.classroom.command';
-import { CreateAdminClassroomGameListingCommand } from '../../core/feature/admin/command/create.admin.classroom.game.listing.command';
 import { CreateAdminCourseCommand } from '../../core/feature/admin/command/create.admin.course.command';
 import { CreateAdminGameCommand } from '../../core/feature/admin/command/create.admin.game.command';
 import { CreateAdminGameListingCommand } from '../../core/feature/admin/command/create.admin.game.listing.command';
@@ -32,10 +31,10 @@ import { CreateAdminGameVersionCommand } from '../../core/feature/admin/command/
 import { CreateAdminInstitutionCommand } from '../../core/feature/admin/command/create.admin.institution.command';
 import { CreateAdminInstructorCommand } from '../../core/feature/admin/command/create.admin.instructor.command';
 import { CreateAdminPublisherCommand } from '../../core/feature/admin/command/create.admin.publisher.command';
+import { CreateAdminSectionCommand } from '../../core/feature/admin/command/create.admin.section.command';
+import { CreateAdminSectionGameListingCommand } from '../../core/feature/admin/command/create.admin.section.game.listing.command';
 import { CreateAdminTaxonomyTermCommand } from '../../core/feature/admin/command/create.admin.taxonomy.term.command';
 import { RevokeAdminAcquisitionCodeCommand } from '../../core/feature/admin/command/revoke.admin.acquisition.code.command';
-import { UpdateAdminClassroomCommand } from '../../core/feature/admin/command/update.admin.classroom.command';
-import { UpdateAdminClassroomGameListingCommand } from '../../core/feature/admin/command/update.admin.classroom.game.listing.command';
 import { UpdateAdminCourseCommand } from '../../core/feature/admin/command/update.admin.course.command';
 import { UpdateAdminGameCommand } from '../../core/feature/admin/command/update.admin.game.command';
 import { UpdateAdminGameVersionCommand } from '../../core/feature/admin/command/update.admin.game.version.command';
@@ -43,6 +42,8 @@ import { UpdateAdminInstitutionCommand } from '../../core/feature/admin/command/
 import { UpdateAdminInstructorCommand } from '../../core/feature/admin/command/update.admin.instructor.command';
 import { UpdateAdminPublicGameListingCommand } from '../../core/feature/admin/command/update.admin.public.game.listing.command';
 import { UpdateAdminPublisherCommand } from '../../core/feature/admin/command/update.admin.publisher.command';
+import { UpdateAdminSectionCommand } from '../../core/feature/admin/command/update.admin.section.command';
+import { UpdateAdminSectionGameListingCommand } from '../../core/feature/admin/command/update.admin.section.game.listing.command';
 import { UpdateAdminTaxonomyTermCommand } from '../../core/feature/admin/command/update.admin.taxonomy.term.command';
 import { GetAdminAcquisitionCodeListQuery } from '../../core/feature/admin/query/get.admin.acquisition.code.list.query';
 import { GetAdminAcquisitionReportQuery } from '../../core/feature/admin/query/get.admin.acquisition.report.query';
@@ -51,26 +52,23 @@ import {
 	GetAdminLicenseListQuery,
 	GetAdminPaymentAttemptListQuery
 } from '../../core/feature/admin/query/get.admin.billing.query';
-import {
-	GetAdminClassroomGameListingListQuery,
-	GetAdminClassroomGameListingQuery
-} from '../../core/feature/admin/query/get.admin.classroom.game.listing.query';
-import { GetAdminClassroomListQuery } from '../../core/feature/admin/query/get.admin.classroom.list.query';
 import { GetAdminGameListingListQuery } from '../../core/feature/admin/query/get.admin.game.listing.query';
 import { GetAdminGameListQuery, GetAdminGameQuery } from '../../core/feature/admin/query/get.admin.game.query';
+import { GetAdminGameVersionOptionsQuery } from '../../core/feature/admin/query/get.admin.game.version.options.query';
 import { GetAdminInstructorListQuery, GetAdminInstructorQuery } from '../../core/feature/admin/query/get.admin.instructor.query';
 import { GetAdminPublisherListQuery, GetAdminPublisherQuery } from '../../core/feature/admin/query/get.admin.publisher.query';
+import { GetAdminSectionGameListingListQuery, GetAdminSectionGameListingQuery } from '../../core/feature/admin/query/get.admin.section.game.listing.query';
+import { GetAdminSectionListQuery } from '../../core/feature/admin/query/get.admin.section.list.query';
 import { GetAdminTaxonomyTermListQuery } from '../../core/feature/admin/query/get.admin.taxonomy.term.query';
 import { GetAdminUserListQuery } from '../../core/feature/admin/query/get.admin.user.list.query';
-import { GetCatalogClassroomQuery } from '../../core/feature/catalog/query/get.catalog.classroom.query';
 import { GetCatalogCourseListQuery, GetCatalogCourseQuery } from '../../core/feature/catalog/query/get.catalog.course.query';
 import { GetCatalogInstitutionListQuery, GetCatalogInstitutionQuery } from '../../core/feature/catalog/query/get.catalog.institution.query';
+import { GetCatalogSectionQuery } from '../../core/feature/catalog/query/get.catalog.section.query';
 import { GetUserQuery, GetUserQueryData } from '../../core/feature/user/query/get.user.query';
 import { AuthSession } from '../../core/infrastructure/auth/auth.decorator';
 import type { AuthSessionData } from '../../core/infrastructure/auth/model/auth.session.model';
 import { UserResponseDto } from '../auth/auth.dto';
 import { SessionAuthGuard } from '../auth/session.auth.guard';
-import { GetClassroomListQueryDto, GetClassroomResponseDto } from '../catalog/classroom.dto';
 import {
 	GetCourseListQueryDto,
 	GetCourseListResponseDto,
@@ -81,6 +79,7 @@ import {
 	GetInstitutionListResponseDto,
 	GetInstitutionResponseDto
 } from '../catalog/institution.dto';
+import { GetSectionListQueryDto, GetSectionResponseDto } from '../catalog/section.dto';
 import {
 	AdminAcquisitionCodeListItemResponseDto,
 	CreateAdminAcquisitionCodesResponseDto,
@@ -99,19 +98,12 @@ import {
 	GetAdminPaymentAttemptListQueryDto,
 	GetAdminPaymentAttemptListResponseDto,
 } from './admin.billing.dto';
-import { GetAdminClassroomListResponseDto } from './admin.classroom.dto';
-import { CreateAdminClassroomRequestDto, UpdateAdminClassroomRequestDto } from './admin.classroom.mutation.dto';
-import {
-	GetAdminClassroomGameListingListQueryDto,
-	GetAdminClassroomGameListingListResponseDto,
-	GetAdminClassroomGameListingResponseDto,
-} from './admin.classroom-game-listing.dto';
-import { CreateAdminClassroomGameListingRequestDto, UpdateAdminClassroomGameListingRequestDto } from './admin.classroom-game-listing.mutation.dto';
 import { CreateAdminCourseRequestDto, UpdateAdminCourseRequestDto } from './admin.course.mutation.dto';
 import {
 	GetAdminGameListQueryDto,
 	GetAdminGameListResponseDto,
-	GetAdminGameResponseDto
+	GetAdminGameResponseDto,
+	GetAdminGameVersionOptionsResponseDto
 } from './admin.game.dto';
 import { CreateAdminGameRequestDto, UpdateAdminGameRequestDto } from './admin.game.mutation.dto';
 import { GetAdminGameListingListQueryDto, GetAdminGameListingListResponseDto } from './admin.game-listing.dto';
@@ -130,6 +122,15 @@ import {
 	GetAdminPublisherResponseDto,
 } from './admin.publisher.dto';
 import { CreateAdminPublisherRequestDto, UpdateAdminPublisherRequestDto } from './admin.publisher.mutation.dto';
+import { GetAdminSectionListResponseDto } from './admin.section.dto';
+import { CreateAdminSectionRequestDto, UpdateAdminSectionRequestDto } from './admin.section.mutation.dto';
+import {
+	GetAdminSectionGameListingDetailResponseDto,
+	GetAdminSectionGameListingListQueryDto,
+	GetAdminSectionGameListingListResponseDto,
+	GetAdminSectionGameListingResponseDto,
+} from './admin.section-game-listing.dto';
+import { CreateAdminSectionGameListingRequestDto, UpdateAdminSectionGameListingRequestDto } from './admin.section-game-listing.mutation.dto';
 import {
 	AdminTaxonomyTermResponseDto,
 	GetAdminTaxonomyTermListQueryDto,
@@ -148,8 +149,8 @@ export class AdminController {
 	constructor(
 		private readonly createAdminAcquisitionCodesCommand: CreateAdminAcquisitionCodesCommand,
 		private readonly revokeAdminAcquisitionCodeCommand: RevokeAdminAcquisitionCodeCommand,
-		private readonly createAdminClassroomCommand: CreateAdminClassroomCommand,
-		private readonly createAdminClassroomGameListingCommand: CreateAdminClassroomGameListingCommand,
+		private readonly createAdminSectionCommand: CreateAdminSectionCommand,
+		private readonly createAdminSectionGameListingCommand: CreateAdminSectionGameListingCommand,
 		private readonly createAdminCourseCommand: CreateAdminCourseCommand,
 		private readonly createAdminInstitutionCommand: CreateAdminInstitutionCommand,
 		private readonly createAdminInstructorCommand: CreateAdminInstructorCommand,
@@ -161,10 +162,11 @@ export class AdminController {
 		private readonly getAdminAcquisitionListQuery: GetAdminAcquisitionListQuery,
 		private readonly getAdminAcquisitionReportQuery: GetAdminAcquisitionReportQuery,
 		private readonly getAdminAcquisitionCodeListQuery: GetAdminAcquisitionCodeListQuery,
-		private readonly getAdminClassroomGameListingListQuery: GetAdminClassroomGameListingListQuery,
-		private readonly getAdminClassroomGameListingQuery: GetAdminClassroomGameListingQuery,
-		private readonly getAdminClassroomListQuery: GetAdminClassroomListQuery,
+		private readonly getAdminSectionGameListingListQuery: GetAdminSectionGameListingListQuery,
+		private readonly getAdminSectionGameListingQuery: GetAdminSectionGameListingQuery,
+		private readonly getAdminSectionListQuery: GetAdminSectionListQuery,
 		private readonly getAdminGameListQuery: GetAdminGameListQuery,
+		private readonly getAdminGameVersionOptionsQuery: GetAdminGameVersionOptionsQuery,
 		private readonly getAdminGameListingListQuery: GetAdminGameListingListQuery,
 		private readonly getAdminGameQuery: GetAdminGameQuery,
 		private readonly getAdminInstructorListQuery: GetAdminInstructorListQuery,
@@ -175,7 +177,7 @@ export class AdminController {
 		private readonly getAdminPublisherQuery: GetAdminPublisherQuery,
 		private readonly getAdminTaxonomyTermListQuery: GetAdminTaxonomyTermListQuery,
 		private readonly getAdminUserListQuery: GetAdminUserListQuery,
-		private readonly getCatalogClassroomQuery: GetCatalogClassroomQuery,
+		private readonly getCatalogSectionQuery: GetCatalogSectionQuery,
 		private readonly getCatalogCourseListQuery: GetCatalogCourseListQuery,
 		private readonly getCatalogCourseQuery: GetCatalogCourseQuery,
 		private readonly getCatalogInstitutionListQuery: GetCatalogInstitutionListQuery,
@@ -183,8 +185,8 @@ export class AdminController {
 		private readonly getUserQuery: GetUserQuery,
 		private readonly updateAdminInstitutionCommand: UpdateAdminInstitutionCommand,
 		private readonly updateAdminCourseCommand: UpdateAdminCourseCommand,
-		private readonly updateAdminClassroomCommand: UpdateAdminClassroomCommand,
-		private readonly updateAdminClassroomGameListingCommand: UpdateAdminClassroomGameListingCommand,
+		private readonly updateAdminSectionCommand: UpdateAdminSectionCommand,
+		private readonly updateAdminSectionGameListingCommand: UpdateAdminSectionGameListingCommand,
 		private readonly updateAdminInstructorCommand: UpdateAdminInstructorCommand,
 		private readonly updateAdminGameCommand: UpdateAdminGameCommand,
 		private readonly updateAdminGameVersionCommand: UpdateAdminGameVersionCommand,
@@ -260,136 +262,142 @@ export class AdminController {
 		return GetInstitutionResponseDto.fromEntity(institution);
 	}
 
-	@Get('classrooms')
-	@ApiOperation({ summary: 'List classrooms for portal administration' })
-	@ApiOkResponse({ type: GetAdminClassroomListResponseDto })
-	async getClassroomList(
-		@Query() query: GetClassroomListQueryDto,
-	): Promise<GetAdminClassroomListResponseDto> {
-		const result = await this.getAdminClassroomListQuery.execute({
+	@Get('sections')
+	@ApiOperation({ summary: 'List sections for portal administration' })
+	@ApiOkResponse({ type: GetAdminSectionListResponseDto })
+	async getSectionList(
+		@Query() query: GetSectionListQueryDto,
+	): Promise<GetAdminSectionListResponseDto> {
+		const result = await this.getAdminSectionListQuery.execute({
 			filterBy: query.filterBy,
 			pagination: query.pagination,
 		});
 
-		return GetAdminClassroomListResponseDto.fromQueryResult(result);
+		return GetAdminSectionListResponseDto.fromQueryResult(result);
 	}
 
-	@Get('classrooms/:id')
-	@ApiOperation({ summary: 'Get a classroom for portal administration' })
-	@ApiOkResponse({ type: GetClassroomResponseDto })
-	@ApiNotFoundResponse({ description: 'Classroom not found' })
-	async getClassroomById(
+	@Get('sections/:id')
+	@ApiOperation({ summary: 'Get a section for portal administration' })
+	@ApiOkResponse({ type: GetSectionResponseDto })
+	@ApiNotFoundResponse({ description: 'Section not found' })
+	async getSectionById(
 		@Param('id', ParseUUIDPipe) id: string,
-	): Promise<GetClassroomResponseDto> {
-		const result = await this.getCatalogClassroomQuery.execute({ filterBy: { id } });
-		if (!result.classroom) {
-			throw new NotFoundException('Classroom not found');
+	): Promise<GetSectionResponseDto> {
+		const result = await this.getCatalogSectionQuery.execute({ filterBy: { id } });
+		if (!result.section) {
+			throw new NotFoundException('Section not found');
 		}
 
-		return GetClassroomResponseDto.fromEntity(result.classroom);
+		return GetSectionResponseDto.fromEntity(result.section);
 	}
 
-	@Post('classrooms')
-	@ApiOperation({ summary: 'Create a classroom for portal administration' })
-	@ApiCreatedResponse({ type: GetClassroomResponseDto })
-	@ApiConflictResponse({ description: 'The classroom slug or institution code is already in use, or selected associations are incompatible' })
-	async createClassroom(
-		@Body() body: CreateAdminClassroomRequestDto,
-	): Promise<GetClassroomResponseDto> {
-		const classroom = await this.createAdminClassroomCommand.execute(body);
-		return GetClassroomResponseDto.fromEntity(classroom);
+	@Post('sections')
+	@ApiOperation({ summary: 'Create a section for portal administration' })
+	@ApiCreatedResponse({ type: GetSectionResponseDto })
+	@ApiConflictResponse({ description: 'The section slug or institution code is already in use, or selected associations are incompatible' })
+	async createSection(
+		@Body() body: CreateAdminSectionRequestDto,
+	): Promise<GetSectionResponseDto> {
+		const section = await this.createAdminSectionCommand.execute(body);
+		return GetSectionResponseDto.fromEntity(section);
 	}
 
-	@Patch('classrooms/:id')
-	@ApiOperation({ summary: 'Update classroom details, associations, or status for portal administration' })
-	@ApiOkResponse({ type: GetClassroomResponseDto })
-	@ApiConflictResponse({ description: 'The classroom slug or institution code is already in use, or selected associations are incompatible' })
-	@ApiNotFoundResponse({ description: 'Classroom or selected association not found' })
-	async updateClassroom(
+	@Patch('sections/:id')
+	@ApiOperation({ summary: 'Update section details, associations, or status for portal administration' })
+	@ApiOkResponse({ type: GetSectionResponseDto })
+	@ApiConflictResponse({ description: 'The section slug or institution code is already in use, or selected associations are incompatible' })
+	@ApiNotFoundResponse({ description: 'Section or selected association not found' })
+	async updateSection(
 		@Param('id', ParseUUIDPipe) id: string,
-		@Body() body: UpdateAdminClassroomRequestDto,
-	): Promise<GetClassroomResponseDto> {
-		const classroom = await this.updateAdminClassroomCommand.execute(id, body);
-		return GetClassroomResponseDto.fromEntity(classroom);
+		@Body() body: UpdateAdminSectionRequestDto,
+	): Promise<GetSectionResponseDto> {
+		const section = await this.updateAdminSectionCommand.execute(id, body);
+		return GetSectionResponseDto.fromEntity(section);
 	}
 
-	@Post('classroom-game-listings')
-	@ApiOperation({ summary: 'Create a classroom game listing for a classroom and game version' })
-	@ApiCreatedResponse({ type: GetAdminClassroomGameListingResponseDto })
+	@Post('section-game-listings')
+	@ApiOperation({ summary: 'Create a section game listing for a section and game version' })
+	@ApiCreatedResponse({ type: GetAdminSectionGameListingResponseDto })
 	@ApiBadRequestResponse({ description: 'Listing end date must be after its start date' })
-	@ApiNotFoundResponse({ description: 'Classroom or game version not found' })
-	async createClassroomGameListing(
-		@Body() body: CreateAdminClassroomGameListingRequestDto,
-	): Promise<GetAdminClassroomGameListingResponseDto> {
-		const classroomGameListing = await this.createAdminClassroomGameListingCommand.execute({
-			classroomId: body.classroomId,
+	@ApiNotFoundResponse({ description: 'Section or game version not found' })
+	async createSectionGameListing(
+		@Body() body: CreateAdminSectionGameListingRequestDto,
+	): Promise<GetAdminSectionGameListingResponseDto> {
+		const sectionGameListing = await this.createAdminSectionGameListingCommand.execute({
+			sectionId: body.sectionId,
+			courseId: body.courseId,
 			customizationId: body.customizationId,
 			designatedPayor: body.designatedPayor,
 			endAt: new Date(body.endAt),
 			gameVersionId: body.gameVersionId,
 			includedLicenseQuantity: body.includedLicenseQuantity,
+			includedLicensePrice: body.includedLicensePrice,
+			additionalLicensePrice: body.additionalLicensePrice,
 			licenseDurationDays: body.licenseDurationDays,
+			licenseEndAt: body.licenseEndAt ? new Date(body.licenseEndAt) : undefined,
 			price: body.price,
 			publishedAt: body.publishedAt ? new Date(body.publishedAt) : undefined,
 			startAt: new Date(body.startAt),
 		});
-		const result = await this.getAdminClassroomGameListingQuery.execute({ filterBy: { id: classroomGameListing.id } });
-		if (!result.classroomGameListing) {
-			throw new NotFoundException('Classroom game listing not found.');
+		const result = await this.getAdminSectionGameListingQuery.execute({ filterBy: { id: sectionGameListing.id } });
+		if (!result.sectionGameListing) {
+			throw new NotFoundException('Section game listing not found.');
 		}
-		return GetAdminClassroomGameListingResponseDto.fromEntity(result.classroomGameListing);
+		return GetAdminSectionGameListingResponseDto.fromEntity(result.sectionGameListing);
 	}
 
-	@Get('classroom-game-listings')
-	@ApiOperation({ summary: 'List classroom game listings for portal administration' })
-	@ApiOkResponse({ type: GetAdminClassroomGameListingListResponseDto })
-	async getClassroomGameListingList(
-		@Query() query: GetAdminClassroomGameListingListQueryDto,
-	): Promise<GetAdminClassroomGameListingListResponseDto> {
-		const result = await this.getAdminClassroomGameListingListQuery.execute({
+	@Get('section-game-listings')
+	@ApiOperation({ summary: 'List section game listings for portal administration' })
+	@ApiOkResponse({ type: GetAdminSectionGameListingListResponseDto })
+	async getSectionGameListingList(
+		@Query() query: GetAdminSectionGameListingListQueryDto,
+	): Promise<GetAdminSectionGameListingListResponseDto> {
+		const result = await this.getAdminSectionGameListingListQuery.execute({
 			filterBy: query.adminFilterBy,
 			pagination: query.pagination,
 		});
-		return GetAdminClassroomGameListingListResponseDto.fromQueryResult(result);
+		return GetAdminSectionGameListingListResponseDto.fromQueryResult(result);
 	}
 
-	@Get('classroom-game-listings/:id')
-	@ApiOperation({ summary: 'Get a classroom game listing for portal administration' })
-	@ApiOkResponse({ type: GetAdminClassroomGameListingResponseDto })
-	@ApiNotFoundResponse({ description: 'Classroom game listing not found' })
-	async getClassroomGameListingById(
+	@Get('section-game-listings/:id')
+	@ApiOperation({ summary: 'Get a section game listing for portal administration' })
+	@ApiOkResponse({ type: GetAdminSectionGameListingDetailResponseDto })
+	@ApiNotFoundResponse({ description: 'Section game listing not found' })
+	async getSectionGameListingById(
 		@Param('id', ParseUUIDPipe) id: string,
-	): Promise<GetAdminClassroomGameListingResponseDto> {
-		const result = await this.getAdminClassroomGameListingQuery.execute({ filterBy: { id } });
-		if (!result.classroomGameListing) {
-			throw new NotFoundException('Classroom game listing not found');
+	): Promise<GetAdminSectionGameListingDetailResponseDto> {
+		const result = await this.getAdminSectionGameListingQuery.execute({ filterBy: { id } });
+		if (!result.sectionGameListing) {
+			throw new NotFoundException('Section game listing not found');
 		}
 
-		return GetAdminClassroomGameListingResponseDto.fromEntity(result.classroomGameListing);
+		const userList = await this.getAdminSectionGameListingQuery.getUserList(id);
+		return GetAdminSectionGameListingDetailResponseDto.fromDetail(result.sectionGameListing, userList);
 	}
 
-	@Patch('classroom-game-listings/:id')
-	@ApiOperation({ summary: 'Update an unpublished classroom game listing' })
-	@ApiOkResponse({ type: GetAdminClassroomGameListingResponseDto })
+	@Patch('section-game-listings/:id')
+	@ApiOperation({ summary: 'Update an unpublished section game listing' })
+	@ApiOkResponse({ type: GetAdminSectionGameListingResponseDto })
 	@ApiConflictResponse({ description: 'Published listings are immutable; create a replacement instead' })
-	@ApiNotFoundResponse({ description: 'Classroom game listing or selected association not found' })
-	async updateClassroomGameListing(
+	@ApiNotFoundResponse({ description: 'Section game listing or selected association not found' })
+	async updateSectionGameListing(
 		@Param('id', ParseUUIDPipe) id: string,
-		@Body() body: UpdateAdminClassroomGameListingRequestDto,
-	): Promise<GetAdminClassroomGameListingResponseDto> {
-		const { endAt, price, publishedAt, startAt, ...fields } = body;
-		await this.updateAdminClassroomGameListingCommand.execute(id, {
+		@Body() body: UpdateAdminSectionGameListingRequestDto,
+	): Promise<GetAdminSectionGameListingResponseDto> {
+		const { endAt, licenseEndAt, price, publishedAt, startAt, ...fields } = body;
+		await this.updateAdminSectionGameListingCommand.execute(id, {
 			...fields,
 			...(endAt === undefined ? {} : { endAt: new Date(endAt) }),
 			...(price === undefined ? {} : { price }),
+			...(licenseEndAt === undefined ? {} : { licenseEndAt: licenseEndAt === null ? null : new Date(licenseEndAt) }),
 			...(publishedAt === undefined ? {} : { publishedAt: publishedAt === null ? null : new Date(publishedAt) }),
 			...(startAt === undefined ? {} : { startAt: new Date(startAt) }),
 		});
-		const result = await this.getAdminClassroomGameListingQuery.execute({ filterBy: { id } });
-		if (!result.classroomGameListing) {
-			throw new NotFoundException('Classroom game listing not found.');
+		const result = await this.getAdminSectionGameListingQuery.execute({ filterBy: { id } });
+		if (!result.sectionGameListing) {
+			throw new NotFoundException('Section game listing not found.');
 		}
-		return GetAdminClassroomGameListingResponseDto.fromEntity(result.classroomGameListing);
+		return GetAdminSectionGameListingResponseDto.fromEntity(result.sectionGameListing);
 	}
 
 	@Get('instructors')
@@ -418,7 +426,7 @@ export class AdminController {
 		}
 
 		return GetAdminInstructorResponseDto.fromQueryResult({
-			classroomList: result.classroomList,
+			sectionList: result.sectionList,
 			instructor: result.instructor,
 			instructorUser: result.instructorUser,
 			institutionList: result.institutionList,
@@ -515,6 +523,12 @@ export class AdminController {
 		});
 	}
 
+	@Get('game-version-options')
+	@ApiOkResponse({ type: GetAdminGameVersionOptionsResponseDto })
+	async getGameVersionOptions(@Query() query: GetListRequestQueryParamsDto): Promise<GetAdminGameVersionOptionsResponseDto> {
+		return GetAdminGameVersionOptionsResponseDto.fromQueryResult(await this.getAdminGameVersionOptionsQuery.execute(query.pagination));
+	}
+
 	@Get('games')
 	@ApiOperation({ summary: 'List games for portal administration' })
 	@ApiOkResponse({ type: GetAdminGameListResponseDto })
@@ -576,6 +590,7 @@ export class AdminController {
 			publishedAt: body.publishedAt ? new Date(body.publishedAt) : undefined,
 			progressStructure: body.progressStructure,
 			publisherVersion: body.publisherVersion,
+			supportedUntil: body.supportedUntil,
 			runUrl: body.runUrl,
 		});
 		const result = await this.getAdminGameQuery.execute({ filterBy: { id } });
@@ -586,9 +601,9 @@ export class AdminController {
 	}
 
 	@Patch('games/:id/versions/:versionId')
-	@ApiOperation({ summary: 'Update an unpublished game version' })
+	@ApiOperation({ summary: 'Update a game version or the support date of a published version' })
 	@ApiOkResponse({ type: GetAdminGameResponseDto })
-	@ApiConflictResponse({ description: 'Published versions are immutable or the version data conflicts' })
+	@ApiConflictResponse({ description: 'Only support dates can change on published versions, or the version data conflicts' })
 	@ApiNotFoundResponse({ description: 'Game version not found' })
 	async updateGameVersion(
 		@Param('id', ParseUUIDPipe) id: string,

@@ -30,13 +30,14 @@ import {
 	updateAdminSupportTicketStatus,
 	updateAdminSupportTicketUrgency,
 } from '../../lib/admin-api';
+import { gameVersionSupportSuffix } from '../../lib/game-version-support';
 
 const pageSize = 10;
 const categoryList: AdminSupportCategory[] = [
 	'general',
 	'game_technical_support',
 	'unlisted_institution',
-	'unlisted_classroom',
+	'unlisted_section',
 	'unlisted_game',
 ];
 
@@ -79,14 +80,17 @@ export function SupportTicketListPage() {
 		setError(undefined);
 		getAdminSupportTicketList({ category, limit: pageSize, offset, q: query, status, urgency }, controller.signal)
 			.then((result) => {
+				if (controller.signal.aborted) return;
 				setTicketList(result.itemList);
 				setTotal(result.total);
 			})
 			.catch((requestError: unknown) => {
-				if (requestError instanceof DOMException && requestError.name === 'AbortError') return;
+				if (controller.signal.aborted) return;
 				setError(getErrorMessage(requestError, 'Support requests could not be loaded.'));
 			})
-			.finally(() => setLoading(false));
+			.finally(() => {
+				if (!controller.signal.aborted) setLoading(false);
+			});
 
 		return () => controller.abort();
 	}, [category, offset, query, reloadKey, status, urgency]);
@@ -137,7 +141,7 @@ export function SupportTicketListPage() {
 			<div className="table-frame support-table-frame">
 				<div className="institution-table-header support-table-header"><span>Request</span><span>Requester</span><span>Status</span><span>Urgency</span><span>Last activity</span></div>
 				{error ? <div className="inline-error" role="alert"><AlertCircle size={17}/><span>{error}</span><Button onClick={() => setReloadKey((key) => key + 1)} size="sm" variant="outline">Try again</Button></div> : null}
-				{isLoading ? <div aria-label="Loading support requests" className="table-loading"><span/><span/><span/><span/></div> : null}
+				{isLoading ? <div aria-label="Loading support requests" className="table-loading" role="status"><span/><span/><span/><span/></div> : null}
 				{!isLoading && !error && ticketList.length === 0 ? <div className="empty-state"><div className="empty-mark"><LifeBuoy size={20}/></div><strong>No support requests found</strong><p>Requests submitted through the portal will appear here.</p></div> : null}
 				{!isLoading && !error && ticketList.length > 0 ? (
 					<div className="institution-rows">
@@ -180,12 +184,16 @@ export function SupportTicketDetailPage() {
 		setError(undefined);
 		setLoading(true);
 		getAdminSupportTicket(id, controller.signal)
-			.then(setTicket)
+			.then((value) => {
+				if (!controller.signal.aborted) setTicket(value);
+			})
 			.catch((requestError: unknown) => {
-				if (requestError instanceof DOMException && requestError.name === 'AbortError') return;
+				if (controller.signal.aborted) return;
 				setError(getErrorMessage(requestError, 'Support request could not be loaded.'));
 			})
-			.finally(() => setLoading(false));
+			.finally(() => {
+				if (!controller.signal.aborted) setLoading(false);
+			});
 
 		return () => controller.abort();
 	}, [id]);
@@ -235,7 +243,7 @@ export function SupportTicketDetailPage() {
 		<section className="page-content" aria-labelledby="page-title">
 			<Link className="back-link" to="/support"><ArrowLeft size={15}/> Support inbox</Link>
 			{error ? <div className="detail-error" role="alert"><AlertCircle size={18}/>{error}</div> : null}
-			{isLoading ? <div className="detail-loading">Loading support request...</div> : null}
+			{isLoading ? <div className="detail-loading" role="status">Loading support request...</div> : null}
 			{ticket ? (
 				<>
 					<div className="detail-heading support-detail-heading">
@@ -263,8 +271,8 @@ export function SupportTicketDetailPage() {
 							<div><dt>Institution</dt><dd>{ticket.institutionName ?? 'Not provided'}</dd></div>
 							<div><dt>Course</dt><dd>{ticket.courseName ?? 'Not provided'}</dd></div>
 							<div><dt>Game</dt><dd>{ticket.gameTitle ?? 'Not provided'}</dd></div>
-							<div><dt>Game version</dt><dd>{ticket.gameVersion ?? 'Not provided'}</dd></div>
-							<div><dt>Classroom</dt><dd>{ticket.requestedClassroomName ?? 'Not provided'}</dd></div>
+							<div><dt>Game version</dt><dd>{ticket.gameVersion ?? 'Not provided'}{gameVersionSupportSuffix(ticket)}</dd></div>
+							<div><dt>Section</dt><dd>{ticket.requestedSectionName ?? 'Not provided'}</dd></div>
 							<div><dt>Instructor</dt><dd>{ticket.instructorName ?? 'Not provided'}</dd></div>
 						</dl>
 					</section>

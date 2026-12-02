@@ -1,12 +1,11 @@
-import { ClassroomGameGradingMethod } from '../app/core/feature/education/model/classroom.game.grading.rule.entity';
-import { ClassroomGameListingDesignatedPayor } from '../app/core/feature/education/model/classroom.game.listing.entity';
+
 import { EducationCatalogStatus } from '../app/core/feature/education/model/education.catalog.status';
+import { SectionGameGradingMethod } from '../app/core/feature/education/model/section.game.grading.rule.entity';
+import { SectionGameListingDesignatedPayor } from '../app/core/feature/education/model/section.game.listing.entity';
+import { GameAcquisitionMechanism } from '../app/core/feature/game/model/game.acquisition.entity';
 import { TaxonomyType } from '../app/core/feature/taxonomy/model/taxonomy.term.entity';
 import type {
 	AcquisitionCodeSeed,
-	ClassroomGameGradingRuleSeed,
-	ClassroomGameListingSeed,
-	ClassroomSeed,
 	CourseSeed,
 	GameCustomizationSeed,
 	GameProgressSnapshotSeed,
@@ -17,6 +16,9 @@ import type {
 	PublicListingSeed,
 	PublisherMemberSeed,
 	PublisherSeed,
+	SectionGameGradingRuleSeed,
+	SectionGameListingSeed,
+	SectionSeed,
 	UserGameLicenseSeed,
 } from './catalog.data';
 import {
@@ -31,9 +33,9 @@ import { userSeedList } from './user.data';
 
 export interface CatalogSeedData {
 	acquisitionCodeSeedList: AcquisitionCodeSeed[];
-	classroomGameGradingRuleSeedList: ClassroomGameGradingRuleSeed[];
-	classroomGameListingSeedList: ClassroomGameListingSeed[];
-	classroomSeedList: ClassroomSeed[];
+	sectionGameGradingRuleSeedList: SectionGameGradingRuleSeed[];
+	sectionGameListingSeedList: SectionGameListingSeed[];
+	sectionSeedList: SectionSeed[];
 	courseSeedList: CourseSeed[];
 	gameCustomizationSeedList: GameCustomizationSeed[];
 	gameProgressSnapshotSeedList: GameProgressSnapshotSeed[];
@@ -113,18 +115,18 @@ const triseumGameVersionSeedList: GameVersionSeed[] = [
 ];
 
 export const triseumCatalogUserSeedList = userSeedList.filter(
-	({ email }) => email === 'user1@scholark.com',
+	({ email }) => ['user1@scholark.com', 'user2@scholark.com'].includes(email),
 );
 
-export const triseumClassroomUserSeedList = userSeedList.filter(
+export const triseumSectionUserSeedList = userSeedList.filter(
 	({ email }) => ['user1@scholark.com', 'user2@scholark.com'].includes(email),
 );
 
 const emptyCatalogSeedData: CatalogSeedData = {
 	acquisitionCodeSeedList: [],
-	classroomGameGradingRuleSeedList: [],
-	classroomGameListingSeedList: [],
-	classroomSeedList: [],
+	sectionGameGradingRuleSeedList: [],
+	sectionGameListingSeedList: [],
+	sectionSeedList: [],
 	courseSeedList: [],
 	gameCustomizationSeedList: [],
 	gameProgressSnapshotSeedList: [],
@@ -148,20 +150,20 @@ export const triseumCatalogSeedData: CatalogSeedData = {
 
 const triseumDemoInstitutionSlug = 'triseum-demo-institution';
 const triseumDemoCourseSlug = 'triseum-demo-course';
-const triseumDemoClassroomSlug = 'triseum-demo-classroom';
-const triseumDemoClassroomGameListingId = '00000000-0000-4000-8000-000000000904';
+const triseumDemoSectionSlug = 'triseum-demo-section';
+const triseumDemoSectionGameListingId = '00000000-0000-4000-8000-000000000904';
 const triseumDemoGameVersionSeedId = '00000000-0000-4000-8000-000000000314';
 const triseumDemoPublicListingSeed = publicListingSeedList.find(
 	({ gameVersionSeedId }) => gameVersionSeedId === triseumDemoGameVersionSeedId,
 )!;
 
-export const triseumClassroomSeedData: CatalogSeedData = {
+export const triseumSectionSeedData: CatalogSeedData = {
 	...triseumCatalogSeedData,
-	classroomGameGradingRuleSeedList: [
+	sectionGameGradingRuleSeedList: [
 		{
-			classroomGameListingSeedId: triseumDemoClassroomGameListingId,
+			sectionGameListingSeedId: triseumDemoSectionGameListingId,
 			config: {
-				method: ClassroomGameGradingMethod.POINTS,
+				method: SectionGameGradingMethod.POINTS,
 				progressSchemaVersion: 1,
 				schemaVersion: 1,
 				scoreMaximum: 100,
@@ -172,24 +174,23 @@ export const triseumClassroomSeedData: CatalogSeedData = {
 			revision: 1,
 		},
 	],
-	classroomGameListingSeedList: [
+	sectionGameListingSeedList: [
 		{
-			id: triseumDemoClassroomGameListingId,
-			classroomSlug: triseumDemoClassroomSlug,
+			id: triseumDemoSectionGameListingId,
+			sectionSlug: triseumDemoSectionSlug,
 			gameSlug: 'arte-mecenas',
 			gameVersionSeedId: triseumDemoGameVersionSeedId,
-			designatedPayor: ClassroomGameListingDesignatedPayor.STUDENT,
+			designatedPayor: SectionGameListingDesignatedPayor.STUDENT,
 		},
 	],
-	classroomSeedList: [
+	sectionSeedList: [
 		{
 			id: '00000000-0000-4000-8000-000000000903',
 			institutionSlug: triseumDemoInstitutionSlug,
-			name: 'ARTé Classroom Demo',
+			name: 'ARTé Section Demo',
 			code: 'ARTE-DEMO-01',
 			language: 'en',
-			courseType: 'game-based',
-			slug: triseumDemoClassroomSlug,
+			slug: triseumDemoSectionSlug,
 			status: EducationCatalogStatus.ACTIVE,
 			courseSlugList: [triseumDemoCourseSlug],
 			instructorSlugList: ['user2-instructor'],
@@ -228,6 +229,7 @@ export const triseumClassroomSeedData: CatalogSeedData = {
 			name: 'Art History Through Games',
 			code: 'ARTE-101',
 			slug: triseumDemoCourseSlug,
+			courseType: 'game-based',
 			status: EducationCatalogStatus.ACTIVE,
 		},
 	],
@@ -244,13 +246,37 @@ export const triseumClassroomSeedData: CatalogSeedData = {
 	publicListingSeedList: [triseumDemoPublicListingSeed],
 	userGameLicenseSeedList: [
 		{
+			id: '00000000-0000-4000-8000-000000000908',
+			email: 'user1@scholark.com',
+			language: 'en',
+			publicListingSeedId: triseumDemoPublicListingSeed.id,
+			sectionGameListingSeedId: triseumDemoSectionGameListingId,
+			acquisitionMechanism: GameAcquisitionMechanism.USER_PAID,
+			acquiredAt: new Date('2026-10-22T00:00:00.000Z'),
+			startAt: new Date('2026-10-22T00:00:00.000Z'),
+			endAt: new Date('2026-11-01T23:59:59.999Z'),
+		},
+		{
+			id: '00000000-0000-4000-8000-000000000909',
+			email: 'user1@scholark.com',
+			language: 'en',
+			publicListingSeedId: triseumDemoPublicListingSeed.id,
+			sectionGameListingSeedId: triseumDemoSectionGameListingId,
+			acquisitionMechanism: GameAcquisitionMechanism.USER_PAID,
+			acquiredAt: new Date('2026-11-02T00:00:00.000Z'),
+			startAt: new Date('2026-11-02T00:00:00.000Z'),
+			endAt: new Date('2026-11-12T23:59:59.999Z'),
+		},
+		{
 			id: '00000000-0000-4000-8000-000000000905',
 			email: 'user1@scholark.com',
 			language: 'en',
 			publicListingSeedId: triseumDemoPublicListingSeed.id,
-			classroomGameListingSeedId: triseumDemoClassroomGameListingId,
-			startAt: new Date('2026-10-01T00:00:00.000Z'),
-			endAt: new Date('2027-04-01T23:59:59.999Z'),
+			sectionGameListingSeedId: triseumDemoSectionGameListingId,
+			acquisitionMechanism: GameAcquisitionMechanism.USER_PAID,
+			acquiredAt: new Date('2026-11-13T00:00:00.000Z'),
+			startAt: new Date('2026-11-13T00:00:00.000Z'),
+			endAt: new Date('2026-12-13T23:59:59.999Z'),
 		},
 	],
 };

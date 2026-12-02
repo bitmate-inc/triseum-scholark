@@ -21,6 +21,8 @@ import {
 	useCourseGetCourseListQuery,
 	useInstitutionGetInstitutionListQuery,
 } from "../../../api/client/api/generated-api";
+import { GameVersionSupportBadge } from "../../../catalog/client/component/game-version-support-badge";
+import { useGetUserLibraryQuery } from "../../../library/client/api/library-api";
 import {
 	type CreateSupportTicketInput,
 	type SupportTicketCategory,
@@ -60,6 +62,8 @@ export function SupportDashboard({ initialContext }: { initialContext: SupportCo
 	const locale = useLocale();
 	const t = useTranslations("support");
 	const session = useAuthGetSessionQuery();
+	const { data: library } = useGetUserLibraryQuery(undefined, { skip: !session.data || !initialContext.gameVersionId });
+	const contextGameVersion = library?.itemList.find((item) => item.gameVersion.id === initialContext.gameVersionId)?.gameVersion;
 	const [ticketOffset, setTicketOffset] = useState(0);
 	const ticketListQuery = useGetUserSupportTicketListQuery(
 		{ limit: TICKET_PAGE_SIZE, offset: ticketOffset },
@@ -74,7 +78,7 @@ export function SupportDashboard({ initialContext }: { initialContext: SupportCo
 	const [courseId, setCourseId] = useState(initialContext.courseId ?? "");
 	const [replyBody, setReplyBody] = useState("");
 	const ticketDetailQuery = useGetUserSupportTicketQuery(selectedTicketId ?? "", { skip: !selectedTicketId });
-	const needsCatalogContext = category === "unlisted_classroom" || category === "unlisted_game";
+	const needsCatalogContext = category === "unlisted_section" || category === "unlisted_game";
 	const institutionListQuery = useInstitutionGetInstitutionListQuery(
 		{ limit: 100 },
 		{ skip: !needsCatalogContext },
@@ -124,12 +128,12 @@ export function SupportDashboard({ initialContext }: { initialContext: SupportCo
 			input.requestedCourseName = readText("requestedCourseName");
 			input.instructorName = readText("instructorName");
 		}
-		if (category === "unlisted_classroom" || category === "unlisted_game") {
+		if (category === "unlisted_section" || category === "unlisted_game") {
 			input.institutionId = institutionId;
 			input.courseId = courseId;
 		}
-		if (category === "unlisted_classroom") {
-			input.requestedClassroomName = readText("requestedClassroomName");
+		if (category === "unlisted_section") {
+			input.requestedSectionName = readText("requestedSectionName");
 		}
 		if (category === "unlisted_game") {
 			input.requestedGameTitle = readText("requestedGameTitle");
@@ -252,7 +256,7 @@ export function SupportDashboard({ initialContext }: { initialContext: SupportCo
 									<label className={styles.field}>
 										<span>{t("categoryLabel")}</span>
 										<select onChange={(event) => setCategory(event.target.value as SupportTicketCategory)} value={category}>
-											{(["general", "game_technical_support", "unlisted_institution", "unlisted_classroom", "unlisted_game"] as SupportTicketCategory[]).map((value) => (
+											{(["general", "game_technical_support", "unlisted_institution", "unlisted_section", "unlisted_game"] as SupportTicketCategory[]).map((value) => (
 												<option key={value} value={value}>{t(`category.${value}`)}</option>
 											))}
 										</select>
@@ -264,7 +268,7 @@ export function SupportDashboard({ initialContext }: { initialContext: SupportCo
 										</label>
 									) : null}
 									{category === "game_technical_support" && initialContext.gameTitle ? (
-										<p className={styles.contextNote}>{t("gameContext", { game: initialContext.gameTitle, version: initialContext.gameVersion ?? "none" })}</p>
+										<p className={styles.contextNote}>{t("gameContext", { game: initialContext.gameTitle, version: contextGameVersion?.publisherVersion ?? initialContext.gameVersion ?? "none" })}<GameVersionSupportBadge supportedUntil={contextGameVersion?.supportedUntil}/></p>
 									) : null}
 									{category === "unlisted_institution" ? (
 										<>
@@ -293,8 +297,8 @@ export function SupportDashboard({ initialContext }: { initialContext: SupportCo
 												</select>
 											</label>
 											{!isLoadingCourses && institutionId && courseList.length === 0 ? <p className={styles.contextNote}>{t("noCourses")}</p> : null}
-											{category === "unlisted_classroom" ? (
-												<label className={styles.field}><span>{t("classroomName")}</span><input maxLength={200} name="requestedClassroomName" required/></label>
+											{category === "unlisted_section" ? (
+												<label className={styles.field}><span>{t("sectionName")}</span><input maxLength={200} name="requestedSectionName" required/></label>
 											) : (
 												<label className={styles.field}><span>{t("gameTitle")}</span><input maxLength={200} name="requestedGameTitle" required/></label>
 											)}
@@ -329,7 +333,7 @@ export function SupportDashboard({ initialContext }: { initialContext: SupportCo
 											{ticketDetail.institutionName ? <span>{ticketDetail.institutionName}</span> : null}
 											{ticketDetail.courseName ? <span>{ticketDetail.courseName}</span> : null}
 											{ticketDetail.gameTitle ? <span>{ticketDetail.gameTitle}</span> : null}
-											{ticketDetail.requestedClassroomName ? <span>{ticketDetail.requestedClassroomName}</span> : null}
+											{ticketDetail.requestedSectionName ? <span>{ticketDetail.requestedSectionName}</span> : null}
 											{ticketDetail.instructorName ? <span>{ticketDetail.instructorName}</span> : null}
 										</div>
 										<section className={styles.conversation} aria-label={t("messageThread")}>

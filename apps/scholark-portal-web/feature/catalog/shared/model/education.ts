@@ -26,32 +26,36 @@ export type Course = {
 	name: string;
 	code: string;
 	slug: string;
-	language: string;
-	courseType: 'standard' | 'game-based';
 	cover?: Media;
 	summary?: string;
 	description?: string;
 	status: EducationCatalogStatus;
+	courseType: 'standard' | 'game-based';
 };
 
-export type Classroom = {
+export type Section = {
 	id: string;
 	institution: Institution;
 	name: string;
 	code: string;
 	slug: string;
+	language: string;
 	cover?: Media;
 	summary?: string;
 	description?: string;
 	status: EducationCatalogStatus;
-	courseList: Pick<Course, "id" | "name" | "code" | "slug">[];
+	courseList: Pick<Course, "id" | "name" | "code" | "slug" | "courseType">[];
 	instructorList: Instructor[];
 	taxonomyTermList: TaxonomyTerm[];
 };
 
-export type ClassroomGameListing = {
+export type SectionFinderItem = Pick<Section, "id" | "name" | "code" | "slug" | "summary" | "description"> & {
+	institution: Pick<Institution, "id" | "name" | "slug">;
+};
+
+export type SectionGameListing = {
 	id: string;
-	classroom: Pick<Classroom, "id" | "name" | "slug" | "institution">;
+	section: Pick<Section, "id" | "name" | "slug" | "institution">;
 	game: Game;
 	designatedPayor: "student" | "institution";
 	gameVersionId: string;
@@ -65,7 +69,8 @@ export type ClassroomGameListing = {
 	includedLicenseQuantity?: number;
 	startAt: string;
 	endAt: string;
-	licenseDurationDays: number;
+	licenseDurationDays?: number;
+	licenseEndAt?: string;
 	createdAt: string;
 	updatedAt: string;
 };
@@ -80,18 +85,23 @@ export type CourseListResponse = {
 	totalItemCount: number;
 };
 
-export type ClassroomListResponse = {
-	classroomList: Classroom[];
+export type SectionListResponse = {
+	sectionList: Section[];
 	totalItemCount: number;
 };
 
-export type ClassroomGameListingListResponse = {
-	classroomGameListingList: ClassroomGameListing[];
+export type SectionFinderListResponse = {
+	sectionList: SectionFinderItem[];
 	totalItemCount: number;
 };
 
-export type ClassroomGameListingResponse = {
-	classroomGameListing: ClassroomGameListing;
+export type SectionGameListingListResponse = {
+	sectionGameListingList: SectionGameListing[];
+	totalItemCount: number;
+};
+
+export type SectionGameListingResponse = {
+	sectionGameListing: SectionGameListing;
 };
 
 export type EducationListQuery = {
@@ -100,8 +110,9 @@ export type EducationListQuery = {
 	offset?: number;
 	institutionId?: string;
 	courseId?: string;
-	classroomId?: string;
+	sectionId?: string;
 };
 
-export type AcademicItem = Institution | Course | Classroom;
-export type AcademicResource = "institution" | "course" | "classroom";
+export type AcademicItem = Institution | Course | Section;
+export type AcademicSearchItem = Institution | Course | SectionFinderItem;
+export type AcademicResource = "institution" | "course" | "section";

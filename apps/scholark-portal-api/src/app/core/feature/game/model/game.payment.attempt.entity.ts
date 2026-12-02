@@ -9,8 +9,8 @@ import {
 
 import { StaticFactory } from '../../../../../lib/factory/static.factory';
 import { Money } from '../../../shared/commerce/model/money.entity';
-import type { Classroom } from '../../education/model/classroom.entity';
-import { ClassroomGameListing } from '../../education/model/classroom.game.listing.entity';
+import type { CourseType } from '../../education/model/course.entity';
+import { SectionGameListing } from '../../education/model/section.game.listing.entity';
 import { User } from '../../user/model/user.entity';
 import { GameCustomization } from './game.customization.entity';
 import { PublicGameListing } from './public.game.listing.entity';
@@ -43,8 +43,8 @@ export class GamePaymentAttempt extends StaticFactory {
 	@Property({ default: false })
 	publicListingEndAtSnapshotted = false;
 
-	@ManyToOne(() => ClassroomGameListing, { deleteRule: 'restrict', nullable: true })
-	classroomGameListing?: ClassroomGameListing;
+	@ManyToOne(() => SectionGameListing, { deleteRule: 'restrict', nullable: true })
+	sectionGameListing?: SectionGameListing;
 
 	@Property({ nullable: true, unique: true })
 	stripeCheckoutSessionId?: string;
@@ -62,10 +62,13 @@ export class GamePaymentAttempt extends StaticFactory {
 	language!: string;
 
 	@Property({ type: 'string' })
-	courseType!: Classroom['courseType'];
+	courseType!: CourseType;
 
-	@Property()
-	licenseDurationDays!: number;
+	@Property({ nullable: true, type: 'integer' })
+	licenseDurationDays?: number | null;
+
+	@Property({ nullable: true, type: 'datetime' })
+	licenseEndAt?: Date | null;
 
 	@ManyToOne(() => GameCustomization, { deleteRule: 'restrict', nullable: true })
 	customization?: GameCustomization;

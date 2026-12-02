@@ -2,10 +2,8 @@ import { Button } from '@repo/ui/button';
 import {
 	AlertCircle,
 	ArrowLeft,
-	Check,
 	ChevronLeft,
 	ChevronRight,
-	Copy,
 	Plus,
 	RefreshCw,
 	Search,
@@ -21,15 +19,23 @@ import { Link, useParams } from 'react-router-dom';
 
 import {
 	type AdminAcquisitionCode,
-	type ClassroomGameListing,
 	createAdminAcquisitionCodes,
 	getAdminAcquisitionCode,
 	getAdminAcquisitionCodeList,
-	getAllAdminClassroomGameListings,
+	getAllAdminSectionGameListings,
 	getAllInstitutions,
 	type Institution,
 	revokeAdminAcquisitionCode,
+	type SectionGameListing,
 } from '../../lib/admin-api';
+import { formatLicenseTerms } from '../../lib/format-license-terms';
+import { gameVersionSupportSuffix } from '../../lib/game-version-support';
+import { useDebouncedSearch } from '../../lib/use-debounced-search';
+import {
+	GeneratedAcquisitionCodes,
+	getDefaultExpiryDate,
+	toDateInput
+} from './acquisition-code-generation';
 
 const pageSize = 10;
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
@@ -49,26 +55,22 @@ function formatPrice(price?: { currency: string; minorUnitAmount: number }): str
 	}).format(price.minorUnitAmount / 100);
 }
 
-function getDefaultExpiryDate(): string {
-	const date = new Date();
-	date.setFullYear(date.getFullYear() + 1);
-	return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-}
-
 export function AcquisitionCodeListPage() {
 	const [isCreateOpen, setCreateOpen] = useState(false);
-	const [classroomGameListingList, setClassroomGameListingList] = useState<ClassroomGameListing[]>([]);
+	const [sectionGameListingList, setSectionGameListingList] = useState<SectionGameListing[]>([]);
 	const [institutionList, setInstitutionList] = useState<Institution[]>([]);
 	const [isLoadingOptions, setLoadingOptions] = useState(true);
 	const [optionError, setOptionError] = useState<string>();
-	const [classroomGameListingId, setClassroomGameListingId] = useState('');
+	const [institutionError, setInstitutionError] = useState<string>();
+	const [sectionGameListingId, setSectionGameListingId] = useState('');
 	const [quantity, setQuantity] = useState('10');
 	const [expiresAt, setExpiresAt] = useState(getDefaultExpiryDate);
 	const [isSaving, setSaving] = useState(false);
 	const [createError, setCreateError] = useState<string>();
 	const [generatedCodeList, setGeneratedCodeList] = useState<string[]>([]);
-	const [isCopied, setCopied] = useState(false);
 	const [search, setSearch] = useState('');
+	const debouncedSearch = useDebouncedSearch(search);
+	const isSearchPending = search.trim() !== debouncedSearch;
 	const [institutionFilter, setInstitutionFilter] = useState('');
 	const [offset, setOffset] = useState(0);
 	const [reloadKey, setReloadKey] = useState(0);
@@ -78,39 +80,64 @@ export function AcquisitionCodeListPage() {
 
 	useEffect(() => {
 		const controller = new AbortController();
-		setLoadingOptions(true);
-		Promise.all([getAllAdminClassroomGameListings(controller.signal), getAllInstitutions(controller.signal)])
-			.then(([classroomGameListings, institutions]) => {
-				setClassroomGameListingList(classroomGameListings.filter((classroomGameListing) => classroomGameListing.designatedPayor === 'institution'));
-				setInstitutionList(institutions);
+		getAllInstitutions(controller.signal)
+			.then((items) => {
+				if (!controller.signal.aborted) setInstitutionList(items);
 			})
 			.catch((requestError: unknown) => {
-				if (requestError instanceof DOMException && requestError.name === 'AbortError') {
-					return;
-				}
-				setOptionError(requestError instanceof Error ? requestError.message : 'Classroom games could not be loaded.');
-			})
-			.finally(() => setLoadingOptions(false));
+				if (controller.signal.aborted) return;
+				setInstitutionError(requestError instanceof Error ? requestError.message : 'Institutions could not be loaded.');
+			});
 
 		return () => controller.abort();
 	}, []);
 
 	useEffect(() => {
+		if (!isCreateOpen) return;
+		const controller = new AbortController();
+		setLoadingOptions(true);
+		setOptionError(undefined);
+		getAllAdminSectionGameListings(controller.signal)
+			.then((items) => {
+				if (controller.signal.aborted) return;
+				setSectionGameListingList(items.filter((listing) => listing.designatedPayor === 'institution'));
+			})
+			.catch((requestError: unknown) => {
+				if (controller.signal.aborted) return;
+				setOptionError(requestError instanceof Error ? requestError.message : 'Section games could not be loaded.');
+			})
+			.finally(() => {
+				if (!controller.signal.aborted) setLoadingOptions(false);
+			});
+
+		return () => controller.abort();
+	}, [isCreateOpen]);
+
+	useEffect(() => {
+		if (isSearchPending) {
+			setLoading(true);
+			setError(undefined);
+			return;
+		}
 		const controller = new AbortController();
 		setLoading(true);
 		setError(undefined);
-		getAdminAcquisitionCodeList(search, offset, institutionFilter, controller.signal)
-			.then(setResult)
+		getAdminAcquisitionCodeList(debouncedSearch, offset, institutionFilter, controller.signal)
+			.then((value) => {
+				if (!controller.signal.aborted) setResult(value);
+			})
 			.catch((requestError: unknown) => {
-				if (requestError instanceof DOMException && requestError.name === 'AbortError') {
+				if (controller.signal.aborted) {
 					return;
 				}
 				setError(requestError instanceof Error ? requestError.message : 'Acquisition codes could not be loaded.');
 			})
-			.finally(() => setLoading(false));
+			.finally(() => {
+				if (!controller.signal.aborted) setLoading(false);
+			});
 
 		return () => controller.abort();
-	}, [institutionFilter, offset, reloadKey, search]);
+	}, [institutionFilter, offset, reloadKey, isSearchPending, debouncedSearch]);
 
 	const totalItemCount = result?.totalItemCount ?? 0;
 	const firstItem = totalItemCount === 0 ? 0 : offset + 1;
@@ -120,11 +147,10 @@ export function AcquisitionCodeListPage() {
 		event.preventDefault();
 		setSaving(true);
 		setCreateError(undefined);
-		setCopied(false);
 		try {
 			const expiry = new Date(`${expiresAt}T23:59:59.999`);
 			const response = await createAdminAcquisitionCodes({
-				classroomGameListingId,
+				sectionGameListingId,
 				expiresAt: expiry.toISOString(),
 				quantity: Number(quantity),
 			});
@@ -136,15 +162,6 @@ export function AcquisitionCodeListPage() {
 			setCreateError(requestError instanceof Error ? requestError.message : 'Acquisition codes could not be created.');
 		} finally {
 			setSaving(false);
-		}
-	}
-
-	async function copyGeneratedCodes() {
-		try {
-			await navigator.clipboard.writeText(generatedCodeList.join('\n'));
-			setCopied(true);
-		} catch {
-			setCreateError('Codes could not be copied. Select and copy them directly.');
 		}
 	}
 
@@ -167,24 +184,21 @@ export function AcquisitionCodeListPage() {
 			</div>
 			{isCreateOpen && <form className="institution-form acquisition-code-form" onSubmit={handleCreate}>
 				<div className="institution-form-fields">
-					<label>Classroom game<select disabled={isLoadingOptions || classroomGameListingList.length === 0} onChange={(event) => setClassroomGameListingId(event.target.value)} required value={classroomGameListingId}>
-						<option disabled value="">{isLoadingOptions ? 'Loading classroom games...' : 'Select an assignment'}</option>
-						{classroomGameListingList.map((classroomGameListing) => <option key={classroomGameListing.id} value={classroomGameListing.id}>{classroomGameListing.institution.name} · {classroomGameListing.classroomName} · {classroomGameListing.gameTitle} · Version {classroomGameListing.publisherVersion} · {classroomGameListing.language}</option>)}
+					<label>Section game<select disabled={isLoadingOptions || sectionGameListingList.length === 0} onChange={(event) => setSectionGameListingId(event.target.value)} required value={sectionGameListingId}>
+						<option disabled value="">{isLoadingOptions ? 'Loading section games...' : 'Select an assignment'}</option>
+						{sectionGameListingList.map((sectionGameListing) => <option key={sectionGameListing.id} value={sectionGameListing.id}>{sectionGameListing.institution.name} · {sectionGameListing.sectionName} · {sectionGameListing.gameTitle} · Version {sectionGameListing.publisherVersion}{gameVersionSupportSuffix(sectionGameListing)} · {sectionGameListing.language}</option>)}
 					</select></label>
 					<label>Number of codes<input max={500} min={1} onChange={(event) => setQuantity(event.target.value)} required type="number" value={quantity}/></label>
-					<label>Valid through<input min={getDefaultExpiryDate()} onChange={(event) => setExpiresAt(event.target.value)} required type="date" value={expiresAt}/></label>
+					<label>Valid through<input min={toDateInput(new Date())} onChange={(event) => setExpiresAt(event.target.value)} required type="date" value={expiresAt}/></label>
 				</div>
 				{optionError && <div className="institution-form-error" role="alert"><AlertCircle size={16}/>{optionError}</div>}
-				{!isLoadingOptions && !optionError && classroomGameListingList.length === 0 && <p className="game-empty-note">Create an institution-funded classroom game assignment before generating codes.</p>}
+				{!isLoadingOptions && !optionError && sectionGameListingList.length === 0 && <p className="game-empty-note">Create an institution-funded section game assignment before generating codes.</p>}
 				{createError && <div className="institution-form-error" role="alert"><AlertCircle size={16}/>{createError}</div>}
 				<div className="institution-form-actions">
-					<Button disabled={isSaving || isLoadingOptions || classroomGameListingList.length === 0} size="sm" type="submit"><TicketCheck size={14}/>{isSaving ? 'Generating...' : 'Generate codes'}</Button>
+					<Button disabled={isSaving || isLoadingOptions || !!optionError || sectionGameListingList.length === 0} size="sm" type="submit"><TicketCheck size={14}/>{isSaving ? 'Generating...' : 'Generate codes'}</Button>
 				</div>
 			</form>}
-			{generatedCodeList.length > 0 && <section aria-label="Generated acquisition codes" className="detail-section acquisition-generated-panel">
-				<div className="acquisition-generated-heading"><div><h2>{generatedCodeList.length} codes generated</h2><p>Copy these codes now and share them with eligible users.</p></div><Button onClick={copyGeneratedCodes} size="sm" type="button" variant="outline">{isCopied ? <Check size={14}/> : <Copy size={14}/>} {isCopied ? 'Copied' : 'Copy codes'}</Button></div>
-				<ul>{generatedCodeList.map((code) => <li key={code}><code>{code}</code></li>)}</ul>
-			</section>}
+			{generatedCodeList.length > 0 && <GeneratedAcquisitionCodes codeList={generatedCodeList} key={generatedCodeList[0]}/>}
 			<div className="table-toolbar">
 				<label className="search-field">
 					<Search aria-hidden="true" size={17}/>
@@ -201,10 +215,11 @@ export function AcquisitionCodeListPage() {
 					{institutionList.map((institution) => <option key={institution.id} value={institution.id}>{institution.name}</option>)}
 				</select></label>
 			</div>
+			{institutionError && <p className="filter-context" role="status">{institutionError}</p>}
 			<div className="table-frame acquisition-code-table-frame">
-				<div className="institution-table-header billing-table-header acquisition-code-table-header"><span>Code</span><span>Classroom / institution</span><span>Game</span><span>Status and terms</span><span>Issued / acquired</span></div>
+				<div className="institution-table-header billing-table-header acquisition-code-table-header"><span>Code</span><span>Section / institution</span><span>Game</span><span>Status and terms</span><span>Issued / acquired</span></div>
 				{error && <div className="inline-error" role="alert"><AlertCircle size={17}/><span>{error}</span><Button onClick={() => setReloadKey((key) => key + 1)} size="sm" variant="outline">Try again</Button></div>}
-				{isLoading && <div aria-label="Loading acquisition codes" className="table-loading"><span/><span/><span/><span/></div>}
+				{isLoading && <div aria-label="Loading acquisition codes" className="table-loading" role="status"><span/><span/><span/><span/></div>}
 				{!isLoading && !error && result?.acquisitionCodeList.length === 0 && <div className="empty-state"><div className="empty-mark"><TicketCheck size={20}/></div><strong>No acquisition codes found</strong><p>Generate a code batch or adjust your search.</p></div>}
 				{!isLoading && !error && result && result.acquisitionCodeList.length > 0 && <div className="institution-rows">{result.acquisitionCodeList.map((code) => <AcquisitionCodeRow code={code} key={code.id}/>)}</div>}
 			</div>
@@ -220,16 +235,16 @@ export function AcquisitionCodeListPage() {
 }
 
 function AcquisitionCodeRow({ code }: { code: AdminAcquisitionCode }) {
-	const gameVersion = [code.publisherVersion && `Version ${code.publisherVersion}`, code.language, code.courseType?.replaceAll('-', ' ')].filter(Boolean).join(' · ');
+	const gameVersion = [code.publisherVersion && `Version ${code.publisherVersion}${gameVersionSupportSuffix(code)}`, code.language, code.courseType?.replaceAll('-', ' ')].filter(Boolean).join(' · ');
 	const terms = code.designatedPayor
-		? `${code.designatedPayor} pays · ${code.licenseDurationDays ?? 'Unknown'} days · ${formatPrice(code.price)}`
+		? `${code.designatedPayor} pays · ${formatLicenseTerms(code)} · ${formatPrice(code.price)}`
 		: 'Legacy code · terms unavailable';
 
 	return (
 		<div className="institution-row billing-row billing-code-row acquisition-code-row">
 			<div className="institution-name-cell billing-user"><div><strong><Link className="acquisition-code-link" to={`/acquisition-codes/${code.id}`}>{code.code}</Link></strong><span>Expires {formatDate(code.expiresAt)}</span></div></div>
-			<div className="acquisition-code-classroom"><strong>{code.classroomName ?? 'Unassigned classroom'}</strong><small>{code.institutionName ?? 'Institution unavailable'}</small></div>
-			<strong className="billing-game">{code.gameTitle ?? 'Classroom game unavailable'}{gameVersion && <small>{gameVersion}</small>}</strong>
+			<div className="acquisition-code-section"><strong>{code.sectionName ?? 'Unassigned section'}</strong><small>{code.institutionName ?? 'Institution unavailable'}</small></div>
+			<strong className="billing-game">{code.gameTitle ?? 'Section game unavailable'}{gameVersion && <small>{gameVersion}</small>}</strong>
 			<div className="billing-detail"><span className={`billing-state billing-state-${code.status}`}>{code.status}</span><small>{terms}</small></div>
 			<div className="billing-created">
 				<time dateTime={code.createdAt}>Issued {formatDate(code.createdAt)}</time>
@@ -252,9 +267,11 @@ export function AcquisitionCodeDetailPage() {
 		setCode(undefined);
 		setError(undefined);
 		getAdminAcquisitionCode(id, controller.signal)
-			.then(setCode)
+			.then((value) => {
+				if (!controller.signal.aborted) setCode(value);
+			})
 			.catch((requestError: unknown) => {
-				if (requestError instanceof DOMException && requestError.name === 'AbortError') {
+				if (controller.signal.aborted) {
 					return;
 				}
 				setError(requestError instanceof Error ? requestError.message : 'Acquisition code could not be loaded.');
@@ -282,14 +299,14 @@ export function AcquisitionCodeDetailPage() {
 		<section className="page-content" aria-labelledby="page-title">
 			<Link className="back-link" to="/acquisition-codes"><ArrowLeft size={15}/> Acquisition codes</Link>
 			{error && <div className="detail-error" role="alert"><AlertCircle size={18}/>{error}</div>}
-			{!error && !code && <div className="detail-loading">Loading acquisition code...</div>}
+			{!error && !code && <div className="detail-loading" role="status">Loading acquisition code...</div>}
 			{code && <>
 				<div className="detail-heading">
 					<div className="detail-mark"><TicketCheck size={22}/></div>
 					<div>
 						<p className="eyebrow">Education / Acquisition codes</p>
 						<h1 id="page-title">{code.code}</h1>
-						<p className="page-description">{code.gameTitle ?? 'Legacy acquisition code'}{code.publisherVersion ? ` · Version ${code.publisherVersion}` : ''}{code.language ? ` · ${code.language}` : ''}{code.courseType ? ` · ${code.courseType.replaceAll('-', ' ')}` : ''}</p>
+						<p className="page-description">{code.gameTitle ?? 'Legacy acquisition code'}{code.publisherVersion ? ` · Version ${code.publisherVersion}${gameVersionSupportSuffix(code)}` : ''}{code.language ? ` · ${code.language}` : ''}{code.courseType ? ` · ${code.courseType.replaceAll('-', ' ')}` : ''}</p>
 					</div>
 					<span className={`billing-state billing-state-${code.status}`}>{code.status}</span>
 				</div>
@@ -297,12 +314,12 @@ export function AcquisitionCodeDetailPage() {
 					<h2>Code details</h2>
 					<dl className="detail-grid">
 						<div><dt>Institution</dt><dd>{code.institutionId && code.institutionName ? <Link to={`/institutions/${code.institutionId}`}>{code.institutionName}</Link> : 'Unavailable for legacy code'}</dd></div>
-						<div><dt>Classroom</dt><dd>{code.classroomId && code.classroomName ? <Link to={`/classrooms/${code.classroomId}`}>{code.classroomName}</Link> : 'Unavailable for legacy code'}</dd></div>
+						<div><dt>Section</dt><dd>{code.sectionId && code.sectionName ? <Link to={`/sections/${code.sectionId}`}>{code.sectionName}</Link> : 'Unavailable for legacy code'}</dd></div>
 						<div><dt>Game</dt><dd>{code.gameTitle ?? 'Unavailable'}</dd></div>
 						<div><dt>Code status</dt><dd>{code.status}</dd></div>
 						<div><dt>Issued</dt><dd>{formatDate(code.createdAt)}</dd></div>
 						<div><dt>Valid through</dt><dd>{formatDate(code.expiresAt)}</dd></div>
-						<div><dt>License duration</dt><dd>{code.licenseDurationDays} days</dd></div>
+						<div><dt>License duration</dt><dd>{formatLicenseTerms(code)}</dd></div>
 						<div><dt>Listing price</dt><dd>{formatPrice(code.price)}</dd></div>
 					</dl>
 				</section>

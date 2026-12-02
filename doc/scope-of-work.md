@@ -51,19 +51,19 @@ The target MVP includes:
 
 - Student self-registration, login, profile, and preferred language. The new portal is expected to own Student and Instructor authentication and profiles, subject to validation during discovery and linkage to legacy Instructor records. The MVP ships an English UI with internationalization-ready structure; additional translations are future work.
 - Invitation-based Instructor onboarding, login, and active User Type switching when applicable.
-- Administration workflows for maintaining institutions, academic structures, instructors, games, public listings, classroom game listings, acquisition codes, and applicable game configuration. Milestone 2 will baseline detailed Admin workflows, roles, and pilot acceptance criteria.
+- Administration workflows for maintaining institutions, academic structures, instructors, games, public listings, section game listings, acquisition codes, and applicable game configuration. Milestone 2 will baseline detailed Admin workflows, roles, and pilot acceptance criteria.
 - A returning Student's licensed-game list, with games under an active license shown first and expired licenses retained in history.
-- Two acquisition paths: for-credit acquisition through an institution, course, classroom, and its ClassroomGameListing; and not-for-credit acquisition of a base Game Version through the game catalog without a classroom association.
+- Two acquisition paths: for-credit acquisition through an institution, course, section, and its SectionGameListing; and not-for-credit acquisition of a base Game Version through the game catalog without a section association.
 - Two purchase types within the for-credit path: Student purchase through Stripe, or institution-funded listing redeemed by acquisition code. Not-for-credit acquisition is always Student-purchased through Stripe.
 - Student-paid license acquisition through Stripe, including payment confirmation, license activation, and a fixed access period.
 - Institution-paid acquisition-code redemption that activates a fixed-term license. Institution invoicing is outside the MVP; the new ScholArk platform must define code issuance, revocation, audit, and institution-funded license authority.
 - Read-only Admin reports for completed paid acquisitions and recorded amounts by publisher/game, plus institution-funded codes, redemptions, and license counts/statuses by listing. These reports do not imply institutional billing or quota enforcement.
 - Fresh license acquisition after expiry while preserving prior acquisitions, license terms, game-play records, and game-state records. Licenses are not renewed.
-- In-portal Support ticketing for any signed-in portal user, including general/game technical support and unlisted institution, classroom, and game requests. Requesters can view and reply to their own tickets; Admin users can manage tickets in the Admin inbox, set urgency (Normal, Low, High), change status, send public replies, and add private notes. No external ticketing service, email notification, attachments, assignment, or separate priority workflow is included; retention policy remains to be defined.
+- In-portal Support ticketing for any signed-in portal user, including general/game technical support and unlisted institution, section, and game requests. Requesters can view and reply to their own tickets; Admin users can manage tickets in the Admin inbox, set urgency (Normal, Low, High), change status, send public replies, and add private notes. No external ticketing service, email notification, attachments, assignment, or separate priority workflow is included; retention policy remains to be defined.
 - Launching licensed **web games** from their stored URLs only while the Student has an active license, using agreed authentication and configuration handoff.
 - Student progress, game-state resume behavior, and available grading information for supported Triseum games. Game-state ownership and storage remain blocking discovery decisions.
-- Instructor access to assigned classrooms, students who acquired games, student progress, student grades, and game-play grading rules.
-- Instructor-initiated, classroom-scoped LMS grade-file export. Discovery will baseline the required target-MVP format list, fields, and mapping between ScholArk classes/students and LMS data; formats added later require explicit scope and forecast revision.
+- Instructor access to assigned sections, students who acquired games, student progress, student grades, and game-play grading rules.
+- Instructor-initiated, section-scoped LMS grade-file export. Discovery will baseline the required target-MVP format list, fields, and mapping between ScholArk classes/students and LMS data; formats added later require explicit scope and forecast revision.
 - Import of any legacy administration data selected for migration, with the import scope, mapping, and acceptance criteria determined during discovery.
 
 ## Initial Engagement Outcome
@@ -117,28 +117,28 @@ Student and Instructor are the target portal User Types. Authorized ScholArk adm
 
 ## Student
 
-Students can register, sign in, maintain a profile, select a language, view and acquire publicly listed GameVersions with explicit language prices or GameVersions made available through classroom game listings, select institutions/courses/classrooms, purchase games through the ScholArk store, launch and resume games, review progress and grading information, and access support.
+Students can register, sign in, maintain a profile, select a language, view and acquire publicly listed GameVersions with explicit language prices or GameVersions made available through section game listings, select institutions/courses/sections, purchase games through the ScholArk store, launch and resume games, review progress and grading information, and access support.
 
 ## Instructor
 
-Instructors establish accounts by invitation, access assigned classrooms across institutions, view students who acquired assigned games, view progress and grades, and define grading based on a game's available structure.
+Instructors establish accounts by invitation, access assigned sections across institutions, view students who acquired assigned games, view progress and grades, and define grading based on a game's available structure.
 
 ## ScholArk Administration
 
-The new Admin app will provide the approved workflows for public listings, institutions, classrooms, instructors, course data, ClassroomGameListings, game usage, classroom language and course type, catalog entries, integrations, and configuration. Public listings reference GameVersions and group prices by explicit language membership, with no fallback. Authorized users create each classroom listing directly for a Classroom and GameVersion, snapshotting classroom language and course type and setting its designated payor, optional student price, informational included quantity, license duration, optional customization, availability dates, and publication state. Institution-funded listings have no student price, and included quantity is not enforced. Published classroom listing terms are immutable; published public listing terms permit only an earlier `endAt` to close. Exact workflows, permissions, and pilot sequence will be baselined in Milestone 2. Game Company Support and Administrator portals remain future work.
+The new Admin app will provide the approved workflows for public listings, institutions, sections, instructors, course data, SectionGameListings, game usage, section language and course type, catalog entries, integrations, and configuration. Public listings reference GameVersions and group prices by explicit language membership, with no fallback. Authorized users create each section listing directly for a Section and GameVersion, snapshotting section language and course type and setting its designated payor, optional student price, informational included quantity, license duration, optional customization, availability dates, and publication state. Institution-funded listings have no student price, and included quantity is not enforced. Published section listing terms are immutable; published public listing terms permit only an earlier `endAt` to close. Exact workflows, permissions, and pilot sequence will be baselined in Milestone 2. Game Company Support and Administrator portals remain future work.
 
 # 7. Initial Domain Model
 
 The following represents the initial domain model derived from the current requirements. It is intended as an architectural starting point and will be validated against the new platform design, detailed requirements, and any approved legacy migration data during discovery.
 
-Initial domain concepts include User, User Type, User Profile, Institution, Course, Classroom, Instructor, Student, Game, Game Version, PublicGameListing, public price groups and language memberships, ClassroomGameListing, GameCustomization, Student Game, Game Acquisition, Game License, Game Configuration, Game-Play Record, Game-State Record, Progress, Grade, Support Request, and LMS Integration. In this initial model, **Student Game** represents a Student's persistent relationship and history for a particular Game, and **Game License** represents a time-bounded right to access one exact GameVersion with language and course-type snapshots, an optional published GameCustomization, and an optional direct link to the ClassroomGameListing that supplies classroom context. Pricing, SKUs, and purchase-product modeling are outside this domain-model decision.
+Initial domain concepts include User, User Type, User Profile, Institution, Course, Section, Instructor, Student, Game, Game Version, PublicGameListing, public price groups and language memberships, SectionGameListing, GameCustomization, Student Game, Game Acquisition, Game License, Game Configuration, Game-Play Record, Game-State Record, Progress, Grade, Support Request, and LMS Integration. In this initial model, **Student Game** represents a Student's persistent relationship and history for a particular Game, and **Game License** represents a time-bounded right to access one exact GameVersion with language and course-type snapshots, an optional published GameCustomization, and an optional direct link to the SectionGameListing that supplies section context. Pricing, SKUs, and purchase-product modeling are outside this domain-model decision.
 
 ```text
 Publisher -> Game catalog and PublicGameListing
-Institution -> Course -> Classroom (section) -> Instructor, Student, ClassroomGameListing
-Game -> one or more publisher-owned immutable Game Versions -> public or classroom listings
+Institution -> Course -> Section (section) -> Instructor, Student, SectionGameListing
+Game -> one or more publisher-owned immutable Game Versions -> public or section listings
 PublicGameListing -> one GameVersion, language-specific price groups
-ClassroomGameListing -> one Classroom and one GameVersion, classroom language/course-type snapshots
+SectionGameListing -> one Section and one GameVersion, section language/course-type snapshots
 Game Version -> GameCustomization, Configuration, Record Structure
 GameCustomization -> one Game Version
 Student -> Game Acquisition
@@ -146,8 +146,8 @@ Game Acquisition -> Game License
 Student -> Student Game -> Game
 Student Game -> one or more Game Licenses
 Student Game -> Game-Play Records, Game-State Records -> source Game Version
-Game License -> optional ClassroomGameListing -> Classroom
-ClassroomGameListing -> one Classroom, one GameVersion, language, courseType, designated payor, optional student price, informational included quantity, license duration, optional GameCustomization, active period
+Game License -> optional SectionGameListing -> Section
+SectionGameListing -> one Section, one GameVersion, language, courseType, designated payor, optional student price, informational included quantity, license duration, optional GameCustomization, active period
 ```
 
 The proposed minimal fields are:
@@ -170,11 +170,11 @@ PublicGameListing
   endAt
   publishedAt
 
-ClassroomGameListing
-  classroomId
+SectionGameListing
+  sectionId
   gameVersionId
-  language                // snapshot of Classroom.language
-  courseType              // snapshot of Classroom.courseType
+  language                // snapshot of Section.language
+  courseType              // snapshot of Section.courseType
   designatedPayor        // student or institution
   price                  // optional; absent for institution-funded listings
   includedLicenseQuantity // informational only; not enforced
@@ -189,36 +189,36 @@ License
   gameVersionId
   language
   courseType
-  classroomGameListingId // optional; direct classroom context when applicable
+  sectionGameListingId // optional; direct section context when applicable
   customizationId       // optional; must reference the same GameVersion
   startAt
   endAt
 ```
 
-`publisherVersion` is an opaque publisher-provided label. It may be `1.4.1`, `v1.4.1-demo`, `2026.09`, or another format. `GameCustomization` is data-driven only; it does not contain a separate executable. A customization is a draft while `publishedAt` is null and becomes immutable when published. `PublicGameListing` directly links to one GameVersion and its price groups explicitly assign every available language to one price; there is no fallback. `ClassroomGameListing` directly links one Classroom to one GameVersion and snapshots the classroom's language and course type. Institution-funded listings have no student price, and `includedLicenseQuantity` is informational and not enforced. Published classroom listing terms are immutable; published public listing terms are immutable except for moving `endAt` earlier to close the listing. Listing windows are half-open `[startAt, endAt)` intervals and cannot overlap for the same owner and configuration. `startAt` and `endAt` belong to listings and licenses, not to `GameCustomization`. GameVersion has no supported-language, mode, or capability lists in this initial model.
+`publisherVersion` is an opaque publisher-provided label. It may be `1.4.1`, `v1.4.1-demo`, `2026.09`, or another format. `GameCustomization` is data-driven only; it does not contain a separate executable. A customization is a draft while `publishedAt` is null and becomes immutable when published. `PublicGameListing` directly links to one GameVersion and its price groups explicitly assign every available language to one price; there is no fallback. `SectionGameListing` directly links one Section to one GameVersion and snapshots the section's language and course type. Institution-funded listings have no student price, and `includedLicenseQuantity` is informational and not enforced. Published section listing terms are immutable; published public listing terms are immutable except for moving `endAt` earlier to close the listing. Listing windows are half-open `[startAt, endAt)` intervals and cannot overlap for the same owner and configuration. `startAt` and `endAt` belong to listings and licenses, not to `GameCustomization`. GameVersion has no supported-language, mode, or capability lists in this initial model.
 
-Game-play and game-state records are therefore related to the Student's Game rather than only to the catalog Game or classroom listing. For-credit classroom context is available through the ClassroomGameListing referenced by a Game License. Discovery must determine how pre-existing personal activity is treated when a Student later acquires through a classroom listing.
+Game-play and game-state records are therefore related to the Student's Game rather than only to the catalog Game or section listing. For-credit section context is available through the SectionGameListing referenced by a Game License. Discovery must determine how pre-existing personal activity is treated when a Student later acquires through a section listing.
 
-An expired license prevents further game access but does not delete acquisition history, prior license terms, game-play records, or game-state records. Licenses are not renewed; a later purchase or valid institution code creates a separate license through the ordinary acquisition path. For-credit classroom context is recorded by the license's direct ClassroomGameListing reference. Milestone 2 will produce the concrete domain model after validating it against the existing MSSQL schema, workflows, integrations, terminology, data ownership, and selected persistence architecture. The concrete model will define approved entities, relationships, identifiers, invariants, lifecycle rules, ownership boundaries, and persistence mappings.
+An expired license prevents further game access but does not delete acquisition history, prior license terms, game-play records, or game-state records. Licenses are not renewed; a later purchase or valid institution code creates a separate license through the ordinary acquisition path. For-credit section context is recorded by the license's direct SectionGameListing reference. Milestone 2 will produce the concrete domain model after validating it against the existing MSSQL schema, workflows, integrations, terminology, data ownership, and selected persistence architecture. The concrete model will define approved entities, relationships, identifiers, invariants, lifecycle rules, ownership boundaries, and persistence mappings.
 
 # 8. Student Game Acquisition
 
-Game acquisition has two independent dimensions: **acquisition path** and **purchase type**. Publishers define standalone `PublicGameListing` records with explicit language-based price groups. Each `ClassroomGameListing` directly links a Classroom and GameVersion, snapshots classroom language and course type, and determines the designated payor, optional student price, informational included quantity, license duration, availability dates, and optional published GameCustomization. Institution-funded listings have no student price, and included quantity is not enforced.
+Game acquisition has two independent dimensions: **acquisition path** and **purchase type**. Publishers define standalone `PublicGameListing` records with explicit language-based price groups. Each `SectionGameListing` directly links a Section and GameVersion, snapshots section language and course type, and determines the designated payor, optional student price, informational included quantity, license duration, availability dates, and optional published GameCustomization. Institution-funded listings have no student price, and included quantity is not enforced.
 
-In the **for-credit acquisition path**, a Student selects an institution, optionally defaulting to the last active institution, then selects a course, classroom, and ClassroomGameListing for that classroom not already acquired by the Student. Unlisted institutions, courses, or games generate support requests. The listing determines the purchase type and license duration:
+In the **for-credit acquisition path**, a Student selects an institution, optionally defaulting to the last active institution, then selects a course, section, and SectionGameListing for that section not already acquired by the Student. Unlisted institutions, courses, or games generate support requests. The listing determines the purchase type and license duration:
 
 - **Institution-funded listing:** The Student enters an acquisition code to activate a fixed-term license.
 - **Student-purchased:** The Student purchases a fixed-term license through Stripe.
 
-In the **not-for-credit acquisition path**, a Student browses public listings, explicitly selects a priced language, and purchases a fixed-term standard license for the listed GameVersion through Stripe without an institution, course, or classroom association. This path is always Student-purchased.
+In the **not-for-credit acquisition path**, a Student browses public listings, explicitly selects a priced language, and purchases a fixed-term standard license for the listed GameVersion through Stripe without an institution, course, or section association. This path is always Student-purchased.
 
-Access is permitted only during an active license term and to the exact Game Version referenced by the license. When a license expires, launch and resume access are disabled, while acquisition, license, game-play, and game-state history remains available according to the approved visibility rules. A later acquisition creates a new license and does not extend or renew the expired term. For-credit licenses reference their ClassroomGameListing directly; not-for-credit licenses have no classroom listing reference.
+Access is permitted only during an active license term and to the exact Game Version referenced by the license. When a license expires, launch and resume access are disabled, while acquisition, license, game-play, and game-state history remains available according to the approved visibility rules. A later acquisition creates a new license and does not extend or renew the expired term. For-credit licenses reference their SectionGameListing directly; not-for-credit licenses have no section listing reference.
 
-Institution billing and invoicing are outside the MVP. Acquisition codes remain the institution-funded access mechanism; discovery must determine code generation and ownership, license start-date rules, and the exact catalog/discovery experience. Licenses are not renewed and no grace-period flow is planned. Discovery must also determine whether a Student with a not-for-credit Student Game can use an existing version-specific license for a classroom listing or requires a separate listing-linked license. If the Student Game already has game-play or game-state history, discovery must determine whether those earlier records are visible in the classroom and eligible for progress or grading. Bookstore Management System support for scholarship/grant funds is a future requirement.
+Institution billing and invoicing are outside the MVP. Acquisition codes remain the institution-funded access mechanism; discovery must determine code generation and ownership, license start-date rules, and the exact catalog/discovery experience. Licenses are not renewed and no grace-period flow is planned. Discovery must also determine whether a Student with a not-for-credit Student Game can use an existing version-specific license for a section listing or requires a separate listing-linked license. If the Student Game already has game-play or game-state history, discovery must determine whether those earlier records are visible in the section and eligible for progress or grading. Bookstore Management System support for scholarship/grant funds is a future requirement.
 
-# 9. Classroom and Game Catalog
+# 9. Section and Game Catalog
 
-A classroom is a specific course section and can hold institution, course number/name, instructor, ClassroomGameListings, language, and course type. Each listing directly links the classroom to a GameVersion, snapshots the classroom language and course type, and stores designated payor, optional student price, informational included quantity, license duration, availability dates, and optional published customization. Students acquire the listed GameVersion under those terms. Published classroom terms cannot be changed; a replacement listing is required.
+A section is a specific course section and can hold institution, course number/name, instructor, SectionGameListings, language, and course type. Each listing directly links the section to a GameVersion, snapshots the section language and course type, and stores designated payor, optional student price, informational included quantity, license duration, availability dates, and optional published customization. Students acquire the listed GameVersion under those terms. Published section terms cannot be changed; a replacement listing is required.
 
 Catalog onboarding may require game metadata, website, configuration, and game-play/game-state mapping. Mapping the MVP game data to ScholArk's generic record structure is required. Milestone 2 will determine whether this is implemented through configuration, scripts, administrative tooling, or another maintainable mechanism. ScholArk may eventually sell games without providing all other platform services.
 
@@ -226,9 +226,9 @@ Catalog onboarding may require game metadata, website, configuration, and game-p
 
 Licensed web games launch from their stored website only while the Student has an active license. The game authentication, license validation, and credential-handoff mechanism is TBD.
 
-Games create game-play records for milestones such as levels and sub-levels, supporting progress, learning objectives, metrics, and grading. Game-state records let a player resume after exiting. Both record types belong to the relevant Student Game and persist independently of whether it currently has a classroom association. The architecture must decide whether state is normalized, opaque, API/SDK-managed, or handled by another mechanism.
+Games create game-play records for milestones such as levels and sub-levels, supporting progress, learning objectives, metrics, and grading. Game-state records let a player resume after exiting. Both record types belong to the relevant Student Game and persist independently of whether it currently has a section association. The architecture must decide whether state is normalized, opaque, API/SDK-managed, or handled by another mechanism.
 
-Game Version licensing is version-specific: a license references one exact immutable Game Version and may reference one published GameCustomization for that version. A GameVersion stores the publisher-defined version label in `publisherVersion`; ScholArk does not require a versioning scheme. A new publisher Game Version may change game-state compatibility, game-play events, hierarchy, milestones, learning objectives, generic-record mappings, and the structure used for grading. Discovery must define replacement behavior and whether existing state can be migrated, remains available only in its original version, or must be reset with explicit approval. Game-play and game-state records must retain their source Game Version so historical progress and grades remain explainable. Future Game Forge customization is data-only: a GameCustomization references its GameVersion and stores `content`. A customization is a draft while `publishedAt` is null and is immutable after publication; changes require a new customization. It has no `startAt`, `endAt`, status, locale list, or classroom ownership.
+Game Version licensing is version-specific: a license references one exact immutable Game Version and may reference one published GameCustomization for that version. A GameVersion stores the publisher-defined version label in `publisherVersion`; ScholArk does not require a versioning scheme. A new publisher Game Version may change game-state compatibility, game-play events, hierarchy, milestones, learning objectives, generic-record mappings, and the structure used for grading. Discovery must define replacement behavior and whether existing state can be migrated, remains available only in its original version, or must be reset with explicit approval. Game-play and game-state records must retain their source Game Version so historical progress and grades remain explainable. Future Game Forge customization is data-only: a GameCustomization references its GameVersion and stores `content`. A customization is a draft while `publishedAt` is null and is immutable after publication; changes require a new customization. It has no `startAt`, `endAt`, status, locale list, or section ownership.
 
 The MVP requires a generic ScholArk record model and an implemented mapping path from MVP game data into that model so game-specific terminology, hierarchy, events, and learning objectives can support progress, metrics, and grading. Milestone 2 must determine whether an existing model can be reused or a new model must be designed; select a maintainable mapping mechanism; and define game authentication, identifiers, event submission, state handling, record mapping, progress calculation, retry behavior, and integration versioning. It will also document versioned JSON schemas and validation/error-handling contracts for game-play and game-state data. Reusable self-service onboarding and authoring tools remain subject to discovery rather than being presumed excluded or required.
 
@@ -236,11 +236,11 @@ A representative Triseum-produced game will be used to implement and validate th
 
 # 11. Configuration, Grading, and LMS
 
-Game configuration can contain language, game type, GBC versus game-only mode, and future custom content. Games must be able to identify and use the current classroom/game-version configuration; configuration distribution and versioning are TBD.
+Game configuration can contain language, game type, GBC versus game-only mode, and future custom content. Games must be able to identify and use the current section/game-version configuration; configuration distribution and versioning are TBD.
 
-Game events flow through version-aware generic records into progress/metrics and grading. Instructors define grading rules; the grading model, storage, calculation, and adjustment rules are TBD. Discovery must define whether grading rules are bound to a Game Version or compatible record-model version, how rules are reviewed or migrated when game structure changes, and how mixed-version classroom history is calculated and presented. Discovery must also define the grading-history policy when a Student Game is associated with a classroom after play has begun, including whether grading uses all prior records, only records created after association, a selected attempt or date range, or another approved rule.
+Game events flow through version-aware generic records into progress/metrics and grading. Instructors define grading rules; the grading model, storage, calculation, and adjustment rules are TBD. Discovery must define whether grading rules are bound to a Game Version or compatible record-model version, how rules are reviewed or migrated when game structure changes, and how mixed-version section history is calculated and presented. Discovery must also define the grading-history policy when a Student Game is associated with a section after play has begun, including whether grading uses all prior records, only records created after association, a selected attempt or date range, or another approved rule.
 
-ScholArk should eventually support Canvas, Blackboard, and Moodle. The MVP will allow an authorized Instructor to initiate and download an LMS-oriented grade file for a selected classroom. Discovery must determine the number and type of export formats and define how ScholArk classrooms and students map to the selected LMS data model. Direct LMS synchronization is future work.
+ScholArk should eventually support Canvas, Blackboard, and Moodle. The MVP will allow an authorized Instructor to initiate and download an LMS-oriented grade file for a selected section. Discovery must determine the number and type of export formats and define how ScholArk sections and students map to the selected LMS data model. Direct LMS synchronization is future work.
 
 # 12. New Administration Application and Architecture Principles
 
@@ -281,7 +281,7 @@ The **target MVP** is the new Admin app and complete Student and Instructor port
 The implementation must establish this end-to-end product path:
 
 ```text
-New Admin app configures institution/classroom and publishes an assignment
+New Admin app configures institution/section and publishes an assignment
   -> Student registers and acquires game
   -> Student launches game
   -> Game reports progress
@@ -314,7 +314,7 @@ The current sequence is ordered by known dependencies. Each milestone includes i
 2. Baseline the initial pilot use cases, acceptance scenarios, target browsers, representative users/data, non-functional targets, and target-MVP continuation scope.
 3. Define the new platform's persistence architecture and Admin-to-Portal API/data boundary; determine whether a one-time legacy export/import is required, and validate the selected path with representative data and migration evidence.
 4. Confirm identity ownership, Instructor linkage, authorization boundaries, audit requirements, and multi-User-Type behavior.
-5. Define catalog ownership, both acquisition paths, both for-credit purchase types, license terms and fresh-acquisition-after-expiry behavior, game-version licensing and upgrade rights, Stripe lifecycle, acquisition-code behavior, support routing, treatment of prior not-for-credit Student Games and licenses, and eligibility of their existing game records for classroom progress and grading.
+5. Define catalog ownership, both acquisition paths, both for-credit purchase types, license terms and fresh-acquisition-after-expiry behavior, game-version licensing and upgrade rights, Stripe lifecycle, acquisition-code behavior, support routing, treatment of prior not-for-credit Student Games and licenses, and eligibility of their existing game records for section progress and grading.
 6. Validate game launch, version selection, authentication, configuration, game-state ownership and compatibility, versioned JSON contracts, generic record mapping, and responsibility for game-side changes using representative Triseum data.
 7. Baseline version-aware progress and grading, grading-rule migration, LMS export formats/mapping, deployment environments, observability, security, and performance expectations.
 8. Produce the concrete domain model from the validated schema, workflows, integration boundaries, and business rules.
@@ -345,7 +345,7 @@ The current sequence is ordered by known dependencies. Each milestone includes i
 
 1. Implement Student self-registration and invitation-based Instructor onboarding.
 2. Implement login, profile, preferred language storage, role authorization, and User Type switching where applicable.
-3. Link Instructor identities to imported or newly created Admin records and expose authorized institutions, courses, classrooms, students, game listings, and assignments.
+3. Link Instructor identities to imported or newly created Admin records and expose authorized institutions, courses, sections, students, game listings, and assignments.
 4. Verify role and data isolation with automated authorization tests.
 
 **Acceptance gate:** Representative Students and Instructors can access only their permitted profiles and academic context, including an Instructor assigned across more than one institution where the supplied data supports it. A person with both Student and Instructor User Types can switch active context without gaining access to data unauthorized for that context.
@@ -357,11 +357,11 @@ The current sequence is ordered by known dependencies. Each milestone includes i
 **Implementation steps**
 
 1. Deliver the licensed-game library, active-license ordering, license status, expiration information, and retained expired-license history.
-2. Implement the for-credit institution, course, classroom, and assigned-game path with in-portal unlisted-item Support ticket creation.
+2. Implement the for-credit institution, course, section, and assigned-game path with in-portal unlisted-item Support ticket creation.
 3. Implement Student-funded Stripe checkout, webhook verification, idempotent fixed-term license activation, and defined failure handling for both acquisition paths.
 4. Implement institution-funded acquisition-code validation and fixed-term license activation for the for-credit path.
 5. Enforce license expiry and retain history. A later purchase or valid institution code creates a separate license through the ordinary acquisition flow; no renewal or extension is permitted.
-6. Implement not-for-credit catalog browsing and license purchase, plus the approved rule for associating a prior personal Student Game and license with a classroom.
+6. Implement not-for-credit catalog browsing and license purchase, plus the approved rule for associating a prior personal Student Game and license with a section.
 
 **Acceptance gate:** In the agreed test environment, a Student can complete both acquisition paths and both for-credit purchase types and receives the correct fixed-term license and Game Version entitlement exactly once per completed acquisition. Access is allowed before and denied at or after the approved expiry instant; acquiring after expiry creates a separate license while preserving the prior record. Repeated or invalid payment events and acquisition codes cannot activate duplicate or unauthorized access. Support requests persist in ScholArk with required requester and category context; requesters can access only their own tickets and public replies; Admin users can set status and Normal/Low/High urgency, send public replies, and add private notes; private notes are never returned to requesters; and requester replies reopen resolved tickets. Institution invoicing, refunds, tax, disputes, and full reconciliation operations remain excluded unless added to the pilot baseline.
 
@@ -372,7 +372,7 @@ The current sequence is ordered by known dependencies. Each milestone includes i
 **Implementation steps**
 
 1. Implement secure launch context and active-license validation for the representative Triseum web game.
-2. Resolve the permitted Game Version for the license and classroom, and deliver the corresponding configuration through the approved contract.
+2. Resolve the permitted Game Version for the license and section, and deliver the corresponding configuration through the approved contract.
 3. Ingest game-play and game-state records, associate each record with the correct Student Game and source Game Version, and apply validation, idempotency, retry behavior, and actionable error handling.
 4. Implement the selected version-aware mapping mechanism from game-specific JSON records to ScholArk's generic record model.
 5. Implement and test the approved version-compatible resume, migration, fallback, or reset behavior.
@@ -386,25 +386,25 @@ The current sequence is ordered by known dependencies. Each milestone includes i
 **Implementation steps**
 
 1. Present Student progress, metrics, and available grading information.
-2. Deliver Instructor institution/classroom navigation and authorized student views.
-3. Present per-student progress and grades derived from mapped Student Game records, applying the approved classroom-association, historical-record, Game Version, and mapping-version policies.
+2. Deliver Instructor institution/section navigation and authorized student views.
+3. Present per-student progress and grades derived from mapped Student Game records, applying the approved section-association, historical-record, Game Version, and mapping-version policies.
 4. Implement the agreed grading configuration, calculation, persistence, and adjustment behavior.
 
-**Acceptance gate:** Representative current-version and, where applicable, prior-version game records produce traceable progress and grade results visible to the correct Student and Instructor. The approved grading-history and mixed-version policies are applied, and agreed grading-rule changes produce the expected recalculation without changing preserved source records or exposing data across classroom boundaries.
+**Acceptance gate:** Representative current-version and, where applicable, prior-version game records produce traceable progress and grade results visible to the correct Student and Instructor. The approved grading-history and mixed-version policies are applied, and agreed grading-rule changes produce the expected recalculation without changing preserved source records or exposing data across section boundaries.
 
 ## Milestone 8 - LMS-Oriented Grade Export
 
-**Dependencies:** Stable classroom/student identifiers, grading output, and approved export specifications.
+**Dependencies:** Stable section/student identifiers, grading output, and approved export specifications.
 
 **Implementation steps**
 
 1. Implement each grade-export format in the finite target-MVP list approved during discovery.
-2. Allow an authorized Instructor to initiate an export from a selected classroom and download the generated file.
-3. Enforce classroom authorization and include only applicable students and grades from the selected classroom.
-4. Validate required fields, identifiers, classroom/student mapping, encoding, and error reporting against supplied LMS examples or import tooling.
+2. Allow an authorized Instructor to initiate an export from a selected section and download the generated file.
+3. Enforce section authorization and include only applicable students and grades from the selected section.
+4. Validate required fields, identifiers, section/student mapping, encoding, and error reporting against supplied LMS examples or import tooling.
 5. Document export generation, validation, and known LMS-specific constraints.
 
-**Acceptance gate:** An authorized Instructor can initiate and download an export for a selected classroom; the file contains only the applicable students and grades from that classroom and does not expose another classroom's data. Every format in the discovery-approved target-MVP list passes the agreed structural validation and imports successfully into the available test workflow or, when no sandbox exists, matches the client-approved reference file. Formats added after that baseline require explicit scope and forecast revision. Direct LMS synchronization remains future work.
+**Acceptance gate:** An authorized Instructor can initiate and download an export for a selected section; the file contains only the applicable students and grades from that section and does not expose another section's data. Every format in the discovery-approved target-MVP list passes the agreed structural validation and imports successfully into the available test workflow or, when no sandbox exists, matches the client-approved reference file. Formats added after that baseline require explicit scope and forecast revision. Direct LMS synchronization remains future work.
 
 ## Milestone 9 - Pilot Validation, Hardening, and Handover
 
@@ -473,7 +473,7 @@ The client is expected to provide the following in time to support discovery and
 
 - Access to new Admin app requirements and environments, plus an approved legacy data export if migration is required.
 - A representative game, its available integration documentation, and sample game-play and game-state records.
-- Representative institutions, classrooms, instructors, students, assignments, and other test data.
+- Representative institutions, sections, instructors, students, assignments, and other test data.
 - Access to existing hosting and infrastructure information, accounts, domains, certificates, and deployment processes.
 - LMS documentation, sample import files, test course data, and any sandbox access needed to validate the selected grade-export format(s).
 - A designated product decision maker who can clarify requirements, prioritize unresolved items, and coordinate acceptance.
@@ -493,7 +493,7 @@ The phased artifact set includes:
 - A requirements traceability and pilot-baseline record mapping accepted workflows to implementation milestones and acceptance scenarios.
 - An integration contract covering identifiers, data mappings, interfaces, synchronization, ownership, validation, and error handling.
 - A persistence and Admin-to-Portal boundary decision record, including data ownership, rejected alternatives, operational consequences, and any legacy export/import and cutover plan.
-- A source-of-truth matrix for users, institutions, courses, classrooms, games, assignments, acquisitions, licenses, configurations, progress, and grades.
+- A source-of-truth matrix for users, institutions, courses, sections, games, assignments, acquisitions, licenses, configurations, progress, and grades.
 - Versioned API and game-data contracts, including representative payloads and validation/error behavior.
 - A test and UAT report recording agreed scenarios, executed results, known limitations, and unresolved defects.
 - A deployment runbook covering environment configuration, release steps, rollback, and recovery.
@@ -503,7 +503,7 @@ The phased artifact set includes:
 
 The MVP quality baseline includes:
 
-- Role and data isolation so users can access only authorized institutions, classrooms, students, and records.
+- Role and data isolation so users can access only authorized institutions, sections, students, and records.
 - Privacy controls and auditability for student, grade, account, and other sensitive operations.
 - Browser support for the agreed target browsers and environments, to be defined during discovery.
 - Automated tests for critical authentication, authorization, acquisition, game-access, progress, and grading workflows.
@@ -516,7 +516,7 @@ Project governance is expected to include a regular status review covering compl
 
 The intended release sequence begins with a controlled pilot. Broader production rollout follows when the validated MVP scope and operational readiness support it:
 
-1. Select representative institutions, classrooms, instructors, students, and games for the pilot.
+1. Select representative institutions, sections, instructors, students, and games for the pilot.
 2. Validate portal access, acquisition, launch, progress, grading, and existing-system reconciliation.
 3. Record and resolve acceptance-blocking pilot findings.
 4. Complete client-led UAT and the agreed acceptance process.
@@ -533,19 +533,19 @@ Discovery must resolve:
 - The new platform's source of truth and data ownership across the Admin app and portals, including the persistence technology and API/data boundary.
 - Whether any legacy data should be exported and imported, which records and historical relationships are required, and how import validation, cutover, and rollback will work. Ongoing synchronization with the legacy app is not assumed.
 - User Type permissions, invitation workflow, and multi-User-Type switching.
-- Institution/course/classroom ownership and multi-institution enrollment rules.
+- Institution/course/section ownership and multi-institution enrollment rules.
 - Whether an Instructor can browse the game catalog, and which games, metadata, pricing, availability, and filters are visible in that context.
-- Whether an Instructor can submit a request to create a ClassroomGameListing for a GameVersion in one of their classrooms; if so, define the request data, eligibility rules, approval and notification workflow, support or administration owner, and system that records the approved listing.
+- Whether an Instructor can submit a request to create a SectionGameListing for a GameVersion in one of their sections; if so, define the request data, eligibility rules, approval and notification workflow, support or administration owner, and system that records the approved listing.
 - Game API/SDK approach, authentication, identifiers, event/state processing, canonical records, mapping ownership, and grading data.
-- Game Version identity and release lifecycle; GameVersion selection through a ClassroomGameListing with classroom language/course-type snapshots; listing replacement rights and fresh-acquisition rules; state compatibility and migration; record provenance; and the effect of changed play structure on progress and grading rules. The target requirement is that licenses reference exact immutable GameVersions.
+- Game Version identity and release lifecycle; GameVersion selection through a SectionGameListing with section language/course-type snapshots; listing replacement rights and fresh-acquisition rules; state compatibility and migration; record provenance; and the effect of changed play structure on progress and grading rules. The target requirement is that licenses reference exact immutable GameVersions.
 - Versioned JSON schemas, transport, validation, retry, and error-handling contracts for game data pipelines.
-- Configuration authoring, versioning, classroom applicability, and distribution.
+- Configuration authoring, versioning, section applicability, and distribution.
 - Grading models, calculation, storage, and manual adjustment.
-- Grade-export format count, required fields, classroom/student mapping, and Instructor initiation/download behavior for the selected LMS workflow.
+- Grade-export format count, required fields, section/student mapping, and Instructor initiation/download behavior for the selected LMS workflow.
 - Stripe payment details, Store catalog/discovery boundaries, license activation, and payment reconciliation.
 - License duration, activation date, expiration calculation, status visibility, and behavior for in-progress game sessions when a license expires. Licenses are not renewed; later access requires a separate acquisition.
 - Acquisition-code generation and ownership, plus the authoritative source for institution-funded licenses.
-- Treatment of a not-for-credit Student Game and license when the Student later needs the same game for credit in a classroom, including whether an existing version-specific license can satisfy a ClassroomGameListing or a new listing-linked license is required, and whether game-play and game-state records created before classroom acquisition are visible to the Instructor or eligible for classroom progress and grading.
+- Treatment of a not-for-credit Student Game and license when the Student later needs the same game for credit in a section, including whether an existing version-specific license can satisfy a SectionGameListing or a new listing-linked license is required, and whether game-play and game-state records created before section acquisition are visible to the Instructor or eligible for section progress and grading.
 - Support ticketing, assignment, notifications, desktop application ownership, and localization requirements.
 
 # 22. Proposed Next Steps

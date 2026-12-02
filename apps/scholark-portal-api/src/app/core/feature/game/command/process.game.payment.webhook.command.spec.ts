@@ -4,7 +4,7 @@ import { StripeWebhookEventStatus } from '../model/stripe.webhook.event.entity';
 import { ProcessGamePaymentWebhookCommand } from './process.game.payment.webhook.command';
 
 function createCommand(
-	purchaseType: 'public' | 'classroom',
+	purchaseType: 'public' | 'section',
 	eventType: Stripe.Event.Type = 'checkout.session.completed',
 ) {
 	const user = { id: '00000000-0000-4000-8000-000000000001' };
@@ -13,7 +13,7 @@ function createCommand(
 		id: 'cs_test_123',
 		metadata: {
 			attemptId: '00000000-0000-4000-8000-000000000005',
-			classroomGameListingId: purchaseType === 'classroom' ? '00000000-0000-4000-8000-000000000004' : undefined,
+			sectionGameListingId: purchaseType === 'section' ? '00000000-0000-4000-8000-000000000004' : undefined,
 			listingId: purchaseType === 'public' ? '00000000-0000-4000-8000-000000000002' : '00000000-0000-4000-8000-000000000003',
 			purchaseType,
 			userId: user.id,
@@ -61,7 +61,7 @@ function createCommand(
 }
 
 describe(ProcessGamePaymentWebhookCommand.name, () => {
-	it.each(['public', 'classroom'] as const)('links the %s purchase and records one fulfillment event', async (purchaseType) => {
+	it.each(['public', 'section'] as const)('links the %s purchase and records one fulfillment event', async (purchaseType) => {
 		const context = createCommand(purchaseType);
 
 		await context.command.execute(Buffer.from('{}'), 'signature');

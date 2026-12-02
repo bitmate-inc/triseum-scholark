@@ -67,6 +67,7 @@ export type GameVersion = {
 	publicListingList: PublicGameListing[];
 	description?: string;
 	publisherVersion: string;
+	supportedUntil?: string;
 	runUrl: string;
 	publishedAt?: string;
 };

@@ -8,8 +8,8 @@ import { Link } from "../../../../i18n/navigation";
 import type {
 	AcademicItem,
 	AcademicResource,
-	Classroom,
-	Course
+	Course,
+	Section
 } from "../model/education";
 
 type AcademicMastheadProps = {
@@ -22,8 +22,8 @@ type AcademicMastheadProps = {
 export function AcademicMasthead({ item, resource, backHref, backLabel }: AcademicMastheadProps) {
 	const t = useTranslations("academic");
 	const course = resource === "course" ? item as Course : undefined;
-	const classroom = resource === "classroom" ? item as Classroom : undefined;
-	const institutionName = course?.institution.name ?? classroom?.institution.name;
+	const section = resource === "section" ? item as Section : undefined;
+	const institutionName = course?.institution.name ?? section?.institution.name;
 
 	return (
 		<>
@@ -37,10 +37,10 @@ export function AcademicMasthead({ item, resource, backHref, backLabel }: Academ
 						{"code" in item ? <Badge variant="secondary">{item.code}</Badge> : null}
 						{institutionName ? <span><Building2 aria-hidden="true"/>{institutionName}</span> : null}
 					</div>
-					{classroom?.courseList.length ? (
+					{section?.courseList.length ? (
 						<div className={styles.academicCourseLinks}>
 							<span>{t("relatedCourses")}</span>
-							{classroom.courseList.map((relatedCourse) => (
+							{section.courseList.map((relatedCourse) => (
 								<Link href={`/course/${relatedCourse.slug}`} key={relatedCourse.id}>{relatedCourse.name}</Link>
 							))}
 						</div>

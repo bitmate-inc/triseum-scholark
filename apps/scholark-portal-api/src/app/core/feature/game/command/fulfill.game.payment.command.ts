@@ -11,15 +11,15 @@ import { GamePaymentAttempt, GamePaymentAttemptStatus } from '../model/game.paym
 import { GameAcquisitionEventRepository } from '../repository/game.acquisition.event.repository';
 import { GamePaymentAttemptRepository } from '../repository/game.payment.attempt.repository';
 import {
-	AcquireClassroomGameListingCommand,
-	AcquireClassroomGameListingCommandData,
-	AcquireClassroomGameListingCommandResult,
-} from './acquire.classroom.game.listing.command';
-import {
 	AcquirePublicListingCommand,
 	AcquirePublicListingCommandData,
 	AcquirePublicListingCommandResult,
 } from './acquire.public.game.listing.command';
+import {
+	AcquireSectionGameListingCommand,
+	AcquireSectionGameListingCommandData,
+	AcquireSectionGameListingCommandResult,
+} from './acquire.section.game.listing.command';
 
 export type GamePaymentFulfillmentSource = 'webhook' | 'revalidation';
 
@@ -30,7 +30,7 @@ export class FulfillGamePaymentCommand {
 		private readonly paymentAttemptRepository: GamePaymentAttemptRepository,
 		private readonly acquisitionEventRepository: GameAcquisitionEventRepository,
 		private readonly acquirePublicGameListingCommand: AcquirePublicListingCommand,
-		private readonly acquireClassroomGameListingCommand: AcquireClassroomGameListingCommand,
+		private readonly acquireSectionGameListingCommand: AcquireSectionGameListingCommand,
 		private readonly unitOfWork: MikroOrmUnitOfWork,
 	) {}
 
@@ -63,12 +63,12 @@ export class FulfillGamePaymentCommand {
 				throw new Error('Stripe Checkout session does not match the payment attempt');
 			}
 
-			const purchaseType = attempt.classroomGameListing ? 'classroom' : 'public';
+			const purchaseType = attempt.sectionGameListing ? 'section' : 'public';
 			const metadataMatchesAttempt =
 				(!session.client_reference_id || session.client_reference_id === attempt.user.id)
 				&& (!session.metadata?.userId || session.metadata.userId === attempt.user.id)
-				&& (!session.metadata?.listingId || session.metadata.listingId === (attempt.publicListing?.id ?? attempt.classroomGameListing?.id))
-				&& (!session.metadata?.classroomGameListingId || session.metadata.classroomGameListingId === attempt.classroomGameListing?.id)
+				&& (!session.metadata?.listingId || session.metadata.listingId === (attempt.publicListing?.id ?? attempt.sectionGameListing?.id))
+				&& (!session.metadata?.sectionGameListingId || session.metadata.sectionGameListingId === attempt.sectionGameListing?.id)
 				&& session.metadata?.purchaseType === purchaseType;
 
 			if (!metadataMatchesAttempt) {
@@ -83,11 +83,11 @@ export class FulfillGamePaymentCommand {
 				return;
 			}
 
-			let result: AcquireClassroomGameListingCommandResult | AcquirePublicListingCommandResult;
+			let result: AcquireSectionGameListingCommandResult | AcquirePublicListingCommandResult;
 
-			if (attempt.classroomGameListing) {
-				result = await this.acquireClassroomGameListingCommand.execute(AcquireClassroomGameListingCommandData.create({
-					classroomGameListingId: attempt.classroomGameListing.id!,
+			if (attempt.sectionGameListing) {
+				result = await this.acquireSectionGameListingCommand.execute(AcquireSectionGameListingCommandData.create({
+					sectionGameListingId: attempt.sectionGameListing.id!,
 					paymentAttempt: attempt,
 					userId: attempt.user.id!,
 				}));

@@ -4,12 +4,13 @@ import {
 	NotFoundException
 } from '@nestjs/common';
 
-import { Course } from '../../education/model/course.entity';
+import { Course, type CourseType } from '../../education/model/course.entity';
 import { EducationCatalogStatus } from '../../education/model/education.catalog.status';
 import { CourseRepository } from '../../education/repository/course.repository';
 import { InstitutionRepository } from '../../education/repository/institution.repository';
 
 export interface CreateAdminCourseCommandData {
+	courseType?: CourseType;
 	description?: string;
 	institutionId: string;
 	name: string;
@@ -47,6 +48,7 @@ export class CreateAdminCourseCommand {
 
 		const course = this.courseRepository.create({
 			code,
+			courseType: data.courseType ?? 'standard',
 			description: data.description?.trim() || undefined,
 			institution,
 			name: data.name.trim(),

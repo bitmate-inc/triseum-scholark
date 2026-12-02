@@ -106,7 +106,7 @@ function getRevenueChartSeries(
 		const amountByBucket = new Map<string, number>();
 		for (const item of timeSeriesList) {
 			if (item.currency === currency) {
-				amountByBucket.set(item.bucketStartAt, (amountByBucket.get(item.bucketStartAt) ?? 0) + item.paidSalesMinorUnitAmount);
+				amountByBucket.set(item.bucketStartAt, (amountByBucket.get(item.bucketStartAt) ?? 0) + item.paidSalesMinorUnitAmount + item.institutionRevenueMinorUnitAmount);
 			}
 		}
 
@@ -257,7 +257,7 @@ export function PublisherDashboard() {
 	for (const report of reportList) {
 		totalByCurrency.set(
 			report.currency,
-			(totalByCurrency.get(report.currency) ?? 0) + report.paidSalesMinorUnitAmount,
+			(totalByCurrency.get(report.currency) ?? 0) + report.paidSalesMinorUnitAmount + report.institutionRevenueMinorUnitAmount,
 		);
 	}
 	const grossSales = totalByCurrency.size
@@ -386,6 +386,7 @@ export function PublisherDashboard() {
 										<th scope="col">{t("publisher")}</th>
 										<th scope="col">{t("game")}</th>
 										<th scope="col">{t("paidAcquisitions")}</th>
+										<th scope="col">{t("institutionRevenue")}</th>
 										<th scope="col">{t("grossSales")}</th>
 									</tr>
 								</thead>
@@ -395,7 +396,8 @@ export function PublisherDashboard() {
 											<td>{report.publisherName}</td>
 											<th scope="row">{report.gameTitle}</th>
 											<td>{report.paidAcquisitionCount.toLocaleString(locale)}</td>
-											<td>{formatMoney(report.paidSalesMinorUnitAmount, report.currency, locale)}</td>
+											<td>{formatMoney(report.institutionRevenueMinorUnitAmount, report.currency, locale)}</td>
+											<td>{formatMoney(report.paidSalesMinorUnitAmount + report.institutionRevenueMinorUnitAmount, report.currency, locale)}</td>
 										</tr>
 									))}
 								</tbody>

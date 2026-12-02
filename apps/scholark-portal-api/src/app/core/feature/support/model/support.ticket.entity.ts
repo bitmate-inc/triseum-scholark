@@ -15,7 +15,7 @@ export enum SupportTicketCategory {
 	GENERAL = 'general',
 	GAME_TECHNICAL_SUPPORT = 'game_technical_support',
 	UNLISTED_INSTITUTION = 'unlisted_institution',
-	UNLISTED_CLASSROOM = 'unlisted_classroom',
+	UNLISTED_SECTION = 'unlisted_section',
 	UNLISTED_GAME = 'unlisted_game',
 }
 
@@ -83,7 +83,7 @@ export class SupportTicket {
 	instructorName?: string;
 
 	@Property({ nullable: true })
-	requestedClassroomName?: string;
+	requestedSectionName?: string;
 
 	@Property({ nullable: true })
 	requestedGameTitle?: string;

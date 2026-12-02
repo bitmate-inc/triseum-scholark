@@ -16,8 +16,8 @@ src/lib/                        Adapted, app-local reusable primitives
 
 - `account/` — Account identities and authentication, including registration, email verification, password workflows, and auth tokens.
 - `admin/` — Administrative identity plus read/write use cases for managing education records, catalog data, acquisition codes, and billing.
-- `catalog/` — Learner-facing game discovery, featured games, user-library reads, and institution/course/classroom catalog queries.
-- `education/` — Institutions, courses, classrooms, instructors, classroom game listings, acquisition codes, classroom grading rules, and grade results.
+- `catalog/` — Learner-facing game discovery, featured games, user-library reads, and institution/course/section catalog queries.
+- `education/` — Institutions, courses, sections, instructors, section game listings, acquisition codes, section grading rules, and grade results.
 - `game/` — Games, versions and customizations; acquisition, checkout, payment/webhook processing, licenses, launch tickets, play events, and game state.
 - `media/` — Shared media metadata for image and video assets.
 - `publisher/` — Publisher records and publisher membership.
@@ -25,9 +25,9 @@ src/lib/                        Adapted, app-local reusable primitives
 - `taxonomy/` — Classification terms used to organize and discover games.
 - `user/` — Portal user records and user profile read/update operations.
 
-Instructor grading rules are revisioned per ClassroomGameListing and calculate a numeric result from a license-scoped GameProgressSnapshot. LMS file export remains format-specific work; the pilot LMS format and stable external student identifier must be selected before an export adapter is added.
+Instructor grading rules are revisioned per SectionGameListing and calculate a numeric result from a license-scoped GameProgressSnapshot. LMS file export remains format-specific work; the pilot LMS format and stable external student identifier must be selected before an export adapter is added.
 
-Instructors publish a new rule revision with `POST /api/v1/instructor/me/classrooms/{classroomId}/game-listings/{classroomGameListingId}/grading-rules`. The classroom response includes current progress, the latest result for the current rule, and rule status. While a ClassroomGameListing is active, progress and rule changes recalculate the grade while retaining prior results. At `endAt`, the grade freezes using the latest eligible progress and rule created on or before that cutoff. Later progress remains available but does not affect the grade, and grading-rule changes are rejected.
+Instructors publish a new rule revision with `POST /api/v1/instructor/me/sections/{sectionId}/game-listings/{sectionGameListingId}/grading-rules`. The section response includes current progress, the latest result for the current rule, and rule status. While a SectionGameListing is active, progress and rule changes recalculate the grade while retaining prior results. At `endAt`, the grade freezes using the latest eligible progress and rule created on or before that cutoff. Later progress remains available but does not affect the grade, and grading-rule changes are rejected.
 
 Controllers remain thin and delegate to one-use-case command or query classes. Features own their models and repositories. Infrastructure exposes technical capabilities and must not contain business workflows.
 
@@ -145,10 +145,10 @@ The seed is idempotent and refreshes the development fixtures without resetting 
 ```bash
 pnpm db:seed
 pnpm db:seed:triseum-catalog
-pnpm db:seed:triseum-classroom
+pnpm db:seed:triseum-section
 ```
 
-`db:seed` runs the full default development fixture set. `db:seed:triseum-catalog` seeds only user1 as admin and the ARTé: Mecenas, ARTé: Lumière, and ARTé: Hemut games with their versions. `db:seed:triseum-classroom` seeds those games and versions, the admin and teacher accounts, one institution and classroom, one assigned game, and one acquisition for user1. Seeds are additive; use a clean database when you need only one profile's records.
+`db:seed` runs the full default development fixture set. `db:seed:triseum-catalog` seeds only user1 as admin and the ARTé: Mecenas, ARTé: Lumière, and ARTé: Hemut games with their versions. `db:seed:triseum-section` seeds those games and versions, the admin and teacher accounts, one institution and section, one assigned game, and one acquisition for user1. Seeds are additive; use a clean database when you need only one profile's records.
 
 To discard and rebuild local PostgreSQL data, run `pnpm db:reset`. This drops and recreates the PostgreSQL schema without seeding, and preserves MinIO and other Docker volumes. Run one of the seed commands above afterward. Do not run this against a database containing data you need.
 

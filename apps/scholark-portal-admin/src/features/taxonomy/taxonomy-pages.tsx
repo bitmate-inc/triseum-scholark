@@ -26,11 +26,14 @@ import {
 	type TaxonomyTermType,
 	updateTaxonomyTerm,
 } from '../../lib/admin-api';
+import { useDebouncedSearch } from '../../lib/use-debounced-search';
 
 const pageSize = 10;
 
 export function TaxonomyListPage() {
 	const [search, setSearch] = useState('');
+	const debouncedSearch = useDebouncedSearch(search);
+	const isSearchPending = search.trim() !== debouncedSearch;
 	const [type, setType] = useState('');
 	const [offset, setOffset] = useState(0);
 	const [reloadKey, setReloadKey] = useState(0);
@@ -41,21 +44,30 @@ export function TaxonomyListPage() {
 	const [isLoading, setLoading] = useState(true);
 
 	useEffect(() => {
+		if (isSearchPending) {
+			setLoading(true);
+			setError(undefined);
+			return;
+		}
 		const controller = new AbortController();
 		setLoading(true);
 		setError(undefined);
-		getTaxonomyTermList(search, offset, type, controller.signal)
-			.then(setResult)
+		getTaxonomyTermList(debouncedSearch, offset, type, controller.signal)
+			.then((value) => {
+				if (!controller.signal.aborted) setResult(value);
+			})
 			.catch((requestError: unknown) => {
-				if (requestError instanceof DOMException && requestError.name === 'AbortError') {
+				if (controller.signal.aborted) {
 					return;
 				}
 				setError(requestError instanceof Error ? requestError.message : 'Taxonomy terms could not be loaded.');
 			})
-			.finally(() => setLoading(false));
+			.finally(() => {
+				if (!controller.signal.aborted) setLoading(false);
+			});
 
 		return () => controller.abort();
-	}, [offset, reloadKey, search, type]);
+	}, [offset, reloadKey, isSearchPending, type, debouncedSearch]);
 
 	const totalItemCount = result?.totalItemCount ?? 0;
 	const firstItem = totalItemCount === 0 ? 0 : offset + 1;
@@ -125,7 +137,7 @@ export function TaxonomyListPage() {
 			<div className="table-frame">
 				<div className="institution-table-header taxonomy-table-header"><span>Term</span><span>Type</span><span>Slug</span><span/></div>
 				{error && <div className="inline-error" role="alert"><AlertCircle size={17}/><span>{error}</span><Button onClick={() => setReloadKey(reloadKey + 1)} size="sm" variant="outline">Try again</Button></div>}
-				{isLoading && <div aria-label="Loading taxonomy terms" className="table-loading"><span/><span/><span/></div>}
+				{isLoading && <div aria-label="Loading taxonomy terms" className="table-loading" role="status"><span/><span/><span/></div>}
 				{!isLoading && !error && result?.taxonomyTermList.length === 0 && <div className="empty-state"><div className="empty-mark"><Tags size={20}/></div><strong>No taxonomy terms found</strong><p>Try a different label, slug, or type.</p></div>}
 				{!isLoading && !error && result && result.taxonomyTermList.length > 0 && <div className="institution-rows">{result.taxonomyTermList.map((term) => <TaxonomyTermRow key={term.id} onEdit={() => {
 					setCreateOpen(false);

@@ -57,7 +57,8 @@ import {
 	useUserGetOwnUserQuery,
 	useUserUpdateProfileMutation,
 } from "../../../api/client/api/generated-api";
-import { getSafeClassroomReturnPath } from "../../shared/classroom-return-path";
+import { getPreferredPortal } from "../../../layout/client/lib/portal-preference";
+import { getSafeSectionReturnPath } from "../../shared/section-return-path";
 import { getApiErrorMessage } from "../lib/api-error";
 
 function FormCard({ children, description, footer, title }: {
@@ -121,10 +122,8 @@ export function LoginForm({ backTo }: { backTo?: string }) {
 	const locale = useLocale();
 	const t = useTranslations("auth");
 	const [login, result] = useAuthLoginMutation();
-	const classroomBackTo = getSafeClassroomReturnPath(backTo);
-	const registerHref = classroomBackTo
-		? `/auth/register?backTo=${encodeURIComponent(classroomBackTo)}`
-		: "/auth/register";
+	const sectionBackTo = getSafeSectionReturnPath(backTo);
+	const registerHref = sectionBackTo ? `/auth/register?backTo=${encodeURIComponent(sectionBackTo)}` : undefined;
 
 	async function submit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
@@ -135,8 +134,8 @@ export function LoginForm({ backTo }: { backTo?: string }) {
 				password: String(data.get("password")),
 			} 
 		});
-		if ("data" in response) {
-			window.location.assign(getPathname({ locale, href: backTo ?? "/library" }));
+		if ("data" in response && response.data) {
+			window.location.assign(getPathname({ locale, href: backTo ?? getPreferredPortal(response.data.roles) }));
 		}
 	}
 
@@ -144,7 +143,7 @@ export function LoginForm({ backTo }: { backTo?: string }) {
 		<FormCard
 			title={t("signInTitle")}
 			description={t("signInDescription")}
-			footer={<><Link href={registerHref}>{t("createAccount")}</Link><Link href="/auth/forgot-password">{t("forgotPassword")}</Link></>}
+			footer={<>{registerHref ? <Link href={registerHref}>{t("createAccount")}</Link> : null}<Link href="/auth/forgot-password">{t("forgotPassword")}</Link></>}
 		>
 			<form onSubmit={submit}>
 				<FieldGroup>
@@ -240,10 +239,12 @@ export function VerifyEmailForm() {
 }
 
 export function ConfirmEmail({ backTo, token }: { backTo?: string; token?: string }) {
+	const locale = useLocale();
 	const t = useTranslations("auth");
 	const [confirm, result] = useAuthConfirmEmailMutation();
 	const started = useRef(false);
 	const signInHref = backTo ? `/auth/login?backTo=${encodeURIComponent(backTo)}` : "/auth/login";
+	const sectionBackTo = getSafeSectionReturnPath(backTo);
 
 	useEffect(() => {
 		if (!token || started.current) return;
@@ -251,11 +252,17 @@ export function ConfirmEmail({ backTo, token }: { backTo?: string; token?: strin
 		void confirm({ tokenRequestDto: { token } });
 	}, [confirm, token]);
 
+	useEffect(() => {
+		if (!result.data) return;
+		const destination = sectionBackTo ?? getPreferredPortal(result.data.roles);
+		window.location.assign(getPathname({ locale, href: destination }));
+	}, [sectionBackTo, locale, result.data]);
+
 	return (
-		<FormCard title={t("confirmEmailTitle")} description={t("confirmEmailDescription")} footer={<Link href={signInHref}>{t("continueToSignIn")}</Link>}>
+		<FormCard title={t("confirmEmailTitle")} description={t("confirmEmailDescription")} footer={result.data ? undefined : <Link href={signInHref}>{t("continueToSignIn")}</Link>}>
 			{!token ? <Feedback error={{ status: 400, data: { message: t("missingConfirmationToken") } }}/> : null}
 			{result.isLoading || (!result.isSuccess && !result.error && token) ? <p>{t("confirmingEmail")}</p> : null}
-			<Feedback error={result.error} success={result.data?.message}/>
+			<Feedback error={result.error} success={result.data ? t("emailConfirmationComplete") : undefined}/>
 		</FormCard>
 	);
 }

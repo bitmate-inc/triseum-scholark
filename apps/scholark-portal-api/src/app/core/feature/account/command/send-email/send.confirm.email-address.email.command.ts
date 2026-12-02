@@ -17,7 +17,7 @@ import { StaticFactory } from '../../../../../../lib/factory/static.factory';
 import { MailerClient } from '../../../../infrastructure/nodemailer/nodemailer.module';
 import { Validator } from '../../../../infrastructure/validation/validator/validator';
 import { UserEntityRepository } from '../../../user/repository/user.entity.repository';
-import { CLASSROOM_RETURN_PATH_PATTERN } from './classroom.return.path';
+import { SECTION_RETURN_PATH_PATTERN } from './section.return.path';
 
 export class SendConfirmEmailAddressEmailCommandData extends StaticFactory {
 
@@ -32,7 +32,7 @@ export class SendConfirmEmailAddressEmailCommandData extends StaticFactory {
 	@IsOptional()
 	@IsString()
 	@MaxLength(200)
-	@Matches(CLASSROOM_RETURN_PATH_PATTERN)
+	@Matches(SECTION_RETURN_PATH_PATTERN)
 	backTo?: string;
 
 	@IsOptional()

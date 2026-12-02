@@ -176,6 +176,9 @@ class UserLibraryVersionResponseDto {
 	@ApiProperty()
 	publisherVersion!: string;
 
+	@ApiPropertyOptional({ format: 'date' })
+	supportedUntil?: string;
+
 	@ApiProperty({ format: 'uri' })
 	runUrl!: string;
 
@@ -184,7 +187,7 @@ class UserLibraryVersionResponseDto {
 
 }
 
-class UserLibraryClassroomResponseDto {
+class UserLibrarySectionResponseDto {
 
 	@ApiProperty()
 	id!: string;
@@ -217,11 +220,11 @@ class UserLibraryItemResponseDto {
 	@ApiPropertyOptional()
 	customizationId?: string;
 
-	@ApiPropertyOptional({ type: UserLibraryClassroomResponseDto })
-	classroom?: UserLibraryClassroomResponseDto;
+	@ApiPropertyOptional({ type: UserLibrarySectionResponseDto })
+	section?: UserLibrarySectionResponseDto;
 
 	@ApiPropertyOptional()
-	classroomGameListingId?: string;
+	sectionGameListingId?: string;
 
 	@ApiProperty()
 	startAt!: Date;
@@ -259,15 +262,15 @@ export class UserLibraryResponseDto {
 
 		return {
 			itemList: result.map(({ license, acquisition, progressSnapshot, gradeResult }) => {
-				const classroomGameListing = license.classroomGameListing;
+				const sectionGameListing = license.sectionGameListing;
 
 				return {
-					classroom: classroomGameListing ? {
-						id: classroomGameListing.classroom.id!,
-						name: classroomGameListing.classroom.name,
-						slug: classroomGameListing.classroom.slug,
+					section: sectionGameListing ? {
+						id: sectionGameListing.section.id!,
+						name: sectionGameListing.section.name,
+						slug: sectionGameListing.section.slug,
 					} : undefined,
-					classroomGameListingId: classroomGameListing?.id,
+					sectionGameListingId: sectionGameListing?.id,
 					customizationId: license.customization?.id,
 					endAt: license.endAt,
 					createdAt: license.createdAt!,
@@ -280,6 +283,7 @@ export class UserLibraryResponseDto {
 						id: license.gameVersion.id!,
 						progressStructure: license.gameVersion.progressStructure,
 						publisherVersion: license.gameVersion.publisherVersion,
+						supportedUntil: license.gameVersion.supportedUntil ?? undefined,
 						runUrl: license.gameVersion.runUrl,
 					},
 					id: license.id!,

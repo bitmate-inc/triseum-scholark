@@ -47,6 +47,9 @@ export class AdminPublisherGameVersionResponseDto {
 	@ApiProperty()
 	publisherVersion!: string;
 
+	@ApiPropertyOptional({ format: 'date' })
+	supportedUntil?: string;
+
 	@ApiPropertyOptional()
 	description?: string;
 
@@ -62,6 +65,7 @@ export class AdminPublisherGameVersionResponseDto {
 			id: version.id!,
 			publishedAt: version.publishedAt,
 			publisherVersion: version.publisherVersion,
+			supportedUntil: version.supportedUntil ?? undefined,
 			runUrl: version.runUrl,
 		};
 	}

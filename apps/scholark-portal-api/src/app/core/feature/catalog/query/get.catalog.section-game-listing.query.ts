@@ -1,0 +1,146 @@
+import { InjectRepository } from '@mikro-orm/nestjs';
+import { EntityRepository } from '@mikro-orm/postgresql';
+import { Injectable } from '@nestjs/common';
+import { Type } from 'class-transformer';
+
+import { addOrderBy, addPagination } from '../../../../../lib/database/mikro.orm.query';
+import { GetListQueryData, GetListQueryResult } from '../../../../../lib/entity/query/get.list.query';
+import { GetOneQueryData } from '../../../../../lib/entity/query/get.one.query';
+import { GetListFilterByDto } from '../../../../../lib/entity/query/query.dto';
+import { StaticFactory } from '../../../../../lib/factory/static.factory';
+import { SectionGameListing } from '../../education/model/section.game.listing.entity';
+import { normalizeCatalogSearchQuery } from './catalog.search';
+
+export class GetCatalogSectionGameListingListFilterByDto extends GetListFilterByDto {
+
+	institutionId?: string;
+	sectionId?: string;
+	gameId?: string;
+	taxonomyTermId?: string;
+
+}
+
+export class GetCatalogSectionGameListingListQueryData extends GetListQueryData {
+
+	@Type(() => GetCatalogSectionGameListingListFilterByDto)
+	declare filterBy?: GetCatalogSectionGameListingListFilterByDto;
+
+}
+
+export class GetCatalogSectionGameListingListQueryResult extends GetListQueryResult {
+
+	sectionGameListingList!: SectionGameListing[];
+
+}
+
+export class GetCatalogSectionGameListingQueryData extends GetOneQueryData {}
+
+export class GetCatalogSectionGameListingQueryResult extends StaticFactory {
+
+	sectionGameListing?: SectionGameListing;
+
+}
+
+function addSectionGameListingRelations(
+	queryBuilder: ReturnType<EntityRepository<SectionGameListing>['createQueryBuilder']>,
+): void {
+	queryBuilder
+		.leftJoinAndSelect('sectionGameListing.section', 'section')
+		.leftJoinAndSelect('section.institution', 'institution')
+		.leftJoinAndSelect('sectionGameListing.gameVersion', 'gameVersion')
+		.leftJoinAndSelect('gameVersion.game', 'game')
+		.leftJoinAndSelect('game.publisher', 'publisher')
+		.leftJoinAndSelect('game.taxonomyList', 'gameTaxonomy')
+		.leftJoinAndSelect('gameTaxonomy.taxonomyTerm', 'taxonomyTerm');
+}
+
+@Injectable()
+export class GetCatalogSectionGameListingListQuery {
+
+	constructor(
+		@InjectRepository(SectionGameListing)
+		private readonly sectionGameListingRepository: EntityRepository<SectionGameListing>,
+	) {}
+
+	async execute(data: GetCatalogSectionGameListingListQueryData): Promise<GetCatalogSectionGameListingListQueryResult> {
+		const queryBuilder = this.sectionGameListingRepository.createQueryBuilder('sectionGameListing');
+
+		addSectionGameListingRelations(queryBuilder);
+
+		const currentDate = new Date();
+		queryBuilder.distinct().andWhere({
+			endAt: { $gt: currentDate },
+			$or: [{ licenseEndAt: null }, { licenseEndAt: { $gt: currentDate } }],
+			gameVersion: { publishedAt: { $lte: currentDate }, game: { publishedAt: { $lte: currentDate } } },
+			publishedAt: { $lte: currentDate },
+			startAt: { $lte: currentDate },
+		});
+
+		if (data.filterBy?.id) {
+			queryBuilder.andWhere({ id: { $in: data.filterBy.id } });
+		}
+
+		if (data.filterBy?.institutionId) {
+			queryBuilder.andWhere({ section: { institution: data.filterBy.institutionId } });
+		}
+
+		if (data.filterBy?.sectionId) {
+			queryBuilder.andWhere({ section: data.filterBy.sectionId });
+		}
+
+		if (data.filterBy?.gameId) {
+			queryBuilder.andWhere({ gameVersion: { game: data.filterBy.gameId } });
+		}
+
+		if (data.filterBy?.taxonomyTermId) {
+			queryBuilder.andWhere({ gameVersion: { game: { taxonomyList: { taxonomyTerm: data.filterBy.taxonomyTermId } } } });
+		}
+
+		const searchQuery = data.filterBy?.q?.trim();
+
+		if (searchQuery) {
+			const searchPattern = `%${normalizeCatalogSearchQuery(searchQuery)}%`;
+			queryBuilder.andWhere('(lower(game.title) like ? or lower(game.slug) like ?)', [searchPattern, searchPattern]);
+		}
+
+		addPagination(queryBuilder, data.pagination);
+		addOrderBy(queryBuilder, data.orderBy, 'game.title', 'ASC');
+
+		const [sectionGameListingList, totalItemCount] = await queryBuilder.getResultAndCount();
+
+		return { sectionGameListingList, totalItemCount };
+	}
+
+}
+
+@Injectable()
+export class GetCatalogSectionGameListingQuery {
+
+	constructor(
+		@InjectRepository(SectionGameListing)
+		private readonly sectionGameListingRepository: EntityRepository<SectionGameListing>,
+	) {}
+
+	async execute(data: GetCatalogSectionGameListingQueryData): Promise<GetCatalogSectionGameListingQueryResult> {
+		if (!data.filterBy?.id) {
+			return { sectionGameListing: undefined };
+		}
+
+		const queryBuilder = this.sectionGameListingRepository.createQueryBuilder('sectionGameListing');
+
+		addSectionGameListingRelations(queryBuilder);
+		
+		const currentDate = new Date();
+		queryBuilder.where({
+			endAt: { $gt: currentDate },
+			gameVersion: { publishedAt: { $lte: currentDate }, game: { publishedAt: { $lte: currentDate } } },
+			id: data.filterBy.id,
+			publishedAt: { $lte: currentDate },
+			startAt: { $lte: currentDate },
+		});
+
+		const sectionGameListing = await queryBuilder.getSingleResult();
+		return { sectionGameListing: sectionGameListing ?? undefined };
+	}
+
+}

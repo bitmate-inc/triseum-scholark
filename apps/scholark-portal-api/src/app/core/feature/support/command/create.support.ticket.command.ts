@@ -35,7 +35,7 @@ export interface CreateSupportTicketCommandData {
 	requestedInstitutionName?: string;
 	requestedCourseName?: string;
 	instructorName?: string;
-	requestedClassroomName?: string;
+	requestedSectionName?: string;
 	requestedGameTitle?: string;
 }
 
@@ -73,7 +73,7 @@ export class CreateSupportTicketCommand {
 			let requestedInstitutionName: string | undefined;
 			let requestedCourseName: string | undefined;
 			let instructorName: string | undefined;
-			let requestedClassroomName: string | undefined;
+			let requestedSectionName: string | undefined;
 			let requestedGameTitle: string | undefined;
 
 			switch (data.category) {
@@ -100,12 +100,12 @@ export class CreateSupportTicketCommand {
 					subject = `Unlisted institution: ${requestedInstitutionName}`;
 					break;
 				}
-				case SupportTicketCategory.UNLISTED_CLASSROOM: {
-					requestedClassroomName = this.requireText(data.requestedClassroomName, 'Classroom name');
+				case SupportTicketCategory.UNLISTED_SECTION: {
+					requestedSectionName = this.requireText(data.requestedSectionName, 'Section name');
 					({ institution, course } = await this.loadCatalogContext(data.institutionId, data.courseId));
 					institutionNameSnapshot = institution.name;
 					courseNameSnapshot = course.name;
-					subject = `Unlisted classroom: ${requestedClassroomName}`;
+					subject = `Unlisted section: ${requestedSectionName}`;
 					break;
 				}
 				case SupportTicketCategory.UNLISTED_GAME: {
@@ -130,7 +130,7 @@ export class CreateSupportTicketCommand {
 				institutionNameSnapshot,
 				instructorName,
 				lastActivityAt: now,
-				requestedClassroomName,
+				requestedSectionName,
 				requestedCourseName,
 				requestedGameTitle,
 				requestedInstitutionName,

@@ -186,6 +186,9 @@ class GameVersionResponseDto implements Pick<GameVersion, 'id' | 'description' |
 	@ApiProperty()
 	publisherVersion!: string;
 
+	@ApiPropertyOptional({ format: 'date' })
+	supportedUntil?: string;
+
 	@ApiProperty({ format: 'uri' })
 	runUrl!: string;
 
@@ -256,6 +259,7 @@ export class GetGameResponseDto {
 				publicListingList: publicListingsByVersionId.get(gameVersion.id!) ?? [],
 				publishedAt: gameVersion.publishedAt,
 				publisherVersion: gameVersion.publisherVersion,
+				supportedUntil: gameVersion.supportedUntil ?? undefined,
 				runUrl: gameVersion.runUrl,
 			})),
 		};

@@ -2,31 +2,31 @@ import { EntityManager } from '@mikro-orm/postgresql';
 
 import { GameLicense } from '../../game/model/game.license.entity';
 import { GameProgressSnapshot } from '../../game/model/game.progress.snapshot.entity';
-import { Classroom } from '../model/classroom.entity';
-import { ClassroomGameGradingRule } from '../model/classroom.game.grading.rule.entity';
-import { ClassroomGameListing } from '../model/classroom.game.listing.entity';
 import { GameGradeResult } from '../model/game.grade.result.entity';
 import { InstructorUser } from '../model/instructor.user.entity';
+import { Section } from '../model/section.entity';
+import { SectionGameGradingRule } from '../model/section.game.grading.rule.entity';
+import { SectionGameListing } from '../model/section.game.listing.entity';
 import { getGameProgressSnapshotHash } from '../service/game.progress.snapshot.hash';
-import { GetInstructorClassroomQuery } from './get.instructor.portal.query';
+import { GetInstructorSectionQuery } from './get.instructor.portal.query';
 
-describe('GetInstructorClassroomQuery', () => {
+describe('GetInstructorSectionQuery', () => {
 	const find = jest.fn();
 	const findOne = jest.fn();
 	const entityManager = { find, findOne } as unknown as EntityManager;
-	const query = new GetInstructorClassroomQuery(entityManager);
+	const query = new GetInstructorSectionQuery(entityManager);
 
 	beforeEach(() => {
 		find.mockReset();
 		findOne.mockReset();
 	});
 
-	it('restricts classrooms to assigned instructors and rosters to classroom listings', async () => {
+	it('restricts sections to assigned instructors and rosters to section listings', async () => {
 		const instructorUser = { instructor: { id: 'instructor-1' } };
-		const classroom = { id: 'classroom-1' };
+		const section = { id: 'section-1' };
 		const listingList = [{ id: 'listing-1' }];
 		const licenseList = [{ id: 'license-1' }];
-		const gradingRuleList = [{ classroomGameListing: { id: 'listing-1' }, revision: 1 }];
+		const gradingRuleList = [{ sectionGameListing: { id: 'listing-1' }, revision: 1 }];
 		const progressContent = { summary: { completionPercent: 85 } };
 		const progressSnapshotList = [{
 			content: progressContent,
@@ -43,7 +43,7 @@ describe('GetInstructorClassroomQuery', () => {
 		];
 		findOne
 			.mockResolvedValueOnce(instructorUser)
-			.mockResolvedValueOnce(classroom);
+			.mockResolvedValueOnce(section);
 		find
 			.mockResolvedValueOnce(listingList)
 			.mockResolvedValueOnce(licenseList)
@@ -51,7 +51,7 @@ describe('GetInstructorClassroomQuery', () => {
 			.mockResolvedValueOnce(progressSnapshotList)
 			.mockResolvedValueOnce(gradeResultList);
 
-		const result = await query.execute('user-1', 'classroom-1');
+		const result = await query.execute('user-1', 'section-1');
 
 		expect(findOne).toHaveBeenNthCalledWith(
 			1,
@@ -61,26 +61,26 @@ describe('GetInstructorClassroomQuery', () => {
 		);
 		expect(findOne).toHaveBeenNthCalledWith(
 			2,
-			Classroom,
-			{ id: 'classroom-1', instructorList: 'instructor-1' },
+			Section,
+			{ id: 'section-1', instructorList: 'instructor-1' },
 			{ populate: ['institution'] },
 		);
 		expect(find).toHaveBeenNthCalledWith(
 			1,
-			ClassroomGameListing,
-			{ classroom: 'classroom-1' },
+			SectionGameListing,
+			{ section: 'section-1' },
 			expect.objectContaining({ populate: ['gameVersion.game.publisher'] }),
 		);
 		expect(find).toHaveBeenNthCalledWith(
 			2,
 			GameLicense,
-			{ classroomGameListing: { id: { $in: ['listing-1'] } } },
-			expect.objectContaining({ populate: ['user', 'classroomGameListing'] }),
+			{ sectionGameListing: { id: { $in: ['listing-1'] } } },
+			expect.objectContaining({ populate: ['user', 'sectionGameListing'] }),
 		);
 		expect(find).toHaveBeenNthCalledWith(
 			3,
-			ClassroomGameGradingRule,
-			{ classroomGameListing: { id: { $in: ['listing-1'] } } },
+			SectionGameGradingRule,
+			{ sectionGameListing: { id: { $in: ['listing-1'] } } },
 			expect.objectContaining({ orderBy: { revision: 'DESC' } }),
 		);
 		expect(find).toHaveBeenNthCalledWith(
@@ -95,8 +95,8 @@ describe('GetInstructorClassroomQuery', () => {
 			expect.objectContaining({ populate: ['gradingRule'] }),
 		);
 		expect(result).toEqual({
-			classroom,
-			classroomGameListingList: listingList,
+			section,
+			sectionGameListingList: listingList,
 			gameLicenseList: licenseList,
 			progressSnapshotList,
 			gradingRuleList,
@@ -104,13 +104,13 @@ describe('GetInstructorClassroomQuery', () => {
 		});
 	});
 
-	it('does not query student licenses when the classroom has no game listings', async () => {
+	it('does not query student licenses when the section has no game listings', async () => {
 		findOne
 			.mockResolvedValueOnce({ instructor: { id: 'instructor-1' } })
-			.mockResolvedValueOnce({ id: 'classroom-1' });
+			.mockResolvedValueOnce({ id: 'section-1' });
 		find.mockResolvedValueOnce([]);
 
-		const result = await query.execute('user-1', 'classroom-1');
+		const result = await query.execute('user-1', 'section-1');
 
 		expect(find).toHaveBeenCalledTimes(1);
 		expect(result?.gameLicenseList).toEqual([]);
@@ -119,12 +119,12 @@ describe('GetInstructorClassroomQuery', () => {
 		expect(result?.gradeResultList).toEqual([]);
 	});
 
-	it('returns no classroom data when the instructor is not assigned', async () => {
+	it('returns no section data when the instructor is not assigned', async () => {
 		findOne
 			.mockResolvedValueOnce({ instructor: { id: 'instructor-1' } })
 			.mockResolvedValueOnce(null);
 
-		const result = await query.execute('user-1', 'other-classroom');
+		const result = await query.execute('user-1', 'other-section');
 
 		expect(result).toBeUndefined();
 		expect(find).not.toHaveBeenCalled();

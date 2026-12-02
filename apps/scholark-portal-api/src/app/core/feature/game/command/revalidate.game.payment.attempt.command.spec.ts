@@ -5,7 +5,7 @@ import { RevalidateGamePaymentAttemptCommand } from './revalidate.game.payment.a
 
 function createCommand(sessionOverrides: Partial<Stripe.Checkout.Session> = {}) {
 	const attempt = {
-		classroomGameListing: undefined,
+		sectionGameListing: undefined,
 		id: '00000000-0000-4000-8000-000000000005',
 		price: { currency: 'USD', minorUnitAmount: 1200 },
 		publicListing: { id: '00000000-0000-4000-8000-000000000002' },

@@ -2,6 +2,7 @@ import {
 	Body,
 	Controller,
 	Get,
+	Header,
 	NotFoundException,
 	Param,
 	ParseUUIDPipe,
@@ -16,22 +17,24 @@ import {
 	ApiTags,
 } from '@nestjs/swagger';
 
-import { CreateClassroomGameGradingRuleCommand } from '../../core/feature/education/command/create.classroom.game.grading.rule.command';
+import { CreateSectionGameGradingRuleCommand } from '../../core/feature/education/command/create.section.game.grading.rule.command';
+import { CreateSectionInviteCommand } from '../../core/feature/education/command/create.section.invite.command';
 import {
-	GetInstructorClassroomListQuery,
-	GetInstructorClassroomQuery,
 	GetInstructorProfileQuery,
+	GetInstructorSectionListQuery,
+	GetInstructorSectionQuery,
 } from '../../core/feature/education/query/get.instructor.portal.query';
 import { AuthSession } from '../../core/infrastructure/auth/auth.decorator';
 import type { AuthSessionData } from '../../core/infrastructure/auth/model/auth.session.model';
 import { SessionAuthGuard } from '../auth/session.auth.guard';
 import { InstructorAuthGuard } from './instructor.auth.guard';
 import {
-	CreateInstructorClassroomGameGradingRuleRequestDto,
-	InstructorClassroomGameGradingRuleResponseDto,
-	InstructorClassroomListResponseDto,
-	InstructorClassroomResponseDto,
+	CreateInstructorSectionGameGradingRuleRequestDto,
 	InstructorProfileResponseDto,
+	InstructorSectionGameGradingRuleResponseDto,
+	InstructorSectionInviteResponseDto,
+	InstructorSectionListResponseDto,
+	InstructorSectionResponseDto,
 } from './instructor.dto';
 
 @ApiTags('Instructor Portal')
@@ -42,9 +45,10 @@ export class InstructorController {
 
 	constructor(
 		private readonly getInstructorProfileQuery: GetInstructorProfileQuery,
-		private readonly getInstructorClassroomListQuery: GetInstructorClassroomListQuery,
-		private readonly getInstructorClassroomQuery: GetInstructorClassroomQuery,
-		private readonly createClassroomGameGradingRuleCommand: CreateClassroomGameGradingRuleCommand,
+		private readonly getInstructorSectionListQuery: GetInstructorSectionListQuery,
+		private readonly getInstructorSectionQuery: GetInstructorSectionQuery,
+		private readonly createSectionGameGradingRuleCommand: CreateSectionGameGradingRuleCommand,
+		private readonly createSectionInviteCommand: CreateSectionInviteCommand,
 	) {}
 
 	@Get()
@@ -58,44 +62,55 @@ export class InstructorController {
 		return InstructorProfileResponseDto.fromEntity(instructor);
 	}
 
-	@Get('classrooms')
-	@ApiOkResponse({ type: InstructorClassroomListResponseDto })
-	async getClassroomList(@AuthSession() session: AuthSessionData): Promise<InstructorClassroomListResponseDto> {
-		const classroomList = await this.getInstructorClassroomListQuery.execute(session.user.id);
-		return InstructorClassroomListResponseDto.fromEntityList(classroomList);
+	@Get('sections')
+	@ApiOkResponse({ type: InstructorSectionListResponseDto })
+	async getSectionList(@AuthSession() session: AuthSessionData): Promise<InstructorSectionListResponseDto> {
+		const result = await this.getInstructorSectionListQuery.execute(session.user.id);
+		return InstructorSectionListResponseDto.fromQueryResult(result);
 	}
 
-	@Get('classrooms/:classroomId')
-	@ApiOkResponse({ type: InstructorClassroomResponseDto })
-	@ApiNotFoundResponse({ description: 'Classroom not found' })
-	async getClassroom(
+	@Get('sections/:sectionId')
+	@ApiOkResponse({ type: InstructorSectionResponseDto })
+	@ApiNotFoundResponse({ description: 'Section not found' })
+	async getSection(
 		@AuthSession() session: AuthSessionData,
-		@Param('classroomId', ParseUUIDPipe) classroomId: string,
-	): Promise<InstructorClassroomResponseDto> {
-		const result = await this.getInstructorClassroomQuery.execute(session.user.id, classroomId);
+		@Param('sectionId', ParseUUIDPipe) sectionId: string,
+	): Promise<InstructorSectionResponseDto> {
+		const result = await this.getInstructorSectionQuery.execute(session.user.id, sectionId);
 		if (!result) {
 			throw new NotFoundException();
 		}
 
-		return InstructorClassroomResponseDto.fromQueryResult(result);
+		return InstructorSectionResponseDto.fromQueryResult(result);
 	}
 
-	@Post('classrooms/:classroomId/game-listings/:classroomGameListingId/grading-rules')
-	@ApiCreatedResponse({ type: InstructorClassroomGameGradingRuleResponseDto })
-	async createClassroomGameGradingRule(
+	@Post('sections/:sectionId/game-listings/:sectionGameListingId/invite')
+	@Header('Cache-Control', 'no-store')
+	@ApiCreatedResponse({ type: InstructorSectionInviteResponseDto })
+	async createSectionInvite(
 		@AuthSession() session: AuthSessionData,
-		@Param('classroomId', ParseUUIDPipe) classroomId: string,
-		@Param('classroomGameListingId', ParseUUIDPipe) classroomGameListingId: string,
-		@Body() body: CreateInstructorClassroomGameGradingRuleRequestDto,
-	): Promise<InstructorClassroomGameGradingRuleResponseDto> {
-		const gradingRule = await this.createClassroomGameGradingRuleCommand.execute({
-			classroomGameListingId,
-			classroomId,
+		@Param('sectionId', ParseUUIDPipe) sectionId: string,
+		@Param('sectionGameListingId', ParseUUIDPipe) sectionGameListingId: string,
+	): Promise<InstructorSectionInviteResponseDto> {
+		return this.createSectionInviteCommand.execute(session.user.id, sectionId, sectionGameListingId);
+	}
+
+	@Post('sections/:sectionId/game-listings/:sectionGameListingId/grading-rules')
+	@ApiCreatedResponse({ type: InstructorSectionGameGradingRuleResponseDto })
+	async createSectionGameGradingRule(
+		@AuthSession() session: AuthSessionData,
+		@Param('sectionId', ParseUUIDPipe) sectionId: string,
+		@Param('sectionGameListingId', ParseUUIDPipe) sectionGameListingId: string,
+		@Body() body: CreateInstructorSectionGameGradingRuleRequestDto,
+	): Promise<InstructorSectionGameGradingRuleResponseDto> {
+		const gradingRule = await this.createSectionGameGradingRuleCommand.execute({
+			sectionGameListingId,
+			sectionId,
 			config: body,
 			userId: session.user.id,
 		});
 
-		return InstructorClassroomGameGradingRuleResponseDto.fromEntity(gradingRule);
+		return InstructorSectionGameGradingRuleResponseDto.fromEntity(gradingRule);
 	}
 
 }

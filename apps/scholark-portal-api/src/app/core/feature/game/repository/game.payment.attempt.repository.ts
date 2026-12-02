@@ -19,14 +19,14 @@ export class GamePaymentAttemptRepository extends MikroOrmEntityRepository<GameP
 	async findByCheckoutSessionId(stripeCheckoutSessionId: string): Promise<GamePaymentAttempt | undefined> {
 		return (await this.repository.findOne(
 			{ stripeCheckoutSessionId },
-			{ populate: ['classroomGameListing', 'publicListing'] },
+			{ populate: ['sectionGameListing', 'publicListing'] },
 		)) ?? undefined;
 	}
 
 	async findById(id: string): Promise<GamePaymentAttempt | undefined> {
 		return (await this.repository.findOne(
 			{ id },
-			{ populate: ['classroomGameListing', 'customization', 'publicListing'] },
+			{ populate: ['sectionGameListing', 'customization', 'publicListing'] },
 		)) ?? undefined;
 	}
 
@@ -50,7 +50,7 @@ export class GamePaymentAttemptRepository extends MikroOrmEntityRepository<GameP
 				orderBy: { createdAt: 'DESC' },
 				populate: [
 					'publicListing.gameVersion.game',
-					'classroomGameListing.gameVersion.game',
+					'sectionGameListing.gameVersion.game',
 				],
 			},
 		);
@@ -62,7 +62,7 @@ export class GamePaymentAttemptRepository extends MikroOrmEntityRepository<GameP
 			{
 				populate: [
 					'publicListing.gameVersion.game',
-					'classroomGameListing.gameVersion.game',
+					'sectionGameListing.gameVersion.game',
 				],
 			},
 		)) ?? undefined;
@@ -74,7 +74,7 @@ export class GamePaymentAttemptRepository extends MikroOrmEntityRepository<GameP
 	): Promise<GamePaymentAttempt | undefined> {
 		return (await this.repository.findOne(
 			{ stripeCheckoutSessionId, user: userId },
-			{ populate: ['classroomGameListing', 'customization', 'publicListing'] },
+			{ populate: ['sectionGameListing', 'customization', 'publicListing'] },
 		)) ?? undefined;
 	}
 
@@ -85,10 +85,10 @@ export class GamePaymentAttemptRepository extends MikroOrmEntityRepository<GameP
 		)) ?? undefined;
 	}
 
-	async findPendingByUserAndClassroomGameListing(userId: string, classroomGameListingId: string): Promise<GamePaymentAttempt | undefined> {
+	async findPendingByUserAndSectionGameListing(userId: string, sectionGameListingId: string): Promise<GamePaymentAttempt | undefined> {
 		return (await this.repository.findOne(
-			{ classroomGameListing: classroomGameListingId, status: GamePaymentAttemptStatus.PENDING, user: userId },
-			{ orderBy: { createdAt: 'DESC' }, populate: ['user', 'classroomGameListing'] },
+			{ sectionGameListing: sectionGameListingId, status: GamePaymentAttemptStatus.PENDING, user: userId },
+			{ orderBy: { createdAt: 'DESC' }, populate: ['user', 'sectionGameListing'] },
 		)) ?? undefined;
 	}
 

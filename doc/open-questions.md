@@ -12,7 +12,7 @@ This living document tracks questions raised after the client-delivered scope ba
 | ID | Area | Question | Owner | Status | Needed By |
 | --- | --- | --- | --- | --- | --- |
 | OQ-001 | Game catalog | Should `Game` support soft deletion through a nullable `deletedAt` timestamp? | Product / Architecture | Open | Catalog persistence baseline |
-| OQ-002 | Classroom listings and publishing | Which roles create and publish ClassroomGameListings, and what listing actions can authorized Instructors perform? | Product / Admin / Architecture | Partially resolved | Domain and source-of-truth baseline |
+| OQ-002 | Section listings and publishing | Which roles create and publish SectionGameListings, and what listing actions can authorized Instructors perform? | Product / Admin / Architecture | Partially resolved | Domain and source-of-truth baseline |
 | OQ-004 | Catalog availability and integration | How should catalog availability and game-specific integration contracts be managed? | Product / Catalog / Game Integration | Open | Catalog and game-version baseline |
 | OQ-005 | Game customization | Which data-driven customization content can be authored, validated, and consumed for each Game Version? | Product / Game Integration | Open | Game Forge design |
 | OQ-006 | Legacy data migration | Which, if any, records should be exported from the legacy Admin app and imported into the new platform? | Product / Admin / Data | Open | Migration and cutover plan |
@@ -22,7 +22,7 @@ This living document tracks questions raised after the client-delivered scope ba
 
 **Question:** Should `Game` support soft deletion through a nullable `deletedAt` timestamp?
 
-**Context:** Games may be referenced by licenses, classroom game listings, game versions, progress, grades, game-play records, and historical transactions. Permanently deleting a referenced game could damage auditability or historical views. A soft-deleted game would remain available for authorized historical use while being excluded from catalog discovery and new listing or acquisition workflows.
+**Context:** Games may be referenced by licenses, section game listings, game versions, progress, grades, game-play records, and historical transactions. Permanently deleting a referenced game could damage auditability or historical views. A soft-deleted game would remain available for authorized historical use while being excluded from catalog discovery and new listing or acquisition workflows.
 
 **Decision criteria:**
 
@@ -44,18 +44,18 @@ This living document tracks questions raised after the client-delivered scope ba
 
 **Question:** How should catalog availability and game-specific integration contracts be managed?
 
-**Context:** Integration requirements vary by game and are validated through game-specific contracts. Public listing price groups explicitly cover languages; classroom listings snapshot the classroom's language and course type. No language, mode, or capability lists are modeled on GameVersion for the MVP.
+**Context:** Integration requirements vary by game and are validated through game-specific contracts. Public listing price groups explicitly cover languages; section listings snapshot the section's language and course type. No language, mode, or capability lists are modeled on GameVersion for the MVP.
 
 **Open details:**
 
-- Which records control general catalog visibility and availability, independently of classroom listing availability.
+- Which records control general catalog visibility and availability, independently of section listing availability.
 - Which launch, event, state, configuration, and customization contracts each supported game/version must satisfy.
 
-## OQ-002 - Classroom Game Listings and Publishing
+## OQ-002 - Section Game Listings and Publishing
 
-**Question:** Which roles use the new Admin app to create and publish classroom game listings, and which listing actions are available to authorized Instructors?
+**Question:** Which roles use the new Admin app to create and publish section game listings, and which listing actions are available to authorized Instructors?
 
-**Context:** Standalone sales use `PublicGameListing` records directly linked to a GameVersion, with explicit language price groups and no fallback. Classroom terms use `ClassroomGameListing`, directly linked to one Classroom and one GameVersion, with language and course type snapshotted from the classroom. The listing stores designated payor, optional student price, informational included quantity, license duration, optional customization, availability dates, and publication state. There is no separate institution-game contract or `ClassroomGame` assignment entity. Published classroom listing terms are immutable; published public listing terms are immutable except for moving `endAt` earlier to close the listing. Institutional billing is out of scope.
+**Context:** Standalone sales use `PublicGameListing` records directly linked to a GameVersion, with explicit language price groups and no fallback. Section terms use `SectionGameListing`, directly linked to one Section and one GameVersion, with language and course type snapshotted from the section. The listing stores designated payor, optional student price, informational included quantity, license duration, optional customization, availability dates, and publication state. There is no separate institution-game contract or `SectionGame` assignment entity. Published section listing terms are immutable; published public listing terms are immutable except for moving `endAt` earlier to close the listing. Institutional billing is out of scope.
 
 **Decision criteria:**
 
@@ -73,7 +73,7 @@ This living document tracks questions raised after the client-delivered scope ba
 
 **Decision criteria:**
 
-- Which institutions, courses, classrooms, Instructor relationships, catalog records, assignments, acquisition codes, licenses, and historical records are required at launch.
+- Which institutions, courses, sections, Instructor relationships, catalog records, assignments, acquisition codes, licenses, and historical records are required at launch.
 - Whether records can be recreated safely or whether history and stable identifiers must be preserved.
 - Availability and quality of an export, relationship integrity, duplicate handling, privacy constraints, and ownership of data validation.
 - Required mapping, import rehearsal, cutover, rollback, and acceptance checks.
@@ -106,7 +106,7 @@ This living document tracks questions raised after the client-delivered scope ba
 
 **Question:** What content types and validation rules should Game Forge support for `GameCustomization.content`?
 
-**Context:** Customization is data-driven only and does not create a separate executable or Game Version. The initial model does not include customization dates, status, locale lists, or classroom ownership. Availability dates belong to `ClassroomGameListing`; listing publication is represented by `publishedAt`.
+**Context:** Customization is data-driven only and does not create a separate executable or Game Version. The initial model does not include customization dates, status, locale lists, or section ownership. Availability dates belong to `SectionGameListing`; listing publication is represented by `publishedAt`.
 
 **Resolution:** Pending.
 
@@ -115,6 +115,6 @@ This living document tracks questions raised after the client-delivered scope ba
 | Date | Change |
 | --- | --- |
 | 2026-08-28 | Created the discovery question log and added OQ-001. |
-| 2026-09-22 | Recorded the initial decision to remove institution contracts; the publisher-listing/classroom-assignment model was later superseded by direct ClassroomGameListings. |
+| 2026-09-22 | Recorded the initial decision to remove institution contracts; the publisher-listing/section-assignment model was later superseded by direct SectionGameListings. |
 | 2026-09-26 | Added OQ-006 for optional one-time legacy data export/import; updated OQ-002 for new Admin app assignment authority. |
 | 2026-09-27 | Added OQ-007 for admin-approved publisher game origins and proxy SSRF protections. |

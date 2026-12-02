@@ -145,7 +145,7 @@ export class AdminGameCustomizationResponseDto {
 	@ApiPropertyOptional({ format: 'date-time', type: String })
 	publishedAt?: Date;
 
-	static fromEntity(customization: GameCustomization): AdminGameCustomizationResponseDto {
+	static fromEntity(customization: Pick<GameCustomization, 'id' | 'createdAt' | 'publishedAt'>): AdminGameCustomizationResponseDto {
 		return {
 			createdAt: customization.createdAt!,
 			id: customization.id!,
@@ -162,6 +162,9 @@ export class AdminGameVersionResponseDto {
 
 	@ApiProperty()
 	publisherVersion!: string;
+
+	@ApiPropertyOptional({ format: 'date' })
+	supportedUntil?: string;
 
 	@ApiPropertyOptional()
 	description?: string;
@@ -253,6 +256,7 @@ export class AdminGameResponseDto {
 				id: version.id!,
 				publishedAt: version.publishedAt,
 				publisherVersion: version.publisherVersion,
+				supportedUntil: version.supportedUntil ?? undefined,
 				progressStructure: version.progressStructure,
 				runUrl: version.runUrl,
 				publicListingList: (publicListingsByVersionId.get(version.id!) ?? []).map(AdminGamePublicListingResponseDto.fromEntity),
@@ -283,6 +287,47 @@ export class GetAdminGameResponseDto {
 
 	static fromQueryResult(result: Parameters<typeof AdminGameResponseDto.fromQueryResult>[0]): GetAdminGameResponseDto {
 		return { game: AdminGameResponseDto.fromQueryResult(result) };
+	}
+
+}
+class AdminGameVersionOptionResponseDto {
+
+	@ApiProperty({ format: 'uuid' })
+	id!: string;
+
+	@ApiProperty({ format: 'uuid' })
+	gameId!: string;
+
+	@ApiProperty()
+	gameTitle!: string;
+
+	@ApiProperty()
+	publisherVersion!: string;
+
+	@ApiPropertyOptional({ format: 'date' })
+	supportedUntil?: string;
+
+	@ApiProperty({ type: [AdminGameCustomizationResponseDto] })
+	customizationList!: AdminGameCustomizationResponseDto[];
+
+}
+
+export class GetAdminGameVersionOptionsResponseDto {
+
+	@ApiProperty({ type: [AdminGameVersionOptionResponseDto] })
+	optionList!: AdminGameVersionOptionResponseDto[];
+
+	@ApiProperty()
+	totalItemCount!: number;
+
+	static fromQueryResult(result: Awaited<ReturnType<import('../../core/feature/admin/query/get.admin.game.version.options.query').GetAdminGameVersionOptionsQuery['execute']>>): GetAdminGameVersionOptionsResponseDto {
+		return {
+			totalItemCount: result.totalItemCount,
+			optionList: result.optionList.map((option) => ({
+				...option,
+				customizationList: option.customizationList.map(AdminGameCustomizationResponseDto.fromEntity),
+			})),
+		};
 	}
 
 }

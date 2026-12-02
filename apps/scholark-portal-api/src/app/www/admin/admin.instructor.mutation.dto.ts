@@ -17,7 +17,7 @@ export class CreateAdminInstructorRequestDto {
 	@IsArray()
 	@ArrayUnique()
 	@IsUUID('4', { each: true })
-	classroomIdList?: string[];
+	sectionIdList?: string[];
 
 	@ApiPropertyOptional({ type: [String], format: 'uuid' })
 	@IsOptional()
@@ -48,7 +48,7 @@ export class UpdateAdminInstructorRequestDto {
 	@IsArray()
 	@ArrayUnique()
 	@IsUUID('4', { each: true })
-	classroomIdList?: string[];
+	sectionIdList?: string[];
 
 	@ApiPropertyOptional({ type: [String], format: 'uuid' })
 	@IsOptional()

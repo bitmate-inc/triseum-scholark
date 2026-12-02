@@ -9,10 +9,10 @@ const acquisitionApi = api.injectEndpoints({
 				url: "/api/v1/catalog/game/acquisition",
 			}),
 		}),
-		acquireClassroomGameListing: build.mutation<{ checkoutUrl: string; checkoutSessionId: string }, string>({
-			query: (classroomGameListingId) => ({
+		acquireSectionGameListing: build.mutation<{ checkoutUrl: string; checkoutSessionId: string }, string>({
+			query: (sectionGameListingId) => ({
 				method: "POST",
-				url: `/api/v1/catalog/classroom-game-listing/${classroomGameListingId}/acquisition`,
+				url: `/api/v1/catalog/section-game-listing/${sectionGameListingId}/acquisition`,
 			}),
 		}),
 		getCheckoutStatus: build.query<{ status: "pending" | "fulfilled" | "failed" }, string>({
@@ -20,14 +20,14 @@ const acquisitionApi = api.injectEndpoints({
 				url: `/api/v1/user/me/checkout-status?checkoutSessionId=${encodeURIComponent(checkoutSessionId)}`,
 			}),
 		}),
-		redeemAcquisitionCode: build.mutation<{ licenseId: string; licenseDurationDays: number }, { classroomGameListingId: string; code: string }>({
-			query: ({ classroomGameListingId, code }) => ({
+		redeemAcquisitionCode: build.mutation<{ licenseId: string; licenseDurationDays?: number; licenseEndAt?: string }, { sectionGameListingId: string; code: string }>({
+			query: ({ sectionGameListingId, code }) => ({
 				body: { code },
 				method: "POST",
-				url: `/api/v1/catalog/classroom-game-listing/${classroomGameListingId}/redeem-code`,
+				url: `/api/v1/catalog/section-game-listing/${sectionGameListingId}/redeem-code`,
 			}),
 		}),
 	}),
 });
 
-export const { useAcquireClassroomGameListingMutation, useAcquireGameMutation, useGetCheckoutStatusQuery, useRedeemAcquisitionCodeMutation } = acquisitionApi;
+export const { useAcquireSectionGameListingMutation, useAcquireGameMutation, useGetCheckoutStatusQuery, useRedeemAcquisitionCodeMutation } = acquisitionApi;

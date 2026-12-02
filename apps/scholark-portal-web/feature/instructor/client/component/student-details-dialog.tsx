@@ -5,14 +5,14 @@ import { useLocale, useTranslations } from "next-intl";
 import { useId, useRef } from "react";
 
 import styles from "../../../../asset/style/library.module.css";
-import type { InstructorClassroomGameListingResponseDto, InstructorStudentResponseDto } from "../../../api/client/api/generated-api";
+import type { InstructorSectionGameListingResponseDto, InstructorStudentResponseDto } from "../../../api/client/api/generated-api";
 
 function formatNumber(value: number, locale: string): string {
 	return new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(value);
 }
 
 export function StudentDetailsDialog({ listing, student, studentName }: {
-	listing: InstructorClassroomGameListingResponseDto;
+	listing: InstructorSectionGameListingResponseDto;
 	student: InstructorStudentResponseDto;
 	studentName: string;
 }) {

@@ -9,7 +9,7 @@ import {
 import { StaticFactory } from '../../../../../lib/factory/static.factory';
 import { Money } from '../../../shared/commerce/model/money.entity';
 import { AcquisitionCodeRedemption } from '../../education/model/acquisition.code.redemption.entity';
-import { ClassroomGameListing } from '../../education/model/classroom.game.listing.entity';
+import { SectionGameListing } from '../../education/model/section.game.listing.entity';
 import { User } from '../../user/model/user.entity';
 import { GameLicense } from './game.license.entity';
 import { GamePaymentAttempt } from './game.payment.attempt.entity';
@@ -33,8 +33,8 @@ export class GameAcquisition extends StaticFactory {
 	@ManyToOne(() => PublicGameListing, { deleteRule: 'restrict', nullable: true })
 	publicListing?: PublicGameListing;
 
-	@ManyToOne(() => ClassroomGameListing, { deleteRule: 'restrict', nullable: true })
-	classroomGameListing?: ClassroomGameListing;
+	@ManyToOne(() => SectionGameListing, { deleteRule: 'restrict', nullable: true })
+	sectionGameListing?: SectionGameListing;
 
 	@ManyToOne(() => GameLicense, { deleteRule: 'restrict' })
 	license!: GameLicense;

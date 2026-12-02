@@ -15,12 +15,15 @@ import {
 	type AdminAccountUserListResponse,
 	getAdminAccountUserList,
 } from '../../lib/admin-api';
+import { useDebouncedSearch } from '../../lib/use-debounced-search';
 
 const pageSize = 10;
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
 export function UserListPage() {
 	const [search, setSearch] = useState('');
+	const debouncedSearch = useDebouncedSearch(search);
+	const isSearchPending = search.trim() !== debouncedSearch;
 	const [status, setStatus] = useState('');
 	const [offset, setOffset] = useState(0);
 	const [reloadKey, setReloadKey] = useState(0);
@@ -29,21 +32,30 @@ export function UserListPage() {
 	const [isLoading, setLoading] = useState(true);
 
 	useEffect(() => {
+		if (isSearchPending) {
+			setLoading(true);
+			setError(undefined);
+			return;
+		}
 		const controller = new AbortController();
 		setLoading(true);
 		setError(undefined);
-		getAdminAccountUserList(search, offset, status, controller.signal)
-			.then(setResult)
+		getAdminAccountUserList(debouncedSearch, offset, status, controller.signal)
+			.then((value) => {
+				if (!controller.signal.aborted) setResult(value);
+			})
 			.catch((requestError: unknown) => {
-				if (requestError instanceof DOMException && requestError.name === 'AbortError') {
+				if (controller.signal.aborted) {
 					return;
 				}
 				setError(requestError instanceof Error ? requestError.message : 'Users could not be loaded.');
 			})
-			.finally(() => setLoading(false));
+			.finally(() => {
+				if (!controller.signal.aborted) setLoading(false);
+			});
 
 		return () => controller.abort();
-	}, [offset, reloadKey, search, status]);
+	}, [offset, reloadKey, isSearchPending, status, debouncedSearch]);
 
 	const totalItemCount = result?.totalItemCount ?? 0;
 	const firstItem = totalItemCount === 0 ? 0 : offset + 1;
@@ -81,7 +93,7 @@ export function UserListPage() {
 			<div className="table-frame">
 				<div className="institution-table-header users-table-header"><span>User</span><span>Account</span><span>Access</span><span>Created</span></div>
 				{error && <div className="inline-error" role="alert"><AlertCircle size={17}/><span>{error}</span><Button onClick={() => setReloadKey(reloadKey + 1)} size="sm" variant="outline">Try again</Button></div>}
-				{isLoading && <div aria-label="Loading users" className="table-loading"><span/><span/><span/><span/></div>}
+				{isLoading && <div aria-label="Loading users" className="table-loading" role="status"><span/><span/><span/><span/></div>}
 				{!isLoading && !error && result?.userList.length === 0 && <div className="empty-state"><div className="empty-mark"><UserRound size={20}/></div><strong>No users found</strong><p>Try another name, email, or account status.</p></div>}
 				{!isLoading && !error && result && result.userList.length > 0 && <div className="institution-rows">{result.userList.map((user) => <UserRow key={user.id} user={user}/>)}</div>}
 			</div>

@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
 	IsEnum,
+	IsIn,
 	IsOptional,
 	IsString,
 	IsUUID,
@@ -9,6 +10,7 @@ import {
 	MinLength
 } from 'class-validator';
 
+import { type CourseType, courseTypeList } from '../../core/feature/education/model/course.entity';
 import { EducationCatalogStatus } from '../../core/feature/education/model/education.catalog.status';
 
 export class CreateAdminCourseRequestDto {
@@ -18,6 +20,11 @@ export class CreateAdminCourseRequestDto {
 	@IsString()
 	@MaxLength(10000)
 	description?: string;
+
+	@ApiPropertyOptional({ enum: courseTypeList })
+	@IsOptional()
+	@IsIn(courseTypeList)
+	courseType?: CourseType;
 
 	@ApiProperty({ format: 'uuid' })
 	@IsUUID()
@@ -58,6 +65,11 @@ export class UpdateAdminCourseRequestDto {
 	@IsString()
 	@MaxLength(10000)
 	description?: string;
+
+	@ApiPropertyOptional({ enum: courseTypeList })
+	@IsOptional()
+	@IsIn(courseTypeList)
+	courseType?: CourseType;
 
 	@ApiPropertyOptional({ maxLength: 100, minLength: 1 })
 	@IsOptional()

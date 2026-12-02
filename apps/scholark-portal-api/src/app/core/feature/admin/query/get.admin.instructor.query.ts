@@ -10,10 +10,10 @@ import {
 	DIACRITIC_CHARACTER_LIST,
 	normalizeCatalogSearchQuery,
 } from '../../catalog/query/catalog.search';
-import { Classroom } from '../../education/model/classroom.entity';
 import { Institution } from '../../education/model/institution.entity';
 import { Instructor } from '../../education/model/instructor.entity';
 import { InstructorUser } from '../../education/model/instructor.user.entity';
+import { Section } from '../../education/model/section.entity';
 import { InstructorUserRepository } from '../../education/repository/instructor.user.repository';
 
 export interface GetAdminInstructorListQueryData {
@@ -95,36 +95,36 @@ export class GetAdminInstructorQuery {
 		private readonly instructorRepository: EntityRepository<Instructor>,
 		@InjectRepository(Institution)
 		private readonly institutionRepository: EntityRepository<Institution>,
-		@InjectRepository(Classroom)
-		private readonly classroomRepository: EntityRepository<Classroom>,
+		@InjectRepository(Section)
+		private readonly sectionRepository: EntityRepository<Section>,
 		private readonly instructorUserRepository: InstructorUserRepository,
 	) {}
 
 	async execute(data: GetAdminInstructorQueryData): Promise<{
-		classroomList: Classroom[];
+		sectionList: Section[];
 		instructor?: Instructor;
 		instructorUser?: InstructorUser;
 		institutionList: Institution[];
 	}> {
 		if (!data.filterBy?.id) {
-			return { classroomList: [], institutionList: [] };
+			return { sectionList: [], institutionList: [] };
 		}
 
 		const instructor = await this.instructorRepository.findOne({ id: data.filterBy.id });
 		if (!instructor) {
-			return { classroomList: [], institutionList: [] };
+			return { sectionList: [], institutionList: [] };
 		}
 
-		const [institutionList, classroomList, instructorUser] = await Promise.all([
+		const [institutionList, sectionList, instructorUser] = await Promise.all([
 			this.institutionRepository.find({ instructorList: instructor.id! }),
-			this.classroomRepository.find(
+			this.sectionRepository.find(
 				{ instructorList: instructor.id! },
 				{ populate: ['institution'], orderBy: { name: 'ASC' } },
 			),
 			this.instructorUserRepository.findByInstructorId(instructor.id!),
 		]);
 
-		return { classroomList, instructor, instructorUser: instructorUser ?? undefined, institutionList };
+		return { sectionList, instructor, instructorUser: instructorUser ?? undefined, institutionList };
 	}
 
 }

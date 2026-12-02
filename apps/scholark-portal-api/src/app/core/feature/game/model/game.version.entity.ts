@@ -25,6 +25,9 @@ export class GameVersion {
 	@Property()
 	publisherVersion!: string;
 
+	@Property({ nullable: true, type: 'date' })
+	supportedUntil?: string | null;
+
 	@Property()
 	runUrl!: string;
 

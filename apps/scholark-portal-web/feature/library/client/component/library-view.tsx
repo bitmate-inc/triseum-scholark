@@ -14,9 +14,10 @@ import { useRef } from "react";
 
 import styles from "../../../../asset/style/library.module.css";
 import { Link } from "../../../../i18n/navigation";
+import { GameVersionSupportBadge } from "../../../catalog/client/component/game-version-support-badge";
 import { useGetUserLibraryQuery, type UserLibraryItem } from "../api/library-api";
 
-type LibraryMode = "classroom" | "standalone";
+type LibraryMode = "section" | "standalone";
 type LibraryStatus = UserLibraryItem["status"];
 
 const statusList: LibraryStatus[] = ["active", "scheduled", "expired"];
@@ -63,10 +64,10 @@ function LibraryItemCard({ item }: { item: UserLibraryItem }) {
 
 	return (
 		<article className={itemClassName}>
-			<div className={styles.itemIcon}>{item.classroom ? <BookOpen aria-hidden="true"/> : <Gamepad2 aria-hidden="true"/>}</div>
+			<div className={styles.itemIcon}>{item.section ? <BookOpen aria-hidden="true"/> : <Gamepad2 aria-hidden="true"/>}</div>
 			<div className={styles.itemMain}>
 				<div className={styles.itemHeading}>
-					<div><p className={styles.eyebrow}>{item.gameVersion.publisherVersion}</p><Link className={styles.licenseLink} href={`/game/${item.game.slug}`}><div className={styles.titleLine}><h3>{item.game.title}</h3></div></Link></div>
+					<div><p className={styles.eyebrow}>{item.gameVersion.publisherVersion}<GameVersionSupportBadge supportedUntil={item.gameVersion.supportedUntil}/></p><Link className={styles.licenseLink} href={`/game/${item.game.slug}`}><div className={styles.titleLine}><h3>{item.game.title}</h3></div></Link></div>
 				</div>
 				{item.customizationId ? <dl className={styles.facts}>
 					<div><dt>{t("customization")}</dt><dd title={t("fullCustomizationId", { id: item.customizationId })}>{shortId(item.customizationId)}</dd></div>
@@ -107,7 +108,7 @@ function LibraryItemCard({ item }: { item: UserLibraryItem }) {
 			}} ref={dialogRef}>
 				<header className={styles.dialogHeader}>
 					<div>
-						<p className={styles.eyebrow}>{item.classroom?.name ?? t("standalone")}</p>
+						<p className={styles.eyebrow}>{item.section?.name ?? t("standalone")}</p>
 						<h2 id={`progress-title-${item.id}`}>{item.game.title}</h2>
 						<p>{t("progressDetails")}</p>
 					</div>
@@ -206,23 +207,23 @@ function LibraryItemCard({ item }: { item: UserLibraryItem }) {
 	);
 }
 
-function getClassroomGroupList(itemList: UserLibraryItem[]) {
-	const groupMap = new Map<string, { classroom: NonNullable<UserLibraryItem["classroom"]>; itemList: UserLibraryItem[] }>();
+function getSectionGroupList(itemList: UserLibraryItem[]) {
+	const groupMap = new Map<string, { section: NonNullable<UserLibraryItem["section"]>; itemList: UserLibraryItem[] }>();
 	for (const item of itemList) {
-		if (!item.classroom) {
+		if (!item.section) {
 			continue;
 		}
-		const group = groupMap.get(item.classroom.id) ?? { classroom: item.classroom, itemList: [] };
+		const group = groupMap.get(item.section.id) ?? { section: item.section, itemList: [] };
 		group.itemList.push(item);
-		groupMap.set(item.classroom.id, group);
+		groupMap.set(item.section.id, group);
 	}
 
 	return [...groupMap.values()].sort((firstGroup, secondGroup) =>
-		firstGroup.classroom.name.localeCompare(secondGroup.classroom.name),
+		firstGroup.section.name.localeCompare(secondGroup.section.name),
 	);
 }
 
-function LibraryView({ mode = "classroom" }: { mode?: LibraryMode }) {
+function LibraryView({ mode = "section" }: { mode?: LibraryMode }) {
 	const t = useTranslations("library");
 	const { data, error, isLoading, refetch } = useGetUserLibraryQuery();
 
@@ -235,7 +236,7 @@ function LibraryView({ mode = "classroom" }: { mode?: LibraryMode }) {
 	}
 
 	const itemList = data?.itemList ?? [];
-	const selectedItemList = itemList.filter((item) => mode === "classroom" ? Boolean(item.classroom) : !item.classroom);
+	const selectedItemList = itemList.filter((item) => mode === "section" ? Boolean(item.section) : !item.section);
 	const statusGroupList = statusList
 		.map((status) => ({ status, itemList: sortLibraryItems(selectedItemList.filter((item) => item.status === status)) }))
 		.filter((group) => group.itemList.length > 0);
@@ -250,13 +251,13 @@ function LibraryView({ mode = "classroom" }: { mode?: LibraryMode }) {
 							<span>{t("gameCount", { count: statusItemList.length })}</span>
 						</div>
 					) : null}
-					{mode === "classroom" ? getClassroomGroupList(statusItemList).map(({ classroom, itemList: classroomItemList }) => (
-						<div className={styles.classroomGroup} key={`${status}-${classroom.id}`}>
+					{mode === "section" ? getSectionGroupList(statusItemList).map(({ section, itemList: sectionItemList }) => (
+						<div className={styles.sectionGroup} key={`${status}-${section.id}`}>
 							<div className={styles.sectionHeading}>
-								<h3><Link className={styles.classroomLink} href={`/classroom/${classroom.slug}`}>{classroom.name}</Link></h3>
-								<span>{t("gameCount", { count: classroomItemList.length })}</span>
+								<h3><Link className={styles.sectionLink} href={`/section/${section.slug}`}>{section.name}</Link></h3>
+								<span>{t("gameCount", { count: sectionItemList.length })}</span>
 							</div>
-							<div className={styles.list}>{sortLibraryItems(classroomItemList).map((item) => <LibraryItemCard item={item} key={item.id}/>)}</div>
+							<div className={styles.list}>{sortLibraryItems(sectionItemList).map((item) => <LibraryItemCard item={item} key={item.id}/>)}</div>
 						</div>
 					)) : (
 						<div className={styles.list}>{statusItemList.map((item) => <LibraryItemCard item={item} key={item.id}/>)}</div>
@@ -265,9 +266,9 @@ function LibraryView({ mode = "classroom" }: { mode?: LibraryMode }) {
 			)) : (
 				<div className={styles.empty}>
 					<Gamepad2 aria-hidden="true"/>
-					<h2>{mode === "classroom" ? t("noClassroomGames") : t("noStandaloneGames")}</h2>
-					<p>{mode === "classroom" ? t("noClassroomGamesDescription") : t("noStandaloneGamesDescription")}</p>
-					<Link href={mode === "classroom" ? "/institution" : "/catalog"}>{mode === "classroom" ? t("exploreInstitution") : t("browseCatalog")} <ArrowUpRight aria-hidden="true"/></Link>
+					<h2>{mode === "section" ? t("noSectionGames") : t("noStandaloneGames")}</h2>
+					<p>{mode === "section" ? t("noSectionGamesDescription") : t("noStandaloneGamesDescription")}</p>
+					<Link href={mode === "section" ? "/institution" : "/catalog"}>{mode === "section" ? t("exploreInstitution") : t("browseCatalog")} <ArrowUpRight aria-hidden="true"/></Link>
 				</div>
 			)}
 		</div>

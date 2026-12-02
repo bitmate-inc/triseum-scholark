@@ -38,7 +38,7 @@ import {
 import { UserStatus } from '../../core/feature/user/model/user.entity';
 import { GetUserQuery, GetUserQueryData } from '../../core/feature/user/query/get.user.query';
 import { AuthSession } from '../../core/infrastructure/auth/auth.decorator';
-import type { AuthSessionData } from '../../core/infrastructure/auth/model/auth.session.model';
+import { AuthSessionData } from '../../core/infrastructure/auth/model/auth.session.model';
 import {
 	EmailRequestDto,
 	LoginRequestDto,
@@ -162,11 +162,12 @@ export class AuthController {
 	}
 
 	@Post('email/confirmation')
-	@ApiOkResponse({ type: MessageResponseDto })
+	@ApiOkResponse({ type: SessionUserResponseDto })
 	@HttpCode(HttpStatus.OK)
 	async confirmEmail(
-		@Body() body: TokenRequestDto
-	): Promise<MessageResponseDto> {
+		@Body() body: TokenRequestDto,
+		@Req() request: Request,
+	): Promise<SessionUserResponseDto> {
 		const commandResult = await this.confirmEmailAddressCommand.execute(
 			ConfirmEmailAddressCommandData.create({
 				confirmEmailToken: body.token,
@@ -175,8 +176,17 @@ export class AuthController {
 		);
 
 		this.throwOnCommandFailure(commandResult);
+		const user = commandResult.user;
+		if (!user) {
+			throw new NotFoundException();
+		}
 
-		return { message: 'Email address confirmed' };
+		const session = AuthSessionData.create({ user: { id: user.id! } });
+		await new Promise<void>((resolve, reject) => {
+			request.logIn(session, (error: unknown) => error ? reject(error) : resolve());
+		});
+
+		return this.getUserResponse(session.user.id);
 	}
 
 	@Post('password/reset')

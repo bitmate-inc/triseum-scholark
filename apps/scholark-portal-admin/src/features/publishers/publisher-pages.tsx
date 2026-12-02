@@ -37,6 +37,8 @@ import {
 	type PublisherProfile,
 	updatePublisher,
 } from '../../lib/admin-api';
+import { gameVersionSupportSuffix } from '../../lib/game-version-support';
+import { useDebouncedSearch } from '../../lib/use-debounced-search';
 
 const pageSize = 10;
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
@@ -59,6 +61,8 @@ function publicationState(publishedAt?: string): string {
 export function PublisherListPage() {
 	const navigate = useNavigate();
 	const [search, setSearch] = useState('');
+	const debouncedSearch = useDebouncedSearch(search);
+	const isSearchPending = search.trim() !== debouncedSearch;
 	const [offset, setOffset] = useState(0);
 	const [reloadKey, setReloadKey] = useState(0);
 	const [isCreateOpen, setCreateOpen] = useState(false);
@@ -67,21 +71,30 @@ export function PublisherListPage() {
 	const [isLoading, setLoading] = useState(true);
 
 	useEffect(() => {
+		if (isSearchPending) {
+			setLoading(true);
+			setError(undefined);
+			return;
+		}
 		const controller = new AbortController();
 		setLoading(true);
 		setError(undefined);
-		getPublisherList(search, offset, controller.signal)
-			.then(setResult)
+		getPublisherList(debouncedSearch, offset, controller.signal)
+			.then((value) => {
+				if (!controller.signal.aborted) setResult(value);
+			})
 			.catch((requestError: unknown) => {
-				if (requestError instanceof DOMException && requestError.name === 'AbortError') {
+				if (controller.signal.aborted) {
 					return;
 				}
 				setError(requestError instanceof Error ? requestError.message : 'Publishers could not be loaded.');
 			})
-			.finally(() => setLoading(false));
+			.finally(() => {
+				if (!controller.signal.aborted) setLoading(false);
+			});
 
 		return () => controller.abort();
-	}, [offset, reloadKey, search]);
+	}, [offset, reloadKey, isSearchPending, debouncedSearch]);
 
 	const totalItemCount = result?.totalItemCount ?? 0;
 	const firstItem = totalItemCount === 0 ? 0 : offset + 1;
@@ -129,7 +142,7 @@ export function PublisherListPage() {
 					<span>Publisher</span><span>Slug</span><span>Website</span><span/>
 				</div>
 				{error && <div className="inline-error" role="alert"><AlertCircle size={17}/><span>{error}</span><Button onClick={() => setReloadKey(reloadKey + 1)} size="sm" variant="outline">Try again</Button></div>}
-				{isLoading && <div aria-label="Loading publishers" className="table-loading"><span/><span/><span/><span/></div>}
+				{isLoading && <div aria-label="Loading publishers" className="table-loading" role="status"><span/><span/><span/><span/></div>}
 				{!isLoading && !error && result?.publisherList.length === 0 && <div className="empty-state"><div className="empty-mark"><Building2 size={20}/></div><strong>No publishers found</strong><p>Try a different search.</p></div>}
 				{!isLoading && !error && result && result.publisherList.length > 0 && <div className="institution-rows">{result.publisherList.map((publisher) => <PublisherRow key={publisher.id} publisher={publisher}/>)}</div>}
 			</div>
@@ -146,7 +159,7 @@ export function PublisherListPage() {
 
 function PublisherRow({ publisher }: { publisher: Publisher }) {
 	return (
-		<div className="institution-row">
+		<div className="institution-row publisher-admin-row">
 			<div className="institution-name-cell">
 				<div className="institution-row-mark"><Building2 size={17}/></div>
 				<div><Link to={`/publishers/${publisher.id}`}>{publisher.name}</Link><span>{publisher.websiteUrl ?? 'Publisher record'}</span></div>
@@ -168,9 +181,11 @@ export function PublisherDetailPage() {
 		setPublisher(undefined);
 		setError(undefined);
 		getPublisher(id, controller.signal)
-			.then(setPublisher)
+			.then((value) => {
+				if (!controller.signal.aborted) setPublisher(value);
+			})
 			.catch((requestError: unknown) => {
-				if (requestError instanceof DOMException && requestError.name === 'AbortError') {
+				if (controller.signal.aborted) {
 					return;
 				}
 				setError(requestError instanceof Error ? requestError.message : 'Publisher details could not be loaded.');
@@ -183,7 +198,7 @@ export function PublisherDetailPage() {
 		<section className="page-content" aria-labelledby="page-title">
 			<Link className="back-link" to="/publishers"><ArrowLeft size={15}/> Publishers</Link>
 			{error && <div className="detail-error" role="alert"><AlertCircle size={18}/>{error}</div>}
-			{!error && !publisher && <div className="detail-loading">Loading publisher...</div>}
+			{!error && !publisher && <div className="detail-loading" role="status">Loading publisher...</div>}
 			{publisher && <PublisherDetails publisher={publisher}/>}
 		</section>
 	);
@@ -264,7 +279,7 @@ function PublisherDetails({ publisher }: { publisher: PublisherProfile }) {
 				{currentPublisher.gameList.length > 0 ? <ul className="related-record-list publisher-game-list">{currentPublisher.gameList.map((game) => <li className="publisher-game-item" key={game.id}>
 					<div className="publisher-game-heading"><Link to={`/games/${game.id}`}>{game.title}</Link><span className={`publication-state state-${publicationState(game.publishedAt)}`}>{publicationLabel(game.publishedAt)}</span></div>
 					<small>{game.slug}{game.summary ? ` · ${game.summary}` : ''}</small>
-					{game.gameVersionList.length > 0 ? <ul className="publisher-version-list">{game.gameVersionList.map((version) => <li key={version.id}><span>Version {version.publisherVersion}</span><span className={`publication-state state-${publicationState(version.publishedAt)}`}>{publicationLabel(version.publishedAt)}</span></li>)}</ul> : <small>No versions.</small>}
+					{game.gameVersionList.length > 0 ? <ul className="publisher-version-list">{game.gameVersionList.map((version) => <li key={version.id}><span>Version {version.publisherVersion}{gameVersionSupportSuffix(version)}</span><span className={`publication-state state-${publicationState(version.publishedAt)}`}>{publicationLabel(version.publishedAt)}</span></li>)}</ul> : <small>No versions.</small>}
 				</li>)}</ul> : <p>No games in this publisher catalog.</p>}
 			</div>
 		</>

@@ -9,6 +9,7 @@ export type PublisherRevenueReportItem = {
 	institutionFundedLicenseCount: number;
 	paidAcquisitionCount: number;
 	paidSalesMinorUnitAmount: number;
+	institutionRevenueMinorUnitAmount: number;
 	publisherId: string;
 	publisherName: string;
 };
@@ -18,6 +19,7 @@ export type PublisherRevenueTimeSeriesItem = {
 	currency: string;
 	paidAcquisitionCount: number;
 	paidSalesMinorUnitAmount: number;
+	institutionRevenueMinorUnitAmount: number;
 };
 
 export type PublisherRevenueReportResponse = {

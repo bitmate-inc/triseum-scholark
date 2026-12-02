@@ -60,35 +60,35 @@ describe(CreateSupportTicketCommand.name, () => {
 		work.mockImplementation(async (callback) => callback());
 	});
 
-	it('creates an unlisted-classroom ticket with validated and snapshotted context', async () => {
+	it('creates an unlisted-section ticket with validated and snapshotted context', async () => {
 		findRequester.mockResolvedValueOnce(requester);
 		findInstitution.mockResolvedValueOnce(institution);
 		findCourse.mockResolvedValueOnce(course);
 
 		await expect(command.execute({
-			category: SupportTicketCategory.UNLISTED_CLASSROOM,
+			category: SupportTicketCategory.UNLISTED_SECTION,
 			courseId: course.id,
 			institutionId: institution.id,
-			message: 'Please add my classroom.',
-			requestedClassroomName: 'Class 4A',
+			message: 'Please add my section.',
+			requestedSectionName: 'Class 4A',
 			requesterId: requester.id,
 		})).resolves.toBe('ticket-id');
 
 		const ticketData = createTicket.mock.calls[0][0];
 		expect(ticketData).toMatchObject({
-			category: SupportTicketCategory.UNLISTED_CLASSROOM,
+			category: SupportTicketCategory.UNLISTED_SECTION,
 			course,
 			courseNameSnapshot: 'History',
 			institution,
 			institutionNameSnapshot: 'North College',
-			requestedClassroomName: 'Class 4A',
+			requestedSectionName: 'Class 4A',
 			status: SupportTicketStatus.OPEN,
-			subject: 'Unlisted classroom: Class 4A',
+			subject: 'Unlisted section: Class 4A',
 			urgency: SupportTicketUrgency.NORMAL,
 		});
 		expect(saveTicket).toHaveBeenCalledTimes(1);
 		expect(saveMessage).toHaveBeenCalledWith(expect.objectContaining({
-			body: 'Please add my classroom.',
+			body: 'Please add my section.',
 			visibility: SupportMessageVisibility.PUBLIC,
 		}));
 		expect(saveEvent).toHaveBeenCalledWith(expect.objectContaining({
@@ -103,11 +103,11 @@ describe(CreateSupportTicketCommand.name, () => {
 		findCourse.mockResolvedValueOnce(null);
 
 		await expect(command.execute({
-			category: SupportTicketCategory.UNLISTED_CLASSROOM,
+			category: SupportTicketCategory.UNLISTED_SECTION,
 			courseId: 'other-course-id',
 			institutionId: institution.id,
-			message: 'Please add my classroom.',
-			requestedClassroomName: 'Class 4A',
+			message: 'Please add my section.',
+			requestedSectionName: 'Class 4A',
 			requesterId: requester.id,
 		})).rejects.toThrow(NotFoundException);
 		expect(saveTicket).not.toHaveBeenCalled();

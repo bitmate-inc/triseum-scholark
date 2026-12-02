@@ -3,13 +3,13 @@ import { IsEnum } from 'class-validator';
 
 import { GetListRequestQueryParamsDto } from '../../../lib/http/request-query.dto';
 import type { GetAdminGameListingListQueryData } from '../../core/feature/admin/query/get.admin.game.listing.query';
-import { ClassroomGameListing, ClassroomGameListingDesignatedPayor } from '../../core/feature/education/model/classroom.game.listing.entity';
+import { SectionGameListing, SectionGameListingDesignatedPayor } from '../../core/feature/education/model/section.game.listing.entity';
 import { PublicGameListing } from '../../core/feature/game/model/public.game.listing.entity';
 import { MoneyDto } from '../catalog/game.dto';
 
 enum AdminGameListingTypeFilter {
 	PUBLIC = 'public',
-	CLASSROOM = 'classroom',
+	SECTION = 'section',
 }
 
 export class GetAdminGameListingListQueryDto extends GetListRequestQueryParamsDto {
@@ -58,6 +58,9 @@ class AdminGameListingVersionResponseDto {
 	@ApiProperty()
 	publisherVersion!: string;
 
+	@ApiPropertyOptional({ format: 'date' })
+	supportedUntil?: string;
+
 }
 
 class AdminGameListingPriceGroupResponseDto {
@@ -75,8 +78,8 @@ class AdminGameListingPriceGroupResponseDto {
 
 export class AdminGameListingListItemResponseDto {
 
-	@ApiProperty({ enum: ['public', 'classroom'] })
-	listingType!: 'public' | 'classroom';
+	@ApiProperty({ enum: ['public', 'section'] })
+	listingType!: 'public' | 'section';
 
 	@ApiProperty({ format: 'uuid' })
 	id!: string;
@@ -108,8 +111,8 @@ export class AdminGameListingListItemResponseDto {
 	@ApiPropertyOptional({ format: 'date-time', type: String })
 	publishedAt?: Date;
 
-	@ApiPropertyOptional({ enum: ClassroomGameListingDesignatedPayor, enumName: 'ClassroomGameListingDesignatedPayor' })
-	designatedPayor?: ClassroomGameListingDesignatedPayor;
+	@ApiPropertyOptional({ enum: SectionGameListingDesignatedPayor, enumName: 'SectionGameListingDesignatedPayor' })
+	designatedPayor?: SectionGameListingDesignatedPayor;
 
 	@ApiPropertyOptional({ minimum: 0 })
 	includedLicenseQuantity?: number;
@@ -117,8 +120,11 @@ export class AdminGameListingListItemResponseDto {
 	@ApiPropertyOptional({ minimum: 1 })
 	licenseDurationDays?: number;
 
+	@ApiPropertyOptional({ format: 'date-time', type: String })
+	licenseEndAt?: Date;
+
 	@ApiPropertyOptional({ type: Object })
-	classroom?: { id: string; name: string; slug: string; institutionName: string };
+	section?: { id: string; name: string; slug: string; institutionName: string };
 
 	@ApiPropertyOptional({ format: 'date-time', type: String })
 	startAt?: Date;
@@ -126,12 +132,12 @@ export class AdminGameListingListItemResponseDto {
 	@ApiPropertyOptional({ format: 'date-time', type: String })
 	endAt?: Date;
 
-	static fromEntity(listing: PublicGameListing | ClassroomGameListing): AdminGameListingListItemResponseDto {
+	static fromEntity(listing: PublicGameListing | SectionGameListing): AdminGameListingListItemResponseDto {
 		const version = listing.gameVersion;
 		const game = version.game;
 		const base = {
 			game: { id: game.id!, slug: game.slug, title: game.title },
-			gameVersion: { id: version.id!, publisherVersion: version.publisherVersion },
+			gameVersion: { id: version.id!, publisherVersion: version.publisherVersion, supportedUntil: version.supportedUntil ?? undefined },
 			id: listing.id!,
 			publisher: { id: game.publisher.id!, name: game.publisher.name, slug: game.publisher.slug },
 		};
@@ -155,19 +161,20 @@ export class AdminGameListingListItemResponseDto {
 		return {
 			...base,
 			courseType: listing.courseType,
-			classroom: {
-				id: listing.classroom.id!,
-				institutionName: listing.classroom.institution.name,
-				name: listing.classroom.name,
-				slug: listing.classroom.slug,
+			section: {
+				id: listing.section.id!,
+				institutionName: listing.section.institution.name,
+				name: listing.section.name,
+				slug: listing.section.slug,
 			},
 			designatedPayor: listing.designatedPayor,
 			endAt: listing.endAt,
-			includedLicenseQuantity: listing.includedLicenseQuantity,
+			includedLicenseQuantity: listing.includedLicenseQuantity ?? undefined,
 			language: listing.language,
-			licenseDurationDays: listing.licenseDurationDays,
-			listingType: 'classroom',
-			price: listing.price,
+			licenseDurationDays: listing.licenseDurationDays ?? undefined,
+			licenseEndAt: listing.licenseEndAt ?? undefined,
+			listingType: 'section',
+			price: listing.price ?? undefined,
 			publishedAt: listing.publishedAt,
 			startAt: listing.startAt,
 		};
@@ -184,7 +191,7 @@ export class GetAdminGameListingListResponseDto {
 	totalItemCount!: number;
 
 	static fromQueryResult(result: {
-		listingList: (PublicGameListing | ClassroomGameListing)[];
+		listingList: (PublicGameListing | SectionGameListing)[];
 		totalItemCount: number;
 	}): GetAdminGameListingListResponseDto {
 		return {

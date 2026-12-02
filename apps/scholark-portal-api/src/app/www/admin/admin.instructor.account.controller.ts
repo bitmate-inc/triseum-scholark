@@ -69,7 +69,7 @@ export class AdminInstructorAccountController {
 		}
 
 		return GetAdminInstructorResponseDto.fromQueryResult({
-			classroomList: result.classroomList,
+			sectionList: result.sectionList,
 			instructor: result.instructor,
 			instructorUser: result.instructorUser,
 			institutionList: result.institutionList,

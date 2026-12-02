@@ -5,7 +5,7 @@ import {
 	Property,
 } from '@mikro-orm/decorators/legacy';
 
-import { ClassroomGameListing } from './classroom.game.listing.entity';
+import { SectionGameListing } from './section.game.listing.entity';
 
 @Entity({ tableName: 'acquisition_code' })
 export class AcquisitionCode {
@@ -19,8 +19,8 @@ export class AcquisitionCode {
 	@Property({ length: 4 })
 	codeSuffix!: string;
 
-	@ManyToOne(() => ClassroomGameListing, { nullable: true, deleteRule: 'restrict' })
-	classroomGameListing?: ClassroomGameListing;
+	@ManyToOne(() => SectionGameListing, { nullable: true, deleteRule: 'restrict' })
+	sectionGameListing?: SectionGameListing;
 
 	@Property()
 	expiresAt!: Date;

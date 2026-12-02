@@ -3,8 +3,8 @@ import {
 	type CatalogSeedData,
 	triseumCatalogSeedData,
 	triseumCatalogUserSeedList,
-	triseumClassroomSeedData,
-	triseumClassroomUserSeedList,
+	triseumSectionSeedData,
+	triseumSectionUserSeedList,
 } from './triseum.data';
 import { UserSeeder } from './user.seeder';
 
@@ -16,10 +16,10 @@ class TriseumCatalogUserSeeder extends UserSeeder {
 
 }
 
-class TriseumClassroomUserSeeder extends UserSeeder {
+class TriseumSectionUserSeeder extends UserSeeder {
 
 	protected override get userSeedList() {
-		return triseumClassroomUserSeedList;
+		return triseumSectionUserSeedList;
 	}
 
 }
@@ -40,14 +40,14 @@ export class TriseumCatalogSeeder extends DatabaseSeeder {
 
 }
 
-export class TriseumClassroomSeeder extends DatabaseSeeder {
+export class TriseumSectionSeeder extends DatabaseSeeder {
 
 	protected override get catalogSeedData(): CatalogSeedData {
-		return triseumClassroomSeedData;
+		return triseumSectionSeedData;
 	}
 
 	protected override get userSeederClass(): typeof UserSeeder {
-		return TriseumClassroomUserSeeder;
+		return TriseumSectionUserSeeder;
 	}
 
 }

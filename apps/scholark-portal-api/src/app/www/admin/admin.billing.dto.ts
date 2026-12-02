@@ -174,6 +174,9 @@ export class GetAdminAcquisitionDetailResponseDto {
 	@ApiPropertyOptional()
 	publisherVersion?: string;
 
+	@ApiPropertyOptional({ format: 'date' })
+	supportedUntil?: string;
+
 	@ApiPropertyOptional()
 	language?: string;
 
@@ -181,7 +184,7 @@ export class GetAdminAcquisitionDetailResponseDto {
 	courseType?: string;
 
 	@ApiPropertyOptional()
-	classroomName?: string;
+	sectionName?: string;
 
 	@ApiPropertyOptional()
 	institutionName?: string;
@@ -217,7 +220,7 @@ export class GetAdminAcquisitionDetailResponseDto {
 		const license = acquisition.license;
 		const codeRedemption = acquisition.codeRedemption;
 		return {
-			classroomName: license.classroomGameListing?.classroom.name,
+			sectionName: license.sectionGameListing?.section.name,
 			codeRedemption: codeRedemption && {
 				codeId: codeRedemption.acquisitionCode.id!,
 				codeMask: `******-******-**${codeRedemption.acquisitionCode.codeSuffix}`,
@@ -229,7 +232,7 @@ export class GetAdminAcquisitionDetailResponseDto {
 			eventList: eventList.map(AdminAcquisitionEventResponseDto.fromEntity),
 			gameTitle: gameVersion.game.title,
 			id: acquisition.id!,
-			institutionName: license.classroomGameListing?.classroom.institution.name,
+			institutionName: license.sectionGameListing?.section.institution.name,
 			language: license.language,
 			license: {
 				endAt: license.endAt,
@@ -248,6 +251,7 @@ export class GetAdminAcquisitionDetailResponseDto {
 			},
 			price: acquisition.price,
 			publisherVersion: gameVersion.publisherVersion,
+			supportedUntil: gameVersion.supportedUntil ?? undefined,
 			userEmail: acquisition.user.email,
 			userName: userName || acquisition.user.email,
 		};
@@ -263,8 +267,11 @@ export class AdminPaymentAttemptListItemResponseDto extends BillingListItemRespo
 	@ApiProperty({ enum: GamePaymentAttemptStatus, enumName: 'GamePaymentAttemptStatus' })
 	status!: GamePaymentAttemptStatus;
 
-	@ApiProperty()
-	licenseDurationDays!: number;
+	@ApiPropertyOptional()
+	licenseDurationDays?: number;
+
+	@ApiPropertyOptional({ format: 'date-time', type: String })
+	licenseEndAt?: Date;
 
 	@ApiPropertyOptional({ type: String, format: 'date-time' })
 	createdAt?: Date;
@@ -275,14 +282,15 @@ export class AdminPaymentAttemptListItemResponseDto extends BillingListItemRespo
 	static fromEntity(attempt: GamePaymentAttempt): AdminPaymentAttemptListItemResponseDto {
 		const userName = [attempt.user.firstName, attempt.user.lastName].filter(Boolean).join(' ');
 		const gameTitle = attempt.publicListing?.gameVersion.game.title
-			?? attempt.classroomGameListing?.gameVersion.game.title
+			?? attempt.sectionGameListing?.gameVersion.game.title
 			?? 'Unknown game';
 		return {
 			createdAt: attempt.createdAt,
 			fulfilledAt: attempt.fulfilledAt,
 			gameTitle,
 			id: attempt.id!,
-			licenseDurationDays: attempt.licenseDurationDays,
+			licenseDurationDays: attempt.licenseDurationDays ?? undefined,
+			licenseEndAt: attempt.licenseEndAt ?? undefined,
 			price: attempt.price,
 			status: attempt.status,
 			userEmail: attempt.user.email,

@@ -6,8 +6,8 @@ import {
 } from '@mikro-orm/decorators/legacy';
 
 import { StaticFactory } from '../../../../../lib/factory/static.factory';
-import type { Classroom } from '../../education/model/classroom.entity';
-import { ClassroomGameListing } from '../../education/model/classroom.game.listing.entity';
+import type { CourseType } from '../../education/model/course.entity';
+import { SectionGameListing } from '../../education/model/section.game.listing.entity';
 import { User } from '../../user/model/user.entity';
 import { GameCustomization } from './game.customization.entity';
 import { GameVersion } from './game.version.entity';
@@ -21,8 +21,8 @@ export class GameLicense extends StaticFactory {
 	@ManyToOne(() => User, { deleteRule: 'cascade' })
 	user!: User;
 
-	@ManyToOne(() => ClassroomGameListing, { nullable: true, deleteRule: 'restrict' })
-	classroomGameListing?: ClassroomGameListing;
+	@ManyToOne(() => SectionGameListing, { nullable: true, deleteRule: 'restrict' })
+	sectionGameListing?: SectionGameListing;
 
 	@ManyToOne(() => GameVersion, { deleteRule: 'restrict' })
 	gameVersion!: GameVersion;
@@ -31,7 +31,7 @@ export class GameLicense extends StaticFactory {
 	language!: string;
 
 	@Property({ type: 'string' })
-	courseType!: Classroom['courseType'];
+	courseType!: CourseType;
 
 	@ManyToOne(() => GameCustomization, { nullable: true, deleteRule: 'restrict' })
 	customization?: GameCustomization;
@@ -53,8 +53,21 @@ export class GameLicense extends StaticFactory {
 		return this.startAt <= referenceDate && !this.isExpired(referenceDate);
 	}
 
-	static createForDuration(durationDays: number, data: Partial<GameLicense> = {}): GameLicense {
-		const startAt = new Date();
+	static createForListing(
+		terms: { licenseDurationDays?: number | null; licenseEndAt?: Date | null },
+		data: Partial<GameLicense>,
+		startAt = new Date(),
+	): GameLicense {
+		if (terms.licenseEndAt != null) {
+			return GameLicense.create({ ...data, startAt, endAt: terms.licenseEndAt });
+		}
+		if (terms.licenseDurationDays == null) {
+			throw new Error('Missing license duration.');
+		}
+		return GameLicense.createForDuration(terms.licenseDurationDays, data, startAt);
+	}
+
+	static createForDuration(durationDays: number, data: Partial<GameLicense> = {}, startAt = new Date()): GameLicense {
 		const endAt = new Date(startAt);
 		endAt.setDate(endAt.getDate() + durationDays);
 

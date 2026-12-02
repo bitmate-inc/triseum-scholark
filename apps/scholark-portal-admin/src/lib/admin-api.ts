@@ -11,6 +11,20 @@ async function adminFetch(input: RequestInfo | URL, init?: RequestInit): Promise
 	return response;
 }
 
+const optionPageSize = 100;
+
+async function collectOptions<T>(load: (offset: number) => Promise<{ items: T[]; total: number }>): Promise<T[]> {
+	const items: T[] = [];
+	let total: number;
+	do {
+		const page = await load(items.length);
+		if (!page.items.length) break;
+		items.push(...page.items);
+		total = page.total;
+	} while (items.length < total);
+	return items;
+}
+
 export interface Institution {
 	description?: string;
 	id: string;
@@ -36,10 +50,9 @@ export interface CreateInstitutionInput {
 
 export type UpdateInstitutionInput = Partial<CreateInstitutionInput> & { status?: Institution['status'] };
 
-export interface Classroom {
+export interface Section {
 	code: string;
-	courseType: 'standard' | 'game-based';
-	courseList: { code: string; id: string; name: string; slug: string }[];
+	courseList: Pick<Course, 'code' | 'courseType' | 'id' | 'name' | 'slug'>[];
 	description?: string;
 	id: string;
 	institution: Institution;
@@ -52,15 +65,14 @@ export interface Classroom {
 	taxonomyTermList: { id: string; label: string; slug: string; type: string }[];
 }
 
-export interface ClassroomListResponse {
-	classroomList: Classroom[];
+export interface SectionListResponse {
+	sectionList: Section[];
 	totalItemCount: number;
 }
 
-export interface CreateClassroomInput {
+export interface CreateSectionInput {
 	code: string;
 	courseIdList: string[];
-	courseType: Classroom['courseType'];
 	description?: string;
 	institutionId: string;
 	instructorIdList: string[];
@@ -71,10 +83,11 @@ export interface CreateClassroomInput {
 	taxonomyTermIdList: string[];
 }
 
-export type UpdateClassroomInput = Partial<CreateClassroomInput> & { status?: Classroom['status'] };
+export type UpdateSectionInput = Partial<CreateSectionInput> & { status?: Section['status'] };
 
 export interface Course {
 	code: string;
+	courseType: 'standard' | 'game-based';
 	description?: string;
 	id: string;
 	institution: Institution;
@@ -91,6 +104,7 @@ export interface CourseListResponse {
 
 export interface CreateCourseInput {
 	code: string;
+	courseType: Course['courseType'];
 	description?: string;
 	institutionId: string;
 	name: string;
@@ -100,10 +114,11 @@ export interface CreateCourseInput {
 
 export type UpdateCourseInput = Partial<CreateCourseInput> & { status?: Course['status'] };
 
-export interface ClassroomGameListing {
-	classroomId: string;
-	classroomName: string;
-	classroomSlug: string;
+export interface SectionGameListing {
+	courseId?: string;
+	sectionId: string;
+	sectionName: string;
+	sectionSlug: string;
 	customizationCreatedAt?: string;
 	customizationId?: string;
 	customizationPublishedAt?: string;
@@ -118,37 +133,61 @@ export interface ClassroomGameListing {
 	id: string;
 	institution: Pick<Institution, 'id' | 'name' | 'slug'>;
 	language: string;
-	licenseDurationDays: number;
+	licenseDurationDays?: number;
+	licenseEndAt?: string;
 	courseType: string;
 	price?: { currency: string; minorUnitAmount: number };
+	includedLicensePrice?: AdminGameListingPrice;
+	additionalLicensePrice?: AdminGameListingPrice;
 	publisherVersion: string;
+	supportedUntil?: string;
 	publisher: { id: string; name: string; slug: string };
 	publishedAt?: string;
 	startAt: string;
 }
 
-export interface ClassroomGameListingListResponse {
-	classroomGameListingList: ClassroomGameListing[];
+export interface SectionGameListingUser {
+	id: string;
+	email: string;
+	firstName?: string;
+	lastName?: string;
+}
+
+export interface SectionGameListingDetail {
+	sectionGameListing: SectionGameListing;
+	userList: SectionGameListingUser[];
+}
+
+export interface SectionGameListingListResponse {
+	sectionGameListingList: SectionGameListing[];
 	totalItemCount: number;
 }
 
-export interface CreateAdminClassroomGameListingInput {
-	classroomId: string;
+export interface CreateAdminSectionGameListingInput {
+	courseId?: string;
+	sectionId: string;
 	customizationId?: string;
 	designatedPayor: 'student' | 'institution';
 	endAt: string;
 	gameVersionId: string;
 	includedLicenseQuantity?: number;
-	licenseDurationDays: number;
+	licenseDurationDays?: number;
+	licenseEndAt?: string;
 	price?: AdminGameListingPrice;
+	includedLicensePrice?: AdminGameListingPrice;
+	additionalLicensePrice?: AdminGameListingPrice;
 	publishedAt?: string;
 	startAt: string;
 }
 
-export type UpdateAdminClassroomGameListingInput = Omit<Partial<CreateAdminClassroomGameListingInput>, 'customizationId' | 'includedLicenseQuantity' | 'price' | 'publishedAt'> & {
+export type UpdateAdminSectionGameListingInput = Omit<Partial<CreateAdminSectionGameListingInput>, 'customizationId' | 'includedLicenseQuantity' | 'price' | 'includedLicensePrice' | 'additionalLicensePrice' | 'licenseDurationDays' | 'licenseEndAt' | 'publishedAt'> & {
 	customizationId?: string | null;
 	includedLicenseQuantity?: number | null;
 	price?: AdminGameListingPrice | null;
+	includedLicensePrice?: AdminGameListingPrice | null;
+	additionalLicensePrice?: AdminGameListingPrice | null;
+	licenseDurationDays?: number | null;
+	licenseEndAt?: string | null;
 	publishedAt?: string | null;
 };
 
@@ -169,7 +208,7 @@ export interface InstructorProfile extends Instructor {
 		id: string;
 		lastName?: string;
 	};
-	classroomList: {
+	sectionList: {
 		code: string;
 		id: string;
 		institution: Pick<Institution, 'id' | 'name' | 'slug'>;
@@ -191,7 +230,7 @@ export interface InstructorListResponse {
 }
 
 export interface CreateInstructorInput {
-	classroomIdList: string[];
+	sectionIdList: string[];
 	institutionIdList: string[];
 	name: string;
 	slug: string;
@@ -213,6 +252,7 @@ export interface PublisherProfile extends Publisher {
 			id: string;
 			publishedAt?: string;
 			publisherVersion: string;
+			supportedUntil?: string;
 			runUrl: string;
 		}[];
 		id: string;
@@ -255,6 +295,7 @@ export interface AdminGameProfile extends AdminGame {
 		publishedAt?: string;
 		progressStructure?: AdminGameProgressStructure;
 		publisherVersion: string;
+		supportedUntil?: string;
 		runUrl: string;
 		publicListingList: {
 			available: boolean;
@@ -301,6 +342,7 @@ export interface AdminGameVersionOption {
 	gameTitle: string;
 	id: string;
 	publisherVersion: string;
+	supportedUntil?: string;
 }
 
 export interface CreateAdminGameInput {
@@ -351,21 +393,27 @@ export interface CreateAdminGameVersionInput {
 	publishedAt?: string;
 	progressStructure?: AdminGameProgressStructure;
 	publisherVersion: string;
+	supportedUntil?: string;
 	runUrl: string;
 }
 
-export type UpdateAdminGameVersionInput = Partial<Omit<CreateAdminGameVersionInput, 'publishedAt'>> & { publishedAt?: string | null };
+export type UpdateAdminGameVersionInput = Partial<Omit<CreateAdminGameVersionInput, 'publishedAt' | 'progressStructure' | 'supportedUntil'>> & {
+	publishedAt?: string | null;
+	progressStructure?: AdminGameProgressStructure | null;
+	supportedUntil?: string | null;
+};
 
 export interface AdminGameListing {
-	classroom?: { id: string; name: string; slug: string; institutionName: string };
+	section?: { id: string; name: string; slug: string; institutionName: string };
 	available?: boolean;
 	designatedPayor?: 'student' | 'institution';
 	game: Pick<AdminGame, 'id' | 'slug' | 'title'>;
-	gameVersion: { id: string; publisherVersion: string };
+	gameVersion: { id: string; publisherVersion: string; supportedUntil?: string };
 	id: string;
 	includedLicenseQuantity?: number;
 	licenseDurationDays?: number;
-	listingType: 'public' | 'classroom';
+	licenseEndAt?: string;
+	listingType: 'public' | 'section';
 	language?: string;
 	courseType?: string;
 	priceGroupList?: AdminGameListingPriceGroup[];
@@ -437,14 +485,17 @@ export interface AdminPublisherAcquisitionReport {
 	institutionFundedLicenseCount: number;
 	paidAcquisitionCount: number;
 	paidSalesMinorUnitAmount: number;
+	institutionRevenueMinorUnitAmount: number;
 	publisherId: string;
 	publisherName: string;
 }
 
 export interface AdminInstitutionLicenseReport {
+	currency?: string;
+	institutionRevenueMinorUnitAmount: number;
 	activeLicenseCount: number;
-	classroomId: string;
-	classroomName: string;
+	sectionId: string;
+	sectionName: string;
 	codeIssuedCount: number;
 	codeRedemptionCount: number;
 	expiredLicenseCount: number;
@@ -456,6 +507,7 @@ export interface AdminInstitutionLicenseReport {
 	listingId: string;
 	publisherName: string;
 	publisherVersion: string;
+	supportedUntil?: string;
 	scheduledLicenseCount: number;
 	uniqueCodeRedeemerCount: number;
 	uniqueLicenseeCount: number;
@@ -479,7 +531,7 @@ export interface AdminAcquisitionEvent {
 }
 
 export interface AdminBillingAcquisitionDetail extends AdminBillingAcquisition {
-	classroomName?: string;
+	sectionName?: string;
 	eventList: AdminAcquisitionEvent[];
 	institutionName?: string;
 	language?: string;
@@ -493,6 +545,7 @@ export interface AdminBillingAcquisitionDetail extends AdminBillingAcquisition {
 		stripePaymentIntentId?: string;
 	};
 	publisherVersion?: string;
+	supportedUntil?: string;
 	codeRedemption?: { codeId: string; codeMask: string; expiresAt: string; id: string; redeemedAt?: string };
 }
 
@@ -501,7 +554,8 @@ export interface AdminBillingPaymentAttempt {
 	fulfilledAt?: string;
 	gameTitle: string;
 	id: string;
-	licenseDurationDays: number;
+	licenseDurationDays?: number;
+	licenseEndAt?: string;
 	price: { currency: string; minorUnitAmount: number };
 	status: 'pending' | 'fulfilled' | 'failed';
 	userEmail: string;
@@ -527,8 +581,8 @@ export interface AdminAcquisitionCodeRedemption {
 }
 
 export interface AdminAcquisitionCode {
-	classroomId?: string;
-	classroomName?: string;
+	sectionId?: string;
+	sectionName?: string;
 	code: string;
 	createdAt?: string;
 	designatedPayor?: string;
@@ -540,9 +594,11 @@ export interface AdminAcquisitionCode {
 	institutionName?: string;
 	language?: string;
 	licenseDurationDays?: number;
+	licenseEndAt?: string;
 	courseType?: string;
 	price?: { currency: string; minorUnitAmount: number };
 	publisherVersion?: string;
+	supportedUntil?: string;
 	redemptionList: AdminAcquisitionCodeRedemption[];
 	revokedAt?: string;
 	status: 'active' | 'expired' | 'revoked';
@@ -554,7 +610,7 @@ export interface AdminAcquisitionCodeListResponse {
 }
 
 export interface CreateAdminAcquisitionCodesInput {
-	classroomGameListingId: string;
+	sectionGameListingId: string;
 	expiresAt: string;
 	quantity: number;
 }
@@ -568,8 +624,9 @@ export async function getInstitutionList(
 	offset: number,
 	status: string,
 	signal?: AbortSignal,
+	limit = 10,
 ): Promise<InstitutionListResponse> {
-	const searchParams = new URLSearchParams({ limit: '10', offset: String(offset) });
+	const searchParams = new URLSearchParams({ limit: String(limit), offset: String(offset) });
 	if (query.trim()) {
 		searchParams.set('q', query.trim());
 	}
@@ -589,18 +646,10 @@ export async function getInstitutionList(
 }
 
 export async function getAllInstitutions(signal?: AbortSignal): Promise<Institution[]> {
-	const institutionList: Institution[] = [];
-	let offset = 0;
-	let totalItemCount = 0;
-
-	do {
-		const result = await getInstitutionList('', offset, '', signal);
-		institutionList.push(...result.institutionList);
-		totalItemCount = result.totalItemCount;
-		offset += result.institutionList.length;
-	} while (offset < totalItemCount && offset > 0);
-
-	return institutionList;
+	return collectOptions(async (offset) => {
+		const result = await getInstitutionList('', offset, '', signal, optionPageSize);
+		return { items: result.institutionList, total: result.totalItemCount };
+	});
 }
 
 export async function getInstitution(id: string, signal?: AbortSignal): Promise<Institution> {
@@ -651,14 +700,15 @@ async function saveAdminRecord<TInput, TRecord>(
 	return result[resourceKey];
 }
 
-export async function getClassroomList(
+export async function getSectionList(
 	query: string,
 	offset: number,
 	status: string,
 	institutionId: string,
 	signal?: AbortSignal,
-): Promise<ClassroomListResponse> {
-	const searchParams = new URLSearchParams({ limit: '10', offset: String(offset) });
+	limit = 10,
+): Promise<SectionListResponse> {
+	const searchParams = new URLSearchParams({ limit: String(limit), offset: String(offset) });
 	if (query.trim()) {
 		searchParams.set('q', query.trim());
 	}
@@ -669,39 +719,39 @@ export async function getClassroomList(
 		searchParams.set('institutionId', institutionId);
 	}
 
-	const response = await adminFetch(`${apiBase}/admin/classrooms?${searchParams}`, {
+	const response = await adminFetch(`${apiBase}/admin/sections?${searchParams}`, {
 		credentials: 'include',
 		signal,
 	});
 	if (!response.ok) {
-		throw new Error(response.status === 403 ? 'Administrator access is required.' : 'Classrooms could not be loaded.');
+		throw new Error(response.status === 403 ? 'Administrator access is required.' : 'Sections could not be loaded.');
 	}
 
-	return await response.json() as ClassroomListResponse;
+	return await response.json() as SectionListResponse;
 }
 
-export async function getClassroom(id: string, signal?: AbortSignal): Promise<Classroom> {
-	const response = await adminFetch(`${apiBase}/admin/classrooms/${encodeURIComponent(id)}`, {
+export async function getSection(id: string, signal?: AbortSignal): Promise<Section> {
+	const response = await adminFetch(`${apiBase}/admin/sections/${encodeURIComponent(id)}`, {
 		credentials: 'include',
 		signal,
 	});
 	if (!response.ok) {
-		throw new Error(response.status === 404 ? 'Classroom not found.' : 'Classroom details could not be loaded.');
+		throw new Error(response.status === 404 ? 'Section not found.' : 'Section details could not be loaded.');
 	}
 
-	const result = await response.json() as { classroom: Classroom };
-	return result.classroom;
+	const result = await response.json() as { section: Section };
+	return result.section;
 }
 
-export async function createClassroom(input: CreateClassroomInput): Promise<Classroom> {
-	return await saveAdminRecord<CreateClassroomInput, Classroom>(
-		'/admin/classrooms', 'POST', input, 'classroom', 'Classroom could not be saved.',
+export async function createSection(input: CreateSectionInput): Promise<Section> {
+	return await saveAdminRecord<CreateSectionInput, Section>(
+		'/admin/sections', 'POST', input, 'section', 'Section could not be saved.',
 	);
 }
 
-export async function updateClassroom(id: string, input: UpdateClassroomInput): Promise<Classroom> {
-	return await saveAdminRecord<UpdateClassroomInput, Classroom>(
-		`/admin/classrooms/${encodeURIComponent(id)}`, 'PATCH', input, 'classroom', 'Classroom could not be saved.',
+export async function updateSection(id: string, input: UpdateSectionInput): Promise<Section> {
+	return await saveAdminRecord<UpdateSectionInput, Section>(
+		`/admin/sections/${encodeURIComponent(id)}`, 'PATCH', input, 'section', 'Section could not be saved.',
 	);
 }
 
@@ -711,8 +761,9 @@ export async function getCourseList(
 	status: string,
 	institutionId: string,
 	signal?: AbortSignal,
+	limit = 10,
 ): Promise<CourseListResponse> {
-	const searchParams = new URLSearchParams({ limit: '10', offset: String(offset) });
+	const searchParams = new URLSearchParams({ limit: String(limit), offset: String(offset) });
 	if (query.trim()) {
 		searchParams.set('q', query.trim());
 	}
@@ -735,18 +786,10 @@ export async function getCourseList(
 }
 
 export async function getAllCourses(institutionId: string, signal?: AbortSignal): Promise<Course[]> {
-	const courseList: Course[] = [];
-	let offset = 0;
-	let totalItemCount = 0;
-
-	do {
-		const result = await getCourseList('', offset, '', institutionId, signal);
-		courseList.push(...result.courseList);
-		totalItemCount = result.totalItemCount;
-		offset += result.courseList.length;
-	} while (offset < totalItemCount && offset > 0);
-
-	return courseList;
+	return collectOptions(async (offset) => {
+		const result = await getCourseList('', offset, '', institutionId, signal, optionPageSize);
+		return { items: result.courseList, total: result.totalItemCount };
+	});
 }
 
 export async function getCourse(id: string, signal?: AbortSignal): Promise<Course> {
@@ -774,72 +817,64 @@ export async function updateCourse(id: string, input: UpdateCourseInput): Promis
 	);
 }
 
-export async function getClassroomGameListingList(
+export async function getSectionGameListingList(
 	query: string,
 	offset: number,
 	institutionId: string,
-	classroomId: string,
+	sectionId: string,
 	signal?: AbortSignal,
-): Promise<ClassroomGameListingListResponse> {
-	const searchParams = new URLSearchParams({ limit: '10', offset: String(offset) });
+	limit = 10,
+): Promise<SectionGameListingListResponse> {
+	const searchParams = new URLSearchParams({ limit: String(limit), offset: String(offset) });
 	if (query.trim()) {
 		searchParams.set('q', query.trim());
 	}
 	if (institutionId) {
 		searchParams.set('institutionId', institutionId);
 	}
-	if (classroomId) {
-		searchParams.set('classroomId', classroomId);
+	if (sectionId) {
+		searchParams.set('sectionId', sectionId);
 	}
 
-	const response = await adminFetch(`${apiBase}/admin/classroom-game-listings?${searchParams}`, {
+	const response = await adminFetch(`${apiBase}/admin/section-game-listings?${searchParams}`, {
 		credentials: 'include',
 		signal,
 	});
 	if (!response.ok) {
-		throw new Error(response.status === 403 ? 'Administrator access is required.' : 'Classroom game listings could not be loaded.');
+		throw new Error(response.status === 403 ? 'Administrator access is required.' : 'Section game listings could not be loaded.');
 	}
 
-	return await response.json() as ClassroomGameListingListResponse;
+	return await response.json() as SectionGameListingListResponse;
 }
 
-export async function getAllAdminClassroomGameListings(signal?: AbortSignal): Promise<ClassroomGameListing[]> {
-	const classroomGameListingList: ClassroomGameListing[] = [];
-	let offset = 0;
-	let totalItemCount = 0;
-
-	do {
-		const result = await getClassroomGameListingList('', offset, '', '', signal);
-		classroomGameListingList.push(...result.classroomGameListingList);
-		totalItemCount = result.totalItemCount;
-		offset += result.classroomGameListingList.length;
-	} while (offset < totalItemCount && offset > 0);
-
-	return classroomGameListingList;
+export async function getAllAdminSectionGameListings(signal?: AbortSignal): Promise<SectionGameListing[]> {
+	return collectOptions(async (offset) => {
+		const result = await getSectionGameListingList('', offset, '', '', signal, optionPageSize);
+		return { items: result.sectionGameListingList, total: result.totalItemCount };
+	});
 }
 
-export async function getClassroomGameListing(id: string, signal?: AbortSignal): Promise<ClassroomGameListing> {
-	const response = await adminFetch(`${apiBase}/admin/classroom-game-listings/${encodeURIComponent(id)}`, {
+export async function getSectionGameListing(id: string, signal?: AbortSignal): Promise<SectionGameListingDetail> {
+	const response = await adminFetch(`${apiBase}/admin/section-game-listings/${encodeURIComponent(id)}`, {
 		credentials: 'include',
 		signal,
 	});
 	if (!response.ok) {
-		throw new Error(response.status === 404 ? 'Classroom game listing not found.' : 'Classroom game listing details could not be loaded.');
+		throw new Error(response.status === 404 ? 'Section game listing not found.' : 'Section game listing details could not be loaded.');
 	}
 
-	const result = await response.json() as { classroomGameListing: ClassroomGameListing };
-	return result.classroomGameListing;
+	return await response.json() as SectionGameListingDetail;
 }
 
-export async function createAdminClassroomGameListing(input: CreateAdminClassroomGameListingInput): Promise<ClassroomGameListing> {
-	return await saveAdminRecord<CreateAdminClassroomGameListingInput, ClassroomGameListing>(
-		'/admin/classroom-game-listings', 'POST', input, 'classroomGameListing', 'Classroom game listing could not be saved.',
+export async function createAdminSectionGameListing(input: CreateAdminSectionGameListingInput): Promise<SectionGameListing> {
+	return await saveAdminRecord<CreateAdminSectionGameListingInput, SectionGameListing>(
+		'/admin/section-game-listings', 'POST', input, 'sectionGameListing', 'Section game listing could not be saved.',
 	);
 }
 
-export async function updateAdminClassroomGameListing(id: string, input: UpdateAdminClassroomGameListingInput): Promise<ClassroomGameListing> {
-	return await saveAdminRecord<UpdateAdminClassroomGameListingInput, ClassroomGameListing>(
-		`/admin/classroom-game-listings/${encodeURIComponent(id)}`, 'PATCH', input, 'classroomGameListing', 'Classroom game listing could not be saved.',
+export async function updateAdminSectionGameListing(id: string, input: UpdateAdminSectionGameListingInput): Promise<SectionGameListing> {
+	return await saveAdminRecord<UpdateAdminSectionGameListingInput, SectionGameListing>(
+		`/admin/section-game-listings/${encodeURIComponent(id)}`, 'PATCH', input, 'sectionGameListing', 'Section game listing could not be saved.',
 	);
 }
 
@@ -848,8 +883,9 @@ export async function getInstructorList(
 	offset: number,
 	institutionId: string,
 	signal?: AbortSignal,
+	limit = 10,
 ): Promise<InstructorListResponse> {
-	const searchParams = new URLSearchParams({ limit: '10', offset: String(offset) });
+	const searchParams = new URLSearchParams({ limit: String(limit), offset: String(offset) });
 	if (query.trim()) {
 		searchParams.set('q', query.trim());
 	}
@@ -869,33 +905,17 @@ export async function getInstructorList(
 }
 
 export async function getAllInstructors(signal?: AbortSignal): Promise<Instructor[]> {
-	const instructorList: Instructor[] = [];
-	let offset = 0;
-	let totalItemCount = 0;
-
-	do {
-		const result = await getInstructorList('', offset, '', signal);
-		instructorList.push(...result.instructorList);
-		totalItemCount = result.totalItemCount;
-		offset += result.instructorList.length;
-	} while (offset < totalItemCount && offset > 0);
-
-	return instructorList;
+	return collectOptions(async (offset) => {
+		const result = await getInstructorList('', offset, '', signal, optionPageSize);
+		return { items: result.instructorList, total: result.totalItemCount };
+	});
 }
 
-export async function getAllClassrooms(signal?: AbortSignal): Promise<Classroom[]> {
-	const classroomList: Classroom[] = [];
-	let offset = 0;
-	let totalItemCount = 0;
-
-	do {
-		const result = await getClassroomList('', offset, '', '', signal);
-		classroomList.push(...result.classroomList);
-		totalItemCount = result.totalItemCount;
-		offset += result.classroomList.length;
-	} while (offset < totalItemCount && offset > 0);
-
-	return classroomList;
+export async function getAllSections(signal?: AbortSignal, institutionId = ''): Promise<Section[]> {
+	return collectOptions(async (offset) => {
+		const result = await getSectionList('', offset, '', institutionId, signal, optionPageSize);
+		return { items: result.sectionList, total: result.totalItemCount };
+	});
 }
 
 export async function getInstructor(id: string, signal?: AbortSignal): Promise<InstructorProfile> {
@@ -945,8 +965,8 @@ export async function updateInstructor(id: string, input: UpdateInstructorInput)
 	);
 }
 
-export async function getPublisherList(query: string, offset: number, signal?: AbortSignal): Promise<PublisherListResponse> {
-	const searchParams = new URLSearchParams({ limit: '10', offset: String(offset) });
+export async function getPublisherList(query: string, offset: number, signal?: AbortSignal, limit = 10): Promise<PublisherListResponse> {
+	const searchParams = new URLSearchParams({ limit: String(limit), offset: String(offset) });
 	if (query.trim()) {
 		searchParams.set('q', query.trim());
 	}
@@ -963,18 +983,10 @@ export async function getPublisherList(query: string, offset: number, signal?: A
 }
 
 export async function getAllPublishers(signal?: AbortSignal): Promise<Publisher[]> {
-	const publisherList: Publisher[] = [];
-	let offset = 0;
-	let totalItemCount = 0;
-
-	do {
-		const result = await getPublisherList('', offset, signal);
-		publisherList.push(...result.publisherList);
-		totalItemCount = result.totalItemCount;
-		offset += result.publisherList.length;
-	} while (offset < totalItemCount && offset > 0);
-
-	return publisherList;
+	return collectOptions(async (offset) => {
+		const result = await getPublisherList('', offset, signal, optionPageSize);
+		return { items: result.publisherList, total: result.totalItemCount };
+	});
 }
 
 export async function getPublisher(id: string, signal?: AbortSignal): Promise<PublisherProfile> {
@@ -1062,25 +1074,15 @@ export async function getAdminGame(id: string, signal?: AbortSignal): Promise<Ad
 }
 
 export async function getAllAdminGameVersions(signal?: AbortSignal): Promise<AdminGameVersionOption[]> {
-	const gameList: AdminGame[] = [];
-	let offset = 0;
-	let totalItemCount = 0;
-
-	do {
-		const result = await getAdminGameList('', offset, '', '', signal);
-		gameList.push(...result.gameList);
-		totalItemCount = result.totalItemCount;
-		offset += result.gameList.length;
-	} while (offset < totalItemCount && offset > 0);
-
-	const gameProfileList = await Promise.all(gameList.map((game) => getAdminGame(game.id, signal)));
-	return gameProfileList.flatMap((game) => game.versionList.map((version) => ({
-		customizationList: version.customizationList,
-		gameId: game.id,
-		gameTitle: game.title,
-		id: version.id,
-		publisherVersion: version.publisherVersion,
-	})));
+	return collectOptions(async (offset) => {
+		const searchParams = new URLSearchParams({ limit: String(optionPageSize), offset: String(offset) });
+		const response = await adminFetch(`${apiBase}/admin/game-version-options?${searchParams}`, { credentials: 'include', signal });
+		if (!response.ok) {
+			throw new Error('Game versions could not be loaded.');
+		}
+		const result = await response.json() as { optionList: AdminGameVersionOption[]; totalItemCount: number };
+		return { items: result.optionList, total: result.totalItemCount };
+	});
 }
 
 export async function createAdminGame(input: CreateAdminGameInput): Promise<AdminGameProfile> {
@@ -1130,7 +1132,7 @@ export async function updateAdminPublicGameListing(
 }
 
 export async function getAdminGameListingList(
-	type: 'public' | 'classroom',
+	type: 'public' | 'section',
 	query: string,
 	offset: number,
 	signal?: AbortSignal,
@@ -1156,8 +1158,9 @@ export async function getTaxonomyTermList(
 	offset: number,
 	type: string,
 	signal?: AbortSignal,
+	limit = 10,
 ): Promise<TaxonomyTermListResponse> {
-	const searchParams = new URLSearchParams({ limit: '10', offset: String(offset) });
+	const searchParams = new URLSearchParams({ limit: String(limit), offset: String(offset) });
 	if (query.trim()) {
 		searchParams.set('q', query.trim());
 	}
@@ -1177,18 +1180,10 @@ export async function getTaxonomyTermList(
 }
 
 export async function getAllTaxonomyTerms(signal?: AbortSignal): Promise<TaxonomyTerm[]> {
-	const taxonomyTermList: TaxonomyTerm[] = [];
-	let offset = 0;
-	let totalItemCount = 0;
-
-	do {
-		const result = await getTaxonomyTermList('', offset, '', signal);
-		taxonomyTermList.push(...result.taxonomyTermList);
-		totalItemCount = result.totalItemCount;
-		offset += result.taxonomyTermList.length;
-	} while (offset < totalItemCount && offset > 0);
-
-	return taxonomyTermList;
+	return collectOptions(async (offset) => {
+		const result = await getTaxonomyTermList('', offset, '', signal, optionPageSize);
+		return { items: result.taxonomyTermList, total: result.totalItemCount };
+	});
 }
 
 export async function createTaxonomyTerm(input: CreateTaxonomyTermInput): Promise<TaxonomyTerm> {
@@ -1397,7 +1392,7 @@ export type AdminSupportCategory =
 	| 'general'
 	| 'game_technical_support'
 	| 'unlisted_institution'
-	| 'unlisted_classroom'
+	| 'unlisted_section'
 	| 'unlisted_game';
 
 export type AdminSupportStatus = 'open' | 'in_progress' | 'resolved';
@@ -1425,13 +1420,14 @@ export interface AdminSupportTicket {
 	courseName?: string;
 	eventList?: AdminSupportTicketEvent[];
 	gameVersion?: string;
+	supportedUntil?: string;
 	gameTitle?: string;
 	id: string;
 	institutionName?: string;
 	instructorName?: string;
 	lastActivityAt: string;
 	messageList?: AdminSupportTicketMessage[];
-	requestedClassroomName?: string;
+	requestedSectionName?: string;
 	requester: { email: string; id: string; name?: string };
 	status: AdminSupportStatus;
 	subject: string;

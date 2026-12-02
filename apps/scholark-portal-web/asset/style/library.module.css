@@ -11,11 +11,11 @@
 .statusHeading { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
 .statusHeading h2 { font-family: var(--font-display); font-size: 25px; font-weight: 400; line-height: 1.15; }
 .statusHeading > span { color: var(--muted-foreground); font-family: var(--font-geist-mono); font-size: 11px; text-transform: uppercase; }
-.classroomGroup { display: grid; gap: 10px; }
+.sectionGroup { display: grid; gap: 10px; }
 .sectionHeading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
 .sectionHeading h3 { font-family: var(--font-display); font-size: 23px; font-weight: 400; line-height: 1.15; overflow-wrap: anywhere; }
-.classroomLink { color: inherit; }
-.classroomLink:hover { color: #147a74; }
+.sectionLink { color: inherit; }
+.sectionLink:hover { color: #147a74; }
 .sectionHeading > span { color: var(--muted-foreground); font-family: var(--font-geist-mono); font-size: 11px; text-transform: uppercase; }
 .list { display: grid; border-top: 1px solid var(--border); }
 .item { display: grid; grid-template-columns: 42px minmax(0, 1fr) minmax(140px, .7fr) minmax(190px, auto); gap: 18px; align-items: center; padding: 16px 12px; border-bottom: 1px solid var(--border); background: var(--card); }

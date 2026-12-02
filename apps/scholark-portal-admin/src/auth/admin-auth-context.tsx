@@ -22,6 +22,8 @@ type AuthStatus = 'checking' | 'signed-out' | 'forbidden' | 'unavailable' | 'sig
 interface AdminAuthContextValue {
 	login: (email: string, password: string) => Promise<string | undefined>;
 	logout: () => Promise<void>;
+	logoutError?: string;
+	isLoggingOut: boolean;
 	status: AuthStatus;
 	user?: AdminUser;
 }
@@ -32,6 +34,8 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
 	const [status, setStatus] = useState<AuthStatus>('checking');
 	const [user, setUser] = useState<AdminUser>();
 	const requestSequence = useRef(0);
+	const [logoutError, setLogoutError] = useState<string>();
+	const [isLoggingOut, setLoggingOut] = useState(false);
 
 	useEffect(() => {
 		const controller = new AbortController();
@@ -53,7 +57,9 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
 					throw new Error('Admin session could not be verified.');
 				}
 
-				setUser(await response.json() as AdminUser);
+				const sessionUser = await response.json() as AdminUser;
+				if (controller.signal.aborted || requestId !== requestSequence.current) return;
+				setUser(sessionUser);
 				setStatus('signed-in');
 			})
 			.catch((error: unknown) => {
@@ -76,6 +82,7 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
 			}
 
 			requestSequence.current++;
+			setLogoutError(undefined);
 			setUser(undefined);
 			setStatus('signed-out');
 		}
@@ -86,6 +93,7 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
 
 	async function login(email: string, password: string): Promise<string | undefined> {
 		requestSequence.current++;
+		setLogoutError(undefined);
 		setStatus('checking');
 		try {
 			const response = await fetch(`${apiBaseUrl}/auth/login`, {
@@ -119,17 +127,25 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
 	}
 
 	async function logout(): Promise<void> {
-		requestSequence.current++;
+		if (isLoggingOut) return;
+		setLoggingOut(true);
+		setLogoutError(undefined);
+		const requestId = ++requestSequence.current;
 		try {
-			await fetch(`${apiBaseUrl}/auth/logout`, { credentials: 'include', method: 'POST' });
-		} finally {
+			const response = await fetch(`${apiBaseUrl}/auth/logout`, { credentials: 'include', method: 'POST' });
+			if (!response.ok && response.status !== 401) throw new Error('Sign out failed.');
+			if (requestId !== requestSequence.current) return;
 			setUser(undefined);
 			setStatus('signed-out');
+		} catch {
+			if (requestId === requestSequence.current) setLogoutError('Could not sign out. Try again.');
+		} finally {
+			setLoggingOut(false);
 		}
 	}
 
 	return (
-		<AdminAuthContext.Provider value={{ login, logout, status, user }}>
+		<AdminAuthContext.Provider value={{ isLoggingOut, login, logout, logoutError, status, user }}>
 			{children}
 		</AdminAuthContext.Provider>
 	);

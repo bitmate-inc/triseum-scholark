@@ -1,0 +1,354 @@
+<center>
+
+<form name="novi_nalog" action="/IBposlovni/OTPelementa/uo_pp/f_pregled_naloga_toggle" target="_self" method="post">
+	<input type="HIDDEN" name="as_session" value="55370670">
+	<input type="HIDDEN" name="str_sess" value="3CB845B16CD1BBC3AA5A9A06">
+<table width="100%" border="0" cellpadding="0" cellspacing="0">
+<tbody><tr valign="TOP" align="LEFT">
+          <td colspan="2" valign="MIDDLE" class="naslov1"><p><img src="/IBposlovni/html/arrow.png" width="16" height="16" align="absmiddle"> Pregled naloga - opcije </p>
+        <div align="right"><a href="javascript:history.back()" class="natrag">&lt;&lt; Natrag</a></div>
+          </td>
+        </tr>
+          <tr valign="TOP" align="LEFT">
+              <td class="headerbody_h"></td>
+              <td></td>
+          </tr>
+</tbody></table>
+<table width="100%" border="0" cellpadding="0" cellspacing="0">
+<tbody><tr>
+  <td height="120" valign="TOP">
+  <table width="100%" border="0" cellpadding="0" cellspacing="0">
+        <tbody><tr>
+          <td class="poz_ll1" width="5">&nbsp;</td>
+          <td class="poz_l1"></td>
+          <td class="poz_s1">
+      <table width="100%" border="0" cellpadding="0" cellspacing="0">
+            <tbody><tr>
+              <td width="" height="29" class="titleOTP">Račun platitelja&nbsp;
+              </td>
+              <td colspan="5" align="left">
+<select name="racun_ps" size="1" class="izbornikS320">
+<option opis=" - BITMATE D.O.O." iban="HR4024070001100437367" value="1100437367" selected="">HR4024070001100437367 - BITMATE D.O.O.</option>
+</select>
+</td>
+               <td colspan="5" width="" nowrap="" align="left">
+               <span class="titleOTP">&nbsp;&nbsp;Period</span>
+                <input id="FormsEditField48" type="TEXT" name="datum_od" value="01.01.2024" size="10" maxlength="10" onchange="isDate(this.value, 3)" class="LosFo" onfocus="this.className = 'SetFo';" ;="" onblur="this.className = 'LosFo';">
+                <a href="javascript:cal1.popup();" tabindex="-1"><img src="/IBposlovni/skripte/kalendar/img/cal.gif" width="16" height="16" border="0" alt="Kliknite za odabir datuma!"></a>
+              <span class="titleOTP">do</span>
+              <input id="FormsEditField48" type="TEXT" name="datum_do" value="31.12.2024" size="10" maxlength="10" onchange="isDate(this.value, 4)" class="LosFo" onfocus="this.className = 'SetFo';" ;="" onblur="this.className = 'LosFo';">
+                <a href="javascript:cal2.popup();" tabindex="-1"><img src="/IBposlovni/skripte/kalendar/img/cal.gif" width="16" height="16" border="0" alt="Kliknite za odabir datuma!"></a>
+
+               
+               
+               </td>
+            </tr>
+            <tr>
+              <td height="30" class="titleOTP">Iznos naloga od&nbsp;<br>
+                  <span class="style5">(nije obavezno)</span></td>
+              <td colspan="5" nowrap="" align="left">
+                  <input id="FormsEditField50" type="TEXT" name="iznos_od" value="" size="12" maxlength="17" onchange="isNumber(this.value, 5)" class="LosFo" onfocus="this.className = 'SetFo';" ;="" onblur="this.className = 'LosFo';">
+                  <span class="titleOTP">do</span>
+                <input id="FormsEditField50" type="TEXT" name="iznos_do" value="" size="12" maxlength="17" onchange="isNumber(this.value, 6)" class="LosFo" onfocus="this.className = 'SetFo';" ;="" onblur="this.className = 'LosFo';">
+               </td>
+               <td colspan="5" nowrap="" align="left">            
+              <span class="titleOTP">&nbsp;&nbsp;Datum</span>
+              
+	<select name="drop1" class="izbornikS">
+		<option value="U" selected="">Unosa</option>
+		<option value="I">Izvršenja</option>
+		<option value="A">Autorizacije</option>
+		<option value="P">Slanja na izvršenje</option>
+	</select>
+
+              
+               <span class="titleOTP" style="padding-left:22px;">Vrsta</span>  
+               
+	<select name="drop3" class="izbornikS">
+		<option value="S" selected="">SVI</option>
+		<option value="H">Visoki prioritet</option>
+		<option value="D">Normalni</option>
+		<option value="I">Instant</option>
+	</select>
+            
+ 
+              </td>            
+            </tr>
+
+            <tr>
+              <td height="30" class="titleOTP" width="100" nowrap="">
+              IBAN primatelja<br>
+                  <span class="style5">(nije obavezno)</span>
+              </td>
+              <td colspan="5" nowrap="">
+                <div style="float:left;padding-top:2px;">
+                <input id="vbdi_prim" type="TEXT" name="vbdi_prim" value="" size="6" maxlength="7" class="LosFo" onfocus="this.className = 'SetFo';" ;="" onblur="this.className = 'LosFo';" style="display: none;">
+                <span id="vbdi_space" style="display: none;">-</span>
+                <input id="rac_prim" type="TEXT" name="rac_prim" value="HR6510010051550100001" size="25" maxlength="21" class="LosFo" onfocus="this.className = 'SetFo';" ;="" onblur="this.className = 'LosFo';">
+                &nbsp;&nbsp;<select name="lista_drop" size="1" class="izbornikS100">
+<option value="999999999" selected="">Sve datoteke</option>
+</select>
+
+                </div>
+                <div style="display:none; float:left; padding-top:2px;">&nbsp;&nbsp;<input name="ckibanprim" type="checkbox" id="ckibanprim" value="1" checked="">&nbsp;<span class="titleOTP">IBAN</span></div>
+                
+              </td>
+              <td colspan="5" nowrap="" align="left">
+              <span class="titleOTP">&nbsp;&nbsp;Status</span>
+              
+	<select name="drop2" class="izbornikS">
+		<option value="S" selected="">Svi nalozi</option>
+		<option value="N">Neautorizirani</option>
+		<option value="A">Autorizirani</option>
+		<option value="Z">Poslani na izvršenje</option>
+		<option value="L">Poslani primatelju</option>
+		<option value="I">Provedeni</option>
+		<option value="T">U obradi</option>
+	</select>
+
+             
+               
+              <span class="titleOTP">&nbsp;Pregled</span>
+              
+	<select name="rbpregled" class="izbornikS">
+		<option value="1" selected="">Osnovni</option>
+		<option value="0">Detaljni</option>
+	</select>
+
+              <!--<SELECT ID="rbpregled" NAME="rbpregled" class="izbornikS">
+                  <OPTION VALUE="0">Detaljni</OPTION>
+                  <OPTION VALUE="1" selected>Osnovni</OPTION>
+                </SELECT>-->
+           
+              </td>
+            </tr>
+            
+         </tbody></table></td>
+    <td class="poz_d1"></td>
+    <td class="poz_dd1" width="5">&nbsp;</td>
+  </tr>
+</tbody></table>  
+           <br>
+  <div id="page-column-footer" class="full">
+    
+    <!--&&sb_nalozi-->
+    <div id="primary-actions-footer">
+      <input name="Provjera" type="BUTTON" class="btn1 btn1-green" value="Dohvati" id="Provjera" onclick="dohvati('html');">
+      <input name="Provjera" type="BUTTON" class="btn1 btn1-excel" value="Excel" id="Provjera" onclick="dohvati('excel');">
+      <input name="Provjera" type="BUTTON" class="btn1 btn1-red" value="Odustani" id="Provjera" onclick="javascript:history.back()">
+    </div>
+  </div>
+  </td>
+  </tr>
+<tr>
+  <td height="2">&nbsp;</td>
+</tr>
+</tbody></table>
+<table width="100%" border="0" cellpadding="0" cellspacing="0">       
+  <tbody><tr valign="TOP" align="LEFT">
+    
+  </tr>  
+  <tr valign="TOP" align="LEFT">
+    <td height="33" colspan="2" valign="TOP">
+<table cellspacing="0" cellpadding="0" border="0" width="100%" class="detaljigr" id="report">
+<tbody><tr>
+<th></th>
+<th>&nbsp;Račun primatelja / IBAN</th>
+<th>&nbsp;Naziv primatelja</th>
+<th>&nbsp;Iznos</th>
+<th>&nbsp;Izvršenje</th>
+<th>&nbsp;Status transakcije</th>
+<th>&nbsp;Ponovi unos</th>
+</tr>
+<tr class="odd">	<td class=""><div class="arrow"></div></td>
+<td align="LEFT" nowrap="" class="nosolid">HR6223400093231938330</td>
+<td align="LEFT" class="nosolid">MARINA MARAS</td>
+<td align="RIGHT" nowrap="" class="nosolid"><b><i>1.200,00 EUR</i></b></td>
+<td nowrap="" class="nosolid">19.11.2026</td>
+<td align="LEFT" class="nosolid"><b><font color="#006262">ČEKA IZVRŠENJE</font></b></td>	<td nowrap="" class=""><a href="https://elementa.otpbanka.hr/IBposlovni/OTPelementa/uo_pp/f_kunski_nalozi_pounos?as_session=55370670&amp;str_sess=3CB845B16CD1BBC3AA5A9A06&amp;dat_tran=19.11.2026&amp;rbr_tran=8&amp;pdf=0&amp;racun_ps=1100437367" class="htmlDA2" target="_self" onmouseover="f_showbubble(this); return true"><img src="https://elementa.otpbanka.hr/IBposlovni/html/img/arrow_circle.png" border="0" alt="Ispis">&nbsp;Ponovi unos</a></td>
+</tr><tr style="display: none;">
+<td colspan="7" class="">
+<h4>Dodatni podaci</h4><div class="floatybox"><ul>
+<li>Vezna oznaka i svrha: <p>OTHR  Novčane paušalne naknade za podmiri</p></li><li>Nalog broj: <p>8</p></li><li><a href="javascript:popUp('https://elementa.otpbanka.hr/IBposlovni/OTPpselementa/uo_kune/f_nalog_detalji?as_session=55370670&amp;dat_tran=19.11.2026&amp;rbr_tran=8&amp;rac_posilj=1100437367&amp;str_sess=3CB845B16CD1BBC3AA5A9A06')" class="htmlDA2"><img src="https://elementa.otpbanka.hr/IBposlovni/html/magnifier.gif" alt="Detaljni pregled naloga" border="0" height="15" width="15">Detalji</a>&nbsp;&nbsp;</li></ul></div><div class="floatybox"><ul>
+<li>Model i poz. na br. zad.: <p>HR99   </p></li><li>Model i poz. na br. odob.: <p>HR69  40002-83092094623-191</p></li></ul></div><div class="floatybox"><ul>
+<li>Referent i datum unosa (promjene): <p><span class="naglaseno">MIROSLAV BRAUN</span> 19.11.2026 10:56:54</p></li><li>Referent i datum autorizacije: <p><span class="naglaseno">MIROSLAV BRAUN</span> 19.11.2026 10:56:56</p></li><li>Referent i datum slanja na izvršenje: <p><span="naglaseno"><span class="naglaseno">MIROSLAV BRAUN</span> 19.11.2026 10:56:56</span="naglaseno"></p></li></ul></div></td></tr>
+
+<tr class="odd">	<td class=""><div class="arrow"></div></td>
+<td align="LEFT" nowrap="" class="gsolid">HR6223400093231938330</td>
+<td align="LEFT" class="gsolid">MARINA MARAS</td>
+<td align="RIGHT" nowrap="" class="gsolid"><b><i>280,00 EUR</i></b></td>
+<td nowrap="" class="gsolid">19.11.2026</td>
+<td align="LEFT" class="gsolid"><b><font color="#006262">ČEKA IZVRŠENJE</font></b></td>	<td nowrap="" class=""><a href="https://elementa.otpbanka.hr/IBposlovni/OTPelementa/uo_pp/f_kunski_nalozi_pounos?as_session=55370670&amp;str_sess=3CB845B16CD1BBC3AA5A9A06&amp;dat_tran=19.11.2026&amp;rbr_tran=7&amp;pdf=0&amp;racun_ps=1100437367" class="htmlDA2" target="_self" onmouseover="f_showbubble(this); return true"><img src="https://elementa.otpbanka.hr/IBposlovni/html/img/arrow_circle.png" border="0" alt="Ispis">&nbsp;Ponovi unos</a></td>
+</tr><tr class="odd">	<td class=""><div class="arrow"></div></td>
+<td align="LEFT" nowrap="" class="gsolid">HR6223400093231938330</td>
+<td align="LEFT" class="gsolid">MARINA MARAS</td>
+<td align="RIGHT" nowrap="" class="gsolid"><b><i>100,00 EUR</i></b></td>
+<td nowrap="" class="gsolid">19.11.2026</td>
+<td align="LEFT" class="gsolid"><b><font color="#006262">ČEKA IZVRŠENJE</font></b></td>	<td nowrap="" class=""><a href="https://elementa.otpbanka.hr/IBposlovni/OTPelementa/uo_pp/f_kunski_nalozi_pounos?as_session=55370670&amp;str_sess=3CB845B16CD1BBC3AA5A9A06&amp;dat_tran=19.11.2026&amp;rbr_tran=7&amp;pdf=0&amp;racun_ps=1100437367" class="htmlDA2" target="_self" onmouseover="f_showbubble(this); return true"><img src="https://elementa.otpbanka.hr/IBposlovni/html/img/arrow_circle.png" border="0" alt="Ispis">&nbsp;Ponovi unos</a></td>
+</tr><tr style="display: none;">
+<td colspan="7" class="">
+<h4>Dodatni podaci</h4><div class="floatybox"><ul>
+<li>Vezna oznaka i svrha: <p>BONU  Dar djetetu do 15 godina starosti,</p></li><li>Nalog broj: <p>7</p></li><li><a href="javascript:popUp('https://elementa.otpbanka.hr/IBposlovni/OTPpselementa/uo_kune/f_nalog_detalji?as_session=55370670&amp;dat_tran=19.11.2026&amp;rbr_tran=7&amp;rac_posilj=1100437367&amp;str_sess=3CB845B16CD1BBC3AA5A9A06')" class="htmlDA2"><img src="https://elementa.otpbanka.hr/IBposlovni/html/magnifier.gif" alt="Detaljni pregled naloga" border="0" height="15" width="15">Detalji</a>&nbsp;&nbsp;</li></ul></div><div class="floatybox"><ul>
+<li>Model i poz. na br. zad.: <p>HR99   </p></li><li>Model i poz. na br. odob.: <p>HR69  40002-83092094623-280</p></li></ul></div><div class="floatybox"><ul>
+<li>Referent i datum unosa (promjene): <p><span class="naglaseno">MIROSLAV BRAUN</span> 19.11.2026 10:56:39</p></li><li>Referent i datum autorizacije: <p><span class="naglaseno">MIROSLAV BRAUN</span> 19.11.2026 10:56:42</p></li><li>Referent i datum slanja na izvršenje: <p><span="naglaseno"><span class="naglaseno">MIROSLAV BRAUN</span> 19.11.2026 10:56:42</span="naglaseno"></p></li></ul></div></td></tr>
+
+<tr style="display: none;">
+<td colspan="7" class="">
+<h4>Dodatni podaci</h4><div class="floatybox"><ul>
+<li>Vezna oznaka i svrha: <p>BONU  Novčane nagrade za radne rezultate</p></li><li>Nalog broj: <p>6</p></li><li><a href="javascript:popUp('https://elementa.otpbanka.hr/IBposlovni/OTPpselementa/uo_kune/f_nalog_detalji?as_session=55370670&amp;dat_tran=19.11.2026&amp;rbr_tran=6&amp;rac_posilj=1100437367&amp;str_sess=3CB845B16CD1BBC3AA5A9A06')" class="htmlDA2"><img src="https://elementa.otpbanka.hr/IBposlovni/html/magnifier.gif" alt="Detaljni pregled naloga" border="0" height="15" width="15">Detalji</a>&nbsp;&nbsp;</li></ul></div><div class="floatybox"><ul>
+<li>Model i poz. na br. zad.: <p>HR99   </p></li><li>Model i poz. na br. odob.: <p>HR69  40002-83092094623-250</p></li></ul></div><div class="floatybox"><ul>
+<li>Referent i datum unosa (promjene): <p><span class="naglaseno">MIROSLAV BRAUN</span> 19.11.2026 10:56:25</p></li><li>Referent i datum autorizacije: <p><span class="naglaseno">MIROSLAV BRAUN</span> 19.11.2026 10:56:28</p></li><li>Referent i datum slanja na izvršenje: <p><span="naglaseno"><span class="naglaseno">MIROSLAV BRAUN</span> 19.11.2026 10:56:28</span="naglaseno"></p></li></ul></div></td></tr>
+
+<tr class="odd">	<td class=""><div class="arrow"></div></td>
+<td align="LEFT" nowrap="" class="gsolid">HR6223400093231938330</td>
+<td align="LEFT" class="gsolid">MARINA MARAS</td>
+<td align="RIGHT" nowrap="" class="gsolid"><b><i>700,00 EUR</i></b></td>
+<td nowrap="" class="gsolid">19.11.2026</td>
+<td align="LEFT" class="gsolid"><b><font color="#006262">ČEKA IZVRŠENJE</font></b></td>	<td nowrap="" class=""><a href="https://elementa.otpbanka.hr/IBposlovni/OTPelementa/uo_pp/f_kunski_nalozi_pounos?as_session=55370670&amp;str_sess=3CB845B16CD1BBC3AA5A9A06&amp;dat_tran=19.11.2026&amp;rbr_tran=5&amp;pdf=0&amp;racun_ps=1100437367" class="htmlDA2" target="_self" onmouseover="f_showbubble(this); return true"><img src="https://elementa.otpbanka.hr/IBposlovni/html/img/arrow_circle.png" border="0" alt="Ispis">&nbsp;Ponovi unos</a></td>
+</tr><tr style="display: none;">
+<td colspan="7" class="">
+<h4>Dodatni podaci</h4><div class="floatybox"><ul>
+<li>Vezna oznaka i svrha: <p>BONU  Prigodne nagrade, do propisanog izn</p></li><li>Nalog broj: <p>5</p></li><li><a href="javascript:popUp('https://elementa.otpbanka.hr/IBposlovni/OTPpselementa/uo_kune/f_nalog_detalji?as_session=55370670&amp;dat_tran=19.11.2026&amp;rbr_tran=5&amp;rac_posilj=1100437367&amp;str_sess=3CB845B16CD1BBC3AA5A9A06')" class="htmlDA2"><img src="https://elementa.otpbanka.hr/IBposlovni/html/magnifier.gif" alt="Detaljni pregled naloga" border="0" height="15" width="15">Detalji</a>&nbsp;&nbsp;</li></ul></div><div class="floatybox"><ul>
+<li>Model i poz. na br. zad.: <p>HR99   </p></li><li>Model i poz. na br. odob.: <p>HR69  40002-83092094623-270</p></li></ul></div><div class="floatybox"><ul>
+<li>Referent i datum unosa (promjene): <p><span class="naglaseno">MIROSLAV BRAUN</span> 19.11.2026 10:56:11</p></li><li>Referent i datum autorizacije: <p><span class="naglaseno">MIROSLAV BRAUN</span> 19.11.2026 10:56:16</p></li><li>Referent i datum slanja na izvršenje: <p><span="naglaseno"><span class="naglaseno">MIROSLAV BRAUN</span> 19.11.2026 10:56:16</span="naglaseno"></p></li></ul></div></td></tr>
+
+<tr class="odd">	<td><div class="arrow"></div></td>
+<td align="LEFT" nowrap="" class="solid">HR6224070003201774549</td>
+<td align="LEFT" class="solid">MIROSLAV BRAUN</td>
+<td align="RIGHT" nowrap="" class="solid"><b><i>1.200,00 EUR</i></b></td>
+<td nowrap="" class="solid">19.11.2026</td>
+<td align="LEFT" class="solid"><b><font color="#006262">ČEKA IZVRŠENJE</font></b></td>	<td nowrap=""><a href="https://elementa.otpbanka.hr/IBposlovni/OTPelementa/uo_pp/f_kunski_nalozi_pounos?as_session=55370670&amp;str_sess=3CB845B16CD1BBC3AA5A9A06&amp;dat_tran=19.11.2026&amp;rbr_tran=4&amp;pdf=0&amp;racun_ps=1100437367" class="htmlDA2" target="_self" onmouseover="f_showbubble(this); return true"><img src="https://elementa.otpbanka.hr/IBposlovni/html/img/arrow_circle.png" border="0" alt="Ispis">&nbsp;Ponovi unos</a></td>
+</tr><tr style="display: none;">
+<td colspan="7">
+<h4>Dodatni podaci</h4><div class="floatybox"><ul>
+<li>Vezna oznaka i svrha: <p>OTHR  Novčane paušalne naknade za podmiri</p></li><li>Nalog broj: <p>4</p></li><li><a href="javascript:popUp('https://elementa.otpbanka.hr/IBposlovni/OTPpselementa/uo_kune/f_nalog_detalji?as_session=55370670&amp;dat_tran=19.11.2026&amp;rbr_tran=4&amp;rac_posilj=1100437367&amp;str_sess=3CB845B16CD1BBC3AA5A9A06')" class="htmlDA2"><img src="https://elementa.otpbanka.hr/IBposlovni/html/magnifier.gif" alt="Detaljni pregled naloga" border="0" height="15" width="15">Detalji</a>&nbsp;&nbsp;</li></ul></div><div class="floatybox"><ul>
+<li>Model i poz. na br. zad.: <p>HR99   </p></li><li>Model i poz. na br. odob.: <p>HR69  40002-83092094623-191</p></li></ul></div><div class="floatybox"><ul>
+<li>Referent i datum unosa (promjene): <p><span class="naglaseno">MIROSLAV BRAUN</span> 19.11.2026 10:19:29</p></li><li>Referent i datum autorizacije: <p><span class="naglaseno">MIROSLAV BRAUN</span> 19.11.2026 10:19:32</p></li><li>Referent i datum slanja na izvršenje: <p><span="naglaseno"><span class="naglaseno">MIROSLAV BRAUN</span> 19.11.2026 10:19:32</span="naglaseno"></p></li></ul></div></td></tr>
+
+<tr class="odd">	<td><div class="arrow"></div></td>
+<td align="LEFT" nowrap="" class="gsolid">HR6224070003201774549</td>
+<td align="LEFT" class="gsolid">MIROSLAV BRAUN</td>
+<td align="RIGHT" nowrap="" class="gsolid"><b><i>280,00 EUR</i></b></td>
+<td nowrap="" class="gsolid">19.11.2026</td>
+<td align="LEFT" class="gsolid"><b><font color="#006262">ČEKA IZVRŠENJE</font></b></td>	<td nowrap=""><a href="https://elementa.otpbanka.hr/IBposlovni/OTPelementa/uo_pp/f_kunski_nalozi_pounos?as_session=55370670&amp;str_sess=3CB845B16CD1BBC3AA5A9A06&amp;dat_tran=19.11.2026&amp;rbr_tran=3&amp;pdf=0&amp;racun_ps=1100437367" class="htmlDA2" target="_self" onmouseover="f_showbubble(this); return true"><img src="https://elementa.otpbanka.hr/IBposlovni/html/img/arrow_circle.png" border="0" alt="Ispis">&nbsp;Ponovi unos</a></td>
+</tr><tr class="odd">	<td><div class="arrow"></div></td>
+<td align="LEFT" nowrap="" class="gsolid">HR6224070003201774549</td>
+<td align="LEFT" class="gsolid">MIROSLAV BRAUN</td>
+<td align="RIGHT" nowrap="" class="gsolid"><b><i>100,00 EUR</i></b></td>
+<td nowrap="" class="gsolid">19.11.2026</td>
+<td align="LEFT" class="gsolid"><b><font color="#006262">ČEKA IZVRŠENJE</font></b></td>	<td nowrap=""><a href="https://elementa.otpbanka.hr/IBposlovni/OTPelementa/uo_pp/f_kunski_nalozi_pounos?as_session=55370670&amp;str_sess=3CB845B16CD1BBC3AA5A9A06&amp;dat_tran=19.11.2026&amp;rbr_tran=3&amp;pdf=0&amp;racun_ps=1100437367" class="htmlDA2" target="_self" onmouseover="f_showbubble(this); return true"><img src="https://elementa.otpbanka.hr/IBposlovni/html/img/arrow_circle.png" border="0" alt="Ispis">&nbsp;Ponovi unos</a></td>
+</tr><tr style="display: none;">
+<td colspan="7">
+<h4>Dodatni podaci</h4><div class="floatybox"><ul>
+<li>Vezna oznaka i svrha: <p>BONU  Dar djetetu do 15 godina starosti,</p></li><li>Nalog broj: <p>3</p></li><li><a href="javascript:popUp('https://elementa.otpbanka.hr/IBposlovni/OTPpselementa/uo_kune/f_nalog_detalji?as_session=55370670&amp;dat_tran=19.11.2026&amp;rbr_tran=3&amp;rac_posilj=1100437367&amp;str_sess=3CB845B16CD1BBC3AA5A9A06')" class="htmlDA2"><img src="https://elementa.otpbanka.hr/IBposlovni/html/magnifier.gif" alt="Detaljni pregled naloga" border="0" height="15" width="15">Detalji</a>&nbsp;&nbsp;</li></ul></div><div class="floatybox"><ul>
+<li>Model i poz. na br. zad.: <p>HR99   </p></li><li>Model i poz. na br. odob.: <p>HR69  40002-83092094623-280</p></li></ul></div><div class="floatybox"><ul>
+<li>Referent i datum unosa (promjene): <p><span class="naglaseno">MIROSLAV BRAUN</span> 19.11.2026 10:19:04</p></li><li>Referent i datum autorizacije: <p><span class="naglaseno">MIROSLAV BRAUN</span> 19.11.2026 10:19:09</p></li><li>Referent i datum slanja na izvršenje: <p><span="naglaseno"><span class="naglaseno">MIROSLAV BRAUN</span> 19.11.2026 10:19:09</span="naglaseno"></p></li></ul></div></td></tr>
+
+<tr style="display: none;">
+<td colspan="7">
+<h4>Dodatni podaci</h4><div class="floatybox"><ul>
+<li>Vezna oznaka i svrha: <p>BONU  Novčane nagrade za radne rezultate</p></li><li>Nalog broj: <p>2</p></li><li><a href="javascript:popUp('https://elementa.otpbanka.hr/IBposlovni/OTPpselementa/uo_kune/f_nalog_detalji?as_session=55370670&amp;dat_tran=19.11.2026&amp;rbr_tran=2&amp;rac_posilj=1100437367&amp;str_sess=3CB845B16CD1BBC3AA5A9A06')" class="htmlDA2"><img src="https://elementa.otpbanka.hr/IBposlovni/html/magnifier.gif" alt="Detaljni pregled naloga" border="0" height="15" width="15">Detalji</a>&nbsp;&nbsp;</li></ul></div><div class="floatybox"><ul>
+<li>Model i poz. na br. zad.: <p>HR99   </p></li><li>Model i poz. na br. odob.: <p>HR69  40002-83092094623-250</p></li></ul></div><div class="floatybox"><ul>
+<li>Referent i datum unosa (promjene): <p><span class="naglaseno">MIROSLAV BRAUN</span> 19.11.2026 10:18:09</p></li><li>Referent i datum autorizacije: <p><span class="naglaseno">MIROSLAV BRAUN</span> 19.11.2026 10:18:14</p></li><li>Referent i datum slanja na izvršenje: <p><span="naglaseno"><span class="naglaseno">MIROSLAV BRAUN</span> 19.11.2026 10:18:14</span="naglaseno"></p></li></ul></div></td></tr>
+
+<tr class="odd">	<td><div class="arrow"></div></td>
+<td align="LEFT" nowrap="" class="gsolid">HR6224070003201774549</td>
+<td align="LEFT" class="gsolid">MIROSLAV BRAUN</td>
+<td align="RIGHT" nowrap="" class="gsolid"><b><i>700,00 EUR</i></b></td>
+<td nowrap="" class="gsolid">19.11.2026</td>
+<td align="LEFT" class="gsolid"><b><font color="#006262">ČEKA IZVRŠENJE</font></b></td>	<td nowrap=""><a href="https://elementa.otpbanka.hr/IBposlovni/OTPelementa/uo_pp/f_kunski_nalozi_pounos?as_session=55370670&amp;str_sess=3CB845B16CD1BBC3AA5A9A06&amp;dat_tran=19.11.2026&amp;rbr_tran=1&amp;pdf=0&amp;racun_ps=1100437367" class="htmlDA2" target="_self" onmouseover="f_showbubble(this); return true"><img src="https://elementa.otpbanka.hr/IBposlovni/html/img/arrow_circle.png" border="0" alt="Ispis">&nbsp;Ponovi unos</a></td>
+</tr><tr style="display: none;">
+<td colspan="7">
+<h4>Dodatni podaci</h4><div class="floatybox"><ul>
+<li>Vezna oznaka i svrha: <p>BONU  Prigodne nagrade, do propisanog izn</p></li><li>Nalog broj: <p>1</p></li><li><a href="javascript:popUp('https://elementa.otpbanka.hr/IBposlovni/OTPpselementa/uo_kune/f_nalog_detalji?as_session=55370670&amp;dat_tran=19.11.2026&amp;rbr_tran=1&amp;rac_posilj=1100437367&amp;str_sess=3CB845B16CD1BBC3AA5A9A06')" class="htmlDA2"><img src="https://elementa.otpbanka.hr/IBposlovni/html/magnifier.gif" alt="Detaljni pregled naloga" border="0" height="15" width="15">Detalji</a>&nbsp;&nbsp;</li></ul></div><div class="floatybox"><ul>
+<li>Model i poz. na br. zad.: <p>HR99   </p></li><li>Model i poz. na br. odob.: <p>HR69  40002-83092094623-270</p></li></ul></div><div class="floatybox"><ul>
+<li>Referent i datum unosa (promjene): <p><span class="naglaseno">MIROSLAV BRAUN</span> 19.11.2026 10:17:44</p></li><li>Referent i datum autorizacije: <p><span class="naglaseno">MIROSLAV BRAUN</span> 19.11.2026 10:17:56</p></li><li>Referent i datum slanja na izvršenje: <p><span="naglaseno"><span class="naglaseno">MIROSLAV BRAUN</span> 19.11.2026 10:17:57</span="naglaseno"></p></li></ul></div></td></tr>
+
+<tr class="odd">	<td class=""><div class="arrow"></div></td>
+<td align="LEFT" nowrap="" class="solid">HR6224070003201774549</td>
+<td align="LEFT" class="solid">MIROSLAV BRAUN</td>
+<td align="RIGHT" nowrap="" class="solid"><b><i>9111,28 EUR</i></b></td>
+<td nowrap="" class="solid">17.11.2026</td>
+<td align="LEFT" class="solid"><b><font color="#006262">ČEKA IZVRŠENJE</font></b></td>	<td nowrap="" class=""><a href="https://elementa.otpbanka.hr/IBposlovni/OTPelementa/uo_pp/f_kunski_nalozi_pounos?as_session=55370670&amp;str_sess=3CB845B16CD1BBC3AA5A9A06&amp;dat_tran=17.11.2026&amp;rbr_tran=2&amp;pdf=0&amp;racun_ps=1100437367" class="htmlDA2" target="_self" onmouseover="f_showbubble(this); return true"><img src="https://elementa.otpbanka.hr/IBposlovni/html/img/arrow_circle.png" border="0" alt="Ispis">&nbsp;Ponovi unos</a></td>
+</tr><tr style="display: none;">
+<td colspan="7" class="">
+<h4>Dodatni podaci</h4><div class="floatybox"><ul>
+<li>Vezna oznaka i svrha: <p>SALA  Plaća za 11 / 2024</p></li><li>Nalog broj: <p>2</p></li><li><a href="javascript:popUp('https://elementa.otpbanka.hr/IBposlovni/OTPpselementa/uo_kune/f_nalog_detalji?as_session=55370670&amp;dat_tran=17.11.2026&amp;rbr_tran=2&amp;rac_posilj=1100437367&amp;str_sess=3CB845B16CD1BBC3AA5A9A06')" class="htmlDA2"><img src="https://elementa.otpbanka.hr/IBposlovni/html/magnifier.gif" alt="Detaljni pregled naloga" border="0" height="15" width="15">Detalji</a>&nbsp;&nbsp;</li></ul></div><div class="floatybox"><ul>
+<li>Model i poz. na br. zad.: <p>HR67  83092094623-24344-0</p></li><li>Model i poz. na br. odob.: <p>HR69  40002-83092094623-100</p></li></ul></div><div class="floatybox"><ul>
+<li>Referent i datum unosa (promjene): <p><span class="naglaseno">MIROSLAV BRAUN</span> 17.11.2026 10:07:06</p></li><li>Referent i datum autorizacije: <p><span class="naglaseno">MIROSLAV BRAUN</span> 17.11.2026 10:07:12</p></li><li>Referent i datum slanja na izvršenje: <p><span="naglaseno"><span class="naglaseno">MIROSLAV BRAUN</span> 17.11.2026 10:07:12</span="naglaseno"></p></li></ul></div></td></tr>
+
+<tr class="odd">	<td class=""><div class="arrow"></div></td>
+<td align="LEFT" nowrap="" class="gsolid">HR6223400093231938330</td>
+<td align="LEFT" class="gsolid">MARINA MARAS</td>
+<td align="RIGHT" nowrap="" class="gsolid"><b><i>8.748,05 EUR</i></b></td>
+<td nowrap="" class="gsolid">17.11.2026</td>
+<td align="LEFT" class="gsolid"><b><font color="#006262">ČEKA IZVRŠENJE</font></b></td>	<td nowrap="" class=""><a href="https://elementa.otpbanka.hr/IBposlovni/OTPelementa/uo_pp/f_kunski_nalozi_pounos?as_session=55370670&amp;str_sess=3CB845B16CD1BBC3AA5A9A06&amp;dat_tran=17.11.2026&amp;rbr_tran=1&amp;pdf=0&amp;racun_ps=1100437367" class="htmlDA2" target="_self" onmouseover="f_showbubble(this); return true"><img src="https://elementa.otpbanka.hr/IBposlovni/html/img/arrow_circle.png" border="0" alt="Ispis">&nbsp;Ponovi unos</a></td>
+</tr><tr style="display: none;">
+<td colspan="7" class="">
+<h4>Dodatni podaci</h4><div class="floatybox"><ul>
+<li>Vezna oznaka i svrha: <p>SALA  Plaća za 11 / 2024</p></li><li>Nalog broj: <p>1</p></li><li><a href="javascript:popUp('https://elementa.otpbanka.hr/IBposlovni/OTPpselementa/uo_kune/f_nalog_detalji?as_session=55370670&amp;dat_tran=17.11.2026&amp;rbr_tran=1&amp;rac_posilj=1100437367&amp;str_sess=3CB845B16CD1BBC3AA5A9A06')" class="htmlDA2"><img src="https://elementa.otpbanka.hr/IBposlovni/html/magnifier.gif" alt="Detaljni pregled naloga" border="0" height="15" width="15">Detalji</a>&nbsp;&nbsp;</li></ul></div><div class="floatybox"><ul>
+<li>Model i poz. na br. zad.: <p>HR67  83092094623-24344-0</p></li><li>Model i poz. na br. odob.: <p>HR69  40002-83092094623-100</p></li></ul></div><div class="floatybox"><ul>
+<li>Referent i datum unosa (promjene): <p><span class="naglaseno">MIROSLAV BRAUN</span> 17.11.2026 10:06:33</p></li><li>Referent i datum autorizacije: <p><span class="naglaseno">MIROSLAV BRAUN</span> 17.11.2026 10:06:36</p></li><li>Referent i datum slanja na izvršenje: <p><span="naglaseno"><span class="naglaseno">MIROSLAV BRAUN</span> 17.11.2026 10:06:36</span="naglaseno"></p></li></ul></div></td></tr>
+
+<tr style="display: none;">
+<td colspan="7">
+<h4>Dodatni podaci</h4><div class="floatybox"><ul>
+<li>Vezna oznaka i svrha: <p>  Poklon kartice Arena Centra</p></li><li>Nalog broj: <p>7</p></li><li><a href="javascript:popUp('https://elementa.otpbanka.hr/IBposlovni/OTPpselementa/uo_kune/f_nalog_detalji?as_session=55370670&amp;dat_tran=09.12.2024&amp;rbr_tran=7&amp;rac_posilj=1100437367&amp;str_sess=3CB845B16CD1BBC3AA5A9A06')" class="htmlDA2"><img src="https://elementa.otpbanka.hr/IBposlovni/html/magnifier.gif" alt="Detaljni pregled naloga" border="0" height="15" width="15">Detalji</a>&nbsp;&nbsp;</li></ul></div><div class="floatybox"><ul>
+<li>Model i poz. na br. zad.: <p>HR99   </p></li><li>Model i poz. na br. odob.: <p>HR00  0386-2024</p></li></ul></div><div class="floatybox"><ul>
+<li>Referent i datum unosa (promjene): <p><span class="naglaseno">MIROSLAV BRAUN</span> 09.12.2024 12:49:50</p></li><li>Referent i datum autorizacije: <p><span class="naglaseno">MIROSLAV BRAUN</span> 09.12.2024 12:49:53</p></li><li>Referent i datum slanja na izvršenje: <p><span="naglaseno"><span class="naglaseno">MIROSLAV BRAUN</span> 09.12.2024 12:49:53</span="naglaseno"></p></li></ul></div></td></tr>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<tr style="display: none;">
+<td colspan="7">
+<h4>Dodatni podaci</h4><div class="floatybox"><ul>
+<li>Vezna oznaka i svrha: <p>HLTI  Plaća za 10 / 2024</p></li><li>Nalog broj: <p>2</p></li><li><a href="javascript:popUp('https://elementa.otpbanka.hr/IBposlovni/OTPpselementa/uo_kune/f_nalog_detalji?as_session=55370670&amp;dat_tran=29.11.2024&amp;rbr_tran=2&amp;rac_posilj=1100437367&amp;str_sess=3CB845B16CD1BBC3AA5A9A06')" class="htmlDA2"><img src="https://elementa.otpbanka.hr/IBposlovni/html/magnifier.gif" alt="Detaljni pregled naloga" border="0" height="15" width="15">Detalji</a>&nbsp;&nbsp;</li></ul></div><div class="floatybox"><ul>
+<li>Model i poz. na br. zad.: <p>HR99   </p></li><li>Model i poz. na br. odob.: <p>HR68  8486-83092094623-24334</p></li></ul></div><div class="floatybox"><ul>
+<li>Referent i datum unosa (promjene): <p><span class="naglaseno">MIROSLAV BRAUN</span> 29.11.2024 08:05:49</p></li><li>Referent i datum autorizacije: <p><span class="naglaseno">MIROSLAV BRAUN</span> 29.11.2024 08:05:52</p></li><li>Referent i datum slanja na izvršenje: <p><span="naglaseno"><span class="naglaseno">MIROSLAV BRAUN</span> 29.11.2024 08:05:52</span="naglaseno"></p></li></ul></div></td></tr>
+
+
+
+
+</tbody></table>
+&nbsp;</td>
+  </tr>
+  
+</tbody></table>
+<input type="HIDDEN" name="skrivko" value="0">
+<input type="HIDDEN" name="racun_ps" value="1100437367">
+   			<script language="JavaScript">
+				var cal1 = new calendar1(document.forms['novi_nalog'].elements['datum_od']);
+				cal1.year_scroll = false;
+				cal1.time_comp = false;
+				var cal2 = new calendar1(document.forms['novi_nalog'].elements['datum_do']);
+				cal2.year_scroll = false;
+				cal2.time_comp = false;
+			</script>
+</form>
+
+
+</center>

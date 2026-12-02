@@ -28,16 +28,16 @@ This working hypothesis remains unconfirmed until discovery validates the code, 
 | Data or capability | Expected authority / owner | Admin app dependency | Portal responsibility | Status |
 | --- | --- | --- | --- | --- |
 | Institutions and Game Publishers | New Admin app | Create, update, activate, and deactivate | Read approved records | Define roles and lifecycle |
-| Courses, classrooms, and sections | New Admin app | Create and maintain hierarchy and status | Read for acquisition and Instructor views | Define hierarchy and lifecycle |
-| Instructor business records and assignments | New Admin app | Maintain Instructor record and classroom assignments | Link portal identity and enforce assigned access | Decide identity linkage |
+| Courses, sections, and sections | New Admin app | Create and maintain hierarchy and status | Read for acquisition and Instructor views | Define hierarchy and lifecycle |
+| Instructor business records and assignments | New Admin app | Maintain Instructor record and section assignments | Link portal identity and enforce assigned access | Decide identity linkage |
 | Student and Instructor authentication | Portal identity service | Supply stable Admin Instructor ID for identity linkage | Register/invite, authenticate, and authorize | Validate |
 | Game catalog metadata | New Admin app | Maintain game identity, publisher, availability, URL, and metadata | Present eligible catalog and licensed-game views | Validate fields |
 | Public listings | New Admin app records standalone commerce terms | Maintain public listings against exact GameVersions, with explicit language-to-price-group membership and availability windows | Read available public listings and select a listed language for standalone checkout | Define maintenance authority; no language fallback |
-| Classroom game listings | New Admin app | Create each listing directly against one Classroom and one GameVersion; snapshot classroom language and course type; maintain designated payor, optional student price, informational included quantity, duration, customization, availability dates, and publication | Read the classroom listing; use student checkout or institution-funded code redemption | Define listing authority; quantity is informational and not enforced |
+| Section game listings | New Admin app | Create each listing directly against one Section and one GameVersion; snapshot section language and course type; maintain designated payor, optional student price, informational included quantity, duration, customization, availability dates, and publication | Read the section listing; use student checkout or institution-funded code redemption | Define listing authority; quantity is informational and not enforced |
 | Game Versions and release availability | New Admin app, with publisher-defined release data | Maintain immutable versions and `publisherVersion` labels | Enforce exact version entitlement and launch policy | Define lifecycle |
-| Game Customizations | To decide jointly; future Game Forge responsibility | Maintain draft content and publish immutable customizations | Read published content selected by the ClassroomGameListing | Open |
-| Classroom language and course type | New Admin app | Maintain the Classroom's `language` and `courseType` fields | Read for classroom context | Validate lifecycle |
-| Listing configuration | New Admin app | Maintain explicit public listing language prices and classroom listing language/course-type snapshots | Read the selected listing configuration and preserve it on the license | No capability lists are stored on GameVersion |
+| Game Customizations | To decide jointly; future Game Forge responsibility | Maintain draft content and publish immutable customizations | Read published content selected by the SectionGameListing | Open |
+| Section language and course type | New Admin app | Maintain the Section's `language` and `courseType` fields | Read for section context | Validate lifecycle |
+| Listing configuration | New Admin app | Maintain explicit public listing language prices and section listing language/course-type snapshots | Read the selected listing configuration and preserve it on the license | No capability lists are stored on GameVersion |
 | Institution acquisition codes | New Admin app / Portal contract | Issue, store safely, audit, and revoke codes under approved policy | Validate/redact code and activate license exactly once | Define lifecycle contract |
 | Student acquisitions and Game Licenses | Portal expected; institution-funded authority is open | May supply institution-funded entitlement authority | Record acquisition, term, status, and version entitlement; retain expired terms and create separate licenses for later purchases | Open |
 | Game-play and game-state records | Game produces; Portal expected to persist | No MVP administration dependency expected | Validate, store, version, and associate with Student Game | Validate |
@@ -50,11 +50,11 @@ The Milestone 2 source-of-truth matrix resolves this table. For each domain it m
 
 | Workflow | Required Admin context | Decision or invariant |
 | --- | --- | --- |
-| Instructor access | Stable Instructor ID, institution/classroom assignments, authorization state, and unambiguous matching data | Decide invitation origin and Portal identity linkage. Email is not an immutable cross-system ID. |
-| For-credit acquisition | Active classroom; classroom game listing and its exact GameVersion, language, and course-type snapshots; payment or institution code according to designated payor | Portal records a license directly against the ClassroomGameListing and exact GameVersion, preserving language and course type. |
-| Not-for-credit acquisition | Catalog metadata, public listing, explicitly priced language, launch URL, and available GameVersions | Distinguish public acquisition from classroom listings; final catalog and version-availability rules remain open. |
-| Launch and configuration | Stable Game ID, exact permitted GameVersion, license language/course type, launch endpoint, and applicable configuration | Published classroom listing terms and versions are immutable; public listing terms allow only an earlier `endAt` after publication. Define behavior for replacement listings and active sessions. |
-| Instructor progress and grades | Stable classroom and assignment IDs | Renaming or disabling related Admin records must not sever historical progress or grade attribution. |
+| Instructor access | Stable Instructor ID, institution/section assignments, authorization state, and unambiguous matching data | Decide invitation origin and Portal identity linkage. Email is not an immutable cross-system ID. |
+| For-credit acquisition | Active section; section game listing and its exact GameVersion, language, and course-type snapshots; payment or institution code according to designated payor | Portal records a license directly against the SectionGameListing and exact GameVersion, preserving language and course type. |
+| Not-for-credit acquisition | Catalog metadata, public listing, explicitly priced language, launch URL, and available GameVersions | Distinguish public acquisition from section listings; final catalog and version-availability rules remain open. |
+| Launch and configuration | Stable Game ID, exact permitted GameVersion, license language/course type, launch endpoint, and applicable configuration | Published section listing terms and versions are immutable; public listing terms allow only an earlier `endAt` after publication. Define behavior for replacement listings and active sessions. |
+| Instructor progress and grades | Stable section and assignment IDs | Renaming or disabling related Admin records must not sever historical progress or grade attribution. |
 
 ## 4. Database and Integration Decision
 
@@ -89,12 +89,12 @@ After schema review, jointly document these identifiers, constraints, and repres
 | --- | --- |
 | Institution | Stable immutable ID, name, status, and lifecycle timestamps or change token |
 | Course | Stable ID, parent Institution ID, number/name, status |
-| Classroom | Stable ID, parent Course ID, section, term if applicable, status |
+| Section | Stable ID, parent Course ID, section, term if applicable, status |
 | Instructor | Stable Admin ID, assignment relationship, active status, identity-linking attributes |
 | Game | Stable ID, publisher ID, metadata, availability states, launch information |
-| Game Assignment | Stable ID or stable composite, Classroom ID, Game ID, effective status/dates |
+| Game Assignment | Stable ID or stable composite, Section ID, Game ID, effective status/dates |
 | Game Version | Stable version identity, Game ID, lifecycle status, compatibility information |
-| Configuration | Stable revision ID, Classroom/Game/Game Version applicability, effective state |
+| Configuration | Stable revision ID, Section/Game/Game Version applicability, effective state |
 | Acquisition code | Opaque value or digest, funding context, Game/assignment scope, term, validity, redemption state |
 
 Identifiers must not be recycled. Display names, email addresses, course numbers, and URLs are mutable attributes rather than cross-system keys.
@@ -126,11 +126,11 @@ Assess whether each capability exists, can be exposed safely, requires change, o
 | Reproducible source build and deployment | Safe analysis and coordinated releases | Start of discovery |
 | New platform schema definition and migration history | Model, persistence, and Admin/Portal contract validation | Database decision |
 | Non-production environment and representative data | Admin and Portal development without production risk | Walking skeleton |
-| Stable Admin-to-Portal API/data contract | Institutions, courses, classrooms, Instructors, games, and assignments | Walking skeleton |
+| Stable Admin-to-Portal API/data contract | Institutions, courses, sections, Instructors, games, and assignments | Walking skeleton |
 | Legacy export schema and sanitized sample, if import is selected | One-time mapping and import validation | Migration implementation |
 | Instructor invitation/linkage support | Portal Instructor onboarding and authorization | Identity milestone |
 | Catalog lifecycle and direct-sale eligibility | For-credit and not-for-credit discovery | Acquisition milestone |
-| Classroom payment-mode exposure | Select Stripe or institution-funded path | Acquisition milestone |
+| Section payment-mode exposure | Select Stripe or institution-funded path | Acquisition milestone |
 | Acquisition-code generation/validation/revocation | Institution-funded license activation | Acquisition milestone |
 | Game Version and configuration revision support | Correct launch, state compatibility, and grading | Game integration milestone |
 | Historical/deletion behavior | Preserve license, progress, and grade references | Before data contract approval |
@@ -140,7 +140,7 @@ The new Admin app and its API/data contract must satisfy the operational capabil
 
 ### 6.1 Legacy Workflow Inventory
 
-If migration is selected, inventory the legacy representations of Institutions, Instructors, Courses, classrooms, Games, assignments, payment modes, and configurations. Record available identifiers, relationships, history, data-quality exceptions, and exportable fields; do not treat legacy workflows as requirements for the new app without product confirmation.
+If migration is selected, inventory the legacy representations of Institutions, Instructors, Courses, sections, Games, assignments, payment modes, and configurations. Record available identifiers, relationships, history, data-quality exceptions, and exportable fields; do not treat legacy workflows as requirements for the new app without product confirmation.
 
 ### 6.2 Assessment Outcome
 
@@ -202,7 +202,7 @@ The two repositories do not need identical day-to-day conventions, but shared ch
 The client and developers must establish:
 
 - Named owners and least-privilege access for new Admin source, platform development/test environments, hosting, domains, certificates, and deployment systems.
-- A sanitized non-production dataset containing representative institutions, courses, classrooms, Instructors, games, assignments, payment modes, and lifecycle states.
+- A sanitized non-production dataset containing representative institutions, courses, sections, Instructors, games, assignments, payment modes, and lifecycle states.
 - Network access from the Portal environment to only the approved Admin integration boundary.
 - Separate service credentials per environment, with rotation and revocation procedures.
 - Prohibition on using production personal data in local development unless explicitly authorized and protected.
@@ -213,12 +213,12 @@ The client and developers must establish:
 
 The shared integration is not accepted solely because each application works independently. The Portal and Admin developers must validate representative end-to-end scenarios.
 
-1. A new-Admin-created institution, course, classroom, Instructor assignment, Game, and Game Assignment become available to the portals through the approved API/data contract.
+1. A new-Admin-created institution, course, section, Instructor assignment, Game, and Game Assignment become available to the portals through the approved API/data contract.
 2. An unauthorized or inactive record is not exposed as eligible for acquisition or Instructor access.
 3. A new Admin change reaches the Portal within the approved freshness target.
 4. Replaying the same approved legacy import or game event does not create duplicates.
 5. Rename, deactivate, unpublish, delete/tombstone, and restoration behavior preserve approved historical references.
-6. A portal Instructor identity links to the correct Admin Instructor and cannot access another Instructor’s classrooms.
+6. A portal Instructor identity links to the correct Admin Instructor and cannot access another Instructor’s sections.
 7. Student-funded and institution-funded acquisition paths use the Admin payment context correctly.
 8. Acquisition-code reuse, expiry, revocation, wrong-scope use, and concurrent redemption follow the approved rules.
 9. The permitted Game Version and compatible configuration are selected for launch.
@@ -266,7 +266,7 @@ Named ownership, availability, and approval authority must be confirmed rather t
 | AD-04 | Instructor identity invitation and stable Admin-record linkage; include legacy mapping only if migration is approved | Product, Portal, Admin | Instructor onboarding |
 | AD-05 | Catalog eligibility and Game/assignment/configuration fields | Product, Portal, Admin | Acquisition and launch |
 | AD-06 | Acquisition-code generation, authority, validation, and redemption | Product, Portal, Admin | Institution-funded acquisition |
-| AD-07 | Game Version ownership, classroom selection, configuration versioning, and retirement | Product, Portal, Admin, game owner | Game launch |
+| AD-07 | Game Version ownership, section selection, configuration versioning, and retirement | Product, Portal, Admin, game owner | Game launch |
 | AD-08 | Historical behavior when Admin records change or disappear | Product, Portal, Admin | Data contract approval |
 | AD-09 | In-portal Support workflow, operational ownership, and ticket retention | Product, Portal, support owner | Support production operation |
 | AD-10 | Admin repository owner, baseline, branching, review, release, and database migration process | Product, Portal, Admin | First coordinated change |
@@ -281,7 +281,7 @@ The first working session with the Admin app developer should leave with:
 
 - Confirmed owner, user roles, workflow boundary, and release plan for the new Admin app.
 - A plan for the new Admin repository, build, deployment, security, and operational support.
-- A walkthrough of Institution, Course, Classroom, Instructor, Game, Game Assignment, payment-mode, acquisition-code, and configuration requirements for the new app.
+- A walkthrough of Institution, Course, Section, Instructor, Game, Game Assignment, payment-mode, acquisition-code, and configuration requirements for the new app.
 - A decision on whether legacy data will be exported; if so, identify candidate records, export owner, sanitized samples, and validation approach.
 - New-platform source-of-truth decisions and the Admin-to-Portal API/data contract.
 - Identification of new Admin capabilities and contract decisions that require a prototype or acceptance test.
@@ -295,7 +295,7 @@ The first working session with the Admin app developer should leave with:
 | New Admin product | Which workflows, roles, approval rules, audit events, and data operations are required for the first release? |
 | Data ownership | Which domains are authored in Admin versus Portal, and what stable IDs and API contracts connect them? |
 | Legacy export | If migration is needed, which MSSQL records and relationships can be exported, who can produce the export, and what quality/history limitations exist? |
-| Identity and access | Can one Instructor belong to multiple institutions or classrooms? What stable identifier and invitation/linking workflow will the new platform use? |
+| Identity and access | Can one Instructor belong to multiple institutions or sections? What stable identifier and invitation/linking workflow will the new platform use? |
 | Catalog and configuration | How will the new Admin app maintain Games, publishers, listings, Game Versions, assignments, and configuration while preserving published immutability? |
 | Institution funding | What are the code issuance, scope, validity, reuse, revocation, and redemption rules in the new platform? |
 | Operations | How will the new Admin app and its data be deployed, backed up, monitored, and rolled back? What representative development/test environment is required? |

@@ -3,21 +3,26 @@ import { Injectable } from '@nestjs/common';
 
 import { GameLicense } from '../../game/model/game.license.entity';
 import { GameProgressSnapshot } from '../../game/model/game.progress.snapshot.entity';
-import { Classroom } from '../model/classroom.entity';
-import { ClassroomGameGradingRule } from '../model/classroom.game.grading.rule.entity';
-import { ClassroomGameListing } from '../model/classroom.game.listing.entity';
 import { GameGradeResult } from '../model/game.grade.result.entity';
 import { Instructor } from '../model/instructor.entity';
 import { InstructorUser } from '../model/instructor.user.entity';
-import { getCurrentOrFrozenGradeResultByLicenseId, getEffectiveClassroomGameGradingRuleList } from '../service/classroom.game.grade.lifecycle';
+import { Section } from '../model/section.entity';
+import { SectionGameGradingRule } from '../model/section.game.grading.rule.entity';
+import { SectionGameListing } from '../model/section.game.listing.entity';
+import { getCurrentOrFrozenGradeResultByLicenseId, getEffectiveSectionGameGradingRuleList } from '../service/section.game.grade.lifecycle';
 
-export interface GetInstructorClassroomResult {
-	classroom: Classroom;
-	classroomGameListingList: ClassroomGameListing[];
+export interface GetInstructorSectionResult {
+	section: Section;
+	sectionGameListingList: SectionGameListing[];
 	gameLicenseList: GameLicense[];
 	progressSnapshotList: GameProgressSnapshot[];
-	gradingRuleList: ClassroomGameGradingRule[];
+	gradingRuleList: SectionGameGradingRule[];
 	gradeResultList: GameGradeResult[];
+}
+
+export interface GetInstructorSectionListResult {
+	sectionList: Section[];
+	sectionGameListingList: SectionGameListing[];
 }
 
 @Injectable()
@@ -38,35 +43,45 @@ export class GetInstructorProfileQuery {
 }
 
 @Injectable()
-export class GetInstructorClassroomListQuery {
+export class GetInstructorSectionListQuery {
 
 	constructor(private readonly entityManager: EntityManager) {}
 
-	async execute(userId: string): Promise<Classroom[]> {
+	async execute(userId: string): Promise<GetInstructorSectionListResult> {
 		const instructorUser = await this.entityManager.findOne(
 			InstructorUser,
 			{ user: userId },
 			{ populate: ['instructor'] },
 		);
 		if (!instructorUser) {
-			return [];
+			return { sectionList: [], sectionGameListingList: [] };
 		}
 
-		return this.entityManager.find(
-			Classroom,
+		const sectionList = await this.entityManager.find(
+			Section,
 			{ instructorList: instructorUser.instructor.id! },
-			{ populate: ['institution'], orderBy: { name: 'ASC' } },
+			{ populate: ['institution', 'courseList'], orderBy: { name: 'ASC' } },
 		);
+		const sectionIdList = sectionList.map(({ id }) => id!);
+		const sectionGameListingList = sectionIdList.length === 0
+			? []
+			: await this.entityManager.find(
+				SectionGameListing,
+				{ section: { $in: sectionIdList } },
+				{ populate: ['section', 'gameVersion.game'], orderBy: { createdAt: 'ASC' } },
+			);
+
+		return { sectionList, sectionGameListingList };
 	}
 
 }
 
 @Injectable()
-export class GetInstructorClassroomQuery {
+export class GetInstructorSectionQuery {
 
 	constructor(private readonly entityManager: EntityManager) {}
 
-	async execute(userId: string, classroomId: string): Promise<GetInstructorClassroomResult | undefined> {
+	async execute(userId: string, sectionId: string): Promise<GetInstructorSectionResult | undefined> {
 		const instructorUser = await this.entityManager.findOne(
 			InstructorUser,
 			{ user: userId },
@@ -76,37 +91,37 @@ export class GetInstructorClassroomQuery {
 			return undefined;
 		}
 
-		const classroom = await this.entityManager.findOne(
-			Classroom,
-			{ id: classroomId, instructorList: instructorUser.instructor.id! },
-			{ populate: ['institution'] },
+		const section = await this.entityManager.findOne(
+			Section,
+			{ id: sectionId, instructorList: instructorUser.instructor.id! },
+			{ populate: ['institution', 'courseList'] },
 		);
-		if (!classroom) {
+		if (!section) {
 			return undefined;
 		}
 
-		const classroomGameListingList = await this.entityManager.find(
-			ClassroomGameListing,
-			{ classroom: classroom.id! },
+		const sectionGameListingList = await this.entityManager.find(
+			SectionGameListing,
+			{ section: section.id! },
 			{ populate: ['gameVersion.game.publisher'], orderBy: { createdAt: 'ASC' } },
 		);
 
-		const classroomGameListingIdList = classroomGameListingList.map(({ id }) => id!);
-		const gameLicenseList = classroomGameListingIdList.length === 0
+		const sectionGameListingIdList = sectionGameListingList.map(({ id }) => id!);
+		const gameLicenseList = sectionGameListingIdList.length === 0
 			? []
 			: await this.entityManager.find(
 				GameLicense,
-				{ classroomGameListing: { id: { $in: classroomGameListingIdList } } },
-				{ populate: ['user', 'classroomGameListing'], orderBy: { createdAt: 'DESC' } },
+				{ sectionGameListing: { id: { $in: sectionGameListingIdList } } },
+				{ populate: ['user', 'sectionGameListing'], orderBy: { createdAt: 'DESC' } },
 			);
-		const gradingRuleList = classroomGameListingIdList.length === 0
+		const gradingRuleList = sectionGameListingIdList.length === 0
 			? []
 			: await this.entityManager.find(
-				ClassroomGameGradingRule,
-				{ classroomGameListing: { id: { $in: classroomGameListingIdList } } },
+				SectionGameGradingRule,
+				{ sectionGameListing: { id: { $in: sectionGameListingIdList } } },
 				{ orderBy: { revision: 'DESC' } },
 			);
-		const latestGradingRuleList = getEffectiveClassroomGameGradingRuleList(gradingRuleList, classroomGameListingList);
+		const latestGradingRuleList = getEffectiveSectionGameGradingRuleList(gradingRuleList, sectionGameListingList);
 		const [progressSnapshotList, gradeResultList] = gameLicenseList.length === 0
 			? [[], []]
 			: await Promise.all([
@@ -132,8 +147,8 @@ export class GetInstructorClassroomQuery {
 		);
 
 		return {
-			classroom,
-			classroomGameListingList,
+			section,
+			sectionGameListingList,
 			gameLicenseList,
 			progressSnapshotList,
 			gradingRuleList: latestGradingRuleList,

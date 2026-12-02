@@ -3,10 +3,10 @@ import { IsOptional, IsUUID } from 'class-validator';
 
 import { GetListRequestQueryParamsDto } from '../../../lib/http/request-query.dto';
 import type { GetAdminInstructorListQueryData } from '../../core/feature/admin/query/get.admin.instructor.query';
-import { Classroom } from '../../core/feature/education/model/classroom.entity';
 import { Institution } from '../../core/feature/education/model/institution.entity';
 import { Instructor } from '../../core/feature/education/model/instructor.entity';
 import { InstructorUser } from '../../core/feature/education/model/instructor.user.entity';
+import { Section } from '../../core/feature/education/model/section.entity';
 import { User } from '../../core/feature/user/model/user.entity';
 
 export class GetAdminInstructorListQueryDto extends GetListRequestQueryParamsDto {
@@ -55,7 +55,7 @@ class AdminInstructorInstitutionResponseDto {
 
 }
 
-class AdminInstructorClassroomResponseDto {
+class AdminInstructorSectionResponseDto {
 
 	@ApiProperty({ format: 'uuid' })
 	id!: string;
@@ -72,17 +72,17 @@ class AdminInstructorClassroomResponseDto {
 	@ApiProperty({ type: () => AdminInstructorInstitutionResponseDto })
 	institution!: AdminInstructorInstitutionResponseDto;
 
-	static fromEntity(classroom: Classroom): AdminInstructorClassroomResponseDto {
+	static fromEntity(section: Section): AdminInstructorSectionResponseDto {
 		return {
-			code: classroom.code,
-			id: classroom.id!,
+			code: section.code,
+			id: section.id!,
 			institution: {
-				id: classroom.institution.id!,
-				name: classroom.institution.name,
-				slug: classroom.institution.slug,
+				id: section.institution.id!,
+				name: section.institution.name,
+				slug: section.institution.slug,
 			},
-			name: classroom.name,
-			slug: classroom.slug,
+			name: section.name,
+			slug: section.slug,
 		};
 	}
 
@@ -122,21 +122,21 @@ export class AdminInstructorResponseDto {
 	@ApiProperty({ type: [AdminInstructorInstitutionResponseDto] })
 	institutionList!: AdminInstructorInstitutionResponseDto[];
 
-	@ApiProperty({ type: [AdminInstructorClassroomResponseDto] })
-	classroomList!: AdminInstructorClassroomResponseDto[];
+	@ApiProperty({ type: [AdminInstructorSectionResponseDto] })
+	sectionList!: AdminInstructorSectionResponseDto[];
 
 	@ApiPropertyOptional({ type: AdminInstructorAccountUserResponseDto })
 	accountUser?: AdminInstructorAccountUserResponseDto;
 
 	static fromQueryResult(result: {
-		classroomList: Classroom[];
+		sectionList: Section[];
 		instructor: Instructor;
 		instructorUser?: InstructorUser;
 		institutionList: Institution[];
 	}): AdminInstructorResponseDto {
 		return {
 			accountUser: result.instructorUser ? AdminInstructorAccountUserResponseDto.fromEntity(result.instructorUser.user) : undefined,
-			classroomList: result.classroomList.map(AdminInstructorClassroomResponseDto.fromEntity),
+			sectionList: result.sectionList.map(AdminInstructorSectionResponseDto.fromEntity),
 			id: result.instructor.id!,
 			institutionList: result.institutionList.map(({ id, name, slug }) => ({ id: id!, name, slug })),
 			name: result.instructor.name,
@@ -178,7 +178,7 @@ export class GetAdminInstructorResponseDto {
 	instructor!: AdminInstructorResponseDto;
 
 	static fromQueryResult(result: {
-		classroomList: Classroom[];
+		sectionList: Section[];
 		instructor: Instructor;
 		instructorUser?: InstructorUser;
 		institutionList: Institution[];

@@ -39,6 +39,9 @@ export class PublisherAcquisitionReportItemResponseDto implements PublisherAcqui
 	@ApiProperty({ minimum: 0 })
 	paidAcquisitionCount!: number;
 
+	@ApiProperty({ description: 'Calculated institution package and additional license revenue in minor currency units.', minimum: 0 })
+	institutionRevenueMinorUnitAmount!: number;
+
 	@ApiProperty({ description: 'Captured paid amount in minor currency units.', minimum: 0 })
 	paidSalesMinorUnitAmount!: number;
 
@@ -52,14 +55,20 @@ export class PublisherAcquisitionReportItemResponseDto implements PublisherAcqui
 
 export class InstitutionLicenseReportItemResponseDto implements InstitutionLicenseReportItem {
 
+	@ApiProperty({ description: 'Calculated institution package and additional license revenue in minor currency units.', minimum: 0 })
+	institutionRevenueMinorUnitAmount!: number;
+
+	@ApiPropertyOptional()
+	currency?: string;
+
 	@ApiProperty({ minimum: 0 })
 	activeLicenseCount!: number;
 
 	@ApiProperty({ format: 'uuid' })
-	classroomId!: string;
+	sectionId!: string;
 
 	@ApiProperty()
-	classroomName!: string;
+	sectionName!: string;
 
 	@ApiProperty({ minimum: 0 })
 	codeIssuedCount!: number;
@@ -73,7 +82,7 @@ export class InstitutionLicenseReportItemResponseDto implements InstitutionLicen
 	@ApiProperty()
 	gameTitle!: string;
 
-	@ApiPropertyOptional({ description: 'Informational listing quantity; it is not enforced as a license cap.', minimum: 0 })
+	@ApiPropertyOptional({ description: 'Number of licenses covered by the institution package.', minimum: 0 })
 	includedLicenseQuantity?: number;
 
 	@ApiProperty({ minimum: 0 })
@@ -93,6 +102,9 @@ export class InstitutionLicenseReportItemResponseDto implements InstitutionLicen
 
 	@ApiProperty()
 	publisherVersion!: string;
+
+	@ApiPropertyOptional({ format: 'date' })
+	supportedUntil?: string;
 
 	@ApiProperty({ minimum: 0 })
 	scheduledLicenseCount!: number;

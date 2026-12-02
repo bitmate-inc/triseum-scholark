@@ -5,12 +5,13 @@ import {
 	NotFoundException
 } from '@nestjs/common';
 
-import { Course } from '../../education/model/course.entity';
+import { Course, type CourseType } from '../../education/model/course.entity';
 import { EducationCatalogStatus } from '../../education/model/education.catalog.status';
 import { CourseRepository } from '../../education/repository/course.repository';
 import { InstitutionRepository } from '../../education/repository/institution.repository';
 
 export interface UpdateAdminCourseCommandData {
+	courseType?: CourseType;
 	description?: string;
 	institutionId?: string;
 	name?: string;
@@ -71,6 +72,7 @@ export class UpdateAdminCourseCommand {
 			course.name = data.name.trim();
 		}
 		course.code = nextCode;
+		course.courseType = data.courseType ?? course.courseType;
 		course.institution = institution;
 		if (typeof data.summary !== 'undefined') {
 			course.summary = data.summary.trim() || undefined;

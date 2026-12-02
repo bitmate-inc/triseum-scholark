@@ -16,7 +16,7 @@ All recorded portal API entries returned HTTP `200`.
 | Path | Method | Count | Query parameter names |
 | --- | --- | ---: | --- |
 | `/api/UserProfile/v2/login` | Unavailable | 1 | None |
-| `/api/Classroom/v2` | Unavailable | 1 | `db`, `list`, `productID` |
+| `/api/Section/v2` | Unavailable | 1 | `db`, `list`, `productID` |
 | `/api/UserProfile/v2` | Unavailable | 1 | None |
 | `/api/legal/v1/[redacted]/[redacted]` | Unavailable | 2 | None |
 | `/api/codex` | Unavailable | 1 | `db`, `lvl`, `revision` |

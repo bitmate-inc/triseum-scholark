@@ -14,9 +14,7 @@ import {
 	Min,
 } from 'class-validator';
 
-import { Classroom } from '../../core/feature/education/model/classroom.entity';
-import { ClassroomGameGradingMethod, ClassroomGameGradingRule } from '../../core/feature/education/model/classroom.game.grading.rule.entity';
-import { ClassroomGameListing } from '../../core/feature/education/model/classroom.game.listing.entity';
+import type { Course } from '../../core/feature/education/model/course.entity';
 import {
 	type GameGradeActivityProgress,
 	type GameGradeProgress,
@@ -25,7 +23,10 @@ import {
 	type GameGradeSectionResult,
 } from '../../core/feature/education/model/game.grade.result.entity';
 import { Instructor } from '../../core/feature/education/model/instructor.entity';
-import type { GetInstructorClassroomResult } from '../../core/feature/education/query/get.instructor.portal.query';
+import { Section } from '../../core/feature/education/model/section.entity';
+import { SectionGameGradingMethod, SectionGameGradingRule } from '../../core/feature/education/model/section.game.grading.rule.entity';
+import { SectionGameListing,SectionGameListingDesignatedPayor  } from '../../core/feature/education/model/section.game.listing.entity';
+import type { GetInstructorSectionListResult, GetInstructorSectionResult } from '../../core/feature/education/query/get.instructor.portal.query';
 import { GameLicense } from '../../core/feature/game/model/game.license.entity';
 import {
 	type GameProgressSection,
@@ -38,7 +39,7 @@ import type {
 	GameProgressStructure,
 } from '../../core/feature/game/model/game.progress.structure';
 
-export class CreateInstructorClassroomGameGradingRuleRequestDto {
+export class CreateInstructorSectionGameGradingRuleRequestDto {
 
 	@ApiProperty({ minimum: 1 })
 	@IsInt()
@@ -51,8 +52,8 @@ export class CreateInstructorClassroomGameGradingRuleRequestDto {
 	progressSchemaVersion!: number;
 
 	@ApiProperty({ enum: ['points', 'completion_threshold'] })
-	@IsEnum(ClassroomGameGradingMethod)
-	method!: ClassroomGameGradingMethod;
+	@IsEnum(SectionGameGradingMethod)
+	method!: SectionGameGradingMethod;
 
 	@ApiProperty({ type: [String], maxItems: 100, pattern: '^(0|[1-9]\\d*)(\\.(0|[1-9]\\d*))*$' })
 	@IsArray()
@@ -77,7 +78,7 @@ export class CreateInstructorClassroomGameGradingRuleRequestDto {
 
 }
 
-export class InstructorClassroomGameGradingRuleResponseDto {
+export class InstructorSectionGameGradingRuleResponseDto {
 
 	@ApiProperty({ format: 'uuid' })
 	id!: string;
@@ -85,13 +86,13 @@ export class InstructorClassroomGameGradingRuleResponseDto {
 	@ApiProperty()
 	revision!: number;
 
-	@ApiProperty({ type: CreateInstructorClassroomGameGradingRuleRequestDto })
-	config!: CreateInstructorClassroomGameGradingRuleRequestDto;
+	@ApiProperty({ type: CreateInstructorSectionGameGradingRuleRequestDto })
+	config!: CreateInstructorSectionGameGradingRuleRequestDto;
 
 	@ApiProperty({ format: 'date-time' })
 	createdAt!: Date;
 
-	static fromEntity(gradingRule: ClassroomGameGradingRule): InstructorClassroomGameGradingRuleResponseDto {
+	static fromEntity(gradingRule: SectionGameGradingRule): InstructorSectionGameGradingRuleResponseDto {
 		return {
 			config: gradingRule.config,
 			createdAt: gradingRule.createdAt!,
@@ -254,7 +255,7 @@ class InstructorInstitutionResponseDto {
 	@ApiProperty()
 	slug!: string;
 
-	static fromEntity(institution: Classroom['institution']): InstructorInstitutionResponseDto {
+	static fromEntity(institution: Section['institution']): InstructorInstitutionResponseDto {
 		return { id: institution.id!, name: institution.name, slug: institution.slug };
 	}
 
@@ -277,7 +278,46 @@ export class InstructorProfileResponseDto {
 
 }
 
-export class InstructorClassroomListItemResponseDto {
+class InstructorCourseResponseDto {
+
+	@ApiProperty({ format: 'uuid' })
+	id!: string;
+
+	@ApiProperty()
+	name!: string;
+
+	static fromEntity(course: Course): InstructorCourseResponseDto {
+		return { id: course.id!, name: course.name };
+	}
+
+}
+
+class InstructorSectionGameListingSummaryResponseDto {
+
+	@ApiProperty({ format: 'uuid' })
+	id!: string;
+
+	@ApiProperty()
+	gameTitle!: string;
+
+	@ApiProperty()
+	publisherVersion!: string;
+
+	@ApiPropertyOptional({ format: 'date' })
+	supportedUntil?: string;
+
+	static fromEntity(sectionGameListing: SectionGameListing): InstructorSectionGameListingSummaryResponseDto {
+		return {
+			gameTitle: sectionGameListing.gameVersion.game.title,
+			id: sectionGameListing.id!,
+			publisherVersion: sectionGameListing.gameVersion.publisherVersion,
+			supportedUntil: sectionGameListing.gameVersion.supportedUntil ?? undefined,
+		};
+	}
+
+}
+
+export class InstructorSectionListItemResponseDto {
 
 	@ApiProperty({ format: 'uuid' })
 	id!: string;
@@ -297,30 +337,42 @@ export class InstructorClassroomListItemResponseDto {
 	@ApiProperty()
 	language!: string;
 
-	@ApiProperty({ enum: ['standard', 'game-based'] })
-	courseType!: 'standard' | 'game-based';
+	@ApiProperty({ type: [InstructorCourseResponseDto] })
+	courseList!: InstructorCourseResponseDto[];
 
-	static fromEntity(classroom: Classroom): InstructorClassroomListItemResponseDto {
+	@ApiProperty({ type: [InstructorSectionGameListingSummaryResponseDto] })
+	sectionGameListingList!: InstructorSectionGameListingSummaryResponseDto[];
+
+	static fromEntity(
+		section: Section,
+		sectionGameListingList: SectionGameListing[] = [],
+	): InstructorSectionListItemResponseDto {
 		return {
-			code: classroom.code,
-			courseType: classroom.courseType,
-			id: classroom.id!,
-			institution: InstructorInstitutionResponseDto.fromEntity(classroom.institution),
-			language: classroom.language,
-			name: classroom.name,
-			slug: classroom.slug,
+			code: section.code,
+			courseList: section.courseList.getItems().map(InstructorCourseResponseDto.fromEntity),
+			id: section.id!,
+			institution: InstructorInstitutionResponseDto.fromEntity(section.institution),
+			language: section.language,
+			name: section.name,
+			slug: section.slug,
+			sectionGameListingList: sectionGameListingList.map(InstructorSectionGameListingSummaryResponseDto.fromEntity),
 		};
 	}
 
 }
 
-export class InstructorClassroomListResponseDto {
+export class InstructorSectionListResponseDto {
 
-	@ApiProperty({ type: [InstructorClassroomListItemResponseDto] })
-	classroomList!: InstructorClassroomListItemResponseDto[];
+	@ApiProperty({ type: [InstructorSectionListItemResponseDto] })
+	sectionList!: InstructorSectionListItemResponseDto[];
 
-	static fromEntityList(classroomList: Classroom[]): InstructorClassroomListResponseDto {
-		return { classroomList: classroomList.map(InstructorClassroomListItemResponseDto.fromEntity) };
+	static fromQueryResult(result: GetInstructorSectionListResult): InstructorSectionListResponseDto {
+		return {
+			sectionList: result.sectionList.map((section) => InstructorSectionListItemResponseDto.fromEntity(
+				section,
+				result.sectionGameListingList.filter((listing) => listing.section.id === section.id),
+			)),
+		};
 	}
 
 }
@@ -387,7 +439,7 @@ class InstructorStudentResponseDto {
 
 }
 
-class InstructorClassroomGameListingResponseDto {
+class InstructorSectionGameListingResponseDto {
 
 	@ApiProperty({ format: 'uuid' })
 	id!: string;
@@ -396,29 +448,35 @@ class InstructorClassroomGameListingResponseDto {
 	gameTitle!: string;
 
 	@ApiProperty()
+	canCreateInvite!: boolean;
+
+	@ApiProperty()
 	isGradingFinalized!: boolean;
 
 	@ApiProperty()
 	publisherVersion!: string;
 
+	@ApiPropertyOptional({ format: 'date' })
+	supportedUntil?: string;
+
 	@ApiProperty({ type: [InstructorStudentResponseDto] })
 	studentList!: InstructorStudentResponseDto[];
 
-	@ApiPropertyOptional({ type: InstructorClassroomGameGradingRuleResponseDto })
-	gradingRule?: InstructorClassroomGameGradingRuleResponseDto;
+	@ApiPropertyOptional({ type: InstructorSectionGameGradingRuleResponseDto })
+	gradingRule?: InstructorSectionGameGradingRuleResponseDto;
 
 	@ApiPropertyOptional({ type: InstructorProgressStructureResponseDto })
 	progressStructure?: GameProgressStructure;
 
 	static fromQueryResult(
-		classroomGameListing: ClassroomGameListing,
+		sectionGameListing: SectionGameListing,
 		gameLicenseList: GameLicense[],
 		progressSnapshotList: GameProgressSnapshot[],
-		gradingRule: ClassroomGameGradingRule | undefined,
+		gradingRule: SectionGameGradingRule | undefined,
 		gradeResultList: GameGradeResult[],
 		referenceDate: Date,
-	): InstructorClassroomGameListingResponseDto {
-		const licenseList = getLatestListingLicenseList(classroomGameListing, gameLicenseList);
+	): InstructorSectionGameListingResponseDto {
+		const licenseList = getLatestListingLicenseList(sectionGameListing, gameLicenseList, referenceDate);
 		const progressSnapshotByLicenseId = new Map(
 			progressSnapshotList.map((progressSnapshot) => [progressSnapshot.gameLicense.id!, progressSnapshot]),
 		);
@@ -430,12 +488,15 @@ class InstructorClassroomGameListingResponseDto {
 		}
 
 		return {
-			gameTitle: classroomGameListing.gameVersion.game.title,
-			isGradingFinalized: classroomGameListing.isExpired(referenceDate),
-			gradingRule: gradingRule ? InstructorClassroomGameGradingRuleResponseDto.fromEntity(gradingRule) : undefined,
-			id: classroomGameListing.id!,
-			progressStructure: classroomGameListing.gameVersion.progressStructure,
-			publisherVersion: classroomGameListing.gameVersion.publisherVersion,
+			gameTitle: sectionGameListing.gameVersion.game.title,
+			canCreateInvite: sectionGameListing.designatedPayor === SectionGameListingDesignatedPayor.INSTITUTION
+				&& sectionGameListing.canBeAcquired(referenceDate),
+			isGradingFinalized: sectionGameListing.isExpired(referenceDate),
+			gradingRule: gradingRule ? InstructorSectionGameGradingRuleResponseDto.fromEntity(gradingRule) : undefined,
+			id: sectionGameListing.id!,
+			progressStructure: sectionGameListing.gameVersion.progressStructure,
+			publisherVersion: sectionGameListing.gameVersion.publisherVersion,
+			supportedUntil: sectionGameListing.gameVersion.supportedUntil ?? undefined,
 			studentList: licenseList.map((license) => InstructorStudentResponseDto.fromEntity(
 				license,
 				referenceDate,
@@ -447,10 +508,30 @@ class InstructorClassroomGameListingResponseDto {
 
 }
 
-function getLatestListingLicenseList(classroomGameListing: ClassroomGameListing, gameLicenseList: GameLicense[]): GameLicense[] {
+function getLatestListingLicenseList(
+	sectionGameListing: SectionGameListing,
+	gameLicenseList: GameLicense[],
+	referenceDate: Date,
+): GameLicense[] {
+	const licenseStatusOrder = (license: GameLicense): number => {
+		if (license.isActive(referenceDate)) {
+			return 2;
+		}
+
+		return license.startAt > referenceDate ? 1 : 0;
+	};
+	const matchingLicenseList = gameLicenseList
+		.filter((license) => license.sectionGameListing?.id === sectionGameListing.id)
+		.sort((firstLicense, secondLicense) =>
+			licenseStatusOrder(secondLicense) - licenseStatusOrder(firstLicense)
+			|| secondLicense.startAt.getTime() - firstLicense.startAt.getTime()
+			|| secondLicense.endAt.getTime() - firstLicense.endAt.getTime()
+			|| (secondLicense.createdAt?.getTime() ?? 0) - (firstLicense.createdAt?.getTime() ?? 0),
+		);
 	const latestLicenseByUserId = new Map<string, GameLicense>();
-	for (const license of gameLicenseList) {
-		if (license.classroomGameListing?.id === classroomGameListing.id && !latestLicenseByUserId.has(license.user.id!)) {
+
+	for (const license of matchingLicenseList) {
+		if (!latestLicenseByUserId.has(license.user.id!)) {
 			latestLicenseByUserId.set(license.user.id!, license);
 		}
 	}
@@ -458,30 +539,40 @@ function getLatestListingLicenseList(classroomGameListing: ClassroomGameListing,
 	return [...latestLicenseByUserId.values()];
 }
 
-export class InstructorClassroomResponseDto {
+export class InstructorSectionResponseDto {
 
-	@ApiProperty({ type: InstructorClassroomListItemResponseDto })
-	classroom!: InstructorClassroomListItemResponseDto;
+	@ApiProperty({ type: InstructorSectionListItemResponseDto })
+	section!: InstructorSectionListItemResponseDto;
 
-	@ApiProperty({ type: [InstructorClassroomGameListingResponseDto] })
-	classroomGameListingList!: InstructorClassroomGameListingResponseDto[];
+	@ApiProperty({ type: [InstructorSectionGameListingResponseDto] })
+	sectionGameListingList!: InstructorSectionGameListingResponseDto[];
 
-	static fromQueryResult(result: GetInstructorClassroomResult): InstructorClassroomResponseDto {
+	static fromQueryResult(result: GetInstructorSectionResult): InstructorSectionResponseDto {
 		const referenceDate = new Date();
 
 		return {
-			classroom: InstructorClassroomListItemResponseDto.fromEntity(result.classroom),
-			classroomGameListingList: result.classroomGameListingList.map((listing) =>
-				InstructorClassroomGameListingResponseDto.fromQueryResult(
+			section: InstructorSectionListItemResponseDto.fromEntity(result.section),
+			sectionGameListingList: result.sectionGameListingList.map((listing) =>
+				InstructorSectionGameListingResponseDto.fromQueryResult(
 					listing,
 					result.gameLicenseList,
 					result.progressSnapshotList,
-					result.gradingRuleList.find((gradingRule) => gradingRule.classroomGameListing.id === listing.id),
+					result.gradingRuleList.find((gradingRule) => gradingRule.sectionGameListing.id === listing.id),
 					result.gradeResultList,
 					referenceDate,
 				),
 			),
 		};
 	}
+
+}
+
+export class InstructorSectionInviteResponseDto {
+
+	@ApiProperty()
+	code!: string;
+
+	@ApiProperty({ format: 'date-time', type: String })
+	expiresAt!: Date;
 
 }

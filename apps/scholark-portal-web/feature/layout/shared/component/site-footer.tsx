@@ -10,8 +10,6 @@ export function SiteFooter() {
 			<Link className="footer-brand" href="/">ScholArk</Link>
 			<p>{t("tagline")}</p>
 			<div>
-				<Link href="/catalog">{t("catalog")}</Link>
-				<Link href="/institution">{t("classrooms")}</Link>
 				<Link href="/support">{t("support")}</Link>
 			</div>
 		</footer>

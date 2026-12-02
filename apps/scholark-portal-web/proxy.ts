@@ -1,8 +1,80 @@
+import type { NextRequest } from "next/server";
+import { NextResponse } from "next/server";
 import createMiddleware from "next-intl/middleware";
 
+import { API_BASE_URL } from "./feature/api/shared/config/api.config";
 import { routing } from "./i18n/routing";
 
-export default createMiddleware(routing);
+const intlMiddleware = createMiddleware(routing);
+
+type SessionResponse = { roles: string[] };
+
+function getLocalePath(pathname: string): { localePrefix: string; pathname: string } {
+	const firstSegment = pathname.split("/")[1];
+	const locale = routing.locales.find((supportedLocale) => supportedLocale === firstSegment);
+	if (!locale) return { localePrefix: "", pathname };
+
+	return {
+		localePrefix: locale === routing.defaultLocale ? "" : `/${locale}`,
+		pathname: pathname.slice(`/${locale}`.length) || "/",
+	};
+}
+
+function matchesRoute(pathname: string, route: string): boolean {
+	return pathname === route || pathname.startsWith(`${route}/`);
+}
+
+function getRetiredRouteDestination(pathname: string): string | undefined {
+	if (matchesRoute(pathname, "/institution")) return "/student/sections";
+	if (pathname === "/library") return "/student";
+	if (["/catalog", "/course", "/game"].some((route) => matchesRoute(pathname, route))) return "/student";
+
+	return undefined;
+}
+
+function redirectToPath(request: NextRequest, localePrefix: string, pathname: string, backTo?: string): NextResponse {
+	const url = request.nextUrl.clone();
+	url.pathname = `${localePrefix}${pathname}`;
+	url.search = "";
+	if (backTo) url.searchParams.set("backTo", backTo);
+
+	return NextResponse.redirect(url);
+}
+
+export default async function proxy(request: NextRequest) {
+	const { localePrefix, pathname } = getLocalePath(request.nextUrl.pathname);
+	if (pathname === "/" || pathname === "/auth" || pathname.startsWith("/auth/")) return intlMiddleware(request);
+
+	const cookie = request.headers.get("cookie");
+	let session: SessionResponse | undefined;
+	try {
+		const response = await fetch(`${API_BASE_URL}/api/v1/auth/session`, {
+			cache: "no-store",
+			headers: cookie ? { cookie } : undefined,
+			signal: AbortSignal.timeout(3000),
+		});
+		if (response.ok) session = await response.json() as SessionResponse;
+	} catch {
+		session = undefined;
+	}
+
+	const retiredRouteDestination = getRetiredRouteDestination(pathname);
+	if (!session) {
+		return redirectToPath(request, localePrefix, "/auth/login", retiredRouteDestination ?? pathname);
+	}
+
+	if (retiredRouteDestination) return redirectToPath(request, localePrefix, retiredRouteDestination);
+
+	if (matchesRoute(pathname, "/instructor") && !session.roles.includes("instructor")) {
+		return redirectToPath(request, localePrefix, "/student");
+	}
+
+	if (matchesRoute(pathname, "/publisher") && !session.roles.includes("publisher_member")) {
+		return redirectToPath(request, localePrefix, "/student");
+	}
+
+	return intlMiddleware(request);
+}
 
 export const config = {
 	matcher: ["/((?!api|_next|_vercel|.*\\..*).*)"],

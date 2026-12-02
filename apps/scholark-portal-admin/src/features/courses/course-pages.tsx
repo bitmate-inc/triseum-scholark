@@ -36,6 +36,7 @@ import {
 	getCourseList,
 	updateCourse,
 } from '../../lib/admin-api';
+import { useDebouncedSearch } from '../../lib/use-debounced-search';
 
 const pageSize = 10;
 
@@ -44,6 +45,8 @@ export function CourseListPage() {
 	const navigate = useNavigate();
 	const institutionId = searchParams.get('institutionId') ?? '';
 	const [search, setSearch] = useState('');
+	const debouncedSearch = useDebouncedSearch(search);
+	const isSearchPending = search.trim() !== debouncedSearch;
 	const [statusFilter, setStatusFilter] = useState('');
 	const [offset, setOffset] = useState(0);
 	const [reloadKey, setReloadKey] = useState(0);
@@ -53,21 +56,30 @@ export function CourseListPage() {
 	const [isLoading, setLoading] = useState(true);
 
 	useEffect(() => {
+		if (isSearchPending) {
+			setLoading(true);
+			setError(undefined);
+			return;
+		}
 		const controller = new AbortController();
 		setLoading(true);
 		setError(undefined);
-		getCourseList(search, offset, statusFilter, institutionId, controller.signal)
-			.then(setResult)
+		getCourseList(debouncedSearch, offset, statusFilter, institutionId, controller.signal)
+			.then((value) => {
+				if (!controller.signal.aborted) setResult(value);
+			})
 			.catch((requestError: unknown) => {
-				if (requestError instanceof DOMException && requestError.name === 'AbortError') {
+				if (controller.signal.aborted) {
 					return;
 				}
 				setError(requestError instanceof Error ? requestError.message : 'Courses could not be loaded.');
 			})
-			.finally(() => setLoading(false));
+			.finally(() => {
+				if (!controller.signal.aborted) setLoading(false);
+			});
 
 		return () => controller.abort();
-	}, [institutionId, offset, reloadKey, search, statusFilter]);
+	}, [institutionId, offset, reloadKey, isSearchPending, statusFilter, debouncedSearch]);
 
 	const totalItemCount = result?.totalItemCount ?? 0;
 	const firstItem = totalItemCount === 0 ? 0 : offset + 1;
@@ -124,11 +136,11 @@ export function CourseListPage() {
 				</label>
 			</div>
 			<div className="table-frame">
-				<div className="institution-table-header classroom-table-header">
+				<div className="institution-table-header section-table-header">
 					<span>Course</span><span>Institution</span><span>Status</span><span/>
 				</div>
 				{error && <div className="inline-error" role="alert"><AlertCircle size={17}/><span>{error}</span><Button onClick={() => setReloadKey(reloadKey + 1)} size="sm" variant="outline">Try again</Button></div>}
-				{isLoading && <div aria-label="Loading courses" className="table-loading"><span/><span/><span/><span/></div>}
+				{isLoading && <div aria-label="Loading courses" className="table-loading" role="status"><span/><span/><span/><span/></div>}
 				{!isLoading && !error && result?.courseList.length === 0 && <div className="empty-state"><div className="empty-mark"><BookOpen size={20}/></div><strong>No courses found</strong><p>Try a different search or status filter.</p></div>}
 				{!isLoading && !error && result && result.courseList.length > 0 && <div className="institution-rows">{result.courseList.map((course) => <CourseRow course={course} key={course.id}/>)}</div>}
 			</div>
@@ -145,12 +157,12 @@ export function CourseListPage() {
 
 function CourseRow({ course }: { course: Course }) {
 	return (
-		<div className="institution-row classroom-row">
+		<div className="institution-row section-row">
 			<div className="institution-name-cell">
 				<div className="institution-row-mark"><BookOpen size={17}/></div>
 				<div><Link to={`/courses/${course.id}`}>{course.name}</Link><span>{course.code} · {course.slug}</span></div>
 			</div>
-			<Link className="classroom-institution-link" to={`/institutions/${course.institution.id}`}>{course.institution.name}</Link>
+			<Link className="section-institution-link" to={`/institutions/${course.institution.id}`}>{course.institution.name}</Link>
 			<span className={`status-badge status-${course.status}`}>{course.status}</span>
 			<Link aria-label={`Open ${course.name}`} className="row-open" to={`/courses/${course.id}`}><ExternalLink size={15}/></Link>
 		</div>
@@ -167,9 +179,11 @@ export function CourseDetailPage() {
 		setCourse(undefined);
 		setError(undefined);
 		getCourse(id, controller.signal)
-			.then(setCourse)
+			.then((value) => {
+				if (!controller.signal.aborted) setCourse(value);
+			})
 			.catch((requestError: unknown) => {
-				if (requestError instanceof DOMException && requestError.name === 'AbortError') {
+				if (controller.signal.aborted) {
 					return;
 				}
 				setError(requestError instanceof Error ? requestError.message : 'Course details could not be loaded.');
@@ -182,7 +196,7 @@ export function CourseDetailPage() {
 		<section className="page-content" aria-labelledby="page-title">
 			<Link className="back-link" to="/courses"><ArrowLeft size={15}/> Courses</Link>
 			{error && <div className="detail-error" role="alert"><AlertCircle size={18}/>{error}</div>}
-			{!error && !course && <div className="detail-loading">Loading course...</div>}
+			{!error && !course && <div className="detail-loading" role="status">Loading course...</div>}
 			{course && <CourseDetails course={course} onCourseUpdate={setCourse}/>}
 		</section>
 	);
@@ -246,6 +260,7 @@ function CourseDetails({
 				<h2>Course profile</h2>
 				<dl className="detail-grid">
 					<div><dt>Institution</dt><dd><Link to={`/institutions/${course.institution.id}`}>{course.institution.name}<ExternalLink size={13}/></Link></dd></div>
+					<div><dt>Course type</dt><dd>{course.courseType === 'game-based' ? 'Game-based' : 'Standard'}</dd></div>
 					<div><dt>Status</dt><dd>{course.status}</dd></div>
 					<div><dt>Course code</dt><dd>{course.code}</dd></div>
 					<div><dt>Slug</dt><dd>{course.slug}</dd></div>
@@ -270,6 +285,7 @@ function CourseForm({
 	onSubmit: (input: CreateCourseInput) => Promise<void>;
 	submitLabel: string;
 }) {
+	const [courseType, setCourseType] = useState<Course['courseType']>(course?.courseType ?? 'standard');
 	const [institutions, setInstitutions] = useState<{ id: string; name: string; status: string }[]>([]);
 	const [institutionId, setInstitutionId] = useState(course?.institution.id ?? initialInstitutionId ?? '');
 	const [name, setName] = useState(course?.name ?? '');
@@ -285,11 +301,12 @@ function CourseForm({
 		const controller = new AbortController();
 		getAllInstitutions(controller.signal)
 			.then((institutionList) => {
+				if (controller.signal.aborted) return;
 				setInstitutions(institutionList);
 				setInstitutionId((current) => current || initialInstitutionId || institutionList.find((institution) => institution.status === 'active')?.id || '');
 			})
 			.catch((requestError: unknown) => {
-				if (requestError instanceof DOMException && requestError.name === 'AbortError') {
+				if (controller.signal.aborted) {
 					return;
 				}
 				setError(requestError instanceof Error ? requestError.message : 'Institutions could not be loaded.');
@@ -308,6 +325,7 @@ function CourseForm({
 		setSaving(true);
 		try {
 			await onSubmit({
+				courseType,
 				code: code.trim(),
 				description: description.trim() || undefined,
 				institutionId,
@@ -325,6 +343,10 @@ function CourseForm({
 	return (
 		<form className="institution-form" onSubmit={handleSubmit}>
 			<div className="institution-form-fields">
+				<label>Course type<select onChange={(event) => setCourseType(event.target.value === 'game-based' ? 'game-based' : 'standard')} value={courseType}>
+					<option value="standard">Standard</option>
+					<option value="game-based">Game-based</option>
+				</select></label>
 				<label>Name<input autoComplete="off" maxLength={160} onChange={(event) => {
 					const value = event.target.value;
 					setName(value);

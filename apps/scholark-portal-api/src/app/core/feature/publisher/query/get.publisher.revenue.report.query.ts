@@ -1,6 +1,7 @@
 import { EntityManager } from '@mikro-orm/postgresql';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
+import { acquisitionRevenueCte } from '../../game/query/acquisition.revenue.sql';
 import { PublisherMember } from '../model/publisher.member.entity';
 
 export enum PublisherRevenueInterval {
@@ -23,6 +24,7 @@ export interface PublisherRevenueReportItem {
 	institutionFundedLicenseCount: number;
 	paidAcquisitionCount: number;
 	paidSalesMinorUnitAmount: number;
+	institutionRevenueMinorUnitAmount: number;
 	publisherId: string;
 	publisherName: string;
 }
@@ -32,6 +34,7 @@ export interface PublisherRevenueTimeSeriesItem {
 	currency: string;
 	paidAcquisitionCount: number;
 	paidSalesMinorUnitAmount: number;
+	institutionRevenueMinorUnitAmount: number;
 }
 
 export interface GetPublisherRevenueReportQueryResult {
@@ -45,16 +48,18 @@ export interface GetPublisherRevenueReportQueryResult {
 type RawNumber = number | string | null | undefined;
 
 interface PublisherRevenueReportRawRow extends Omit<PublisherRevenueReportItem,
-	'institutionFundedLicenseCount' | 'paidAcquisitionCount' | 'paidSalesMinorUnitAmount'> {
+	'institutionFundedLicenseCount' | 'paidAcquisitionCount' | 'paidSalesMinorUnitAmount' | 'institutionRevenueMinorUnitAmount'> {
 	institutionFundedLicenseCount: RawNumber;
 	paidAcquisitionCount: RawNumber;
 	paidSalesMinorUnitAmount: RawNumber;
+	institutionRevenueMinorUnitAmount: RawNumber;
 }
 
 interface PublisherRevenueTimeSeriesRawRow extends Omit<PublisherRevenueTimeSeriesItem,
-	'paidAcquisitionCount' | 'paidSalesMinorUnitAmount'> {
+	'paidAcquisitionCount' | 'paidSalesMinorUnitAmount' | 'institutionRevenueMinorUnitAmount'> {
 	paidAcquisitionCount: RawNumber;
 	paidSalesMinorUnitAmount: RawNumber;
+	institutionRevenueMinorUnitAmount: RawNumber;
 }
 
 const dateTruncUnitByInterval: Record<PublisherRevenueInterval, string> = {
@@ -108,56 +113,57 @@ export class GetPublisherRevenueReportQuery {
 		const dateTruncUnit = dateTruncUnitByInterval[interval];
 		const connection = this.entityManager.getConnection();
 		const reportRawList = await connection.execute<PublisherRevenueReportRawRow[]>(`
+			${acquisitionRevenueCte}
 			SELECT
 				publisher.id AS "publisherId",
 				publisher.name AS "publisherName",
 				game.id AS "gameId",
 				game.title AS "gameTitle",
-				COALESCE(acquisition.price_currency, 'USD') AS currency,
-				(COUNT(acquisition.id) FILTER (WHERE acquisition.mechanism = 'user_paid'))::int AS "paidAcquisitionCount",
-				COALESCE(SUM(acquisition.price_minor_unit_amount) FILTER (WHERE acquisition.mechanism = 'user_paid'), 0)::text AS "paidSalesMinorUnitAmount",
-				(COUNT(acquisition.id) FILTER (WHERE acquisition.mechanism = 'institution_funded'))::int AS "institutionFundedLicenseCount"
+				COALESCE(revenue.currency, 'USD') AS currency,
+				COALESCE(SUM(revenue.paid_acquisition_count), 0)::int AS "paidAcquisitionCount",
+				COALESCE(SUM(revenue.student_amount), 0)::text AS "paidSalesMinorUnitAmount",
+				COALESCE(SUM(revenue.institution_amount), 0)::text AS "institutionRevenueMinorUnitAmount",
+				COALESCE(SUM(revenue.institution_license_count), 0)::int AS "institutionFundedLicenseCount"
 			FROM game
 			INNER JOIN publisher ON publisher.id = game.publisher_id
 			LEFT JOIN game_version AS game_version ON game_version.game_id = game.id
-			LEFT JOIN game_license AS license ON license.game_version_id = game_version.id
-			LEFT JOIN game_acquisition AS acquisition
-				ON acquisition.license_id = license.id
-				AND acquisition.mechanism IN ('user_paid', 'institution_funded')
-				AND acquisition.created_at >= (?::date::timestamp AT TIME ZONE 'UTC')
-				AND acquisition.created_at < ((?::date + interval '1 day') AT TIME ZONE 'UTC')
+			LEFT JOIN acquisition_revenue AS revenue
+				ON revenue.game_version_id = game_version.id
+				AND revenue.created_at >= (?::date::timestamp AT TIME ZONE 'UTC')
+				AND revenue.created_at < ((?::date + interval '1 day') AT TIME ZONE 'UTC')
 			WHERE EXISTS (
 				SELECT 1
 				FROM publisher_member AS publisher_member
 				WHERE publisher_member.publisher_id = publisher.id
 					AND publisher_member.user_id = ?
 			)
-			GROUP BY publisher.id, publisher.name, game.id, game.title, COALESCE(acquisition.price_currency, 'USD')
+			GROUP BY publisher.id, publisher.name, game.id, game.title, COALESCE(revenue.currency, 'USD')
 			ORDER BY publisher.name ASC, game.title ASC, currency ASC
 		`, [from, to, userId]);
 
-		const bucketExpression = `date_trunc('${dateTruncUnit}', acquisition.created_at AT TIME ZONE 'UTC')::date`;
+		const bucketExpression = `date_trunc('${dateTruncUnit}', revenue.created_at AT TIME ZONE 'UTC')::date`;
 		const timeSeriesRawList = await connection.execute<PublisherRevenueTimeSeriesRawRow[]>(`
+			${acquisitionRevenueCte}
 			SELECT
 				to_char(${bucketExpression}, 'YYYY-MM-DD') AS "bucketStartAt",
-				acquisition.price_currency AS currency,
-				COUNT(*)::int AS "paidAcquisitionCount",
-				COALESCE(SUM(acquisition.price_minor_unit_amount), 0)::text AS "paidSalesMinorUnitAmount"
-			FROM game_acquisition AS acquisition
-			INNER JOIN game_license AS license ON license.id = acquisition.license_id
-			INNER JOIN game_version AS game_version ON game_version.id = license.game_version_id
+				revenue.currency AS currency,
+				SUM(revenue.paid_acquisition_count)::int AS "paidAcquisitionCount",
+				SUM(revenue.student_amount)::text AS "paidSalesMinorUnitAmount",
+				SUM(revenue.institution_amount)::text AS "institutionRevenueMinorUnitAmount"
+			FROM acquisition_revenue AS revenue
+			INNER JOIN game_version ON game_version.id = revenue.game_version_id
 			INNER JOIN game ON game.id = game_version.game_id
 			INNER JOIN publisher ON publisher.id = game.publisher_id
-			WHERE acquisition.mechanism = 'user_paid'
-				AND acquisition.created_at >= (?::date::timestamp AT TIME ZONE 'UTC')
-				AND acquisition.created_at < ((?::date + interval '1 day') AT TIME ZONE 'UTC')
+			WHERE (revenue.paid_acquisition_count > 0 OR revenue.institution_amount > 0)
+				AND revenue.created_at >= (?::date::timestamp AT TIME ZONE 'UTC')
+				AND revenue.created_at < ((?::date + interval '1 day') AT TIME ZONE 'UTC')
 				AND EXISTS (
 					SELECT 1
 					FROM publisher_member AS publisher_member
 					WHERE publisher_member.publisher_id = publisher.id
 						AND publisher_member.user_id = ?
 				)
-			GROUP BY ${bucketExpression}, acquisition.price_currency
+			GROUP BY ${bucketExpression}, revenue.currency
 			ORDER BY "bucketStartAt" ASC, currency ASC
 		`, [from, to, userId]);
 
@@ -171,6 +177,7 @@ export class GetPublisherRevenueReportQuery {
 				institutionFundedLicenseCount: numberValue(row.institutionFundedLicenseCount),
 				paidAcquisitionCount: numberValue(row.paidAcquisitionCount),
 				paidSalesMinorUnitAmount: numberValue(row.paidSalesMinorUnitAmount),
+				institutionRevenueMinorUnitAmount: numberValue(row.institutionRevenueMinorUnitAmount),
 				publisherId: row.publisherId,
 				publisherName: row.publisherName,
 			})),
@@ -179,6 +186,7 @@ export class GetPublisherRevenueReportQuery {
 				currency: row.currency,
 				paidAcquisitionCount: numberValue(row.paidAcquisitionCount),
 				paidSalesMinorUnitAmount: numberValue(row.paidSalesMinorUnitAmount),
+				institutionRevenueMinorUnitAmount: numberValue(row.institutionRevenueMinorUnitAmount),
 			})),
 			to,
 		};

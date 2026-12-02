@@ -1,9 +1,9 @@
 import { EntityManager } from '@mikro-orm/postgresql';
 import { Injectable } from '@nestjs/common';
 
-import { ClassroomGameGradingRule } from '../../education/model/classroom.game.grading.rule.entity';
 import { GameGradeResult } from '../../education/model/game.grade.result.entity';
-import { getCurrentOrFrozenGradeResultByLicenseId, getEffectiveClassroomGameGradingRuleList } from '../../education/service/classroom.game.grade.lifecycle';
+import { SectionGameGradingRule } from '../../education/model/section.game.grading.rule.entity';
+import { getCurrentOrFrozenGradeResultByLicenseId, getEffectiveSectionGameGradingRuleList } from '../../education/service/section.game.grade.lifecycle';
 import { GameAcquisition } from '../../game/model/game.acquisition.entity';
 import { GameLicense } from '../../game/model/game.license.entity';
 import { GameProgressSnapshot } from '../../game/model/game.progress.snapshot.entity';
@@ -28,8 +28,8 @@ export class GetUserLibraryQuery {
 				populate: [
 					'gameVersion.game',
 					'customization',
-					'classroomGameListing.classroom',
-					'classroomGameListing.customization',
+					'sectionGameListing.section',
+					'sectionGameListing.customization',
 				],
 				orderBy: { endAt: 'desc' },
 			},
@@ -38,8 +38,8 @@ export class GetUserLibraryQuery {
 			return [];
 		}
 
-		const classroomGameListingIdList = [...new Set(
-			licenseList.map((license) => license.classroomGameListing?.id).filter((id): id is string => Boolean(id)),
+		const sectionGameListingIdList = [...new Set(
+			licenseList.map((license) => license.sectionGameListing?.id).filter((id): id is string => Boolean(id)),
 		)];
 		const [acquisitionList, progressSnapshotList, gradingRuleList] = await Promise.all([
 			this.entityManager.find(GameAcquisition, {
@@ -48,11 +48,11 @@ export class GetUserLibraryQuery {
 			this.entityManager.find(GameProgressSnapshot, {
 				gameLicense: { $in: licenseList },
 			}),
-			classroomGameListingIdList.length === 0
+			sectionGameListingIdList.length === 0
 				? Promise.resolve([])
 				: this.entityManager.find(
-					ClassroomGameGradingRule,
-					{ classroomGameListing: { id: { $in: classroomGameListingIdList } } },
+					SectionGameGradingRule,
+					{ sectionGameListing: { id: { $in: sectionGameListingIdList } } },
 					{ orderBy: { revision: 'DESC' } },
 				),
 		]);
@@ -60,10 +60,10 @@ export class GetUserLibraryQuery {
 		const progressSnapshotByLicenseId = new Map(
 			progressSnapshotList.map((progressSnapshot) => [progressSnapshot.gameLicense.id, progressSnapshot]),
 		);
-		const classroomGameListingList = licenseList
-			.map((license) => license.classroomGameListing)
-			.filter((listing): listing is NonNullable<GameLicense['classroomGameListing']> => Boolean(listing));
-		const latestGradingRuleList = getEffectiveClassroomGameGradingRuleList(gradingRuleList, classroomGameListingList);
+		const sectionGameListingList = licenseList
+			.map((license) => license.sectionGameListing)
+			.filter((listing): listing is NonNullable<GameLicense['sectionGameListing']> => Boolean(listing));
+		const latestGradingRuleList = getEffectiveSectionGameGradingRuleList(gradingRuleList, sectionGameListingList);
 		const gradeResultList = latestGradingRuleList.length === 0
 			? []
 			: await this.entityManager.find(

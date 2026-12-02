@@ -4,11 +4,11 @@ import { Global, Module } from '@nestjs/common';
 import { EducationModule } from '../education/education.module';
 import { AcquisitionCode } from '../education/model/acquisition.code.entity';
 import { AcquisitionCodeRedemption } from '../education/model/acquisition.code.redemption.entity';
-import { Classroom } from '../education/model/classroom.entity';
-import { ClassroomGameListing } from '../education/model/classroom.game.listing.entity';
 import { Course } from '../education/model/course.entity';
 import { Institution } from '../education/model/institution.entity';
 import { Instructor } from '../education/model/instructor.entity';
+import { Section } from '../education/model/section.entity';
+import { SectionGameListing } from '../education/model/section.game.listing.entity';
 import { GameModule } from '../game/game.module';
 import { GameAcquisition } from '../game/model/game.acquisition.entity';
 import { Game } from '../game/model/game.entity';
@@ -24,8 +24,6 @@ import { TaxonomyTerm } from '../taxonomy/model/taxonomy.term.entity';
 import { TaxonomyModule } from '../taxonomy/taxonomy.module';
 import { User } from '../user/model/user.entity';
 import { CreateAdminAcquisitionCodesCommand } from './command/create.admin.acquisition.codes.command';
-import { CreateAdminClassroomCommand } from './command/create.admin.classroom.command';
-import { CreateAdminClassroomGameListingCommand } from './command/create.admin.classroom.game.listing.command';
 import { CreateAdminCourseCommand } from './command/create.admin.course.command';
 import { CreateAdminGameCommand } from './command/create.admin.game.command';
 import { CreateAdminGameListingCommand } from './command/create.admin.game.listing.command';
@@ -33,11 +31,11 @@ import { CreateAdminGameVersionCommand } from './command/create.admin.game.versi
 import { CreateAdminInstitutionCommand } from './command/create.admin.institution.command';
 import { CreateAdminInstructorCommand } from './command/create.admin.instructor.command';
 import { CreateAdminPublisherCommand } from './command/create.admin.publisher.command';
+import { CreateAdminSectionCommand } from './command/create.admin.section.command';
+import { CreateAdminSectionGameListingCommand } from './command/create.admin.section.game.listing.command';
 import { CreateAdminTaxonomyTermCommand } from './command/create.admin.taxonomy.term.command';
 import { LinkAdminInstructorAccountCommand } from './command/link.admin.instructor.account.command';
 import { RevokeAdminAcquisitionCodeCommand } from './command/revoke.admin.acquisition.code.command';
-import { UpdateAdminClassroomCommand } from './command/update.admin.classroom.command';
-import { UpdateAdminClassroomGameListingCommand } from './command/update.admin.classroom.game.listing.command';
 import { UpdateAdminCourseCommand } from './command/update.admin.course.command';
 import { UpdateAdminGameCommand } from './command/update.admin.game.command';
 import { UpdateAdminGameVersionCommand } from './command/update.admin.game.version.command';
@@ -45,6 +43,8 @@ import { UpdateAdminInstitutionCommand } from './command/update.admin.institutio
 import { UpdateAdminInstructorCommand } from './command/update.admin.instructor.command';
 import { UpdateAdminPublicGameListingCommand } from './command/update.admin.public.game.listing.command';
 import { UpdateAdminPublisherCommand } from './command/update.admin.publisher.command';
+import { UpdateAdminSectionCommand } from './command/update.admin.section.command';
+import { UpdateAdminSectionGameListingCommand } from './command/update.admin.section.game.listing.command';
 import { UpdateAdminTaxonomyTermCommand } from './command/update.admin.taxonomy.term.command';
 import { AdminUser } from './model/admin.user.entity';
 import { GetAdminAcquisitionCodeListQuery } from './query/get.admin.acquisition.code.list.query';
@@ -54,20 +54,21 @@ import {
 	GetAdminLicenseListQuery,
 	GetAdminPaymentAttemptListQuery
 } from './query/get.admin.billing.query';
-import { GetAdminClassroomGameListingListQuery, GetAdminClassroomGameListingQuery } from './query/get.admin.classroom.game.listing.query';
-import { GetAdminClassroomListQuery } from './query/get.admin.classroom.list.query';
 import { GetAdminGameListingListQuery } from './query/get.admin.game.listing.query';
 import { GetAdminGameListQuery, GetAdminGameQuery } from './query/get.admin.game.query';
+import { GetAdminGameVersionOptionsQuery } from './query/get.admin.game.version.options.query';
 import { GetAdminInstructorListQuery, GetAdminInstructorQuery } from './query/get.admin.instructor.query';
 import { GetAdminPublisherListQuery, GetAdminPublisherQuery } from './query/get.admin.publisher.query';
+import { GetAdminSectionGameListingListQuery, GetAdminSectionGameListingQuery } from './query/get.admin.section.game.listing.query';
+import { GetAdminSectionListQuery } from './query/get.admin.section.list.query';
 import { GetAdminTaxonomyTermListQuery } from './query/get.admin.taxonomy.term.query';
 import { GetAdminUserListQuery } from './query/get.admin.user.list.query';
 import { AdminUserRepository } from './repository/admin.user.repository';
 
 @Global()
 @Module({
-	exports: [AdminUserRepository, CreateAdminAcquisitionCodesCommand, RevokeAdminAcquisitionCodeCommand, CreateAdminClassroomCommand, CreateAdminClassroomGameListingCommand, CreateAdminCourseCommand, CreateAdminGameCommand, CreateAdminGameListingCommand, CreateAdminGameVersionCommand, CreateAdminInstitutionCommand, CreateAdminInstructorCommand, LinkAdminInstructorAccountCommand, CreateAdminPublisherCommand, CreateAdminTaxonomyTermCommand, GetAdminAcquisitionCodeListQuery, GetAdminAcquisitionListQuery, GetAdminAcquisitionReportQuery, GetAdminClassroomGameListingListQuery, GetAdminClassroomGameListingQuery, GetAdminClassroomListQuery, GetAdminGameListQuery, GetAdminGameListingListQuery, GetAdminGameQuery, GetAdminInstructorListQuery, GetAdminInstructorQuery, GetAdminLicenseListQuery, GetAdminPaymentAttemptListQuery, GetAdminPublisherListQuery, GetAdminPublisherQuery, GetAdminTaxonomyTermListQuery, GetAdminUserListQuery, MikroOrmModule, UpdateAdminClassroomCommand, UpdateAdminClassroomGameListingCommand, UpdateAdminCourseCommand, UpdateAdminGameCommand, UpdateAdminGameVersionCommand, UpdateAdminInstitutionCommand, UpdateAdminInstructorCommand, UpdateAdminPublisherCommand, UpdateAdminPublicGameListingCommand, UpdateAdminTaxonomyTermCommand],
-	imports: [EducationModule, GameModule, MikroOrmModule.forFeature([AcquisitionCode, AcquisitionCodeRedemption, AdminUser, Classroom, ClassroomGameListing, Course, Game, GameAcquisition, GameLicense, GamePaymentAttempt, GameVersion, Institution, Instructor, PublicGameListing, PublicGameListingPriceGroup, PublicGameListingPriceGroupLanguage, Publisher, TaxonomyTerm, User]), TaxonomyModule],
-	providers: [AdminUserRepository, PublisherRepository, CreateAdminAcquisitionCodesCommand, RevokeAdminAcquisitionCodeCommand, CreateAdminClassroomCommand, CreateAdminClassroomGameListingCommand, CreateAdminCourseCommand, CreateAdminGameCommand, CreateAdminGameListingCommand, CreateAdminGameVersionCommand, CreateAdminInstitutionCommand, CreateAdminInstructorCommand, LinkAdminInstructorAccountCommand, CreateAdminPublisherCommand, CreateAdminTaxonomyTermCommand, GetAdminAcquisitionCodeListQuery, GetAdminAcquisitionListQuery, GetAdminAcquisitionReportQuery, GetAdminClassroomGameListingListQuery, GetAdminClassroomGameListingQuery, GetAdminClassroomListQuery, GetAdminGameListQuery, GetAdminGameListingListQuery, GetAdminGameQuery, GetAdminInstructorListQuery, GetAdminInstructorQuery, GetAdminLicenseListQuery, GetAdminPaymentAttemptListQuery, GetAdminPublisherListQuery, GetAdminPublisherQuery, GetAdminTaxonomyTermListQuery, GetAdminUserListQuery, UpdateAdminClassroomCommand, UpdateAdminClassroomGameListingCommand, UpdateAdminCourseCommand, UpdateAdminGameCommand, UpdateAdminGameVersionCommand, UpdateAdminInstitutionCommand, UpdateAdminInstructorCommand, UpdateAdminPublisherCommand, UpdateAdminPublicGameListingCommand, UpdateAdminTaxonomyTermCommand],
+	exports: [AdminUserRepository, CreateAdminAcquisitionCodesCommand, RevokeAdminAcquisitionCodeCommand, CreateAdminSectionCommand, CreateAdminSectionGameListingCommand, CreateAdminCourseCommand, CreateAdminGameCommand, CreateAdminGameListingCommand, CreateAdminGameVersionCommand, CreateAdminInstitutionCommand, CreateAdminInstructorCommand, LinkAdminInstructorAccountCommand, CreateAdminPublisherCommand, CreateAdminTaxonomyTermCommand, GetAdminAcquisitionCodeListQuery, GetAdminAcquisitionListQuery, GetAdminAcquisitionReportQuery, GetAdminSectionGameListingListQuery, GetAdminSectionGameListingQuery, GetAdminSectionListQuery, GetAdminGameListQuery, GetAdminGameVersionOptionsQuery, GetAdminGameListingListQuery, GetAdminGameQuery, GetAdminInstructorListQuery, GetAdminInstructorQuery, GetAdminLicenseListQuery, GetAdminPaymentAttemptListQuery, GetAdminPublisherListQuery, GetAdminPublisherQuery, GetAdminTaxonomyTermListQuery, GetAdminUserListQuery, MikroOrmModule, UpdateAdminSectionCommand, UpdateAdminSectionGameListingCommand, UpdateAdminCourseCommand, UpdateAdminGameCommand, UpdateAdminGameVersionCommand, UpdateAdminInstitutionCommand, UpdateAdminInstructorCommand, UpdateAdminPublisherCommand, UpdateAdminPublicGameListingCommand, UpdateAdminTaxonomyTermCommand],
+	imports: [EducationModule, GameModule, MikroOrmModule.forFeature([AcquisitionCode, AcquisitionCodeRedemption, AdminUser, Section, SectionGameListing, Course, Game, GameAcquisition, GameLicense, GamePaymentAttempt, GameVersion, Institution, Instructor, PublicGameListing, PublicGameListingPriceGroup, PublicGameListingPriceGroupLanguage, Publisher, TaxonomyTerm, User]), TaxonomyModule],
+	providers: [AdminUserRepository, PublisherRepository, CreateAdminAcquisitionCodesCommand, RevokeAdminAcquisitionCodeCommand, CreateAdminSectionCommand, CreateAdminSectionGameListingCommand, CreateAdminCourseCommand, CreateAdminGameCommand, CreateAdminGameListingCommand, CreateAdminGameVersionCommand, CreateAdminInstitutionCommand, CreateAdminInstructorCommand, LinkAdminInstructorAccountCommand, CreateAdminPublisherCommand, CreateAdminTaxonomyTermCommand, GetAdminAcquisitionCodeListQuery, GetAdminAcquisitionListQuery, GetAdminAcquisitionReportQuery, GetAdminSectionGameListingListQuery, GetAdminSectionGameListingQuery, GetAdminSectionListQuery, GetAdminGameListQuery, GetAdminGameVersionOptionsQuery, GetAdminGameListingListQuery, GetAdminGameQuery, GetAdminInstructorListQuery, GetAdminInstructorQuery, GetAdminLicenseListQuery, GetAdminPaymentAttemptListQuery, GetAdminPublisherListQuery, GetAdminPublisherQuery, GetAdminTaxonomyTermListQuery, GetAdminUserListQuery, UpdateAdminSectionCommand, UpdateAdminSectionGameListingCommand, UpdateAdminCourseCommand, UpdateAdminGameCommand, UpdateAdminGameVersionCommand, UpdateAdminInstitutionCommand, UpdateAdminInstructorCommand, UpdateAdminPublisherCommand, UpdateAdminPublicGameListingCommand, UpdateAdminTaxonomyTermCommand],
 })
 export class AdminFeatureModule {}

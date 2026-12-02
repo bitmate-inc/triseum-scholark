@@ -90,14 +90,14 @@ This illustrates the structure properties: `schemaVersion`, `sectionList`, hiera
 }
 ```
 
-### `ClassroomGameGradingRule`
+### `SectionGameGradingRule`
 
-**Purpose:** Stores a revisioned grading configuration for a classroom game listing. The rule selects the progress schema and grading method, the sections to use, and the maximum score.
+**Purpose:** Stores a revisioned grading configuration for a section game listing. The rule selects the progress schema and grading method, the sections to use, and the maximum score.
 
 ```json
 {
   "id": "rule-789",
-  "classroomGameListingId": "listing-234",
+  "sectionGameListingId": "listing-234",
   "createdByUserId": "user-567",
   "revision": 2,
   "config": {
@@ -165,9 +165,9 @@ The main relationships are:
 ```text
 GameVersion 1 ── 0..1 progressStructure
 GameLicense 1 ── 0..1 GameProgressSnapshot
-ClassroomGameListing 1 ── many ClassroomGameGradingRule revisions
+SectionGameListing 1 ── many SectionGameGradingRule revisions
 GameLicense 1 ── many GameGradeResult snapshots
-GameGradeResult ── one ClassroomGameGradingRule
+GameGradeResult ── one SectionGameGradingRule
 GameGradeResult ── one GameProgressSnapshot
 ```
 
@@ -177,7 +177,7 @@ GameGradeResult ── one GameProgressSnapshot
 
 1. A game version's progress structure is returned with the authenticated game-session configuration.
 2. The game reports a progress snapshot for its license. The API validates it and upserts the latest snapshot for that license.
-3. After saving progress, the API attempts to calculate a grade for classroom licenses. Non-classroom licenses do not have a classroom grading rule and are not graded.
+3. After saving progress, the API attempts to calculate a grade for section licenses. Non-section licenses do not have a section grading rule and are not graded.
 4. Student library responses expose progress, the version's progress structure, and the applicable grade result. Instructor responses include student progress and grades.
 
 ## Grade calculation
@@ -195,4 +195,4 @@ Rules support two methods:
 
 - **Completion threshold:** Compare `completionPercent` with the configured threshold. Once the activity is considered complete, award `scoreMaximum` if the threshold is met, otherwise award zero; `percentage` is the awarded score divided by the maximum score. If completion is not reported and the threshold has not been reached, the activity remains in progress and the grade is pending.
 
-Grade results retain the source progress hash, content, and timestamp. While a classroom listing is active, the instructor view uses a grade matching the current progress snapshot. At listing expiry, progress updated after the listing end is excluded and the result is frozen to eligible progress at or before expiry. The latest grading-rule revision created by the listing end is the effective rule; grading rules cannot be changed after expiry.
+Grade results retain the source progress hash, content, and timestamp. While a section listing is active, the instructor view uses a grade matching the current progress snapshot. At listing expiry, progress updated after the listing end is excluded and the result is frozen to eligible progress at or before expiry. The latest grading-rule revision created by the listing end is the effective rule; grading rules cannot be changed after expiry.

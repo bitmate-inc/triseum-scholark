@@ -30,6 +30,9 @@ import {
 	getAdminLicenseList,
 	getAdminPaymentAttemptList,
 } from '../../lib/admin-api';
+import { formatLicenseTerms } from '../../lib/format-license-terms';
+import { gameVersionSupportSuffix } from '../../lib/game-version-support';
+import { useDebouncedSearch } from '../../lib/use-debounced-search';
 
 const pageSize = 10;
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
@@ -94,7 +97,7 @@ function acquisitionRows(acquisitionList: AdminBillingAcquisition[]): BillingRec
 function paymentAttemptRows(paymentAttemptList: AdminBillingPaymentAttempt[]): BillingRecord[] {
 	return paymentAttemptList.map((attempt) => ({
 		createdAt: attempt.createdAt,
-		detail: `${formatPrice(attempt.price)} · ${attempt.licenseDurationDays} days`,
+		detail: `${formatPrice(attempt.price)} · ${formatLicenseTerms(attempt)}`,
 		gameTitle: attempt.gameTitle,
 		id: attempt.id,
 		status: attempt.status,
@@ -118,6 +121,8 @@ function licenseRows(licenseList: AdminBillingLicense[]): BillingRecord[] {
 export function BillingListPage() {
 	const [recordType, setRecordType] = useState<BillingRecordType>('acquisitions');
 	const [search, setSearch] = useState('');
+	const debouncedSearch = useDebouncedSearch(search);
+	const isSearchPending = search.trim() !== debouncedSearch;
 	const [filter, setFilter] = useState('');
 	const [offset, setOffset] = useState(0);
 	const [reloadKey, setReloadKey] = useState(0);
@@ -126,34 +131,42 @@ export function BillingListPage() {
 	const [isLoading, setLoading] = useState(true);
 
 	useEffect(() => {
+		if (isSearchPending) {
+			setLoading(true);
+			setError(undefined);
+			return;
+		}
 		const controller = new AbortController();
 		setLoading(true);
 		setError(undefined);
 		const loadRecords = async () => {
 			try {
 				if (recordType === 'acquisitions') {
-					const response = await getAdminAcquisitionList(search, offset, filter, controller.signal);
+					const response = await getAdminAcquisitionList(debouncedSearch, offset, filter, controller.signal);
+					if (controller.signal.aborted) return;
 					setResult({ itemList: acquisitionRows(response.acquisitionList), totalItemCount: response.totalItemCount });
 				} else if (recordType === 'payment-attempts') {
-					const response = await getAdminPaymentAttemptList(search, offset, filter, controller.signal);
+					const response = await getAdminPaymentAttemptList(debouncedSearch, offset, filter, controller.signal);
+					if (controller.signal.aborted) return;
 					setResult({ itemList: paymentAttemptRows(response.paymentAttemptList), totalItemCount: response.totalItemCount });
 				} else {
-					const response = await getAdminLicenseList(search, offset, filter, controller.signal);
+					const response = await getAdminLicenseList(debouncedSearch, offset, filter, controller.signal);
+					if (controller.signal.aborted) return;
 					setResult({ itemList: licenseRows(response.licenseList), totalItemCount: response.totalItemCount });
 				}
 			} catch (requestError: unknown) {
-				if (requestError instanceof DOMException && requestError.name === 'AbortError') {
+				if (controller.signal.aborted) {
 					return;
 				}
 				setError(requestError instanceof Error ? requestError.message : 'Billing records could not be loaded.');
 			} finally {
-				setLoading(false);
+				if (!controller.signal.aborted) setLoading(false);
 			}
 		};
 		void loadRecords();
 
 		return () => controller.abort();
-	}, [filter, offset, recordType, reloadKey, search]);
+	}, [filter, offset, recordType, reloadKey, isSearchPending, debouncedSearch]);
 
 	const totalItemCount = result?.totalItemCount ?? 0;
 	const firstItem = totalItemCount === 0 ? 0 : offset + 1;
@@ -209,7 +222,7 @@ export function BillingListPage() {
 			<div className="table-frame">
 				<div className="institution-table-header billing-table-header"><span>User</span><span>Game</span><span>{recordType === 'payment-attempts' ? 'Payment' : recordType === 'licenses' ? 'License' : 'Acquisition'}</span><span>Recorded</span></div>
 				{error && <div className="inline-error" role="alert"><AlertCircle size={17}/><span>{error}</span><Button onClick={() => setReloadKey(reloadKey + 1)} size="sm" variant="outline">Try again</Button></div>}
-				{isLoading && <div aria-label="Loading billing records" className="table-loading"><span/><span/><span/><span/></div>}
+				{isLoading && <div aria-label="Loading billing records" className="table-loading" role="status"><span/><span/><span/><span/></div>}
 				{!isLoading && !error && result?.itemList.length === 0 && <div className="empty-state"><div className="empty-mark"><CreditCard size={20}/></div><strong>No records found</strong><p>Try another user, game, or filter.</p></div>}
 				{!isLoading && !error && result && result.itemList.length > 0 && <div className="institution-rows">{result.itemList.map((record) => <BillingRow key={record.id} record={record}/>)}</div>}
 			</div>
@@ -241,14 +254,18 @@ export function AcquisitionReportPage() {
 		setLoading(true);
 		setError(undefined);
 		getAdminAcquisitionReport(dateRange.from, dateRange.to, controller.signal)
-			.then(setReport)
+			.then((value) => {
+				if (!controller.signal.aborted) setReport(value);
+			})
 			.catch((requestError: unknown) => {
-				if (requestError instanceof DOMException && requestError.name === 'AbortError') {
+				if (controller.signal.aborted) {
 					return;
 				}
 				setError(requestError instanceof Error ? requestError.message : 'Acquisition reports could not be loaded.');
 			})
-			.finally(() => setLoading(false));
+			.finally(() => {
+				if (!controller.signal.aborted) setLoading(false);
+			});
 		return () => controller.abort();
 	}, [dateRange, reloadKey]);
 
@@ -264,25 +281,27 @@ export function AcquisitionReportPage() {
 
 		if (reportView === 'publisher') {
 			downloadCsv('publisher-sales.csv', [
-				'Publisher', 'Game', 'Currency', 'Paid acquisitions', 'Paid amount', 'Institution-funded license activations',
+				'Publisher', 'Game', 'Currency', 'Paid acquisitions', 'Paid amount', 'Institution revenue', 'Total revenue', 'Institution-funded license activations',
 			], report.publisherReportList.map((item) => [
 				item.publisherName,
 				item.gameTitle,
 				item.currency,
 				item.paidAcquisitionCount,
 				(item.paidSalesMinorUnitAmount / 100).toFixed(2),
+				(item.institutionRevenueMinorUnitAmount / 100).toFixed(2),
+				((item.paidSalesMinorUnitAmount + item.institutionRevenueMinorUnitAmount) / 100).toFixed(2),
 				item.institutionFundedLicenseCount,
 			]));
 			return;
 		}
 
 		downloadCsv('institution-license-consumption.csv', [
-			'Institution', 'Classroom', 'Game', 'Publisher', 'Publisher version', 'Codes issued', 'Code redemptions',
+			'Institution', 'Section', 'Game', 'Publisher', 'Publisher version', 'Codes issued', 'Code redemptions',
 			'Unique code redeemers', 'Licenses granted', 'Unique licensees', 'Active licenses', 'Scheduled licenses',
-			'Expired licenses', 'Informational listing quantity',
+			'Expired licenses', 'Included licenses', 'Currency', 'Institution revenue',
 		], report.institutionReportList.map((item) => [
 			item.institutionName,
-			item.classroomName,
+			item.sectionName,
 			item.gameTitle,
 			item.publisherName,
 			item.publisherVersion,
@@ -295,6 +314,8 @@ export function AcquisitionReportPage() {
 			item.scheduledLicenseCount,
 			item.expiredLicenseCount,
 			item.includedLicenseQuantity,
+			item.currency,
+			item.currency ? (item.institutionRevenueMinorUnitAmount / 100).toFixed(2) : undefined,
 		]));
 	};
 
@@ -332,34 +353,37 @@ export function AcquisitionReportPage() {
 				</form>
 				<p className="acquisition-report-definition">
 					{reportView === 'publisher'
-						? 'Paid amounts use completed acquisition dates. Institution-funded activations are shown separately and are not revenue.'
-						: 'Codes and redemptions use their recorded dates; license counts use acquisition dates and status is current. Listing quantity is informational, not a cap.'}
+						? 'Paid amounts use acquisition dates. Institution revenue uses the package start and additional license grant dates.'
+						: 'License counts use acquisition dates and status is current. Included licenses count toward the package allowance across the listing’s lifetime.'}
 				</p>
 			</div>
 			<div className="table-frame acquisition-report-frame">
 				{reportView === 'publisher' ? <>
-					<div className="institution-table-header acquisition-report-header publisher-report-grid"><span>Publisher / game</span><span>Paid acquisitions</span><span>Recorded paid amount</span><span>Institution activations</span></div>
+					<div className="institution-table-header acquisition-report-header publisher-report-grid"><span>Publisher / game</span><span>Paid acquisitions</span><span>Recorded paid amount</span><span>Institution revenue</span><span>Total revenue</span><span>Institution activations</span></div>
 					{error && <div className="inline-error" role="alert"><AlertCircle size={17}/><span>{error}</span><Button onClick={() => setReloadKey(reloadKey + 1)} size="sm" variant="outline">Try again</Button></div>}
-					{isLoading && <div aria-label="Loading publisher sales report" className="table-loading"><span/><span/><span/><span/></div>}
-					{!isLoading && !error && report?.publisherReportList.length === 0 && <div className="empty-state"><div className="empty-mark"><BarChart3 size={20}/></div><strong>No paid acquisitions found</strong><p>Try widening the date range.</p></div>}
+					{isLoading && <div aria-label="Loading publisher sales report" className="table-loading" role="status"><span/><span/><span/><span/></div>}
+					{!isLoading && !error && report?.publisherReportList.length === 0 && <div className="empty-state"><div className="empty-mark"><BarChart3 size={20}/></div><strong>No revenue or acquisitions found</strong><p>Try widening the date range.</p></div>}
 					{!isLoading && !error && report && report.publisherReportList.length > 0 && <div className="institution-rows">{report.publisherReportList.map((item) => <div className="institution-row acquisition-report-row publisher-report-grid" key={`${item.publisherId}:${item.gameId}:${item.currency}`}>
 						<div className="acquisition-report-title"><strong>{item.publisherName}</strong><small>{item.gameTitle}</small></div>
 						<div className="acquisition-report-value"><span>Paid acquisitions</span><strong>{item.paidAcquisitionCount}</strong></div>
 						<div className="acquisition-report-value"><span>Recorded paid amount</span><strong>{formatPrice({ currency: item.currency, minorUnitAmount: item.paidSalesMinorUnitAmount })}</strong></div>
+						<div className="acquisition-report-value"><span>Institution revenue</span><strong>{formatPrice({ currency: item.currency, minorUnitAmount: item.institutionRevenueMinorUnitAmount })}</strong></div>
+						<div className="acquisition-report-value"><span>Total revenue</span><strong>{formatPrice({ currency: item.currency, minorUnitAmount: item.paidSalesMinorUnitAmount + item.institutionRevenueMinorUnitAmount })}</strong></div>
 						<div className="acquisition-report-value"><span>Institution activations</span><strong>{item.institutionFundedLicenseCount}</strong></div>
 					</div>)}</div>}
 				</> : <>
-					<div className="institution-table-header acquisition-report-header institution-report-grid"><span>Institution / listing</span><span>Codes</span><span>People</span><span>Licenses granted</span><span>Current status</span><span>Listed quantity</span></div>
+					<div className="institution-table-header acquisition-report-header institution-report-grid"><span>Institution / listing</span><span>Codes</span><span>People</span><span>Licenses granted</span><span>Current status</span><span>Included licenses</span><span>Institution revenue</span></div>
 					{error && <div className="inline-error" role="alert"><AlertCircle size={17}/><span>{error}</span><Button onClick={() => setReloadKey(reloadKey + 1)} size="sm" variant="outline">Try again</Button></div>}
-					{isLoading && <div aria-label="Loading institution license report" className="table-loading"><span/><span/><span/><span/></div>}
+					{isLoading && <div aria-label="Loading institution license report" className="table-loading" role="status"><span/><span/><span/><span/></div>}
 					{!isLoading && !error && report?.institutionReportList.length === 0 && <div className="empty-state"><div className="empty-mark"><KeyRound size={20}/></div><strong>No institution-funded listings found</strong><p>Published institution listings will appear here.</p></div>}
 					{!isLoading && !error && report && report.institutionReportList.length > 0 && <div className="institution-rows">{report.institutionReportList.map((item) => <div className="institution-row acquisition-report-row institution-report-grid" key={item.listingId}>
-						<div className="acquisition-report-title"><strong>{item.institutionName}</strong><small>{item.classroomName} · {item.gameTitle} · v{item.publisherVersion}</small></div>
+						<div className="acquisition-report-title"><strong>{item.institutionName}</strong><small>{item.sectionName} · {item.gameTitle} · v{item.publisherVersion}{gameVersionSupportSuffix(item)}</small></div>
 						<div className="acquisition-report-value"><span>Issued / redeemed</span><strong>{item.codeIssuedCount} / {item.codeRedemptionCount}</strong></div>
 						<div className="acquisition-report-value"><span>Redeemers / licensees</span><strong>{item.uniqueCodeRedeemerCount} / {item.uniqueLicenseeCount}</strong></div>
 						<div className="acquisition-report-value"><span>Licenses granted</span><strong>{item.institutionFundedLicenseCount}</strong></div>
 						<div className="acquisition-report-value acquisition-report-status"><span>Active · scheduled · expired</span><strong>{item.activeLicenseCount} · {item.scheduledLicenseCount} · {item.expiredLicenseCount}</strong></div>
-						<div className="acquisition-report-value"><span>Informational quantity</span><strong>{item.includedLicenseQuantity ?? '—'}</strong></div>
+						<div className="acquisition-report-value"><span>Included licenses</span><strong>{item.includedLicenseQuantity ?? '—'}</strong></div>
+						<div className="acquisition-report-value"><span>Institution revenue</span><strong>{item.currency ? formatPrice({ currency: item.currency, minorUnitAmount: item.institutionRevenueMinorUnitAmount }) : '—'}</strong></div>
 					</div>)}</div>}
 				</>}
 			</div>
@@ -397,9 +421,11 @@ export function AcquisitionDetailPage() {
 		setAcquisition(undefined);
 		setError(undefined);
 		getAdminAcquisition(id, controller.signal)
-			.then(setAcquisition)
+			.then((value) => {
+				if (!controller.signal.aborted) setAcquisition(value);
+			})
 			.catch((requestError: unknown) => {
-				if (requestError instanceof DOMException && requestError.name === 'AbortError') {
+				if (controller.signal.aborted) {
 					return;
 				}
 				setError(requestError instanceof Error ? requestError.message : 'Acquisition details could not be loaded.');
@@ -411,7 +437,7 @@ export function AcquisitionDetailPage() {
 		<section className="page-content" aria-labelledby="page-title">
 			<Link className="back-link" to="/billing"><ChevronLeft size={15}/> Billing & acquisitions</Link>
 			{error && <div className="detail-error" role="alert"><AlertCircle size={18}/>{error}</div>}
-			{!error && !acquisition && <div className="detail-loading">Loading acquisition...</div>}
+			{!error && !acquisition && <div className="detail-loading" role="status">Loading acquisition...</div>}
 			{acquisition && <>
 				<div className="detail-heading">
 					<div className="detail-mark"><ShoppingBag size={22}/></div>
@@ -423,8 +449,8 @@ export function AcquisitionDetailPage() {
 					<dl className="detail-grid">
 						<div><dt>Recorded</dt><dd>{formatDetailDate(acquisition.createdAt)}</dd></div>
 						<div><dt>Price</dt><dd>{formatDetailPrice(acquisition.price)}</dd></div>
-						<div><dt>Game version</dt><dd>{acquisition.publisherVersion ?? 'Unknown'}{acquisition.language ? ` · ${acquisition.language}` : ''}{acquisition.courseType ? ` · ${acquisition.courseType.replaceAll('-', ' ')}` : ''}</dd></div>
-						<div><dt>Assignment</dt><dd>{acquisition.classroomName ?? 'Public listing'}{acquisition.institutionName ? ` · ${acquisition.institutionName}` : ''}</dd></div>
+						<div><dt>Game version</dt><dd>{acquisition.publisherVersion ?? 'Unknown'}{gameVersionSupportSuffix(acquisition)}{acquisition.language ? ` · ${acquisition.language}` : ''}{acquisition.courseType ? ` · ${acquisition.courseType.replaceAll('-', ' ')}` : ''}</dd></div>
+						<div><dt>Assignment</dt><dd>{acquisition.sectionName ?? 'Public listing'}{acquisition.institutionName ? ` · ${acquisition.institutionName}` : ''}</dd></div>
 						<div><dt>License status</dt><dd>{acquisition.license.status}</dd></div>
 						<div><dt>License period</dt><dd>{formatDetailDate(acquisition.license.startAt)} – {formatDetailDate(acquisition.license.endAt)}</dd></div>
 					</dl>

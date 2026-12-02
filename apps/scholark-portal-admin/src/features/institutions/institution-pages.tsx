@@ -33,33 +33,36 @@ import {
 } from 'react-router-dom';
 
 import {
-	type Classroom,
-	type ClassroomGameListing,
 	type Course,
 	createInstitution,
 	type CreateInstitutionInput,
-	getClassroomGameListingList,
-	getClassroomList,
 	getCourseList,
 	getInstitution,
 	getInstitutionList,
 	getInstructorList,
+	getSectionGameListingList,
+	getSectionList,
 	type Institution,
 	type InstitutionListResponse,
 	type InstructorListItem,
+	type Section,
+	type SectionGameListing,
 	updateInstitution,
 } from '../../lib/admin-api';
+import { formatLicenseTerms } from '../../lib/format-license-terms';
+import { gameVersionSupportSuffix } from '../../lib/game-version-support';
+import { useDebouncedSearch } from '../../lib/use-debounced-search';
 
 const pageSize = 10;
 
-type InstitutionTab = 'overview' | 'classrooms' | 'courses' | 'instructors' | 'classroom-games';
+type InstitutionTab = 'overview' | 'sections' | 'courses' | 'instructors' | 'section-games';
 
 const institutionTabList: { id: InstitutionTab; label: string }[] = [
 	{ id: 'overview', label: 'Overview' },
-	{ id: 'classrooms', label: 'Classrooms' },
+	{ id: 'sections', label: 'Sections' },
 	{ id: 'courses', label: 'Courses' },
 	{ id: 'instructors', label: 'Instructors' },
-	{ id: 'classroom-games', label: 'Classroom games' },
+	{ id: 'section-games', label: 'Section games' },
 ];
 
 const educationStatusOptions = [
@@ -84,15 +87,15 @@ function institutionTabFrom(value: string | null): InstitutionTab {
 	return institutionTabList.find((tab) => tab.id === value)?.id ?? 'overview';
 }
 
-async function loadInstitutionClassrooms(
+async function loadInstitutionSections(
 	institutionId: string,
 	query: string,
 	offset: number,
 	status: string,
 	signal: AbortSignal,
-): Promise<InstitutionRelatedPage<Classroom>> {
-	const result = await getClassroomList(query, offset, status, institutionId, signal);
-	return { itemList: result.classroomList, totalItemCount: result.totalItemCount };
+): Promise<InstitutionRelatedPage<Section>> {
+	const result = await getSectionList(query, offset, status, institutionId, signal);
+	return { itemList: result.sectionList, totalItemCount: result.totalItemCount };
 }
 
 async function loadInstitutionCourses(
@@ -117,18 +120,18 @@ async function loadInstitutionInstructors(
 	return { itemList: result.instructorList, totalItemCount: result.totalItemCount };
 }
 
-async function loadInstitutionClassroomGames(
+async function loadInstitutionSectionGames(
 	institutionId: string,
 	query: string,
 	offset: number,
 	_status: string,
 	signal: AbortSignal,
-): Promise<InstitutionRelatedPage<ClassroomGameListing>> {
-	const result = await getClassroomGameListingList(query, offset, institutionId, '', signal);
-	return { itemList: result.classroomGameListingList, totalItemCount: result.totalItemCount };
+): Promise<InstitutionRelatedPage<SectionGameListing>> {
+	const result = await getSectionGameListingList(query, offset, institutionId, '', signal);
+	return { itemList: result.sectionGameListingList, totalItemCount: result.totalItemCount };
 }
 
-function classroomGameListingState(listing: ClassroomGameListing): string {
+function sectionGameListingState(listing: SectionGameListing): string {
 	const now = Date.now();
 	if (!listing.publishedAt || new Date(listing.publishedAt).getTime() > now) {
 		return 'unpublished';
@@ -144,13 +147,15 @@ function classroomGameListingState(listing: ClassroomGameListing): string {
 
 export function InstitutionListPage() {
 	const [searchParams, setSearchParams] = useSearchParams();
-	const selectedInstitutionId = searchParams.get('selectedId') ?? '';
 	const [search, setSearch] = useState('');
+	const debouncedSearch = useDebouncedSearch(search);
+	const isSearchPending = search.trim() !== debouncedSearch;
 	const [statusFilter, setStatusFilter] = useState('');
 	const [offset, setOffset] = useState(0);
 	const [reloadKey, setReloadKey] = useState(0);
 	const [isCreateOpen, setCreateOpen] = useState(false);
 	const [result, setResult] = useState<InstitutionListResponse>();
+	const selectedInstitutionId = searchParams.get('selectedId') ?? result?.institutionList[0]?.id ?? '';
 	const [error, setError] = useState<string>();
 	const [isLoading, setLoading] = useState(true);
 	const [selectedInstitution, setSelectedInstitution] = useState<Institution>();
@@ -158,37 +163,32 @@ export function InstitutionListPage() {
 	const [isSelectedInstitutionLoading, setSelectedInstitutionLoading] = useState(false);
 
 	useEffect(() => {
+		if (isSearchPending) {
+			setLoading(true);
+			setError(undefined);
+			return;
+		}
 		const controller = new AbortController();
 		setLoading(true);
 		setError(undefined);
 		setResult(undefined);
-		getInstitutionList(search, offset, statusFilter, controller.signal)
+		getInstitutionList(debouncedSearch, offset, statusFilter, controller.signal)
 			.then((institutionListResult) => {
+				if (controller.signal.aborted) return;
 				setResult(institutionListResult);
-				if (institutionListResult.institutionList.length > 0) {
-					setSearchParams((current) => {
-						if (current.has('selectedId')) {
-							return current;
-						}
-						const next = new URLSearchParams(current);
-						next.set('selectedId', institutionListResult.institutionList[0].id);
-						if (!next.has('tab')) {
-							next.set('tab', 'overview');
-						}
-						return next;
-					}, { replace: true });
-				}
 			})
 			.catch((requestError: unknown) => {
-				if (requestError instanceof DOMException && requestError.name === 'AbortError') {
+				if (controller.signal.aborted) {
 					return;
 				}
 				setError(requestError instanceof Error ? requestError.message : 'Institutions could not be loaded.');
 			})
-			.finally(() => setLoading(false));
+			.finally(() => {
+				if (!controller.signal.aborted) setLoading(false);
+			});
 
 		return () => controller.abort();
-	}, [offset, reloadKey, search, setSearchParams, statusFilter]);
+	}, [offset, reloadKey, isSearchPending, statusFilter, debouncedSearch]);
 
 	useEffect(() => {
 		if (!selectedInstitutionId) {
@@ -203,9 +203,11 @@ export function InstitutionListPage() {
 		setSelectedInstitutionError(undefined);
 		setSelectedInstitutionLoading(true);
 		getInstitution(selectedInstitutionId, controller.signal)
-			.then(setSelectedInstitution)
+			.then((value) => {
+				if (!controller.signal.aborted) setSelectedInstitution(value);
+			})
 			.catch((requestError: unknown) => {
-				if (requestError instanceof DOMException && requestError.name === 'AbortError') {
+				if (controller.signal.aborted) {
 					return;
 				}
 				setSelectedInstitutionError(requestError instanceof Error ? requestError.message : 'Institution details could not be loaded.');
@@ -314,7 +316,7 @@ export function InstitutionListPage() {
 						<Button onClick={() => setReloadKey(reloadKey + 1)} size="sm" variant="outline">Try again</Button>
 					</div>
 				)}
-				{isLoading && <div aria-label="Loading institutions" className="table-loading"><span/><span/><span/><span/></div>}
+				{isLoading && <div aria-label="Loading institutions" className="table-loading" role="status"><span/><span/><span/><span/></div>}
 				{!isLoading && !error && result?.institutionList.length === 0 && (
 					<div className="empty-state">
 						<div className="empty-mark"><Building2 size={20}/></div>
@@ -347,7 +349,7 @@ export function InstitutionListPage() {
 				</div>
 			</div>
 			{selectedInstitutionId && <section aria-label="Selected institution" className="institution-selected-detail">
-				{isSelectedInstitutionLoading && <div className="detail-loading">Loading institution details...</div>}
+				{isSelectedInstitutionLoading && <div className="detail-loading" role="status">Loading institution details...</div>}
 				{selectedInstitutionError && <div className="detail-error" role="alert"><AlertCircle size={18}/>{selectedInstitutionError}</div>}
 				{selectedInstitution && <InstitutionDetails
 					institution={selectedInstitution}
@@ -397,9 +399,11 @@ export function InstitutionDetailPage() {
 	useEffect(() => {
 		const controller = new AbortController();
 		getInstitution(id, controller.signal)
-			.then(setInstitution)
+			.then((value) => {
+				if (!controller.signal.aborted) setInstitution(value);
+			})
 			.catch((requestError: unknown) => {
-				if (requestError instanceof DOMException && requestError.name === 'AbortError') {
+				if (controller.signal.aborted) {
 					return;
 				}
 				setError(requestError instanceof Error ? requestError.message : 'Institution details could not be loaded.');
@@ -412,7 +416,7 @@ export function InstitutionDetailPage() {
 		<section className="page-content" aria-labelledby="page-title">
 			<Link className="back-link" to={`/institutions?selectedId=${encodeURIComponent(id)}&tab=${encodeURIComponent(searchParams.get('tab') ?? 'overview')}`}><ArrowLeft size={15}/> Institutions</Link>
 			{error && <div className="detail-error" role="alert"><AlertCircle size={18}/>{error}</div>}
-			{!error && !institution && <div className="detail-loading">Loading institution...</div>}
+			{!error && !institution && <div className="detail-loading" role="status">Loading institution...</div>}
 			{institution && <InstitutionDetails institution={institution} onInstitutionUpdate={setInstitution}/>}
 		</section>
 	);
@@ -529,26 +533,26 @@ function InstitutionDetails({
 						<div><dt>Description</dt><dd>{institution.description || 'No description provided.'}</dd></div>
 					</dl>
 				</div>}
-				{activeTab === 'classrooms' && <InstitutionRelatedList<Classroom>
-					emptyDescription="This institution has no classrooms matching the current filters."
+				{activeTab === 'sections' && <InstitutionRelatedList<Section>
+					emptyDescription="This institution has no sections matching the current filters."
 					emptyIcon={<GraduationCap size={20}/>}
-					emptyTitle="No classrooms found"
-					getItemId={(classroom) => classroom.id}
-					headerList={['Classroom', 'Course type', 'Status', '']}
-					headerClassName="classroom-table-header"
+					emptyTitle="No sections found"
+					getItemId={(section) => section.id}
+					headerList={['Section', 'Course type', 'Status', '']}
+					headerClassName="section-table-header"
 					institutionId={institution.id}
 					institutionName={institution.name}
-					loadPage={loadInstitutionClassrooms}
-					manageHref={`/classrooms?institutionId=${encodeURIComponent(institution.id)}`}
-					searchLabel="Search classrooms"
-					searchPlaceholder="Search classrooms"
+					loadPage={loadInstitutionSections}
+					manageHref={`/sections?institutionId=${encodeURIComponent(institution.id)}`}
+					searchLabel="Search sections"
+					searchPlaceholder="Search sections"
 					statusOptions={educationStatusOptions}
-					title="Classrooms"
-					renderItem={(classroom) => <div className="institution-row classroom-row">
-						<div className="institution-name-cell"><div className="institution-row-mark"><GraduationCap size={17}/></div><div><Link to={`/classrooms/${classroom.id}`}>{classroom.name}</Link><span>{classroom.code} · {classroom.language}</span></div></div>
-						<span className="institution-slug">{classroom.courseType === 'game-based' ? 'Game-based' : 'Standard'}</span>
-						<span className={`status-badge status-${classroom.status}`}>{classroom.status}</span>
-						<Link aria-label={`Open ${classroom.name}`} className="row-open" to={`/classrooms/${classroom.id}`}><ExternalLink size={15}/></Link>
+					title="Sections"
+					renderItem={(section) => <div className="institution-row section-row">
+						<div className="institution-name-cell"><div className="institution-row-mark"><GraduationCap size={17}/></div><div><Link to={`/sections/${section.id}`}>{section.name}</Link><span>{section.code} · {section.language}</span></div></div>
+						<span className="institution-slug">{section.courseList.map((course) => course.name).join(', ') || 'No linked courses'}</span>
+						<span className={`status-badge status-${section.status}`}>{section.status}</span>
+						<Link aria-label={`Open ${section.name}`} className="row-open" to={`/sections/${section.id}`}><ExternalLink size={15}/></Link>
 					</div>}
 				/>}
 				{activeTab === 'courses' && <InstitutionRelatedList<Course>
@@ -557,7 +561,7 @@ function InstitutionDetails({
 					emptyTitle="No courses found"
 					getItemId={(course) => course.id}
 					headerList={['Course', 'Code', 'Status', '']}
-					headerClassName="classroom-table-header"
+					headerClassName="section-table-header"
 					institutionId={institution.id}
 					institutionName={institution.name}
 					loadPage={loadInstitutionCourses}
@@ -566,7 +570,7 @@ function InstitutionDetails({
 					searchPlaceholder="Search courses"
 					statusOptions={educationStatusOptions}
 					title="Courses"
-					renderItem={(course) => <div className="institution-row classroom-row">
+					renderItem={(course) => <div className="institution-row section-row">
 						<div className="institution-name-cell"><div className="institution-row-mark"><BookOpen size={17}/></div><div><Link to={`/courses/${course.id}`}>{course.name}</Link><span>{course.slug}</span></div></div>
 						<span className="institution-slug">{course.code}</span>
 						<span className={`status-badge status-${course.status}`}>{course.status}</span>
@@ -579,7 +583,7 @@ function InstitutionDetails({
 					emptyTitle="No instructors found"
 					getItemId={(instructor) => instructor.id}
 					headerList={['Instructor', 'Slug', 'Account', '']}
-					headerClassName="classroom-table-header instructor-table-header"
+					headerClassName="section-table-header instructor-table-header"
 					institutionId={institution.id}
 					institutionName={institution.name}
 					loadPage={loadInstitutionInstructors}
@@ -587,7 +591,7 @@ function InstitutionDetails({
 					searchLabel="Search instructors"
 					searchPlaceholder="Search instructors"
 					title="Instructors"
-					renderItem={(instructor) => <div className="institution-row classroom-row instructor-row">
+					renderItem={(instructor) => <div className="institution-row section-row instructor-row">
 						<div className="institution-name-cell"><div className="institution-row-mark"><Users size={17}/></div><div><Link to={`/instructors/${instructor.id}`}>{instructor.name}</Link><span>{instructor.slug}</span></div></div>
 						<span className="institution-slug">{instructor.slug}</span>
 						<span aria-label={instructor.hasAccount ? 'Portal account linked' : 'No portal account'} className={`instructor-account-status ${instructor.hasAccount ? 'is-linked' : ''}`}>
@@ -596,26 +600,26 @@ function InstitutionDetails({
 						<Link aria-label={`Open ${instructor.name}`} className="row-open" to={`/instructors/${instructor.id}`}><ExternalLink size={15}/></Link>
 					</div>}
 				/>}
-				{activeTab === 'classroom-games' && <InstitutionRelatedList<ClassroomGameListing>
-					emptyDescription="This institution has no classroom game listings matching the current search."
+				{activeTab === 'section-games' && <InstitutionRelatedList<SectionGameListing>
+					emptyDescription="This institution has no section game listings matching the current search."
 					emptyIcon={<Gamepad2 size={20}/>}
-					emptyTitle="No classroom games found"
+					emptyTitle="No section games found"
 					getItemId={(listing) => listing.id}
-					headerList={['Game', 'Classroom', 'Access terms', 'Status', '']}
-					headerClassName="classroom-game-listing-table-header"
+					headerList={['Game', 'Section', 'Access terms', 'Status', '']}
+					headerClassName="section-game-listing-table-header"
 					institutionId={institution.id}
 					institutionName={institution.name}
-					loadPage={loadInstitutionClassroomGames}
-					manageHref={`/classroom-game-listings?institutionId=${encodeURIComponent(institution.id)}`}
-					searchLabel="Search classroom games"
-					searchPlaceholder="Search games or classrooms"
-					title="Classroom games"
-					renderItem={(listing) => <div className="institution-row classroom-row classroom-game-listing-row">
-						<div className="institution-name-cell"><div className="institution-row-mark"><Gamepad2 size={17}/></div><div><Link to={`/classroom-game-listings/${listing.id}`}>{listing.gameTitle}</Link><span>{listing.publisher.name} · Version {listing.publisherVersion} · {listing.language}</span></div></div>
-						<Link className="listing-classroom" to={`/classrooms/${listing.classroomId}`}>{listing.classroomName}</Link>
-						<span className="institution-related-listing-terms">{listing.designatedPayor === 'institution' ? 'Institution pays' : 'Student pays'}<small>{listing.licenseDurationDays} days</small></span>
-						<span className={`listing-state state-${classroomGameListingState(listing)}`}>{classroomGameListingState(listing)}</span>
-						<Link aria-label={`Open ${listing.gameTitle} listing`} className="row-open" to={`/classroom-game-listings/${listing.id}`}><ExternalLink size={15}/></Link>
+					loadPage={loadInstitutionSectionGames}
+					manageHref={`/section-game-listings?institutionId=${encodeURIComponent(institution.id)}`}
+					searchLabel="Search section games"
+					searchPlaceholder="Search games or sections"
+					title="Section games"
+					renderItem={(listing) => <div className="institution-row section-row section-game-listing-row">
+						<div className="institution-name-cell"><div className="institution-row-mark"><Gamepad2 size={17}/></div><div><Link to={`/section-game-listings/${listing.id}`}>{listing.gameTitle}</Link><span>{listing.publisher.name} · Version {listing.publisherVersion}{gameVersionSupportSuffix(listing)} · {listing.language}</span></div></div>
+						<Link className="listing-section" to={`/sections/${listing.sectionId}`}>{listing.sectionName}</Link>
+						<span className="institution-related-listing-terms">{listing.designatedPayor === 'institution' ? 'Institution pays' : 'Student pays'}<small>{formatLicenseTerms(listing)}</small></span>
+						<span className={`listing-state state-${sectionGameListingState(listing)}`}>{sectionGameListingState(listing)}</span>
+						<Link aria-label={`Open ${listing.gameTitle} listing`} className="row-open" to={`/section-game-listings/${listing.id}`}><ExternalLink size={15}/></Link>
 					</div>}
 				/>}
 			</div>
@@ -657,6 +661,8 @@ function InstitutionRelatedList<TItem>({
 	renderItem: (item: TItem) => ReactNode;
 }) {
 	const [search, setSearch] = useState('');
+	const debouncedSearch = useDebouncedSearch(search);
+	const isSearchPending = search.trim() !== debouncedSearch;
 	const [statusFilter, setStatusFilter] = useState('');
 	const [offset, setOffset] = useState(0);
 	const [reloadKey, setReloadKey] = useState(0);
@@ -665,14 +671,21 @@ function InstitutionRelatedList<TItem>({
 	const [isLoading, setLoading] = useState(true);
 
 	useEffect(() => {
+		if (isSearchPending) {
+			setLoading(true);
+			setError(undefined);
+			return;
+		}
 		const controller = new AbortController();
 		setLoading(true);
 		setError(undefined);
 		setResult(undefined);
-		loadPage(institutionId, search, offset, statusFilter, controller.signal)
-			.then(setResult)
+		loadPage(institutionId, debouncedSearch, offset, statusFilter, controller.signal)
+			.then((value) => {
+				if (!controller.signal.aborted) setResult(value);
+			})
 			.catch((requestError: unknown) => {
-				if (requestError instanceof DOMException && requestError.name === 'AbortError') {
+				if (controller.signal.aborted) {
 					return;
 				}
 				setError(requestError instanceof Error ? requestError.message : `${title} could not be loaded.`);
@@ -684,7 +697,7 @@ function InstitutionRelatedList<TItem>({
 			});
 
 		return () => controller.abort();
-	}, [institutionId, loadPage, offset, reloadKey, search, statusFilter, title]);
+	}, [institutionId, loadPage, offset, reloadKey, isSearchPending, statusFilter, title, debouncedSearch]);
 
 	const totalItemCount = result?.totalItemCount ?? 0;
 	const firstItem = totalItemCount === 0 ? 0 : offset + 1;
@@ -721,7 +734,7 @@ function InstitutionRelatedList<TItem>({
 			<div className="table-frame">
 				<div className={`institution-table-header ${headerClassName}`}>{headerList.map((header, index) => <span key={`${header}-${index}`}>{header}</span>)}</div>
 				{error && <div className="inline-error" role="alert"><AlertCircle size={17}/><span>{error}</span><Button onClick={() => setReloadKey((current) => current + 1)} size="sm" variant="outline">Try again</Button></div>}
-				{isLoading && <div aria-label={`Loading ${title.toLowerCase()}`} className="table-loading"><span/><span/><span/><span/></div>}
+				{isLoading && <div aria-label={`Loading ${title.toLowerCase()}`} className="table-loading" role="status"><span/><span/><span/><span/></div>}
 				{!isLoading && !error && result?.itemList.length === 0 && <div className="empty-state"><div className="empty-mark">{emptyIcon}</div><strong>{emptyTitle}</strong><p>{emptyDescription}</p></div>}
 				{!isLoading && !error && result && result.itemList.length > 0 && <div className="institution-rows">{result.itemList.map((item) => <InstitutionRelatedItem key={getItemId(item)}>{renderItem(item)}</InstitutionRelatedItem>)}</div>}
 			</div>

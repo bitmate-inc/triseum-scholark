@@ -3,12 +3,12 @@ import type Stripe from 'stripe';
 import { GamePaymentAttemptStatus } from '../model/game.payment.attempt.entity';
 import { FulfillGamePaymentCommand } from './fulfill.game.payment.command';
 
-function createCommand(purchaseType: 'public' | 'classroom') {
+function createCommand(purchaseType: 'public' | 'section') {
 	const user = { id: '00000000-0000-4000-8000-000000000001' };
 	const publicListing = purchaseType === 'public' ? { id: '00000000-0000-4000-8000-000000000002' } : undefined;
-	const classroomGameListing = purchaseType === 'classroom' ? { id: '00000000-0000-4000-8000-000000000004' } : undefined;
+	const sectionGameListing = purchaseType === 'section' ? { id: '00000000-0000-4000-8000-000000000004' } : undefined;
 	const attempt = {
-		classroomGameListing,
+		sectionGameListing,
 		courseType: 'standard',
 		customization: undefined,
 		id: '00000000-0000-4000-8000-000000000005',
@@ -27,8 +27,8 @@ function createCommand(purchaseType: 'public' | 'classroom') {
 		id: 'cs_test_123',
 		metadata: {
 			attemptId: attempt.id,
-			classroomGameListingId: classroomGameListing?.id,
-			listingId: publicListing?.id ?? classroomGameListing?.id,
+			sectionGameListingId: sectionGameListing?.id,
+			listingId: publicListing?.id ?? sectionGameListing?.id,
 			purchaseType,
 			userId: user.id,
 		},
@@ -42,18 +42,18 @@ function createCommand(purchaseType: 'public' | 'classroom') {
 	};
 	const acquisitionEventRepository = { save: jest.fn().mockImplementation(async (event) => event) };
 	const acquirePublicGameListingCommand = { execute: jest.fn().mockResolvedValue({ acquisition: { id: 'acquisition-id' } }) };
-	const acquireClassroomGameListingCommand = { execute: jest.fn().mockResolvedValue({ acquisition: { id: 'acquisition-id' } }) };
+	const acquireSectionGameListingCommand = { execute: jest.fn().mockResolvedValue({ acquisition: { id: 'acquisition-id' } }) };
 	const unitOfWork = { transactional: jest.fn((work: () => Promise<unknown>) => work()) };
 	const command = new FulfillGamePaymentCommand(
 		paymentAttemptRepository as never,
 		acquisitionEventRepository as never,
 		acquirePublicGameListingCommand as never,
-		acquireClassroomGameListingCommand as never,
+		acquireSectionGameListingCommand as never,
 		unitOfWork as never,
 	);
 
 	return {
-		acquireClassroomGameListingCommand,
+		acquireSectionGameListingCommand,
 		acquirePublicGameListingCommand,
 		acquisitionEventRepository,
 		attempt,
@@ -64,14 +64,14 @@ function createCommand(purchaseType: 'public' | 'classroom') {
 }
 
 describe(FulfillGamePaymentCommand.name, () => {
-	it.each(['public', 'classroom'] as const)('fulfills a paid %s attempt once', async (purchaseType) => {
+	it.each(['public', 'section'] as const)('fulfills a paid %s attempt once', async (purchaseType) => {
 		const context = createCommand(purchaseType);
 
 		await context.command.execute(context.session, 'evt_test_789', 'webhook');
 
 		const acquireCommand = purchaseType === 'public'
 			? context.acquirePublicGameListingCommand
-			: context.acquireClassroomGameListingCommand;
+			: context.acquireSectionGameListingCommand;
 		expect(acquireCommand.execute).toHaveBeenCalledTimes(1);
 		expect(acquireCommand.execute).toHaveBeenCalledWith(expect.objectContaining({ paymentAttempt: context.attempt }));
 		expect(context.attempt.status).toBe(GamePaymentAttemptStatus.FULFILLED);

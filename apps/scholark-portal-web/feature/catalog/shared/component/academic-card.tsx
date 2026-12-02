@@ -8,32 +8,33 @@ import { useTranslations } from "next-intl";
 import styles from "../../../../asset/style/site.module.css";
 import { Link } from "../../../../i18n/navigation";
 import type {
-	AcademicItem,
 	AcademicResource,
-	Classroom,
-	Course
+	AcademicSearchItem,
+	Course,
+	SectionFinderItem
 } from "../model/education";
 
 type AcademicCardProps = {
-	item: AcademicItem;
+	item: AcademicSearchItem;
+	href?: string;
 	resource: AcademicResource;
 };
 
-export function AcademicCard({ item, resource }: AcademicCardProps) {
+export function AcademicCard({ href, item, resource }: AcademicCardProps) {
 	const t = useTranslations("academic");
 	const course = resource === "course" ? item as Course : undefined;
-	const classroom = resource === "classroom" ? item as Classroom : undefined;
+	const section = resource === "section" ? item as SectionFinderItem : undefined;
 	const description = item.summary ?? item.description;
 	const eyebrow = course?.code
-		?? classroom?.code
+		?? section?.code
 		?? t(`resourceTypes.${resource}`);
 	const meta = course?.institution.name
-		?? classroom?.institution.name
-		?? t("exploreCoursesAndClassrooms");
+		?? section?.institution.name
+		?? t("exploreCoursesAndSections");
 
 	return (
 		<li className={styles.academicResultItem}>
-			<Link className={styles.academicResult} href={`/${resource}/${item.slug}`}>
+			<Link className={styles.academicResult} href={href ?? `/${resource}/${item.slug}`}>
 				<div className={styles.academicResultMain}>
 					<p className={styles.eyebrow}>{eyebrow}</p>
 					<h3>{item.name}</h3>

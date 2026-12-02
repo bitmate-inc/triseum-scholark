@@ -11,6 +11,7 @@ import {
 } from "next-intl/server";
 
 import { StoreProvider } from "../../feature/api/client/provider/store-provider";
+import { PortalAccessGate } from "../../feature/layout/client/component/portal-access-gate";
 import { SiteFooter } from "../../feature/layout/shared/component/site-footer";
 import { SiteHeader } from "../../feature/layout/shared/component/site-header";
 import { routing } from "../../i18n/routing";
@@ -76,7 +77,7 @@ export default async function RootLayout({
 				<NextIntlClientProvider messages={messages}>
 					<StoreProvider>
 						<SiteHeader/>
-						{children}
+						<PortalAccessGate>{children}</PortalAccessGate>
 						<SiteFooter/>
 					</StoreProvider>
 				</NextIntlClientProvider>

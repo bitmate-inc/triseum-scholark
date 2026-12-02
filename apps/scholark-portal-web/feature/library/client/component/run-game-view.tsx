@@ -7,6 +7,7 @@ import { useEffect, useRef } from "react";
 
 import styles from "../../../../asset/style/acquisition.module.css";
 import { Link } from "../../../../i18n/navigation";
+import { GameVersionSupportBadge } from "../../../catalog/client/component/game-version-support-badge";
 import { useGetUserLibraryQuery, useLaunchGameMutation } from "../api/library-api";
 
 export function RunGameView({ id }: { id: string }) {
@@ -43,7 +44,7 @@ export function RunGameView({ id }: { id: string }) {
 				<div className={styles.actions}>
 					{error ? <Button onClick={() => void refetch()} type="button"><RefreshCw data-icon="inline-start"/>{t("tryAgain")}</Button> : null}
 					{!error && launchError ? <Button onClick={() => void createLaunchTicket(id)} type="button"><RefreshCw data-icon="inline-start"/>{t("tryAgain")}</Button> : null}
-					<Link className={buttonVariants({ variant: "outline" })} href={item?.classroom ? "/student" : "/library"}>{item?.classroom ? t("returnToStudentPortal") : t("returnToLibrary")}</Link>
+					<Link className={buttonVariants({ variant: "outline" })} href={item?.section ? "/student" : "/library"}>{item?.section ? t("returnToStudentPortal") : t("returnToLibrary")}</Link>
 				</div>
 			</main>
 		);
@@ -53,7 +54,7 @@ export function RunGameView({ id }: { id: string }) {
 		<main className={styles.page}>
 			<p className={styles.kicker}>{t("launchingGame", { gameTitle: item.game.title })}</p>
 			<h1>{launchData ? t("gameAuthorized") : t("preparingGame")}</h1>
-			<p className={styles.detail}>{t("continueToVersion", { version: item.gameVersion.publisherVersion })}</p>
+			<p className={styles.detail}>{t("continueToVersion", { version: item.gameVersion.publisherVersion })}<GameVersionSupportBadge supportedUntil={item.gameVersion.supportedUntil}/></p>
 			{launchData ? (
 				<>
 					<p className={styles.detail}>{t("launchLinkValidity", { seconds: launchData.validForSeconds })}</p>

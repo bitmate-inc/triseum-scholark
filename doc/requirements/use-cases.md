@@ -13,28 +13,28 @@ This matrix classifies the documented use cases against the target MVP roadmap. 
 | UC-03 | MVP | User Type switching when a portal user has both Student and Instructor access. |
 | UC-04 | MVP | Preferred language storage and internationalization-ready behavior; MVP UI ships in English. |
 | UC-05 | MVP | Student licensed-game list with active licenses first and expired licenses retained in history. |
-| UC-06 | MVP | For-credit path through institution, course, classroom, and ClassroomGameListing selection. |
+| UC-06 | MVP | For-credit path through institution, course, section, and SectionGameListing selection. |
 | UC-07 | MVP | Last active institution defaulting. |
 | UC-08 | Mixed | Student submission and routing are MVP; Milestone 2 selects the routing mechanism, while ScholArk Support resolution UI/workflow is future work. |
 | UC-09 | Mixed | Student submission and routing are MVP; Milestone 2 selects the routing mechanism, while ScholArk Support resolution UI/workflow is future work. |
 | UC-10 | Mixed | Student submission and routing are MVP; Milestone 2 selects the routing mechanism, while ScholArk Support resolution UI/workflow is future work. |
-| UC-11 | MVP | Not-for-credit catalog acquisition of a fixed-term license for a publicly listed GameVersion through Stripe checkout and webhook confirmation, with explicit language selection and no classroom association; public checkout creates a standard license. |
-| UC-12 | MVP | For-credit acquisition of a fixed-term license for the GameVersion selected by a ClassroomGameListing, with classroom language and course type snapshots; the license links directly to the listing; purchase is Student-paid or institution-funded by code redemption; institution invoicing is excluded. |
+| UC-11 | MVP | Not-for-credit catalog acquisition of a fixed-term license for a publicly listed GameVersion through Stripe checkout and webhook confirmation, with explicit language selection and no section association; public checkout creates a standard license. |
+| UC-12 | MVP | For-credit acquisition of a fixed-term license for the GameVersion selected by a SectionGameListing, with section language and course type snapshots; the license links directly to the listing; purchase is Student-paid or institution-funded by code redemption; institution invoicing is excluded. |
 | UC-13 | MVP | Launch of the exact permitted web-game version while the license is active; native desktop launching is excluded. |
 | UC-14 | MVP | Resume behavior for the representative MVP game under the approved cross-version state policy. |
 | UC-15 | MVP | Student progress presentation using the mapping applicable to each source Game Version. |
 | UC-16 | MVP | Available student grading information under the approved historical-record and Game Version policies. |
 | UC-17 | Mixed | Student support entry and request routing are MVP; Milestone 2 selects the routing mechanism, while support administration is future work. |
 | UC-18 | MVP | Invitation-based Instructor onboarding. |
-| UC-19 | MVP | Assigned classroom view. |
-| UC-20 | MVP | Classroom student view. |
+| UC-19 | MVP | Assigned section view. |
+| UC-20 | MVP | Section student view. |
 | UC-21 | MVP | Student progress view. |
 | UC-22 | MVP | Student grade view. |
 | UC-23 | MVP | Target-MVP grading rules are retained; Milestone 2 determines the minimum grading behavior required in the initial pilot. |
-| UC-24 | MVP | New Admin app creates and configures classrooms; detailed workflow and initial-pilot acceptance are baselined in Milestone 2. |
-| UC-25 | MVP | New Admin app maintains classroom Instructor assignments and supports authorized Instructor access. |
-| UC-26 | MVP | New Admin app supports publishing immutable ClassroomGameListings; Milestone 2 decides any additional Instructor-facing listing workflow. |
-| UC-27 | MVP | New Admin app maintains approved classroom game-usage settings; custom content remains future Game Forge scope. |
+| UC-24 | MVP | New Admin app creates and configures sections; detailed workflow and initial-pilot acceptance are baselined in Milestone 2. |
+| UC-25 | MVP | New Admin app maintains section Instructor assignments and supports authorized Instructor access. |
+| UC-26 | MVP | New Admin app supports publishing immutable SectionGameListings; Milestone 2 decides any additional Instructor-facing listing workflow. |
+| UC-27 | MVP | New Admin app maintains approved section game-usage settings; custom content remains future Game Forge scope. |
 | UC-28 | Mixed | New Admin app maintains catalog records; mapping MVP game records to ScholArk's generic structure is included, with the supporting mechanism selected in Milestone 2. |
 | UC-29 | MVP | Mapping MVP game-play and game-state records to ScholArk's generic structure is required; Milestone 2 determines whether configuration, scripts, or authoring tools support it. |
 | UC-30 | Future | Selling games without full ScholArk services is excluded from MVP. |
@@ -45,11 +45,11 @@ This matrix classifies the documented use cases against the target MVP roadmap. 
 | UC-35 | Mixed | New Admin app maintains approved configuration; portals consume current compatible configuration. The authoring boundary is baselined in Milestone 2. |
 | UC-36 | MVP | Current configuration retrieval for the representative MVP game. |
 | UC-37 | Future | Direct LMS synchronization is excluded from MVP. |
-| UC-38 | MVP | An Instructor initiates an LMS-oriented grade-file export for an authorized classroom. Discovery baselines the finite target-MVP format list and classroom/student mapping; later formats require explicit scope and forecast revision. |
-| UC-39 | MVP | Within the for-credit path, the Student redeems an institution-funded ClassroomGameListing using an acquisition code that activates a fixed-term license; code generation and license authority are discovery decisions. |
+| UC-38 | MVP | An Instructor initiates an LMS-oriented grade-file export for an authorized section. Discovery baselines the finite target-MVP format list and section/student mapping; later formats require explicit scope and forecast revision. |
+| UC-39 | MVP | Within the for-credit path, the Student redeems an institution-funded SectionGameListing using an acquisition code that activates a fixed-term license; code generation and license authority are discovery decisions. |
 | UC-40 | MVP | After expiry, the Student can acquire a separate new license; expired license history is retained. |
-| UC-41 | MVP | An authorized user creates a ClassroomGameListing directly for a Classroom and GameVersion, snapshotting classroom language and course type and including payer, optional student price, duration, and availability terms; included quantity is informational and institutional billing is out of scope. |
-| UC-42 | MVP | An authorized user publishes an immutable ClassroomGameListing; changes require a replacement listing. |
+| UC-41 | MVP | An authorized user creates a SectionGameListing directly for a Section and GameVersion, snapshotting section language and course type and including payer, optional student price, duration, and availability terms; included quantity is informational and institutional billing is out of scope. |
+| UC-42 | MVP | An authorized user publishes an immutable SectionGameListing; changes require a replacement listing. |
 | UC-43 | Future | Game Forge can create a data-only GameCustomization for a selected Game Version; unpublished customizations are drafts and published customizations are immutable. |
 | UC-44 | MVP | Authorized ScholArk administrators can review date-filtered publisher sales and institution-funded license-consumption reports; reports do not represent institution invoices, enforced seat quotas, or gameplay. |
 
@@ -103,13 +103,13 @@ The classifications identify target-roadmap scope, not requirement deletion or i
 1. Student chooses to acquire a game.
 2. ScholArk asks whether the game is for educational credit.
 3. Student confirms that it is.
-4. ScholArk presents institutions with active classrooms containing published ClassroomGameListings.
+4. ScholArk presents institutions with active sections containing published SectionGameListings.
 5. Student selects an institution.
 6. ScholArk presents courses currently using at least one game.
 7. Student selects a course.
-8. ScholArk presents applicable classrooms for that course.
-9. Student selects a classroom.
-10. ScholArk presents the published, active ClassroomGameListings for that classroom.
+8. ScholArk presents applicable sections for that course.
+9. Student selects a section.
+10. ScholArk presents the published, active SectionGameListings for that section.
 11. Student selects a listing not already acquired by that Student.
 12. If the Student already has not-for-credit Student Game or license history for the same GameVersion, language, and course type, ScholArk follows the license reuse and historical-record rules established during discovery.
 13. Otherwise, the listing's designated payor determines whether the purchase is Student-paid or institution-funded.
@@ -131,12 +131,12 @@ The classifications identify target-roadmap scope, not requirement deletion or i
 4. ScholArk confirms submission and makes the ticket available in the requester's Support history.
 5. Admin Support handles the ticket through the Admin app workflow in UC-17.
 
-### UC-09 — Student reports an unlisted classroom
+### UC-09 — Student reports an unlisted section
 **Actor:** Student / Admin Support
 
 1. Student selects an institution.
-2. Student selects a course and does not find their classroom.
-3. Student provides the classroom name and a message.
+2. Student selects a course and does not find their section.
+3. Student provides the section name and a message.
 4. ScholArk creates a persistent Support ticket with the selected institution/course context and requester identity.
 5. ScholArk confirms submission and makes the ticket available in the requester's Support history.
 6. Admin Support handles the ticket through the Admin app workflow in UC-17.
@@ -155,27 +155,27 @@ The classifications identify target-roadmap scope, not requirement deletion or i
 **Actor:** Student
 
 1. Student indicates that the game is not for educational credit.
-2. Student browses the ScholArk game catalog without selecting an institution, course, or classroom.
+2. Student browses the ScholArk game catalog without selecting an institution, course, or section.
 3. Student selects a publicly listed GameVersion and a language explicitly covered by one of its price groups.
 4. Student purchases the selected language through Stripe.
-5. ScholArk activates a Student-paid fixed-term license with `courseType = standard`, preserving the selected language and with no classroom association.
+5. ScholArk activates a Student-paid fixed-term license with `courseType = standard`, preserving the selected language and with no section association.
 
-### UC-12 — Student acquires a classroom game listing
+### UC-12 — Student acquires a section game listing
 **Actor:** Student
 
-1. Student opens the selected classroom and sees its ClassroomGameListings, each linked directly to a GameVersion and carrying the classroom's language and course-type snapshots.
-2. Student selects a listing not already acquired by that Student for the selected classroom.
+1. Student opens the selected section and sees its SectionGameListings, each linked directly to a GameVersion and carrying the section's language and course-type snapshots.
+2. Student selects a listing not already acquired by that Student for the selected section.
 3. If the Student already has a not-for-credit Student Game or license history for the same GameVersion, language, and course type, ScholArk applies the existing-license and historical-record rules established during discovery.
 4. Otherwise, the listing's designated payor determines the purchase type as Student-purchased or institution-funded.
 5. For a Student-purchased game, the Student pays through Stripe and ScholArk activates a fixed-term license.
 6. For an institution-funded listing, the Student continues to acquisition-code redemption.
 7. ScholArk activates a license for the exact GameVersion associated with the listing, using the listing's language and course-type snapshots and configured license duration.
-8. The license references the ClassroomGameListing directly, preserving its classroom context without a separate classroom-game enrollment entity.
+8. The license references the SectionGameListing directly, preserving its section context without a separate section-game enrollment entity.
 
 ### UC-39 — Student redeems an institution-funded listing
 **Actor:** Student
 
-1. Within the for-credit path, the Student opens a classroom and selects a ClassroomGameListing whose designated payor is institution-funded.
+1. Within the for-credit path, the Student opens a section and selects a SectionGameListing whose designated payor is institution-funded.
 2. ScholArk asks the student for an acquisition code.
 3. Student enters the acquisition code.
 4. ScholArk validates the code using the mechanism established during discovery.
@@ -186,7 +186,7 @@ The classifications identify target-roadmap scope, not requirement deletion or i
 **Actor:** Student
 
 1. Student views an expired license in library history.
-2. Student returns to the public-listing or classroom-listing acquisition flow.
+2. Student returns to the public-listing or section-listing acquisition flow.
 3. ScholArk validates the selected listing and any required payment or acquisition code.
 4. ScholArk creates a separate fixed-term license and acquisition record; the expired license remains unchanged.
 
@@ -200,7 +200,7 @@ The classifications identify target-roadmap scope, not requirement deletion or i
 1. Student views a licensed game.
 2. Student selects **Play**.
 3. ScholArk confirms that the Student has an active license.
-4. ScholArk resolves the Game Version permitted by the license and classroom rules established during discovery.
+4. ScholArk resolves the Game Version permitted by the license and section rules established during discovery.
 5. ScholArk launches that version using the stored game website.
 6. If the license is expired or does not permit the required version, ScholArk denies launch and directs the Student to the applicable new-acquisition path.
 7. The student's login and/or password may be entered into the game.
@@ -224,7 +224,7 @@ The classifications identify target-roadmap scope, not requirement deletion or i
 ### UC-16 — Student views grading information
 **Actor:** Student
 
-1. Grading information is available for a Student Game with records eligible under the approved classroom-association and Game Version policies.
+1. Grading information is available for a Student Game with records eligible under the approved section-association and Game Version policies.
 2. Student views the grading information with sufficient version context to explain how it was calculated.
 
 ---
@@ -235,7 +235,7 @@ The classifications identify target-roadmap scope, not requirement deletion or i
 **Actor:** Signed-in Portal User / Admin Support
 
 1. A signed-in portal user accesses Support from the portal.
-2. The requester chooses General, Game technical support, Unlisted institution, Unlisted classroom, or Unlisted game and submits the category-specific details and message. Available ScholArk institution, course, game, and version context is attached to the request.
+2. The requester chooses General, Game technical support, Unlisted institution, Unlisted section, or Unlisted game and submits the category-specific details and message. Available ScholArk institution, course, game, and version context is attached to the request.
 3. ScholArk validates and stores the ticket and its initial public message with Normal urgency and Open status.
 4. The requester receives confirmation and can view the ticket, public replies, and status in Support history; requesters can access and reply only to their own tickets.
 5. An Admin user reviews and manages tickets in the Admin Support inbox. Admin users can set urgency to Normal, Low, or High, change status among Open, In progress, and Resolved, send public replies, and add private notes. Urgency defaults to Normal; status and urgency changes are recorded with actor and time.
@@ -253,29 +253,29 @@ The classifications identify target-roadmap scope, not requirement deletion or i
 2. Instructor follows the invitation link.
 3. Instructor establishes an account.
 
-### UC-19 — Instructor views assigned classrooms
+### UC-19 — Instructor views assigned sections
 **Actor:** Instructor
 
 1. Instructor logs in.
-2. Instructor views the courses/classrooms assigned to them.
+2. Instructor views the courses/sections assigned to them.
 3. The instructor may be assigned to classes at one or more institutions.
 
 ### UC-20 — Instructor views students
 **Actor:** Instructor
 
-1. Instructor selects a classroom.
+1. Instructor selects a section.
 2. Instructor views students in the class who have acquired the game.
 
 ### UC-21 — Instructor views student progress
 **Actor:** Instructor
 
-1. Instructor selects a classroom/game.
-2. Instructor views progress derived from each Student Game's records according to the classroom-association, Game Version, mapping-version, and historical-record policies established during discovery.
+1. Instructor selects a section/game.
+2. Instructor views progress derived from each Student Game's records according to the section-association, Game Version, mapping-version, and historical-record policies established during discovery.
 
 ### UC-22 — Instructor views student grades
 **Actor:** Instructor
 
-1. Instructor selects a classroom/game.
+1. Instructor selects a section/game.
 2. Instructor views grades derived from eligible Student Game records according to the historical-record and Game Version grading policies established during discovery.
 
 ### UC-23 — Instructor defines game grading
@@ -283,22 +283,22 @@ The classifications identify target-roadmap scope, not requirement deletion or i
 
 1. Instructor defines how game play is graded.
 2. The grading is based on the structure of game play established by ScholArk employees.
-3. ScholArk applies the grading-history policy established during discovery when Student Game records predate the classroom association.
+3. ScholArk applies the grading-history policy established during discovery when Student Game records predate the section association.
 4. ScholArk applies the Game Version compatibility and grading-rule migration policy when game-play structure changes.
 
 ---
 
 ## 6. ScholArk Administration
 
-### UC-24 — ScholArk employee creates a classroom
+### UC-24 — ScholArk employee creates a section
 **Actor:** ScholArk Employee
 
-1. Employee creates a classroom within an institution.
+1. Employee creates a section within an institution.
 2. Employee specifies the instructor.
 3. Employee specifies course number/name.
 4. Employee specifies how the game will be used.
 5. Employee specifies the language.
-6. Employee selects a GameVersion and creates a ClassroomGameListing directly for the classroom; the listing snapshots the classroom's language and course type.
+6. Employee selects a GameVersion and creates a SectionGameListing directly for the section; the listing snapshots the section's language and course type.
 7. Employee specifies the listing's designated payor, optional student price, informational included quantity, license duration, and availability period.
 8. Employee may select a compatible customization and publication time.
 9. The listing's GameVersion and snapshotted terms govern acquisition; included quantity does not limit acquisitions.
@@ -306,14 +306,14 @@ The classifications identify target-roadmap scope, not requirement deletion or i
 ### UC-25 — ScholArk employee assigns an instructor
 **Actor:** ScholArk Employee
 
-1. Employee configures a classroom.
-2. Employee assigns an instructor to the classroom.
+1. Employee configures a section.
+2. Employee assigns an instructor to the section.
 
 ### UC-26 — ScholArk employee assigns game versions
 **Actor:** ScholArk Employee
 
-1. Employee configures a classroom.
-2. Employee selects a GameVersion and creates a ClassroomGameListing directly linked to that classroom.
+1. Employee configures a section.
+2. Employee selects a GameVersion and creates a SectionGameListing directly linked to that section.
 3. Employee configures designated payor, student price when applicable, informational included quantity, license duration, optional customization, and availability dates.
 4. Once published, the listing cannot be edited; a replacement listing is required for a change.
 5. The listed GameVersion is available for student acquisition while the listing is active and published.
@@ -321,23 +321,23 @@ The classifications identify target-roadmap scope, not requirement deletion or i
 ### UC-27 — ScholArk employee configures game usage
 **Actor:** ScholArk Employee
 
-1. Employee configures the Classroom's course type and language.
-2. ScholArk stores `courseType` and `language` on the Classroom, independent of GameVersion capability metadata.
+1. Employee configures the Section's course type and language.
+2. ScholArk stores `courseType` and `language` on the Section, independent of GameVersion capability metadata.
 3. Custom content is a future Game Forge capability and is published as a new immutable GameCustomization rather than changing a GameVersion.
 
-### UC-41 — Authorized user creates a classroom game listing
+### UC-41 — Authorized user creates a section game listing
 **Actor:** ScholArk Employee
 
-1. Employee selects a Classroom and GameVersion.
-2. Employee creates a ClassroomGameListing directly linked to both.
+1. Employee selects a Section and GameVersion.
+2. Employee creates a SectionGameListing directly linked to both.
 3. Employee sets designated payor, optional student price, informational included quantity, license duration, availability dates, and optional customization.
 4. Institution-funded listings have no student price; included quantity is not enforced.
 5. Institutional billing and invoicing are outside the MVP.
 
-### UC-42 — Authorized user publishes a classroom game listing
+### UC-42 — Authorized user publishes a section game listing
 **Actor:** ScholArk Employee / Authorized Instructor
 
-1. Authorized user reviews the ClassroomGameListing's Classroom, GameVersion, language/course-type snapshots, payer, price, duration, and availability terms.
+1. Authorized user reviews the SectionGameListing's Section, GameVersion, language/course-type snapshots, payer, price, duration, and availability terms.
 2. ScholArk validates that institution-funded listings have no student price and that any customization belongs to the selected GameVersion.
 3. ScholArk publishes the listing.
 4. After publication, the listing cannot be changed; the authorized user creates a replacement listing instead.
@@ -351,14 +351,14 @@ The classifications identify target-roadmap scope, not requirement deletion or i
 3. Game Forge saves the customization as a draft while `publishedAt` is null.
 4. When the customization is approved, Game Forge sets `publishedAt`.
 5. A published GameCustomization cannot be edited; changes require a new customization.
-6. The customization must be selected by a ClassroomGameListing before students can acquire licenses that include it.
+6. The customization must be selected by a SectionGameListing before students can acquire licenses that include it.
 
 ### UC-44 — Authorized ScholArk administrator reviews acquisition reports
 **Actor:** ScholArk Administrator
 
 1. Administrator selects a publisher-sales report or institution-license report and may filter both by an inclusive start and end date.
 2. Publisher sales are grouped by publisher, game, and currency and include completed paid-acquisition count and recorded paid amount. Institution-funded license activations are reported separately and are not included in paid amounts.
-3. Institution reporting is grouped by institution, classroom, and listing and includes codes issued, code redemptions, distinct code redeemers, licenses granted, distinct licensees, and active, scheduled, and expired license counts.
+3. Institution reporting is grouped by institution, section, and listing and includes codes issued, code redemptions, distinct code redeemers, licenses granted, distinct licensees, and active, scheduled, and expired license counts.
 4. Paid acquisitions and granted licenses use acquisition dates; code issuance and redemption counts use their respective recorded dates. License status is evaluated when the report is generated.
 5. An informational included-license quantity may be displayed but is not treated as an enforced limit or remaining balance. Institutional billing, invoicing, and revenue are not inferred from code issuance or redemption.
 6. The administrator can export the currently selected report and date range as CSV.
@@ -398,7 +398,7 @@ The classifications identify target-roadmap scope, not requirement deletion or i
 1. Game play generates records when events or milestones occur.
 2. Records can be generated when levels, sub-levels, or other game elements are completed.
 3. Each record is associated with the relevant Student Game and source Game Version.
-4. Records can be used for grading when eligible under the applicable classroom-association and historical-record policy.
+4. Records can be used for grading when eligible under the applicable section-association and historical-record policy.
 
 ### UC-32 — Game generates game-state records
 **Actor:** Game
@@ -439,8 +439,8 @@ The classifications identify target-roadmap scope, not requirement deletion or i
 **Actor:** Game
 
 1. Student logs into a game.
-2. Game checks whether the classroom configuration is current for the launched Game Version.
-3. If it is not current, the game uses the latest approved configuration compatible with that Game Version and classroom.
+2. Game checks whether the section configuration is current for the launched Game Version.
+3. If it is not current, the game uses the latest approved configuration compatible with that Game Version and section.
 
 ---
 
@@ -453,11 +453,11 @@ The classifications identify target-roadmap scope, not requirement deletion or i
 2. ScholArk integrates with an LMS such as Canvas, Blackboard, or Moodle.
 3. ScholArk sends grades directly to the LMS.
 
-### UC-38 — Instructor exports an LMS grade file for a classroom
+### UC-38 — Instructor exports an LMS grade file for a section
 **Actor:** Instructor
 
-1. Instructor opens a classroom they are authorized to access.
+1. Instructor opens a section they are authorized to access.
 2. Instructor initiates a grade-file export and selects an available LMS format when more than one format is supported.
-3. ScholArk generates the file using the selected format and includes only the applicable students and grades for that classroom.
+3. ScholArk generates the file using the selected format and includes only the applicable students and grades for that section.
 4. Instructor downloads the generated file.
 5. The Instructor or institution uploads the file to the LMS or uses it for manual grade entry.

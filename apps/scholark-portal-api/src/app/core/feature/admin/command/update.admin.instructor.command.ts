@@ -5,15 +5,15 @@ import {
 	NotFoundException
 } from '@nestjs/common';
 
-import { Classroom } from '../../education/model/classroom.entity';
 import { Institution } from '../../education/model/institution.entity';
 import { Instructor } from '../../education/model/instructor.entity';
-import { ClassroomRepository } from '../../education/repository/classroom.repository';
+import { Section } from '../../education/model/section.entity';
 import { InstitutionRepository } from '../../education/repository/institution.repository';
 import { InstructorRepository } from '../../education/repository/instructor.repository';
+import { SectionRepository } from '../../education/repository/section.repository';
 
 export interface UpdateAdminInstructorCommandData {
-	classroomIdList?: string[];
+	sectionIdList?: string[];
 	institutionIdList?: string[];
 	name?: string;
 	slug?: string;
@@ -23,7 +23,7 @@ export interface UpdateAdminInstructorCommandData {
 export class UpdateAdminInstructorCommand {
 
 	constructor(
-		private readonly classroomRepository: ClassroomRepository,
+		private readonly sectionRepository: SectionRepository,
 		private readonly institutionRepository: InstitutionRepository,
 		private readonly instructorRepository: InstructorRepository,
 	) {}
@@ -50,11 +50,11 @@ export class UpdateAdminInstructorCommand {
 			instructor.name = data.name.trim();
 		}
 
-		const [currentInstitutionList, currentClassroomList, nextInstitutionList, nextClassroomList] = await Promise.all([
+		const [currentInstitutionList, currentSectionList, nextInstitutionList, nextSectionList] = await Promise.all([
 			data.institutionIdList ? this.institutionRepository.findBy({ instructorList: id }, { relations: { instructorList: true } }) : [],
-			data.classroomIdList ? this.classroomRepository.findBy({ instructorList: id }, { relations: { instructorList: true } }) : [],
+			data.sectionIdList ? this.sectionRepository.findBy({ instructorList: id }, { relations: { instructorList: true } }) : [],
 			data.institutionIdList ? this.loadInstitutions(data.institutionIdList) : [],
-			data.classroomIdList ? this.loadClassrooms(data.classroomIdList) : [],
+			data.sectionIdList ? this.loadSections(data.sectionIdList) : [],
 		]);
 
 		if (data.institutionIdList) {
@@ -67,14 +67,14 @@ export class UpdateAdminInstructorCommand {
 				institution.instructorList.add(instructor);
 			}
 		}
-		if (data.classroomIdList) {
-			for (const classroom of currentClassroomList) {
-				if (!nextClassroomList.some((nextClassroom) => nextClassroom.id === classroom.id)) {
-					classroom.instructorList.remove(instructor);
+		if (data.sectionIdList) {
+			for (const section of currentSectionList) {
+				if (!nextSectionList.some((nextSection) => nextSection.id === section.id)) {
+					section.instructorList.remove(instructor);
 				}
 			}
-			for (const classroom of nextClassroomList) {
-				classroom.instructorList.add(instructor);
+			for (const section of nextSectionList) {
+				section.instructorList.add(instructor);
 			}
 		}
 
@@ -94,16 +94,16 @@ export class UpdateAdminInstructorCommand {
 		return institutionList;
 	}
 
-	private async loadClassrooms(idList: string[]): Promise<Classroom[]> {
+	private async loadSections(idList: string[]): Promise<Section[]> {
 		const uniqueIdList = [...new Set(idList)];
-		const classroomList = await this.classroomRepository.findBy(
+		const sectionList = await this.sectionRepository.findBy(
 			{ id: uniqueIdList },
 			{ relations: { instructorList: true } },
 		);
-		if (classroomList.length !== uniqueIdList.length) {
-			throw new NotFoundException('One or more selected classrooms were not found.');
+		if (sectionList.length !== uniqueIdList.length) {
+			throw new NotFoundException('One or more selected sections were not found.');
 		}
-		return classroomList;
+		return sectionList;
 	}
 
 }

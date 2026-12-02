@@ -74,7 +74,7 @@ export class UserPaymentAttemptResponseDto {
 			createdAt: attempt.createdAt!,
 			fulfilledAt: attempt.fulfilledAt,
 			gameTitle: attempt.publicListing?.gameVersion.game.title
-				?? attempt.classroomGameListing?.gameVersion.game.title
+				?? attempt.sectionGameListing?.gameVersion.game.title
 				?? 'Unknown game',
 			id: attempt.id!,
 			price: attempt.price,

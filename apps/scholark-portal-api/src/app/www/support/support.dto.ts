@@ -77,7 +77,7 @@ export class CreateSupportTicketRequestDto {
 	@IsOptional()
 	@IsString()
 	@MaxLength(200)
-	requestedClassroomName?: string;
+	requestedSectionName?: string;
 
 	@ApiPropertyOptional({ maxLength: 200 })
 	@IsOptional()
@@ -340,10 +340,13 @@ export class SupportTicketDetailResponseDto extends SupportTicketListItemRespons
 	instructorName?: string;
 
 	@ApiPropertyOptional()
-	requestedClassroomName?: string;
+	requestedSectionName?: string;
 
 	@ApiPropertyOptional()
 	gameVersion?: string;
+
+	@ApiPropertyOptional({ format: 'date' })
+	supportedUntil?: string;
 
 	static fromDetail(detail: SupportTicketDetail, includeAdminDetails: boolean): SupportTicketDetailResponseDto {
 		const ticket = detail.ticket;
@@ -351,9 +354,10 @@ export class SupportTicketDetailResponseDto extends SupportTicketListItemRespons
 			...SupportTicketListItemResponseDto.fromEntity(ticket, includeAdminDetails),
 			...(includeAdminDetails ? { eventList: detail.eventList.map(SupportTicketEventResponseDto.fromEntity) } : {}),
 			gameVersion: ticket.gameVersion?.publisherVersion ?? ticket.gameVersionSnapshot,
+			supportedUntil: ticket.gameVersion?.supportedUntil ?? undefined,
 			instructorName: ticket.instructorName,
 			messageList: detail.messageList.map(SupportMessageResponseDto.fromEntity),
-			requestedClassroomName: ticket.requestedClassroomName,
+			requestedSectionName: ticket.requestedSectionName,
 		};
 	}
 

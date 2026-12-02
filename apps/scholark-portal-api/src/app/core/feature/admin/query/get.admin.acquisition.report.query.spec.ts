@@ -11,6 +11,7 @@ describe(GetAdminAcquisitionReportQuery.name, () => {
 				gameId: 'game-id',
 				gameTitle: 'History Game',
 				institutionFundedLicenseCount: '3',
+				institutionRevenueMinorUnitAmount: '12500',
 				paidAcquisitionCount: '2',
 				paidSalesMinorUnitAmount: '4900',
 				publisherId: 'publisher-id',
@@ -18,14 +19,15 @@ describe(GetAdminAcquisitionReportQuery.name, () => {
 			}])
 			.mockResolvedValueOnce([{
 				activeLicenseCount: '1',
-				classroomId: 'classroom-id',
-				classroomName: 'History 101',
+				sectionId: 'section-id',
+				sectionName: 'History 101',
 				codeIssuedCount: '5',
 				codeRedemptionCount: '3',
 				expiredLicenseCount: '1',
 				gameTitle: 'History Game',
 				includedLicenseQuantity: '10',
 				institutionFundedLicenseCount: '3',
+				institutionRevenueMinorUnitAmount: '12500',
 				institutionId: 'institution-id',
 				institutionName: 'Example College',
 				listingId: 'listing-id',
@@ -46,11 +48,13 @@ describe(GetAdminAcquisitionReportQuery.name, () => {
 			paidAcquisitionCount: 2,
 			paidSalesMinorUnitAmount: 4900,
 			institutionFundedLicenseCount: 3,
+			institutionRevenueMinorUnitAmount: 12500,
 		});
 		expect(result.institutionReportList[0]).toMatchObject({
 			codeIssuedCount: 5,
 			codeRedemptionCount: 3,
 			institutionFundedLicenseCount: 3,
+			institutionRevenueMinorUnitAmount: 12500,
 			includedLicenseQuantity: 10,
 			uniqueLicenseeCount: 3,
 		});
@@ -58,6 +62,7 @@ describe(GetAdminAcquisitionReportQuery.name, () => {
 		expect(execute.mock.calls[0][1]).toEqual(['2026-10-01', '2026-10-31']);
 		expect(execute.mock.calls[1][0]).toContain('COUNT(DISTINCT acquisition_code.id)');
 		expect(execute.mock.calls[1][1]).toEqual([
+			'2026-10-01', '2026-10-31',
 			'2026-10-01', '2026-10-31',
 			'2026-10-01', '2026-10-31',
 			'2026-10-01', '2026-10-31',

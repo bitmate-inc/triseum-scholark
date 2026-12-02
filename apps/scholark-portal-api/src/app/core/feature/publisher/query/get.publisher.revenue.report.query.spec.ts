@@ -13,6 +13,7 @@ describe(GetPublisherRevenueReportQuery.name, () => {
 				institutionFundedLicenseCount: '3',
 				paidAcquisitionCount: '2',
 				paidSalesMinorUnitAmount: '4900',
+				institutionRevenueMinorUnitAmount: '12500',
 				publisherId: 'publisher-id',
 				publisherName: 'Example Publisher',
 			}])
@@ -21,6 +22,7 @@ describe(GetPublisherRevenueReportQuery.name, () => {
 				currency: 'USD',
 				paidAcquisitionCount: '2',
 				paidSalesMinorUnitAmount: '4900',
+				institutionRevenueMinorUnitAmount: '12500',
 			}]);
 		const entityManager = {
 			getConnection: () => ({ execute }),
@@ -43,6 +45,7 @@ describe(GetPublisherRevenueReportQuery.name, () => {
 			institutionFundedLicenseCount: 3,
 			paidAcquisitionCount: 2,
 			paidSalesMinorUnitAmount: 4900,
+			institutionRevenueMinorUnitAmount: 12500,
 			publisherId: 'publisher-id',
 			publisherName: 'Example Publisher',
 		});
@@ -51,9 +54,10 @@ describe(GetPublisherRevenueReportQuery.name, () => {
 			currency: 'USD',
 			paidAcquisitionCount: 2,
 			paidSalesMinorUnitAmount: 4900,
+			institutionRevenueMinorUnitAmount: 12500,
 		});
 		expect(execute.mock.calls[0][0]).toContain('publisher_member.user_id = ?');
-		expect(execute.mock.calls[0][0]).toContain('LEFT JOIN game_acquisition');
+		expect(execute.mock.calls[0][0]).toContain('LEFT JOIN acquisition_revenue');
 		expect(execute.mock.calls[0][1]).toEqual(['2026-10-01', '2026-10-31', 'user-id']);
 		expect(execute.mock.calls[1][0]).toContain("date_trunc('week'");
 		expect(execute.mock.calls[1][0]).toContain('publisher_member.user_id = ?');

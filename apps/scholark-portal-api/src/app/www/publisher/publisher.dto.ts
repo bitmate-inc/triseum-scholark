@@ -49,6 +49,9 @@ export class PublisherRevenueReportItemResponseDto implements PublisherRevenueRe
 	@ApiProperty({ minimum: 0 })
 	paidAcquisitionCount!: number;
 
+	@ApiProperty({ description: 'Calculated institution package and additional license revenue in minor currency units.', minimum: 0 })
+	institutionRevenueMinorUnitAmount!: number;
+
 	@ApiProperty({ description: 'Gross paid acquisition amount in minor currency units.', minimum: 0 })
 	paidSalesMinorUnitAmount!: number;
 
@@ -70,6 +73,9 @@ export class PublisherRevenueTimeSeriesResponseDto implements PublisherRevenueTi
 
 	@ApiProperty({ minimum: 0 })
 	paidAcquisitionCount!: number;
+
+	@ApiProperty({ description: 'Calculated institution package and additional license revenue in minor currency units.', minimum: 0 })
+	institutionRevenueMinorUnitAmount!: number;
 
 	@ApiProperty({ description: 'Gross paid acquisition amount in minor currency units.', minimum: 0 })
 	paidSalesMinorUnitAmount!: number;

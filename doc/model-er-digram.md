@@ -145,7 +145,7 @@ erDiagram
     PUBLIC_GAME_LISTING_PRICE_GROUP ||--o{ PUBLIC_GAME_LISTING_PRICE_GROUP_LANGUAGE : includes_language
     GAME_VERSION ||--o{ GAME_CUSTOMIZATION : has_customizations
 
-    %% Institutions, courses, classrooms, and instructors
+    %% Institutions, courses, sections, and instructors
     INSTITUTION {
         uuid id PK
         string name
@@ -173,7 +173,7 @@ erDiagram
         datetime updatedAt
     }
 
-    CLASSROOM {
+    SECTION {
         uuid id PK
         uuid institutionId FK
         string name
@@ -195,9 +195,9 @@ erDiagram
         string slug UK
     }
 
-    CLASSROOM_GAME_LISTING {
+    SECTION_GAME_LISTING {
         uuid id PK
-        uuid classroomId FK
+        uuid sectionId FK
         uuid gameVersionId FK
         string language
         string courseType
@@ -214,9 +214,9 @@ erDiagram
         datetime updatedAt
     }
 
-    CLASSROOM_GAME_GRADING_RULE {
+    SECTION_GAME_GRADING_RULE {
         uuid id PK
-        uuid classroomGameListingId FK
+        uuid sectionGameListingId FK
         uuid createdById FK
         int revision
         json config
@@ -224,22 +224,22 @@ erDiagram
     }
 
     INSTITUTION ||--o{ COURSE : offers
-    INSTITUTION ||--o{ CLASSROOM : contains
+    INSTITUTION ||--o{ SECTION : contains
     INSTITUTION }o--o{ INSTRUCTOR : has_instructors
-    CLASSROOM }o--o{ COURSE : includes
-    CLASSROOM }o--o{ INSTRUCTOR : assigns
-    CLASSROOM }o--o{ TAXONOMY_TERM : has_taxonomy
-    CLASSROOM ||--o{ CLASSROOM_GAME_LISTING : lists
-    GAME_VERSION ||--o{ CLASSROOM_GAME_LISTING : selected_for
-    GAME_CUSTOMIZATION o|--o{ CLASSROOM_GAME_LISTING : optionally_customizes
-    CLASSROOM_GAME_LISTING ||--o{ CLASSROOM_GAME_GRADING_RULE : defines_grading
-    USER ||--o{ CLASSROOM_GAME_GRADING_RULE : authors
+    SECTION }o--o{ COURSE : includes
+    SECTION }o--o{ INSTRUCTOR : assigns
+    SECTION }o--o{ TAXONOMY_TERM : has_taxonomy
+    SECTION ||--o{ SECTION_GAME_LISTING : lists
+    GAME_VERSION ||--o{ SECTION_GAME_LISTING : selected_for
+    GAME_CUSTOMIZATION o|--o{ SECTION_GAME_LISTING : optionally_customizes
+    SECTION_GAME_LISTING ||--o{ SECTION_GAME_GRADING_RULE : defines_grading
+    USER ||--o{ SECTION_GAME_GRADING_RULE : authors
 
     %% Licenses, purchases, redemptions, and payment processing
     GAME_LICENSE {
         uuid id PK
         uuid userId FK
-        uuid classroomGameListingId FK
+        uuid sectionGameListingId FK
         uuid gameVersionId FK
         string language
         string courseType
@@ -254,7 +254,7 @@ erDiagram
         uuid userId FK
         uuid publicListingId FK
         uuid publicListingPriceGroupId FK
-        uuid classroomGameListingId FK
+        uuid sectionGameListingId FK
         uuid customizationId FK
         string stripeCheckoutSessionId UK
         string stripePaymentIntentId
@@ -274,7 +274,7 @@ erDiagram
         uuid id PK
         string codeDigest UK
         string codeSuffix
-        uuid classroomGameListingId FK
+        uuid sectionGameListingId FK
         datetime expiresAt
         datetime revokedAt
         datetime createdAt
@@ -291,7 +291,7 @@ erDiagram
         uuid id PK
         uuid userId FK
         uuid publicListingId FK
-        uuid classroomGameListingId FK
+        uuid sectionGameListingId FK
         uuid licenseId FK
         uuid codeRedemptionId FK
         uuid paymentAttemptId FK
@@ -326,20 +326,20 @@ erDiagram
     }
 
     USER ||--o{ GAME_LICENSE : owns
-    CLASSROOM_GAME_LISTING o|--o{ GAME_LICENSE : contextualizes
+    SECTION_GAME_LISTING o|--o{ GAME_LICENSE : contextualizes
     GAME_VERSION ||--o{ GAME_LICENSE : licenses
     GAME_CUSTOMIZATION o|--o{ GAME_LICENSE : optionally_customizes
     USER ||--o{ GAME_PAYMENT_ATTEMPT : starts
     PUBLIC_GAME_LISTING o|--o{ GAME_PAYMENT_ATTEMPT : may_be_purchased
     PUBLIC_GAME_LISTING_PRICE_GROUP o|--o{ GAME_PAYMENT_ATTEMPT : selects_price
-    CLASSROOM_GAME_LISTING o|--o{ GAME_PAYMENT_ATTEMPT : may_be_paid_for
+    SECTION_GAME_LISTING o|--o{ GAME_PAYMENT_ATTEMPT : may_be_paid_for
     GAME_CUSTOMIZATION o|--o{ GAME_PAYMENT_ATTEMPT : optionally_customizes
-    CLASSROOM_GAME_LISTING o|--o{ ACQUISITION_CODE : may_have_codes
+    SECTION_GAME_LISTING o|--o{ ACQUISITION_CODE : may_have_codes
     ACQUISITION_CODE ||--o{ ACQUISITION_CODE_REDEMPTION : is_redeemed
     USER ||--o{ ACQUISITION_CODE_REDEMPTION : redeems
     USER ||--o{ GAME_ACQUISITION : makes
     PUBLIC_GAME_LISTING o|--o{ GAME_ACQUISITION : may_be_acquired
-    CLASSROOM_GAME_LISTING o|--o{ GAME_ACQUISITION : may_be_acquired
+    SECTION_GAME_LISTING o|--o{ GAME_ACQUISITION : may_be_acquired
     GAME_LICENSE ||--o{ GAME_ACQUISITION : fulfilled_as
     ACQUISITION_CODE_REDEMPTION o|--o| GAME_ACQUISITION : may_fulfill
     GAME_PAYMENT_ATTEMPT o|--o| GAME_ACQUISITION : may_fulfill
@@ -393,7 +393,7 @@ erDiagram
     GAME_VERSION ||--o{ GAME_STATE : versions_state
     GAME_LICENSE ||--o| GAME_PROGRESS_SNAPSHOT : stores_progress
     GAME_LICENSE ||--o{ GAME_GRADE_RESULT : receives_grade
-    CLASSROOM_GAME_GRADING_RULE ||--o{ GAME_GRADE_RESULT : calculates
+    SECTION_GAME_GRADING_RULE ||--o{ GAME_GRADE_RESULT : calculates
     GAME_PROGRESS_SNAPSHOT ||--o{ GAME_GRADE_RESULT : grades_snapshot
     GAME_LICENSE ||--o{ GAME_PLAY_EVENT : emits
     GAME_VERSION ||--o{ GAME_PLAY_EVENT : versions_events
@@ -401,20 +401,20 @@ erDiagram
 
 ## Constraints
 
-- `User.email`, `Game.slug`, `Publisher.slug`, `Institution.slug`, `Course.slug`, `Classroom.slug`, and `Instructor.slug` are unique.
+- `User.email`, `Game.slug`, `Publisher.slug`, `Institution.slug`, `Course.slug`, `Section.slug`, and `Instructor.slug` are unique.
 - `AdminUser.user` is unique.
 - `AccountIdentity(provider, providerAccountId)` and `AccountIdentity(user, provider)` are unique.
 - `AccountAuthToken.valueHash` is unique.
 - `GameVersion(game, publisherVersion)` is unique.
 - `PublicGameListingPriceGroupLanguage(publicGameListing, language)` is unique, so each listed language has exactly one explicit price group and there is no fallback.
 - `GameTaxonomyTerm(gameId, taxonomyTerm)` is unique; `TaxonomyTerm(type, slug)` is unique.
-- `Course(institution, code)` and `Classroom(institution, code)` are unique.
+- `Course(institution, code)` and `Section(institution, code)` are unique.
 - `AcquisitionCode.codeDigest` is unique; `AcquisitionCodeRedemption(acquisitionCode, redeemedBy)` is unique.
 - `GamePaymentAttempt.stripeCheckoutSessionId` is unique when present.
 - `GameAcquisition.codeRedemption` and `GameAcquisition.paymentAttempt` are each unique when present.
 - `GameState.gameLicense` is unique.
 - `GameProgressSnapshot.gameLicense` is unique.
-- `ClassroomGameGradingRule(classroomGameListing, revision)` is unique.
+- `SectionGameGradingRule(sectionGameListing, revision)` is unique.
 - `GameGradeResult(gameLicense, gradingRule, sourceProgressHash)` is unique.
 - `GamePlayEvent(gameLicense, eventId)` is unique.
 - `StripeWebhookEvent.stripeEventId` is unique.
@@ -426,12 +426,12 @@ Media = { type: image | video, src: string, alt: string }
 Money = { minorUnitAmount: integer, currency: Currency }
 ```
 
-`Media` is stored as JSON. `Money` is embedded with `price_` prefixes in price groups, classroom game listings, acquisitions, and payment attempts. A `PublicGameListing` directly references one `GameVersion`; its price groups explicitly assign each language to one price, with no fallback. A `ClassroomGameListing` directly references one `GameVersion` and snapshots the classroom's `language` and `courseType`. It also stores designated payor, optional student price, informational included-license quantity, license duration, availability window, publication date, and optional customization. Institution-funded listings leave `price` null, and included quantity is not enforced. Licenses directly reference the exact `GameVersion`, retain `language` and `courseType` snapshots, and may reference their source classroom listing and customization. Public checkout creates a standard (`courseType = standard`) license.
+`Media` is stored as JSON. `Money` is embedded with `price_` prefixes in price groups, section game listings, acquisitions, and payment attempts. A `PublicGameListing` directly references one `GameVersion`; its price groups explicitly assign each language to one price, with no fallback. A `SectionGameListing` directly references one `GameVersion` and snapshots the section's `language` and `courseType`. It also stores designated payor, optional student price, informational included-license quantity, license duration, availability window, publication date, and optional customization. Institution-funded listings leave `price` null, and included quantity is not enforced. Licenses directly reference the exact `GameVersion`, retain `language` and `courseType` snapshots, and may reference their source section listing and customization. Public checkout creates a standard (`courseType = standard`) license.
 
-Payment attempts snapshot the selected price, language, course type, license duration, and customization; fulfillment uses those values rather than rereading mutable listing configuration. Listing windows are half-open `[startAt, endAt)` intervals, so adjacent windows do not overlap. A publisher cannot have overlapping windows for the same GameVersion and configuration, and a classroom cannot have overlapping windows for the same GameVersion and configuration. Published classroom listing terms are immutable. Published public listing terms are immutable except that `endAt` may be moved earlier to close the listing. Acquisition codes are stored as digests and are scoped directly to a classroom game listing. Account session records are managed outside this relational model.
+Payment attempts snapshot the selected price, language, course type, license duration, and customization; fulfillment uses those values rather than rereading mutable listing configuration. Listing windows are half-open `[startAt, endAt)` intervals, so adjacent windows do not overlap. A publisher cannot have overlapping windows for the same GameVersion and configuration, and a section cannot have overlapping windows for the same GameVersion and configuration. Published section listing terms are immutable. Published public listing terms are immutable except that `endAt` may be moved earlier to close the listing. Acquisition codes are stored as digests and are scoped directly to a section game listing. Account session records are managed outside this relational model.
 
 Optional entity references in the diagram correspond to nullable MikroORM relations. Payment source exclusivity and other transactional acquisition rules are enforced in application workflows rather than by additional database relationships.
 
 `GameState` is the latest game-owned resume snapshot. `GameProgressSnapshot` is a separate, replaceable, versioned summary for one license; its JSON `content` contains optional summary metrics and a flexible `sectionList` with optional parent keys, awarded/possible points, completion percentage/status, and named metrics. Completion percentages are stored as supplied; the API does not infer `completed` using a platform-wide threshold. `GamePlayEvent` remains the append-only source event history.
 
-`ClassroomGameGradingRule` is an immutable revision scoped to one `ClassroomGameListing`, so it applies to that classroom's exact GameVersion. Its `config` selects progress sections and the scoring method. `GameGradeResult` stores the calculated score, status, rule revision reference, source snapshot content/update time, and a canonical source-content hash for idempotent recalculation; changing a rule or progress snapshot creates a distinct result rather than rewriting progress or prior grades. The initial calculation supports selected-points normalization and an explicit completion threshold. LMS line-item export format and student identifier mapping are not represented in this domain model.
+`SectionGameGradingRule` is an immutable revision scoped to one `SectionGameListing`, so it applies to that section's exact GameVersion. Its `config` selects progress sections and the scoring method. `GameGradeResult` stores the calculated score, status, rule revision reference, source snapshot content/update time, and a canonical source-content hash for idempotent recalculation; changing a rule or progress snapshot creates a distinct result rather than rewriting progress or prior grades. The initial calculation supports selected-points normalization and an explicit completion threshold. LMS line-item export format and student identifier mapping are not represented in this domain model.

@@ -3,16 +3,16 @@ import { Seeder } from '@mikro-orm/seeder';
 
 import { AcquisitionCode } from '../app/core/feature/education/model/acquisition.code.entity';
 import { digestAcquisitionCode, getAcquisitionCodeSuffix } from '../app/core/feature/education/model/acquisition.code.util';
-import { Classroom } from '../app/core/feature/education/model/classroom.entity';
-import { ClassroomGameGradingRule } from '../app/core/feature/education/model/classroom.game.grading.rule.entity';
-import { ClassroomGameListing , ClassroomGameListingDesignatedPayor } from '../app/core/feature/education/model/classroom.game.listing.entity';
 import { Course } from '../app/core/feature/education/model/course.entity';
 import { GameGradeResult } from '../app/core/feature/education/model/game.grade.result.entity';
 import { Institution } from '../app/core/feature/education/model/institution.entity';
 import { Instructor } from '../app/core/feature/education/model/instructor.entity';
 import { InstructorUser } from '../app/core/feature/education/model/instructor.user.entity';
-import { calculateClassroomGameGrade } from '../app/core/feature/education/service/classroom.game.grading.calculator';
+import { Section } from '../app/core/feature/education/model/section.entity';
+import { SectionGameGradingRule } from '../app/core/feature/education/model/section.game.grading.rule.entity';
+import { SectionGameListing , SectionGameListingDesignatedPayor } from '../app/core/feature/education/model/section.game.listing.entity';
 import { getGameProgressSnapshotHash } from '../app/core/feature/education/service/game.progress.snapshot.hash';
+import { calculateSectionGameGrade } from '../app/core/feature/education/service/section.game.grading.calculator';
 import { GameAcquisition, GameAcquisitionMechanism } from '../app/core/feature/game/model/game.acquisition.entity';
 import {
 	GameAcquisitionEvent,
@@ -29,13 +29,11 @@ import { PublicGameListing } from '../app/core/feature/game/model/public.game.li
 import { PublicGameListingPriceGroup } from '../app/core/feature/game/model/public.game.listing.price.group.entity';
 import { PublicGameListingPriceGroupLanguage } from '../app/core/feature/game/model/public.game.listing.price.group.language.entity';
 import { Publisher } from '../app/core/feature/publisher/model/publisher.entity';
+import { PublisherMember } from '../app/core/feature/publisher/model/publisher.member.entity';
 import { TaxonomyTerm } from '../app/core/feature/taxonomy/model/taxonomy.term.entity';
 import { User } from '../app/core/feature/user/model/user.entity';
 import {
 	acquisitionCodeSeedList,
-	classroomGameGradingRuleSeedList,
-	classroomGameListingSeedList,
-	classroomSeedList,
 	courseSeedList,
 	gameCustomizationSeedList,
 	gameProgressSnapshotSeedList,
@@ -46,6 +44,9 @@ import {
 	publicListingSeedList,
 	publisherMemberSeedList,
 	publisherSeedList,
+	sectionGameGradingRuleSeedList,
+	sectionGameListingSeedList,
+	sectionSeedList,
 	userGameLicenseSeedList,
 } from './catalog.data';
 import type { CatalogSeedData } from './triseum.data';
@@ -60,9 +61,9 @@ export class DatabaseSeeder extends Seeder {
 	protected get catalogSeedData(): CatalogSeedData {
 		return {
 			acquisitionCodeSeedList,
-			classroomGameGradingRuleSeedList,
-			classroomGameListingSeedList,
-			classroomSeedList,
+			sectionGameGradingRuleSeedList,
+			sectionGameListingSeedList,
+			sectionSeedList,
 			courseSeedList,
 			gameCustomizationSeedList,
 			gameProgressSnapshotSeedList,
@@ -88,9 +89,9 @@ export class DatabaseSeeder extends Seeder {
 	async run(em: EntityManager): Promise<void> {
 		const {
 			acquisitionCodeSeedList,
-			classroomGameGradingRuleSeedList,
-			classroomGameListingSeedList,
-			classroomSeedList,
+			sectionGameGradingRuleSeedList,
+			sectionGameListingSeedList,
+			sectionSeedList,
 			courseSeedList,
 			gameCustomizationSeedList,
 			gameProgressSnapshotSeedList,
@@ -99,36 +100,37 @@ export class DatabaseSeeder extends Seeder {
 			institutionSeedList,
 			instructorSeedList,
 			publicListingSeedList,
+			publisherMemberSeedList,
 			publisherSeedList,
 			userGameLicenseSeedList,
 		} = this.catalogSeedData;
 
 		await this.call(em, [this.userSeederClass]);
 
-		const classroomSlugByListingSeedId = new Map<string, string>(
-			classroomGameListingSeedList.map(({ classroomSlug, id }): [string, string] => [id, classroomSlug]),
+		const sectionSlugByListingSeedId = new Map<string, string>(
+			sectionGameListingSeedList.map(({ sectionSlug, id }): [string, string] => [id, sectionSlug]),
 		);
-		const user1AcquiredClassroomSlugSet = new Set<string>();
+		const user1AcquiredSectionSlugSet = new Set<string>();
 		for (const licenseSeed of userGameLicenseSeedList) {
-			if (licenseSeed.email !== USER1_SEED_EMAIL || !licenseSeed.classroomGameListingSeedId) {
+			if (licenseSeed.email !== USER1_SEED_EMAIL || !licenseSeed.sectionGameListingSeedId) {
 				continue;
 			}
 
-			const classroomSlug = classroomSlugByListingSeedId.get(licenseSeed.classroomGameListingSeedId);
-			if (!classroomSlug) {
-				throw new Error(`Missing seeded classroom game listing: ${licenseSeed.classroomGameListingSeedId}`);
+			const sectionSlug = sectionSlugByListingSeedId.get(licenseSeed.sectionGameListingSeedId);
+			if (!sectionSlug) {
+				throw new Error(`Missing seeded section game listing: ${licenseSeed.sectionGameListingSeedId}`);
 			}
 
-			user1AcquiredClassroomSlugSet.add(classroomSlug);
+			user1AcquiredSectionSlugSet.add(sectionSlug);
 		}
 		const user1AcquiredInstitutionSlugSet = new Set(
-			classroomSeedList
-				.filter(({ slug }) => user1AcquiredClassroomSlugSet.has(slug))
+			sectionSeedList
+				.filter(({ slug }) => user1AcquiredSectionSlugSet.has(slug))
 				.map(({ institutionSlug }) => institutionSlug),
 		);
 
 		await em.transactional(async (transactionalEm) => {
-			const classroomMap = new Map<string, Classroom>();
+			const sectionMap = new Map<string, Section>();
 			const courseMap = new Map<string, Course>();
 			const publisherMap = new Map<string, Publisher>();
 			const taxonomyTermMap = new Map<string, TaxonomyTerm>();
@@ -138,7 +140,7 @@ export class DatabaseSeeder extends Seeder {
 			const gameVersionSeedMap = new Map<string, GameVersion>();
 			const publicListingSeedMap = new Map<string, PublicGameListing>();
 			const gameCustomizationMap = new Map<string, GameCustomization>();
-			const classroomGameListingSeedMap = new Map<string, ClassroomGameListing>();
+			const sectionGameListingSeedMap = new Map<string, SectionGameListing>();
 
 			for (const publisherSeed of publisherSeedList) {
 				let publisher = await transactionalEm.findOne(Publisher, { slug: publisherSeed.slug });
@@ -150,6 +152,22 @@ export class DatabaseSeeder extends Seeder {
 				}
 
 				publisherMap.set(publisher.slug, publisher);
+			}
+
+			for (const publisherMemberSeed of publisherMemberSeedList) {
+				const publisher = publisherMap.get(publisherMemberSeed.publisherSlug);
+				const user = await transactionalEm.findOne(User, {
+					email: publisherMemberSeed.email.trim().toLowerCase(),
+				});
+
+				if (!publisher || !user) {
+					throw new Error(`Missing publisher or user for publisher member: ${publisherMemberSeed.email}`);
+				}
+
+				const publisherMember = await transactionalEm.findOne(PublisherMember, { publisher, user });
+				if (!publisherMember) {
+					transactionalEm.create(PublisherMember, { publisher, user });
+				}
 			}
 
 			for (const gameSeed of gameSeedList) {
@@ -261,48 +279,51 @@ export class DatabaseSeeder extends Seeder {
 			}
 
 			for (const courseSeed of courseSeedList) {
-				const { institutionSlug, ...courseData } = courseSeed;
+				const { institutionSlug, courseType = 'standard', ...courseData } = courseSeed;
 				const institution = institutionMap.get(institutionSlug)!;
 				let course = await transactionalEm.findOne(Course, { slug: courseSeed.slug });
 
 				if (course) {
-					transactionalEm.assign(course, { ...courseData, institution });
+					transactionalEm.assign(course, { ...courseData, courseType, institution });
 				} else {
-					course = transactionalEm.create(Course, { ...courseData, institution });
+					course = transactionalEm.create(Course, { ...courseData, courseType, institution });
 				}
 
 				courseMap.set(course.slug, course);
 			}
 
-			for (const classroomSeed of classroomSeedList) {
+			for (const sectionSeed of sectionSeedList) {
 				const {
 					courseSlugList,
 					institutionSlug,
 					instructorSlugList,
 					taxonomyTermKeyList,
-					...classroomData
-				} = classroomSeed;
+					...sectionData
+				} = sectionSeed;
 				const institution = institutionMap.get(institutionSlug)!;
-				let classroom = await transactionalEm.findOne(Classroom, { slug: classroomSeed.slug });
+				let section = await transactionalEm.findOne(Section, { slug: sectionSeed.slug });
 
-				if (classroom) {
-					transactionalEm.assign(classroom, { ...classroomData, institution });
+				if (section) {
+					transactionalEm.assign(section, { ...sectionData, institution });
 				} else {
-					classroom = transactionalEm.create(Classroom, { ...classroomData, institution });
+					section = transactionalEm.create(Section, { ...sectionData, institution });
 				}
 
-				classroom.courseList.set(courseSlugList.map((slug) => courseMap.get(slug)!));
+				if (courseSlugList.length === 0) {
+					throw new Error(`A seeded section requires at least one course (${sectionSeed.slug}).`);
+				}
+				section.courseList.set(courseSlugList.map((slug) => courseMap.get(slug)!));
 				const assignedInstructorSlugSet = new Set(instructorSlugList);
-				if (user1AcquiredClassroomSlugSet.has(classroomSeed.slug)) {
+				if (user1AcquiredSectionSlugSet.has(sectionSeed.slug)) {
 					assignedInstructorSlugSet.add(USER2_INSTRUCTOR_SEED_SLUG);
 				}
-				classroom.instructorList.set(
+				section.instructorList.set(
 					[...assignedInstructorSlugSet].map((slug) => instructorMap.get(slug)!),
 				);
-				classroom.taxonomyTermList.set(
+				section.taxonomyTermList.set(
 					taxonomyTermKeyList.map((key) => taxonomyTermMap.get(key)!),
 				);
-				classroomMap.set(classroom.slug, classroom);
+				sectionMap.set(section.slug, section);
 			}
 
 			await transactionalEm.flush();
@@ -449,61 +470,63 @@ export class DatabaseSeeder extends Seeder {
 
 			await transactionalEm.flush();
 
-			for (const classroomGameListingSeed of classroomGameListingSeedList) {
-				const classroom = classroomMap.get(classroomGameListingSeed.classroomSlug)!;
-				const gameVersion = gameVersionSeedMap.get(classroomGameListingSeed.gameVersionSeedId);
-				const publicListingSeed = publicListingSeedList.find((seed) => seed.gameVersionSeedId === classroomGameListingSeed.gameVersionSeedId);
+			for (const sectionGameListingSeed of sectionGameListingSeedList) {
+				const section = sectionMap.get(sectionGameListingSeed.sectionSlug)!;
+				const gameVersion = gameVersionSeedMap.get(sectionGameListingSeed.gameVersionSeedId);
+				const publicListingSeed = publicListingSeedList.find((seed) => seed.gameVersionSeedId === sectionGameListingSeed.gameVersionSeedId);
 				if (!gameVersion || !publicListingSeed) {
-					throw new Error(`Missing seeded game version or public listing price groups for classroom listing ${classroomGameListingSeed.id}.`);
+					throw new Error(`Missing seeded game version or public listing price groups for section listing ${sectionGameListingSeed.id}.`);
 				}
-				const customization = classroomGameListingSeed.customizationSeedId
-					? gameCustomizationMap.get(classroomGameListingSeed.customizationSeedId)
+				const customization = sectionGameListingSeed.customizationSeedId
+					? gameCustomizationMap.get(sectionGameListingSeed.customizationSeedId)
 					: undefined;
-				const classroomPriceGroupSeed = publicListingSeed.priceGroupList.find((priceGroup) =>
-					priceGroup.languageList.includes(classroom.language),
+				const sectionPriceGroupSeed = publicListingSeed.priceGroupList.find((priceGroup) =>
+					priceGroup.languageList.includes(section.language),
 				);
-				if (classroomGameListingSeed.designatedPayor === ClassroomGameListingDesignatedPayor.STUDENT && !classroomPriceGroupSeed) {
-					throw new Error(`No public listing price group matches classroom language ${classroom.language}.`);
+				if (sectionGameListingSeed.designatedPayor === SectionGameListingDesignatedPayor.STUDENT && !sectionPriceGroupSeed) {
+					throw new Error(`No public listing price group matches section language ${section.language}.`);
 				}
-				const classroomGameListing = await transactionalEm.findOne(ClassroomGameListing, { id: classroomGameListingSeed.id })
-					?? await transactionalEm.findOne(ClassroomGameListing, { classroom, gameVersion });
-				const classroomGameListingData = {
-					classroom,
-					courseType: classroom.courseType,
+				const sectionGameListing = await transactionalEm.findOne(SectionGameListing, { id: sectionGameListingSeed.id })
+					?? await transactionalEm.findOne(SectionGameListing, { section, gameVersion });
+				const course = section.courseList.getItems()[0];
+				const sectionGameListingData = {
+					section,
+					course,
+					courseType: course.courseType,
 					customization,
-					designatedPayor: classroomGameListingSeed.designatedPayor,
+					designatedPayor: sectionGameListingSeed.designatedPayor,
 					endAt: new Date('2026-12-31T23:59:59.999Z'),
 					gameVersion,
-					language: classroom.language,
+					language: section.language,
 					licenseDurationDays: 120,
-					price: classroomGameListingSeed.designatedPayor === ClassroomGameListingDesignatedPayor.STUDENT && classroomPriceGroupSeed
+					price: sectionGameListingSeed.designatedPayor === SectionGameListingDesignatedPayor.STUDENT && sectionPriceGroupSeed
 						? {
-							currency: classroomPriceGroupSeed.price.currency,
-							minorUnitAmount: Math.round(classroomPriceGroupSeed.price.minorUnitAmount * 0.8),
+							currency: sectionPriceGroupSeed.price.currency,
+							minorUnitAmount: Math.round(sectionPriceGroupSeed.price.minorUnitAmount * 0.8),
 						}
 						: undefined,
 					publishedAt: new Date(),
 					startAt: new Date('2026-01-01T00:00:00.000Z'),
 				};
 
-				if (!classroomGameListing) {
-					const createdClassroomGameListing = transactionalEm.create(ClassroomGameListing, {
-						...classroomGameListingData,
-						id: classroomGameListingSeed.id,
+				if (!sectionGameListing) {
+					const createdSectionGameListing = transactionalEm.create(SectionGameListing, {
+						...sectionGameListingData,
+						id: sectionGameListingSeed.id,
 					});
-					classroomGameListingSeedMap.set(classroomGameListingSeed.id, createdClassroomGameListing);
+					sectionGameListingSeedMap.set(sectionGameListingSeed.id, createdSectionGameListing);
 				} else {
-					transactionalEm.assign(classroomGameListing, classroomGameListingData);
-					classroomGameListingSeedMap.set(classroomGameListingSeed.id, classroomGameListing);
+					transactionalEm.assign(sectionGameListing, sectionGameListingData);
+					sectionGameListingSeedMap.set(sectionGameListingSeed.id, sectionGameListing);
 				}
 			}
 
 			await transactionalEm.flush();
 
 			for (const acquisitionCodeSeed of acquisitionCodeSeedList) {
-				const classroomGameListing = classroomGameListingSeedMap.get(acquisitionCodeSeed.classroomGameListingSeedId);
-				if (!classroomGameListing) {
-					throw new Error(`Missing seeded classroom game listing for acquisition code: ${acquisitionCodeSeed.code}`);
+				const sectionGameListing = sectionGameListingSeedMap.get(acquisitionCodeSeed.sectionGameListingSeedId);
+				if (!sectionGameListing) {
+					throw new Error(`Missing seeded section game listing for acquisition code: ${acquisitionCodeSeed.code}`);
 				}
 
 				const codeDigest = digestAcquisitionCode(acquisitionCodeSeed.code);
@@ -512,12 +535,12 @@ export class DatabaseSeeder extends Seeder {
 					transactionalEm.create(AcquisitionCode, {
 						codeDigest,
 						codeSuffix: getAcquisitionCodeSuffix(acquisitionCodeSeed.code),
-						classroomGameListing,
+						sectionGameListing,
 						expiresAt: acquisitionCodeSeed.expiresAt,
 					});
 				} else {
 					transactionalEm.assign(acquisitionCode, {
-						classroomGameListing,
+						sectionGameListing,
 						expiresAt: acquisitionCodeSeed.expiresAt,
 					});
 				}
@@ -542,7 +565,7 @@ export class DatabaseSeeder extends Seeder {
 						actorType: GameAcquisitionEventActorType.SYSTEM,
 						eventType: GameAcquisitionEventType.CODE_ISSUED,
 						metadata: {
-							classroomGameListingId: acquisitionCodeSeed.classroomGameListingSeedId,
+							sectionGameListingId: acquisitionCodeSeed.sectionGameListingSeedId,
 							expiresAt: acquisitionCodeSeed.expiresAt.toISOString(),
 							source: 'seeder',
 						},
@@ -556,16 +579,16 @@ export class DatabaseSeeder extends Seeder {
 				const user = await transactionalEm.findOne(User, { email: licenseSeed.email });
 				const publicListingSeed = publicListingSeedList.find((seed) => seed.id === licenseSeed.publicListingSeedId);
 				const publicListing = publicListingSeedMap.get(licenseSeed.publicListingSeedId);
-				const classroomGameListing = licenseSeed.classroomGameListingSeedId
-					? classroomGameListingSeedMap.get(licenseSeed.classroomGameListingSeedId)
+				const sectionGameListing = licenseSeed.sectionGameListingSeedId
+					? sectionGameListingSeedMap.get(licenseSeed.sectionGameListingSeedId)
 					: undefined;
-				const gameVersion = classroomGameListing?.gameVersion
+				const gameVersion = sectionGameListing?.gameVersion
 					?? (publicListingSeed ? gameVersionSeedMap.get(publicListingSeed.gameVersionSeedId) : undefined);
-				const language = classroomGameListing?.language ?? licenseSeed.language;
-				const courseType = classroomGameListing?.courseType ?? 'standard';
+				const language = sectionGameListing?.language ?? licenseSeed.language;
+				const courseType = sectionGameListing?.courseType ?? 'standard';
 				const customization = licenseSeed.customizationSeedId
 					? gameCustomizationMap.get(licenseSeed.customizationSeedId)
-					: classroomGameListing?.customization;
+					: sectionGameListing?.customization;
 				const priceGroup = publicListing?.priceGroupList.getItems().find((group) =>
 					group.languageList.getItems().some((languageItem) => languageItem.language === language),
 				);
@@ -577,7 +600,7 @@ export class DatabaseSeeder extends Seeder {
 				let gameLicense = await transactionalEm.findOne(GameLicense, { id: licenseSeed.id });
 				if (!gameLicense) {
 					gameLicense = transactionalEm.create(GameLicense, {
-						classroomGameListing,
+						sectionGameListing,
 						customization,
 						courseType,
 						endAt: licenseSeed.endAt,
@@ -589,7 +612,7 @@ export class DatabaseSeeder extends Seeder {
 					});
 				} else {
 					transactionalEm.assign(gameLicense, {
-						classroomGameListing,
+						sectionGameListing,
 						customization,
 						courseType,
 						endAt: licenseSeed.endAt,
@@ -603,15 +626,19 @@ export class DatabaseSeeder extends Seeder {
 				await transactionalEm.flush();
 
 				const existingAcquisition = await transactionalEm.findOne(GameAcquisition, { license: gameLicense });
-				if (!existingAcquisition) {
-					transactionalEm.create(GameAcquisition, {
-						classroomGameListing,
-						license: gameLicense,
-						mechanism: GameAcquisitionMechanism.COMPLIMENTARY,
-						price: classroomGameListing?.price ?? priceGroup.price,
-						publicListing,
-						user,
-					});
+				const acquisitionData = {
+					sectionGameListing,
+					...(licenseSeed.acquiredAt ? { createdAt: licenseSeed.acquiredAt } : {}),
+					license: gameLicense,
+					mechanism: licenseSeed.acquisitionMechanism ?? GameAcquisitionMechanism.COMPLIMENTARY,
+					price: sectionGameListing?.price ?? priceGroup.price,
+					publicListing,
+					user,
+				};
+				if (existingAcquisition) {
+					transactionalEm.assign(existingAcquisition, acquisitionData);
+				} else {
+					transactionalEm.create(GameAcquisition, acquisitionData);
 				}
 			}
 
@@ -640,20 +667,20 @@ export class DatabaseSeeder extends Seeder {
 				await transactionalEm.flush();
 			}
 
-			for (const gradingRuleSeed of classroomGameGradingRuleSeedList) {
-				const classroomGameListing = classroomGameListingSeedMap.get(gradingRuleSeed.classroomGameListingSeedId);
+			for (const gradingRuleSeed of sectionGameGradingRuleSeedList) {
+				const sectionGameListing = sectionGameListingSeedMap.get(gradingRuleSeed.sectionGameListingSeedId);
 				const createdBy = await transactionalEm.findOne(User, { email: gradingRuleSeed.createdByEmail });
-				if (!classroomGameListing || !createdBy) {
+				if (!sectionGameListing || !createdBy) {
 					throw new Error(`Missing listing or user for grading rule: ${gradingRuleSeed.id}`);
 				}
 
-				let gradingRule = await transactionalEm.findOne(ClassroomGameGradingRule, {
-					classroomGameListing,
+				let gradingRule = await transactionalEm.findOne(SectionGameGradingRule, {
+					sectionGameListing,
 					revision: gradingRuleSeed.revision,
 				});
 				if (!gradingRule) {
-					gradingRule = transactionalEm.create(ClassroomGameGradingRule, {
-						classroomGameListing,
+					gradingRule = transactionalEm.create(SectionGameGradingRule, {
+						sectionGameListing,
 						createdBy,
 						config: gradingRuleSeed.config,
 						id: gradingRuleSeed.id,
@@ -672,15 +699,15 @@ export class DatabaseSeeder extends Seeder {
 				const gameLicense = await transactionalEm.findOne(
 					GameLicense,
 					{ id: progressSnapshotSeed.gameLicenseSeedId },
-					{ populate: ['classroomGameListing', 'gameVersion'] },
+					{ populate: ['sectionGameListing', 'gameVersion'] },
 				);
 				const progressSnapshot = gameLicense
 					? await transactionalEm.findOne(GameProgressSnapshot, { gameLicense })
 					: undefined;
-				const gradingRule = gameLicense?.classroomGameListing
+				const gradingRule = gameLicense?.sectionGameListing
 					? await transactionalEm.findOne(
-						ClassroomGameGradingRule,
-						{ classroomGameListing: gameLicense.classroomGameListing },
+						SectionGameGradingRule,
+						{ sectionGameListing: gameLicense.sectionGameListing },
 						{ orderBy: { revision: 'DESC' } },
 					)
 					: undefined;
@@ -690,7 +717,7 @@ export class DatabaseSeeder extends Seeder {
 
 				const sourceProgressHash = getGameProgressSnapshotHash(progressSnapshot.schemaVersion, progressSnapshot.content);
 				const resultData = {
-					content: calculateClassroomGameGrade(
+					content: calculateSectionGameGrade(
 						progressSnapshot.schemaVersion,
 						gameLicense.gameVersion.progressStructure,
 						progressSnapshot.content,

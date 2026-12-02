@@ -4,15 +4,12 @@ import type { Transporter } from 'nodemailer';
 import accountConfig from '../../../../../../config/account';
 import { Validator } from '../../../../infrastructure/validation/validator/validator';
 import { UserEntityRepository } from '../../../user/repository/user.entity.repository';
-import {
-	SendConfirmEmailAddressEmailCommand,
-	SendConfirmEmailAddressEmailCommandData,
-} from './send.confirm.email-address.email.command';
+import { SendConfirmEmailAddressEmailCommand, SendConfirmEmailAddressEmailCommandData } from './send.confirm.email-address.email.command';
 
 describe(SendConfirmEmailAddressEmailCommand.name, () => {
 	const userId = '00000000-0000-4000-8000-000000000001';
 	const token = 'confirm-token';
-	const backTo = '/classroom-game-listing/00000000-0000-4000-8000-000000000123/acquire';
+	const backTo = '/section-game-listing/00000000-0000-4000-8000-000000000123/acquire';
 	const email = 'student@example.test';
 	const config = {
 		confirmEmailFrom: 'ScholArk <no-reply@example.test>',

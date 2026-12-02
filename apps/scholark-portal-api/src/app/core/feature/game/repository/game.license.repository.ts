@@ -17,9 +17,9 @@ export class GameLicenseRepository extends MikroOrmEntityRepository<GameLicense>
 		super(GameLicense, repository, transactionContext);
 	}
 
-	async hasClassroomLicense(userId: string): Promise<boolean> {
+	async hasSectionLicense(userId: string): Promise<boolean> {
 		const license = await this.repository.findOne(
-			{ classroomGameListing: { $ne: null }, user: userId },
+			{ sectionGameListing: { $ne: null }, user: userId },
 			{ fields: ['id'] },
 		);
 		return license !== null;
@@ -45,10 +45,10 @@ export class GameLicenseRepository extends MikroOrmEntityRepository<GameLicense>
 		)) ?? undefined;
 	}
 
-	async findByUserAndClassroomGameListing(userId: string, classroomGameListingId: string): Promise<GameLicense | undefined> {
+	async findByUserAndSectionGameListing(userId: string, sectionGameListingId: string): Promise<GameLicense | undefined> {
 		const now = new Date();
 		return (await this.repository.findOne({
-			classroomGameListing: classroomGameListingId,
+			sectionGameListing: sectionGameListingId,
 			endAt: { $gt: now },
 			startAt: { $lte: now },
 			user: userId,
@@ -62,7 +62,7 @@ export class GameLicenseRepository extends MikroOrmEntityRepository<GameLicense>
 				relations: {
 					gameVersion: { game: true },
 					customization: true,
-					classroomGameListing: true,
+					sectionGameListing: true,
 				},
 			},
 		);

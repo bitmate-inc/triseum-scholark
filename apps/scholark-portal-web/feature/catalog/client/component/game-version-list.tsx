@@ -19,6 +19,7 @@ import {
 	getPublicGameListingOptionList,
 	type PublicGameListing,
 } from "../../shared/model/game";
+import { GameVersionSupportBadge } from "./game-version-support-badge";
 
 function ListingSelector({
 	game,
@@ -53,7 +54,7 @@ function ListingSelector({
 			&& item.gameVersion.id === version.id
 			&& item.language === selectedOption.language
 			&& item.courseType === "standard"
-			&& !item.classroomGameListingId
+			&& !item.sectionGameListingId
 			&& !item.customizationId,
 	);
 	const activeLicense = selectedLicenseList.find((item) => item.isActive);
@@ -110,7 +111,7 @@ export function GameVersionList({ game }: { game: GameDetails }) {
 							<article className={styles.versionItem} key={version.id}>
 								<div className={styles.versionMain}>
 									<p className={styles.eyebrow}>{t("publisherVersion")}</p>
-									<h3>{version.publisherVersion}</h3>
+									<h3>{version.publisherVersion}<GameVersionSupportBadge supportedUntil={version.supportedUntil}/></h3>
 								</div>
 								{version.description ? <p className={styles.versionDescription}>{version.description}</p> : <span aria-hidden="true"/>}
 								<ListingSelector

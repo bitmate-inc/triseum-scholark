@@ -71,10 +71,10 @@ export class AdminAcquisitionCodeListItemResponseDto {
 	revokedAt?: Date;
 
 	@ApiPropertyOptional()
-	classroomId?: string;
+	sectionId?: string;
 
 	@ApiPropertyOptional()
-	classroomName?: string;
+	sectionName?: string;
 
 	@ApiPropertyOptional()
 	institutionId?: string;
@@ -88,6 +88,9 @@ export class AdminAcquisitionCodeListItemResponseDto {
 	@ApiPropertyOptional()
 	publisherVersion?: string;
 
+	@ApiPropertyOptional({ format: 'date' })
+	supportedUntil?: string;
+
 	@ApiPropertyOptional()
 	language?: string;
 
@@ -99,6 +102,9 @@ export class AdminAcquisitionCodeListItemResponseDto {
 
 	@ApiPropertyOptional()
 	licenseDurationDays?: number;
+
+	@ApiPropertyOptional({ format: 'date-time', type: String })
+	licenseEndAt?: Date;
 
 	@ApiPropertyOptional({ type: Object })
 	price?: { currency: string; minorUnitAmount: number };
@@ -114,26 +120,28 @@ export class AdminAcquisitionCodeListItemResponseDto {
 		redemptionList: AcquisitionCodeRedemption[],
 		eventList: GameAcquisitionEvent[] = [],
 	): AdminAcquisitionCodeListItemResponseDto {
-		const classroomGameListing = code.classroomGameListing;
-		const gameVersion = classroomGameListing?.gameVersion;
+		const sectionGameListing = code.sectionGameListing;
+		const gameVersion = sectionGameListing?.gameVersion;
 		const now = new Date();
 		const status = code.revokedAt ? 'revoked' : code.expiresAt <= now ? 'expired' : 'active';
 		return {
 			code: `******-******-**${code.codeSuffix}`,
-			classroomId: classroomGameListing?.classroom.id,
-			classroomName: classroomGameListing?.classroom.name,
+			sectionId: sectionGameListing?.section.id,
+			sectionName: sectionGameListing?.section.name,
 			createdAt: code.createdAt,
-			designatedPayor: classroomGameListing?.designatedPayor,
+			designatedPayor: sectionGameListing?.designatedPayor,
 			expiresAt: code.expiresAt,
 			gameTitle: gameVersion?.game.title,
 			id: code.id!,
-			institutionId: classroomGameListing?.classroom.institution.id,
-			institutionName: classroomGameListing?.classroom.institution.name,
-			language: classroomGameListing?.language,
-			licenseDurationDays: classroomGameListing?.licenseDurationDays,
-			courseType: classroomGameListing?.courseType,
-			price: classroomGameListing?.price,
+			institutionId: sectionGameListing?.section.institution.id,
+			institutionName: sectionGameListing?.section.institution.name,
+			language: sectionGameListing?.language,
+			licenseDurationDays: sectionGameListing?.licenseDurationDays ?? undefined,
+			licenseEndAt: sectionGameListing?.licenseEndAt ?? undefined,
+			courseType: sectionGameListing?.courseType,
+			price: sectionGameListing?.price ?? undefined,
 			publisherVersion: gameVersion?.publisherVersion,
+			supportedUntil: gameVersion?.supportedUntil ?? undefined,
 			redemptionList: redemptionList.map(AdminAcquisitionCodeRedemptionResponseDto.fromEntity),
 			eventList: eventList.map(AdminAcquisitionEventResponseDto.fromEntity),
 			revokedAt: code.revokedAt,

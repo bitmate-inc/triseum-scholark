@@ -35,17 +35,17 @@ export class GetAdminAcquisitionCodeListQuery {
 	async execute(data: GetAdminAcquisitionCodeListQueryData): Promise<GetAdminAcquisitionCodeListQueryResult> {
 		const queryBuilder = this.acquisitionCodeRepository.createQueryBuilder('acquisitionCode');
 		queryBuilder
-			.leftJoinAndSelect('acquisitionCode.classroomGameListing', 'classroomGameListing')
-			.leftJoinAndSelect('classroomGameListing.classroom', 'classroom')
-			.leftJoinAndSelect('classroom.institution', 'institution')
-			.leftJoinAndSelect('classroomGameListing.gameVersion', 'gameVersion')
+			.leftJoinAndSelect('acquisitionCode.sectionGameListing', 'sectionGameListing')
+			.leftJoinAndSelect('sectionGameListing.section', 'section')
+			.leftJoinAndSelect('section.institution', 'institution')
+			.leftJoinAndSelect('sectionGameListing.gameVersion', 'gameVersion')
 			.leftJoinAndSelect('gameVersion.game', 'game');
 
 		if (data.filterBy?.id) {
 			queryBuilder.andWhere({ id: data.filterBy.id });
 		}
 		if (data.filterBy?.institutionId) {
-			queryBuilder.andWhere({ classroomGameListing: { classroom: { institution: data.filterBy.institutionId } } });
+			queryBuilder.andWhere({ sectionGameListing: { section: { institution: data.filterBy.institutionId } } });
 		}
 
 		const searchQuery = data.filterBy?.q?.trim();
@@ -54,7 +54,7 @@ export class GetAdminAcquisitionCodeListQuery {
 			const normalizedCodeQuery = searchQuery.replace(/[\s-]/g, '').toLowerCase();
 			const codeSuffixPattern = `%${normalizedCodeQuery.slice(-4)}%`;
 			queryBuilder.andWhere(
-				'(lower("acquisitionCode"."code_suffix") like ? or lower("game"."title") like ? or lower("classroom"."name") like ? or lower("institution"."name") like ?)',
+				'(lower("acquisitionCode"."code_suffix") like ? or lower("game"."title") like ? or lower("section"."name") like ? or lower("institution"."name") like ?)',
 				[codeSuffixPattern, searchPattern, searchPattern, searchPattern],
 			);
 		}
