@@ -1,4 +1,4 @@
-import { Button } from '@repo/ui/button';
+import { Button, buttonVariants } from '@repo/ui/button';
 import {
 	AlertCircle,
 	ArrowLeft,
@@ -28,6 +28,7 @@ import {
 } from 'react';
 import {
 	Link,
+	useLocation,
 	useParams,
 	useSearchParams
 } from 'react-router-dom';
@@ -49,6 +50,7 @@ import {
 	type SectionGameListing,
 	updateInstitution,
 } from '../../lib/admin-api';
+import { useEducationListFilters, useEducationNavigation } from '../../lib/education-navigation';
 import { formatLicenseTerms } from '../../lib/format-license-terms';
 import { gameVersionSupportSuffix } from '../../lib/game-version-support';
 import { useDebouncedSearch } from '../../lib/use-debounced-search';
@@ -147,11 +149,9 @@ function sectionGameListingState(listing: SectionGameListing): string {
 
 export function InstitutionListPage() {
 	const [searchParams, setSearchParams] = useSearchParams();
-	const [search, setSearch] = useState('');
+	const { search, setSearch, offset, setOffset, statusFilter, setStatusFilter } = useEducationListFilters();
 	const debouncedSearch = useDebouncedSearch(search);
 	const isSearchPending = search.trim() !== debouncedSearch;
-	const [statusFilter, setStatusFilter] = useState('');
-	const [offset, setOffset] = useState(0);
 	const [reloadKey, setReloadKey] = useState(0);
 	const [isCreateOpen, setCreateOpen] = useState(false);
 	const [result, setResult] = useState<InstitutionListResponse>();
@@ -225,17 +225,6 @@ export function InstitutionListPage() {
 	const firstItem = totalItemCount === 0 ? 0 : offset + 1;
 	const lastItem = Math.min(offset + pageSize, totalItemCount);
 
-	function clearSelectedInstitution(): void {
-		setSearchParams((current) => {
-			if (!current.has('selectedId')) {
-				return current;
-			}
-			const next = new URLSearchParams(current);
-			next.delete('selectedId');
-			return next;
-		});
-	}
-
 	function selectInstitution(institutionId: string): void {
 		setSearchParams((current) => {
 			const next = new URLSearchParams(current);
@@ -270,12 +259,12 @@ export function InstitutionListPage() {
 					onSubmit={async (input) => {
 						const institution = await createInstitution(input);
 						setCreateOpen(false);
-						setStatusFilter('');
-						setSearch(institution.name);
-						setOffset(0);
 						setReloadKey(reloadKey + 1);
 						setSearchParams((current) => {
 							const next = new URLSearchParams(current);
+							next.set('q', institution.name);
+							next.delete('status');
+							next.delete('offset');
 							next.set('selectedId', institution.id);
 							next.set('tab', 'overview');
 							return next;
@@ -288,17 +277,13 @@ export function InstitutionListPage() {
 				<label className="search-field">
 					<Search aria-hidden="true" size={17}/>
 					<input aria-label="Search institutions" onChange={(event) => {
-						clearSelectedInstitution();
 						setSearch(event.target.value);
-						setOffset(0);
 					}} placeholder="Search institutions" value={search}/>
 				</label>
 				<label className="status-filter">
 					<span>Status</span>
 					<select aria-label="Filter by status" onChange={(event) => {
-						clearSelectedInstitution();
 						setStatusFilter(event.target.value);
-						setOffset(0);
 					}} value={statusFilter}>
 						<option value="">All statuses</option>
 						<option value="active">Active</option>
@@ -339,11 +324,9 @@ export function InstitutionListPage() {
 				<span>{totalItemCount === 0 ? 'No institutions' : `Showing ${firstItem}–${lastItem} of ${totalItemCount}`}</span>
 				<div>
 					<Button aria-label="Previous page" disabled={offset === 0 || isLoading} onClick={() => {
-						clearSelectedInstitution();
 						setOffset(Math.max(0, offset - pageSize));
 					}} size="icon" variant="outline"><ChevronLeft size={16}/></Button>
 					<Button aria-label="Next page" disabled={offset + pageSize >= totalItemCount || isLoading} onClick={() => {
-						clearSelectedInstitution();
 						setOffset(offset + pageSize);
 					}} size="icon" variant="outline"><ChevronRight size={16}/></Button>
 				</div>
@@ -377,6 +360,12 @@ function InstitutionRow({
 	isSelected: boolean;
 	onSelect: () => void;
 }) {
+	const [params] = useSearchParams();
+	const { fromHere } = useEducationNavigation();
+	const returnParams = new URLSearchParams(params);
+	returnParams.set('selectedId', institution.id);
+	fromHere.educationBack.path = `/institutions?${returnParams}`;
+	const tab = institutionTabFrom(params.get('tab'));
 	return (
 		<div className={`institution-row institution-master-row${isSelected ? ' is-selected' : ''}`}>
 			<div className="institution-name-cell">
@@ -385,13 +374,14 @@ function InstitutionRow({
 			</div>
 			<span className="institution-slug">{institution.slug}</span>
 			<span className={`status-badge status-${institution.status}`}>{institution.status}</span>
-			<Link aria-label={`Open ${institution.name}`} className="row-open" to={`/institutions/${institution.id}`}><ExternalLink size={15}/></Link>
+			<Link aria-label={`Open ${institution.name}`} className="row-open" state={fromHere} to={`/institutions/${institution.id}?tab=${tab}`}><ExternalLink size={15}/></Link>
 		</div>
 	);
 }
 
 export function InstitutionDetailPage() {
 	const { id = '' } = useParams();
+	const { back } = useEducationNavigation();
 	const [searchParams] = useSearchParams();
 	const [institution, setInstitution] = useState<Institution>();
 	const [error, setError] = useState<string>();
@@ -414,7 +404,7 @@ export function InstitutionDetailPage() {
 
 	return (
 		<section className="page-content" aria-labelledby="page-title">
-			<Link className="back-link" to={`/institutions?selectedId=${encodeURIComponent(id)}&tab=${encodeURIComponent(searchParams.get('tab') ?? 'overview')}`}><ArrowLeft size={15}/> Institutions</Link>
+			<Link className="back-link" state={back?.state} to={back?.path ?? `/institutions?selectedId=${encodeURIComponent(id)}&tab=${encodeURIComponent(searchParams.get('tab') ?? 'overview')}`}><ArrowLeft size={15}/> Institutions</Link>
 			{error && <div className="detail-error" role="alert"><AlertCircle size={18}/>{error}</div>}
 			{!error && !institution && <div className="detail-loading" role="status">Loading institution...</div>}
 			{institution && <InstitutionDetails institution={institution} onInstitutionUpdate={setInstitution}/>}
@@ -432,6 +422,15 @@ function InstitutionDetails({
 	embedded?: boolean;
 }) {
 	const [searchParams, setSearchParams] = useSearchParams();
+	const { fromHere } = useEducationNavigation();
+	const { state } = useLocation();
+	if (fromHere.educationBack.path.startsWith('/institutions?')) {
+		const params = new URLSearchParams(searchParams);
+		params.set('selectedId', institution.id);
+		fromHere.educationBack.path = `/institutions?${params}`;
+	} else if (fromHere.educationBack.path === '/institutions') {
+		fromHere.educationBack.path = `/institutions?selectedId=${encodeURIComponent(institution.id)}`;
+	}
 	const activeTab = institutionTabFrom(searchParams.get('tab'));
 	const [isEditing, setEditing] = useState(false);
 	const [statusError, setStatusError] = useState<string>();
@@ -441,8 +440,11 @@ function InstitutionDetails({
 		setSearchParams((current) => {
 			const next = new URLSearchParams(current);
 			next.set('tab', tab);
+			next.delete('related-q');
+			next.delete('related-status');
+			next.delete('related-offset');
 			return next;
-		});
+		}, { state });
 	}
 
 	function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, currentTab: InstitutionTab): void {
@@ -525,6 +527,11 @@ function InstitutionDetails({
 			<div aria-labelledby={`institution-tab-${activeTab}`} className="institution-detail-tabpanel" id="institution-detail-tabpanel" role="tabpanel" tabIndex={0}>
 				{activeTab === 'overview' && <div className="institution-profile-panel">
 					<h2>Institution profile</h2>
+					{institution.status === 'active' && <div aria-label="Institution setup" className="education-setup-actions" role="group">
+						<Button onClick={() => selectTab('courses')} size="sm" type="button" variant="outline"><BookOpen size={15}/> Set up courses</Button>
+						<Button onClick={() => selectTab('instructors')} size="sm" type="button" variant="outline"><Users size={15}/> Set up instructors</Button>
+						<Button onClick={() => selectTab('sections')} size="sm" type="button" variant="outline"><GraduationCap size={15}/> Set up sections</Button>
+					</div>}
 					<dl className="detail-grid">
 						<div><dt>Portal status</dt><dd>{institution.status}</dd></div>
 						<div><dt>Slug</dt><dd>{institution.slug}</dd></div>
@@ -538,21 +545,23 @@ function InstitutionDetails({
 					emptyIcon={<GraduationCap size={20}/>}
 					emptyTitle="No sections found"
 					getItemId={(section) => section.id}
-					headerList={['Section', 'Course type', 'Status', '']}
+					headerList={['Section', 'Courses', 'Status', '']}
 					headerClassName="section-table-header"
 					institutionId={institution.id}
 					institutionName={institution.name}
 					loadPage={loadInstitutionSections}
+					createLabel={institution.status === 'active' ? 'Create section' : undefined}
+					navigationState={fromHere}
 					manageHref={`/sections?institutionId=${encodeURIComponent(institution.id)}`}
 					searchLabel="Search sections"
 					searchPlaceholder="Search sections"
 					statusOptions={educationStatusOptions}
 					title="Sections"
 					renderItem={(section) => <div className="institution-row section-row">
-						<div className="institution-name-cell"><div className="institution-row-mark"><GraduationCap size={17}/></div><div><Link to={`/sections/${section.id}`}>{section.name}</Link><span>{section.code} · {section.language}</span></div></div>
+						<div className="institution-name-cell"><div className="institution-row-mark"><GraduationCap size={17}/></div><div><Link state={fromHere} to={`/sections/${section.id}`}>{section.name}</Link><span>{section.code} · {section.language}</span></div></div>
 						<span className="institution-slug">{section.courseList.map((course) => course.name).join(', ') || 'No linked courses'}</span>
 						<span className={`status-badge status-${section.status}`}>{section.status}</span>
-						<Link aria-label={`Open ${section.name}`} className="row-open" to={`/sections/${section.id}`}><ExternalLink size={15}/></Link>
+						<Link aria-label={`Open ${section.name}`} className="row-open" state={fromHere} to={`/sections/${section.id}`}><ExternalLink size={15}/></Link>
 					</div>}
 				/>}
 				{activeTab === 'courses' && <InstitutionRelatedList<Course>
@@ -565,16 +574,18 @@ function InstitutionDetails({
 					institutionId={institution.id}
 					institutionName={institution.name}
 					loadPage={loadInstitutionCourses}
+					createLabel={institution.status === 'active' ? 'Create course' : undefined}
+					navigationState={fromHere}
 					manageHref={`/courses?institutionId=${encodeURIComponent(institution.id)}`}
 					searchLabel="Search courses"
 					searchPlaceholder="Search courses"
 					statusOptions={educationStatusOptions}
 					title="Courses"
 					renderItem={(course) => <div className="institution-row section-row">
-						<div className="institution-name-cell"><div className="institution-row-mark"><BookOpen size={17}/></div><div><Link to={`/courses/${course.id}`}>{course.name}</Link><span>{course.slug}</span></div></div>
+						<div className="institution-name-cell"><div className="institution-row-mark"><BookOpen size={17}/></div><div><Link state={fromHere} to={`/courses/${course.id}`}>{course.name}</Link><span>{course.slug}</span></div></div>
 						<span className="institution-slug">{course.code}</span>
 						<span className={`status-badge status-${course.status}`}>{course.status}</span>
-						<Link aria-label={`Open ${course.name}`} className="row-open" to={`/courses/${course.id}`}><ExternalLink size={15}/></Link>
+						<Link aria-label={`Open ${course.name}`} className="row-open" state={fromHere} to={`/courses/${course.id}`}><ExternalLink size={15}/></Link>
 					</div>}
 				/>}
 				{activeTab === 'instructors' && <InstitutionRelatedList<InstructorListItem>
@@ -587,17 +598,19 @@ function InstitutionDetails({
 					institutionId={institution.id}
 					institutionName={institution.name}
 					loadPage={loadInstitutionInstructors}
+					createLabel={institution.status === 'active' ? 'Create instructor' : undefined}
+					navigationState={fromHere}
 					manageHref={`/instructors?institutionId=${encodeURIComponent(institution.id)}`}
 					searchLabel="Search instructors"
 					searchPlaceholder="Search instructors"
 					title="Instructors"
 					renderItem={(instructor) => <div className="institution-row section-row instructor-row">
-						<div className="institution-name-cell"><div className="institution-row-mark"><Users size={17}/></div><div><Link to={`/instructors/${instructor.id}`}>{instructor.name}</Link><span>{instructor.slug}</span></div></div>
+						<div className="institution-name-cell"><div className="institution-row-mark"><Users size={17}/></div><div><Link state={fromHere} to={`/instructors/${instructor.id}`}>{instructor.name}</Link><span>{instructor.slug}</span></div></div>
 						<span className="institution-slug">{instructor.slug}</span>
 						<span aria-label={instructor.hasAccount ? 'Portal account linked' : 'No portal account'} className={`instructor-account-status ${instructor.hasAccount ? 'is-linked' : ''}`}>
 							{instructor.hasAccount ? <Check aria-hidden="true" size={13}/> : <Mail aria-hidden="true" size={13}/>}{instructor.hasAccount ? 'Linked' : 'No account'}
 						</span>
-						<Link aria-label={`Open ${instructor.name}`} className="row-open" to={`/instructors/${instructor.id}`}><ExternalLink size={15}/></Link>
+						<Link aria-label={`Open ${instructor.name}`} className="row-open" state={fromHere} to={`/instructors/${instructor.id}`}><ExternalLink size={15}/></Link>
 					</div>}
 				/>}
 				{activeTab === 'section-games' && <InstitutionRelatedList<SectionGameListing>
@@ -615,11 +628,11 @@ function InstitutionDetails({
 					searchPlaceholder="Search games or sections"
 					title="Section games"
 					renderItem={(listing) => <div className="institution-row section-row section-game-listing-row">
-						<div className="institution-name-cell"><div className="institution-row-mark"><Gamepad2 size={17}/></div><div><Link to={`/section-game-listings/${listing.id}`}>{listing.gameTitle}</Link><span>{listing.publisher.name} · Version {listing.publisherVersion}{gameVersionSupportSuffix(listing)} · {listing.language}</span></div></div>
+						<div className="institution-name-cell"><div className="institution-row-mark"><Gamepad2 size={17}/></div><div><Link state={fromHere} to={`/section-game-listings/${listing.id}`}>{listing.gameTitle}</Link><span>{listing.publisher.name} · Version {listing.publisherVersion}{gameVersionSupportSuffix(listing)} · {listing.language}</span></div></div>
 						<Link className="listing-section" to={`/sections/${listing.sectionId}`}>{listing.sectionName}</Link>
 						<span className="institution-related-listing-terms">{listing.designatedPayor === 'institution' ? 'Institution pays' : 'Student pays'}<small>{formatLicenseTerms(listing)}</small></span>
 						<span className={`listing-state state-${sectionGameListingState(listing)}`}>{sectionGameListingState(listing)}</span>
-						<Link aria-label={`Open ${listing.gameTitle} listing`} className="row-open" to={`/section-game-listings/${listing.id}`}><ExternalLink size={15}/></Link>
+						<Link aria-label={`Open ${listing.gameTitle} listing`} className="row-open" state={fromHere} to={`/section-game-listings/${listing.id}`}><ExternalLink size={15}/></Link>
 					</div>}
 				/>}
 			</div>
@@ -628,6 +641,8 @@ function InstitutionDetails({
 }
 
 function InstitutionRelatedList<TItem>({
+	createLabel,
+	navigationState,
 	emptyDescription,
 	emptyIcon,
 	emptyTitle,
@@ -644,6 +659,8 @@ function InstitutionRelatedList<TItem>({
 	title,
 	renderItem,
 }: {
+	createLabel?: string;
+	navigationState?: ReturnType<typeof useEducationNavigation>['fromHere'];
 	emptyDescription: string;
 	emptyIcon: ReactNode;
 	emptyTitle: string;
@@ -660,11 +677,9 @@ function InstitutionRelatedList<TItem>({
 	title: string;
 	renderItem: (item: TItem) => ReactNode;
 }) {
-	const [search, setSearch] = useState('');
+	const { search, setSearch, offset, setOffset, statusFilter, setStatusFilter } = useEducationListFilters('related-');
 	const debouncedSearch = useDebouncedSearch(search);
 	const isSearchPending = search.trim() !== debouncedSearch;
-	const [statusFilter, setStatusFilter] = useState('');
-	const [offset, setOffset] = useState(0);
 	const [reloadKey, setReloadKey] = useState(0);
 	const [result, setResult] = useState<InstitutionRelatedPage<TItem>>();
 	const [error, setError] = useState<string>();
@@ -708,7 +723,8 @@ function InstitutionRelatedList<TItem>({
 			<div className="institution-related-heading">
 				<div><h3 id={`institution-related-${title.replaceAll(' ', '-')}`}>{title}</h3><p>Records for {institutionName}</p></div>
 				<div className="institution-related-actions">
-					<Link className="related-section-link" to={manageHref}><ExternalLink size={14}/> Open full list</Link>
+					{createLabel && <Link className={buttonVariants({ size: 'sm' })} state={navigationState} to={`${manageHref}&create=1`}><Plus size={14}/> {createLabel}</Link>}
+					<Link className="related-section-link" state={navigationState} to={manageHref}><ExternalLink size={14}/> Open full list</Link>
 					<Button aria-label={`Refresh ${title.toLowerCase()}`} disabled={isLoading} onClick={() => setReloadKey((current) => current + 1)} size="icon" variant="outline"><RefreshCw size={15}/></Button>
 				</div>
 			</div>
@@ -717,14 +733,12 @@ function InstitutionRelatedList<TItem>({
 					<Search aria-hidden="true" size={17}/>
 					<input aria-label={searchLabel} onChange={(event) => {
 						setSearch(event.target.value);
-						setOffset(0);
 					}} placeholder={searchPlaceholder} value={search}/>
 				</label>
 				{statusOptions && <label className="status-filter">
 					<span>Status</span>
 					<select aria-label={`Filter ${title.toLowerCase()} by status`} onChange={(event) => {
 						setStatusFilter(event.target.value);
-						setOffset(0);
 					}} value={statusFilter}>
 						<option value="">All statuses</option>
 						{statusOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}

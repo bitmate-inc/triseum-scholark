@@ -2,7 +2,8 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
 	IsEnum,
 	IsIn,
-	IsOptional
+	IsOptional,
+	IsUUID
 } from 'class-validator';
 
 import { GetListRequestQueryParamsDto } from '../../../lib/http/request-query.dto';
@@ -18,6 +19,16 @@ export class GetAdminAcquisitionListQueryDto extends GetListRequestQueryParamsDt
 	@IsOptional()
 	@IsEnum(GameAcquisitionMechanism)
 	mechanism?: GameAcquisitionMechanism;
+
+	@ApiPropertyOptional({ format: 'uuid' })
+	@IsOptional()
+	@IsUUID()
+	userId?: string;
+
+	@ApiPropertyOptional({ format: 'uuid' })
+	@IsOptional()
+	@IsUUID()
+	gameId?: string;
 
 }
 
@@ -168,6 +179,20 @@ export class GetAdminAcquisitionDetailResponseDto {
 	@ApiProperty()
 	userEmail!: string;
 
+	@ApiProperty({ format: 'uuid' })
+	userId!: string;
+
+	@ApiPropertyOptional({ format: 'uuid' })
+	sectionGameListingId?: string;
+
+	@ApiProperty({ format: 'uuid' })
+	gameId!: string;
+
+	@ApiPropertyOptional({ format: 'uuid' })
+	publicListingId?: string;
+
+
+
 	@ApiProperty()
 	gameTitle!: string;
 
@@ -221,6 +246,9 @@ export class GetAdminAcquisitionDetailResponseDto {
 		const codeRedemption = acquisition.codeRedemption;
 		return {
 			sectionName: license.sectionGameListing?.section.name,
+			sectionGameListingId: acquisition.sectionGameListing?.id ?? license.sectionGameListing?.id,
+			gameId: gameVersion.game.id!,
+			publicListingId: acquisition.publicListing?.id ?? acquisition.paymentAttempt?.publicListing?.id,
 			codeRedemption: codeRedemption && {
 				codeId: codeRedemption.acquisitionCode.id!,
 				codeMask: `******-******-**${codeRedemption.acquisitionCode.codeSuffix}`,
@@ -253,6 +281,7 @@ export class GetAdminAcquisitionDetailResponseDto {
 			publisherVersion: gameVersion.publisherVersion,
 			supportedUntil: gameVersion.supportedUntil ?? undefined,
 			userEmail: acquisition.user.email,
+			userId: acquisition.user.id!,
 			userName: userName || acquisition.user.email,
 		};
 	}
@@ -260,6 +289,9 @@ export class GetAdminAcquisitionDetailResponseDto {
 }
 
 export class AdminPaymentAttemptListItemResponseDto extends BillingListItemResponseDto {
+
+	@ApiPropertyOptional({ format: 'uuid' })
+	acquisitionId?: string;
 
 	@ApiProperty({ type: Object })
 	price!: { currency: string; minorUnitAmount: number };
@@ -279,12 +311,13 @@ export class AdminPaymentAttemptListItemResponseDto extends BillingListItemRespo
 	@ApiPropertyOptional({ type: String, format: 'date-time' })
 	fulfilledAt?: Date;
 
-	static fromEntity(attempt: GamePaymentAttempt): AdminPaymentAttemptListItemResponseDto {
+	static fromEntity(attempt: GamePaymentAttempt, acquisitionId?: string): AdminPaymentAttemptListItemResponseDto {
 		const userName = [attempt.user.firstName, attempt.user.lastName].filter(Boolean).join(' ');
 		const gameTitle = attempt.publicListing?.gameVersion.game.title
 			?? attempt.sectionGameListing?.gameVersion.game.title
 			?? 'Unknown game';
 		return {
+			acquisitionId,
 			createdAt: attempt.createdAt,
 			fulfilledAt: attempt.fulfilledAt,
 			gameTitle,
@@ -308,8 +341,8 @@ export class GetAdminPaymentAttemptListResponseDto {
 	@ApiProperty({ minimum: 0 })
 	totalItemCount!: number;
 
-	static fromQueryResult(result: { paymentAttemptList: GamePaymentAttempt[]; totalItemCount: number }): GetAdminPaymentAttemptListResponseDto {
-		return { paymentAttemptList: result.paymentAttemptList.map(AdminPaymentAttemptListItemResponseDto.fromEntity), totalItemCount: result.totalItemCount };
+	static fromQueryResult(result: { paymentAttemptList: GamePaymentAttempt[]; acquisitionByAttemptId: Map<string, string>; totalItemCount: number }): GetAdminPaymentAttemptListResponseDto {
+		return { paymentAttemptList: result.paymentAttemptList.map((attempt) => AdminPaymentAttemptListItemResponseDto.fromEntity(attempt, result.acquisitionByAttemptId.get(attempt.id!))), totalItemCount: result.totalItemCount };
 	}
 
 }

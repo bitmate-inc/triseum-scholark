@@ -246,6 +246,7 @@ export interface Publisher {
 }
 
 export interface PublisherProfile extends Publisher {
+	memberList?: { id: string; email: string }[];
 	gameList: {
 		gameVersionList: {
 			description?: string;
@@ -531,6 +532,10 @@ export interface AdminAcquisitionEvent {
 }
 
 export interface AdminBillingAcquisitionDetail extends AdminBillingAcquisition {
+	userId: string;
+	sectionGameListingId?: string;
+	publicListingId?: string;
+	gameId?: string;
 	sectionName?: string;
 	eventList: AdminAcquisitionEvent[];
 	institutionName?: string;
@@ -550,6 +555,7 @@ export interface AdminBillingAcquisitionDetail extends AdminBillingAcquisition {
 }
 
 export interface AdminBillingPaymentAttempt {
+	acquisitionId?: string;
 	createdAt?: string;
 	fulfilledAt?: string;
 	gameTitle: string;
@@ -574,6 +580,7 @@ export interface AdminBillingLicense {
 }
 
 export interface AdminAcquisitionCodeRedemption {
+	userId: string;
 	id: string;
 	redeemedAt?: string;
 	userEmail: string;
@@ -581,6 +588,7 @@ export interface AdminAcquisitionCodeRedemption {
 }
 
 export interface AdminAcquisitionCode {
+	sectionGameListingId?: string;
 	sectionId?: string;
 	sectionName?: string;
 	code: string;
@@ -707,6 +715,7 @@ export async function getSectionList(
 	institutionId: string,
 	signal?: AbortSignal,
 	limit = 10,
+	courseId?: string,
 ): Promise<SectionListResponse> {
 	const searchParams = new URLSearchParams({ limit: String(limit), offset: String(offset) });
 	if (query.trim()) {
@@ -719,6 +728,8 @@ export async function getSectionList(
 		searchParams.set('institutionId', institutionId);
 	}
 
+	if (courseId) searchParams.set('courseId', courseId);
+
 	const response = await adminFetch(`${apiBase}/admin/sections?${searchParams}`, {
 		credentials: 'include',
 		signal,
@@ -728,6 +739,13 @@ export async function getSectionList(
 	}
 
 	return await response.json() as SectionListResponse;
+}
+
+export async function getSectionRoster(id: string, signal?: AbortSignal): Promise<SectionGameListingUser[]> {
+	const response = await adminFetch(`${apiBase}/admin/sections/${encodeURIComponent(id)}/roster`, { credentials: 'include', signal });
+	if (!response.ok) throw new Error('The section roster could not be loaded.');
+	const result = await response.json() as { userList: SectionGameListingUser[] };
+	return result.userList;
 }
 
 export async function getSection(id: string, signal?: AbortSignal): Promise<Section> {
@@ -824,6 +842,8 @@ export async function getSectionGameListingList(
 	sectionId: string,
 	signal?: AbortSignal,
 	limit = 10,
+	gameId?: string,
+	state?: string,
 ): Promise<SectionGameListingListResponse> {
 	const searchParams = new URLSearchParams({ limit: String(limit), offset: String(offset) });
 	if (query.trim()) {
@@ -836,6 +856,10 @@ export async function getSectionGameListingList(
 		searchParams.set('sectionId', sectionId);
 	}
 
+	if (gameId) searchParams.set('gameId', gameId);
+
+	if (state) searchParams.set('state', state);
+
 	const response = await adminFetch(`${apiBase}/admin/section-game-listings?${searchParams}`, {
 		credentials: 'include',
 		signal,
@@ -847,9 +871,9 @@ export async function getSectionGameListingList(
 	return await response.json() as SectionGameListingListResponse;
 }
 
-export async function getAllAdminSectionGameListings(signal?: AbortSignal): Promise<SectionGameListing[]> {
+export async function getAllAdminSectionGameListings(signal?: AbortSignal, gameId?: string, institutionId = '', sectionId = ''): Promise<SectionGameListing[]> {
 	return collectOptions(async (offset) => {
-		const result = await getSectionGameListingList('', offset, '', '', signal, optionPageSize);
+		const result = await getSectionGameListingList('', offset, institutionId, sectionId, signal, optionPageSize, gameId);
 		return { items: result.sectionGameListingList, total: result.totalItemCount };
 	});
 }
@@ -1136,11 +1160,15 @@ export async function getAdminGameListingList(
 	query: string,
 	offset: number,
 	signal?: AbortSignal,
+	state?: string,
+	limit = 10,
 ): Promise<AdminGameListingListResponse> {
-	const searchParams = new URLSearchParams({ limit: '10', offset: String(offset), type });
+	const searchParams = new URLSearchParams({ limit: String(limit), offset: String(offset), type });
 	if (query.trim()) {
 		searchParams.set('q', query.trim());
 	}
+
+	if (state) searchParams.set('state', state);
 
 	const response = await adminFetch(`${apiBase}/admin/game-listings?${searchParams}`, {
 		credentials: 'include',
@@ -1186,6 +1214,19 @@ export async function getAllTaxonomyTerms(signal?: AbortSignal): Promise<Taxonom
 	});
 }
 
+export interface AdminTaxonomyUsage {
+	games: { id: string; name: string }[];
+	gameCount: number;
+	sections: { id: string; name: string }[];
+	sectionCount: number;
+}
+
+export async function getAdminTaxonomyUsage(id: string, signal?: AbortSignal): Promise<AdminTaxonomyUsage> {
+	const response = await adminFetch(`${apiBase}/admin/taxonomy/${encodeURIComponent(id)}/usage`, { credentials: 'include', signal });
+	if (!response.ok) throw new Error('Term usage could not be loaded.');
+	return await response.json() as AdminTaxonomyUsage;
+}
+
 export async function createTaxonomyTerm(input: CreateTaxonomyTermInput): Promise<TaxonomyTerm> {
 	return await saveAdminRecord<CreateTaxonomyTermInput, TaxonomyTerm>(
 		'/admin/taxonomy', 'POST', input, 'taxonomyTerm', 'Taxonomy term could not be saved.',
@@ -1223,6 +1264,12 @@ export async function getAdminAccountUserList(
 	return await response.json() as AdminAccountUserListResponse;
 }
 
+export async function getAdminAccountUser(id: string, signal?: AbortSignal): Promise<AdminAccountUser> {
+	const response = await adminFetch(`${apiBase}/admin/users/${encodeURIComponent(id)}`, { credentials: 'include', signal });
+	if (!response.ok) throw new Error('The account could not be loaded.');
+	return await response.json() as AdminAccountUser;
+}
+
 async function getAdminBillingList<T>(
 	resource: 'acquisitions' | 'payment-attempts' | 'licenses',
 	query: string,
@@ -1230,6 +1277,7 @@ async function getAdminBillingList<T>(
 	filterName: 'mechanism' | 'status',
 	filter: string,
 	signal?: AbortSignal,
+	scope?: { userId: string; gameId?: string },
 ): Promise<T> {
 	const searchParams = new URLSearchParams({ limit: '10', offset: String(offset) });
 	if (query.trim()) {
@@ -1238,6 +1286,9 @@ async function getAdminBillingList<T>(
 	if (filter) {
 		searchParams.set(filterName, filter);
 	}
+
+	if (scope) searchParams.set('userId', scope.userId);
+	if (scope?.gameId) searchParams.set('gameId', scope.gameId);
 
 	const response = await adminFetch(`${apiBase}/admin/billing/${resource}?${searchParams}`, {
 		credentials: 'include',
@@ -1255,9 +1306,10 @@ export function getAdminAcquisitionList(
 	offset: number,
 	mechanism: string,
 	signal?: AbortSignal,
+	scope?: { userId: string; gameId?: string },
 ): Promise<{ acquisitionList: AdminBillingAcquisition[]; totalItemCount: number }> {
 	return getAdminBillingList<{ acquisitionList: AdminBillingAcquisition[]; totalItemCount: number }>(
-		'acquisitions', query, offset, 'mechanism', mechanism, signal,
+		'acquisitions', query, offset, 'mechanism', mechanism, signal, scope,
 	);
 }
 
@@ -1314,6 +1366,7 @@ export async function getAdminAcquisitionCodeList(
 	offset: number,
 	institutionId: string,
 	signal?: AbortSignal,
+	status?: string,
 ): Promise<AdminAcquisitionCodeListResponse> {
 	const searchParams = new URLSearchParams({ limit: '10', offset: String(offset) });
 	if (query.trim()) {
@@ -1322,6 +1375,8 @@ export async function getAdminAcquisitionCodeList(
 	if (institutionId) {
 		searchParams.set('institutionId', institutionId);
 	}
+
+	if (status) searchParams.set('status', status);
 
 	const response = await adminFetch(`${apiBase}/admin/billing/acquisition-codes?${searchParams}`, {
 		credentials: 'include',
@@ -1422,6 +1477,7 @@ export interface AdminSupportTicket {
 	gameVersion?: string;
 	supportedUntil?: string;
 	gameTitle?: string;
+	gameId?: string;
 	id: string;
 	institutionName?: string;
 	instructorName?: string;
@@ -1446,7 +1502,7 @@ async function getAdminSupportRequestError(response: Response, fallback: string)
 }
 
 export async function getAdminSupportTicketList(
-	filter: { category?: string; limit: number; offset: number; q?: string; status?: string; urgency?: string },
+	filter: { category?: string; limit: number; offset: number; q?: string; queue?: string; status?: string; urgency?: string },
 	signal?: AbortSignal,
 ): Promise<AdminSupportTicketListResponse> {
 	const searchParams = new URLSearchParams({ limit: String(filter.limit), offset: String(filter.offset) });
@@ -1454,6 +1510,7 @@ export async function getAdminSupportTicketList(
 	if (filter.q?.trim()) searchParams.set('q', filter.q.trim());
 	if (filter.status) searchParams.set('status', filter.status);
 	if (filter.urgency) searchParams.set('urgency', filter.urgency);
+	if (filter.queue) searchParams.set('queue', filter.queue);
 
 	const response = await adminFetch(`${apiBase}/admin/support-tickets?${searchParams}`, {
 		credentials: 'include',

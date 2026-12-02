@@ -28,6 +28,15 @@ export class AccountAuthTokenRepository extends MikroOrmEntityRepository<Account
 		}, { orderBy: { createdAt: 'DESC' } }) ?? undefined;
 	}
 
+	async consumeActiveToken(id: string): Promise<boolean> {
+		const now = new Date();
+		return await this.repository.nativeUpdate({
+			id,
+			consumedAt: null,
+			expiresAt: { $gt: now },
+		}, { consumedAt: now }) === 1;
+	}
+
 	async findLatestActiveTokenByUserId(query: {
 		type: AccountAuthTokenType;
 		userId: string;

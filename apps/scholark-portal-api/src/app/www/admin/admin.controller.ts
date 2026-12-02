@@ -125,6 +125,8 @@ import { CreateAdminPublisherRequestDto, UpdateAdminPublisherRequestDto } from '
 import { GetAdminSectionListResponseDto } from './admin.section.dto';
 import { CreateAdminSectionRequestDto, UpdateAdminSectionRequestDto } from './admin.section.mutation.dto';
 import {
+	AdminSectionGameListingUserResponseDto,
+	AdminSectionRosterResponseDto,
 	GetAdminSectionGameListingDetailResponseDto,
 	GetAdminSectionGameListingListQueryDto,
 	GetAdminSectionGameListingListResponseDto,
@@ -137,7 +139,11 @@ import {
 	GetAdminTaxonomyTermListResponseDto
 } from './admin.taxonomy.dto';
 import { CreateAdminTaxonomyTermRequestDto, UpdateAdminTaxonomyTermRequestDto } from './admin.taxonomy.mutation.dto';
-import { GetAdminUserListQueryDto, GetAdminUserListResponseDto } from './admin.user.dto';
+import {
+	AdminUserListItemResponseDto,
+	GetAdminUserListQueryDto,
+	GetAdminUserListResponseDto
+} from './admin.user.dto';
 
 @ApiTags('Admin')
 @ApiCookieAuth()
@@ -274,6 +280,13 @@ export class AdminController {
 		});
 
 		return GetAdminSectionListResponseDto.fromQueryResult(result);
+	}
+
+	@Get('sections/:id/roster')
+	@ApiOkResponse({ type: AdminSectionRosterResponseDto })
+	async getSectionRoster(@Param('id', ParseUUIDPipe) id: string): Promise<AdminSectionRosterResponseDto> {
+		const users = await this.getAdminSectionGameListingQuery.getSectionUserList(id);
+		return { userList: users.map(AdminSectionGameListingUserResponseDto.fromUser) };
 	}
 
 	@Get('sections/:id')
@@ -519,6 +532,7 @@ export class AdminController {
 		return GetAdminPublisherResponseDto.fromQueryResult({
 			gameList: result.gameList,
 			gameVersionList: result.gameVersionList,
+			memberList: result.memberList,
 			publisher: result.publisher,
 		});
 	}
@@ -716,6 +730,12 @@ export class AdminController {
 		return GetAdminTaxonomyTermListResponseDto.fromQueryResult(result);
 	}
 
+	@Get('taxonomy/:id/usage')
+	@ApiOperation({ summary: 'Preview games and sections using a taxonomy term' })
+	getTaxonomyUsage(@Param('id', ParseUUIDPipe) id: string) {
+		return this.getAdminTaxonomyTermListQuery.getUsage(id);
+	}
+
 	@Post('taxonomy')
 	@ApiOperation({ summary: 'Create a taxonomy term for portal administration' })
 	@ApiCreatedResponse({ type: AdminTaxonomyTermResponseDto })
@@ -753,6 +773,14 @@ export class AdminController {
 		return GetAdminUserListResponseDto.fromQueryResult(result);
 	}
 
+	@Get('users/:id')
+	@ApiOkResponse({ type: AdminUserListItemResponseDto })
+	async getUser(@Param('id', ParseUUIDPipe) id: string): Promise<AdminUserListItemResponseDto> {
+		const result = await this.getAdminUserListQuery.executeOne(id);
+		if (!result) throw new NotFoundException('User not found.');
+		return AdminUserListItemResponseDto.fromEntity(result.user, result.isAdmin);
+	}
+
 	@Get('billing/acquisitions')
 	@ApiOperation({ summary: 'List completed game acquisitions for portal administration' })
 	@ApiOkResponse({ type: GetAdminAcquisitionListResponseDto })
@@ -760,7 +788,7 @@ export class AdminController {
 		@Query() query: GetAdminAcquisitionListQueryDto,
 	): Promise<GetAdminAcquisitionListResponseDto> {
 		const result = await this.getAdminAcquisitionListQuery.execute({
-			filterBy: { mechanism: query.mechanism, q: query.q },
+			filterBy: { gameId: query.gameId, mechanism: query.mechanism, q: query.q, userId: query.userId },
 			pagination: query.pagination,
 		});
 		return GetAdminAcquisitionListResponseDto.fromQueryResult(result);

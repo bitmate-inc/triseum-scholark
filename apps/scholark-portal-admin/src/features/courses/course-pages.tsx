@@ -1,4 +1,4 @@
-import { Button } from '@repo/ui/button';
+import { Button, buttonVariants } from '@repo/ui/button';
 import {
 	AlertCircle,
 	ArrowLeft,
@@ -34,8 +34,15 @@ import {
 	getAllInstitutions,
 	getCourse,
 	getCourseList,
+	getSectionList,
+	type SectionListResponse,
 	updateCourse,
 } from '../../lib/admin-api';
+import {
+	useEducationCreate,
+	useEducationListFilters,
+	useEducationNavigation
+} from '../../lib/education-navigation';
 import { useDebouncedSearch } from '../../lib/use-debounced-search';
 
 const pageSize = 10;
@@ -43,14 +50,13 @@ const pageSize = 10;
 export function CourseListPage() {
 	const [searchParams] = useSearchParams();
 	const navigate = useNavigate();
+	const { back, fromHere } = useEducationNavigation();
 	const institutionId = searchParams.get('institutionId') ?? '';
-	const [search, setSearch] = useState('');
+	const { search, setSearch, offset, setOffset, statusFilter, setStatusFilter } = useEducationListFilters();
 	const debouncedSearch = useDebouncedSearch(search);
 	const isSearchPending = search.trim() !== debouncedSearch;
-	const [statusFilter, setStatusFilter] = useState('');
-	const [offset, setOffset] = useState(0);
 	const [reloadKey, setReloadKey] = useState(0);
-	const [isCreateOpen, setCreateOpen] = useState(false);
+	const [isCreateOpen, setCreateOpen] = useEducationCreate();
 	const [result, setResult] = useState<CourseListResponse>();
 	const [error, setError] = useState<string>();
 	const [isLoading, setLoading] = useState(true);
@@ -87,6 +93,7 @@ export function CourseListPage() {
 
 	return (
 		<section className="page-content" aria-labelledby="page-title">
+			{back && <Link className="back-link" state={back.state} to={back.path}><ArrowLeft size={15}/> Back</Link>}
 			<div className="page-heading">
 				<div>
 					<p className="eyebrow">Education</p>
@@ -105,11 +112,12 @@ export function CourseListPage() {
 			{isCreateOpen && (
 				<CourseForm
 					initialInstitutionId={institutionId || undefined}
-					onCancel={() => setCreateOpen(false)}
+					onCancel={() => back && searchParams.get('create') === '1'
+						? navigate(back.path, { replace: true, state: back.state })
+						: setCreateOpen(false)}
 					onSubmit={async (input) => {
 						const course = await createCourse(input);
-						setCreateOpen(false);
-						navigate(`/courses/${course.id}`);
+						navigate(`/courses/${course.id}`, { replace: true, state: back ? { educationBack: back } : fromHere });
 					}}
 					submitLabel="Create course"
 				/>
@@ -120,14 +128,12 @@ export function CourseListPage() {
 					<Search aria-hidden="true" size={17}/>
 					<input aria-label="Search courses" onChange={(event) => {
 						setSearch(event.target.value);
-						setOffset(0);
 					}} placeholder="Search courses" value={search}/>
 				</label>
 				<label className="status-filter">
 					<span>Status</span>
 					<select aria-label="Filter by status" onChange={(event) => {
 						setStatusFilter(event.target.value);
-						setOffset(0);
 					}} value={statusFilter}>
 						<option value="">All statuses</option>
 						<option value="active">Active</option>
@@ -156,21 +162,23 @@ export function CourseListPage() {
 }
 
 function CourseRow({ course }: { course: Course }) {
+	const { fromHere } = useEducationNavigation();
 	return (
 		<div className="institution-row section-row">
 			<div className="institution-name-cell">
 				<div className="institution-row-mark"><BookOpen size={17}/></div>
-				<div><Link to={`/courses/${course.id}`}>{course.name}</Link><span>{course.code} · {course.slug}</span></div>
+				<div><Link state={fromHere} to={`/courses/${course.id}`}>{course.name}</Link><span>{course.code} · {course.slug}</span></div>
 			</div>
 			<Link className="section-institution-link" to={`/institutions/${course.institution.id}`}>{course.institution.name}</Link>
 			<span className={`status-badge status-${course.status}`}>{course.status}</span>
-			<Link aria-label={`Open ${course.name}`} className="row-open" to={`/courses/${course.id}`}><ExternalLink size={15}/></Link>
+			<Link aria-label={`Open ${course.name}`} className="row-open" state={fromHere} to={`/courses/${course.id}`}><ExternalLink size={15}/></Link>
 		</div>
 	);
 }
 
 export function CourseDetailPage() {
 	const { id = '' } = useParams();
+	const { back } = useEducationNavigation();
 	const [course, setCourse] = useState<Course>();
 	const [error, setError] = useState<string>();
 
@@ -194,7 +202,7 @@ export function CourseDetailPage() {
 
 	return (
 		<section className="page-content" aria-labelledby="page-title">
-			<Link className="back-link" to="/courses"><ArrowLeft size={15}/> Courses</Link>
+			<Link className="back-link" state={back?.state} to={back?.path ?? '/courses'}><ArrowLeft size={15}/> {back ? 'Back' : 'Courses'}</Link>
 			{error && <div className="detail-error" role="alert"><AlertCircle size={18}/>{error}</div>}
 			{!error && !course && <div className="detail-loading" role="status">Loading course...</div>}
 			{course && <CourseDetails course={course} onCourseUpdate={setCourse}/>}
@@ -230,7 +238,10 @@ function CourseDetails({
 			<div className="detail-heading">
 				<div className="detail-mark"><BookOpen size={22}/></div>
 				<div>
-					<p className="eyebrow">Education / Courses</p>
+					<nav aria-label="Course breadcrumb" className="education-breadcrumb">
+						<Link to={`/institutions/${course.institution.id}?tab=courses`}>{course.institution.name}</Link>
+						<span aria-current="page">{course.name}</span>
+					</nav>
 					<h1 id="page-title">{course.name}</h1>
 					<p className="page-description">{course.code} · {course.slug}</p>
 				</div>
@@ -268,8 +279,54 @@ function CourseDetails({
 					<div><dt>Description</dt><dd>{course.description || 'No description provided.'}</dd></div>
 				</dl>
 			</div>
+			<CourseSections key={course.id} course={course}/>
 		</>
 	);
+}
+
+function CourseSections({ course }: { course: Course }) {
+	const { fromHere } = useEducationNavigation();
+	const { offset, setOffset } = useEducationListFilters('sections-');
+	const [result, setResult] = useState<SectionListResponse>();
+	const [error, setError] = useState<string>();
+	const [attempt, setAttempt] = useState(0);
+	const institutionId = course.institution.id;
+
+	useEffect(() => {
+		const controller = new AbortController();
+		setResult(undefined);
+		setError(undefined);
+		getSectionList('', offset, '', institutionId, controller.signal, pageSize, course.id)
+			.then((value) => {
+				if (!controller.signal.aborted) setResult(value);
+			})
+			.catch((requestError: unknown) => {
+				if (!controller.signal.aborted) setError(requestError instanceof Error ? requestError.message : 'Linked sections could not be loaded.');
+			});
+		return () => controller.abort();
+	}, [attempt, course.id, institutionId, offset]);
+
+	const params = new URLSearchParams({ institutionId, courseId: course.id, create: '1' });
+	return <section className="detail-section" aria-labelledby="course-sections-title">
+		<div className="institution-related-heading">
+			<h2 id="course-sections-title">Linked sections</h2>
+			{course.status === 'active' && <Link className={buttonVariants({ size: 'sm' })} state={fromHere} to={`/sections?${params}`}><Plus size={15}/> Create section</Link>}
+		</div>
+		{error && <div className="inline-error" role="alert">{error}<Button onClick={() => setAttempt((current) => current + 1)} size="sm" type="button" variant="outline">Try again</Button></div>}
+		{!result && !error && <p role="status">Loading linked sections…</p>}
+		{result?.sectionList.length === 0 && <p className="section-related-empty">No sections are linked to this course.</p>}
+		{Boolean(result?.sectionList.length) && <ul className="related-record-list">{result?.sectionList.map((section) => <li key={section.id}>
+			<Link state={fromHere} to={`/sections/${section.id}?courseId=${encodeURIComponent(course.id)}`}>{section.name}</Link>
+			<small>{section.code} · {section.status}</small>
+		</li>)}</ul>}
+		{result && (offset > 0 || result.totalItemCount > pageSize) && <div className="table-pagination">
+			<span>Showing {result.sectionList.length ? offset + 1 : 0}–{offset + result.sectionList.length} of {result.totalItemCount}</span>
+			<div>
+				<Button aria-label="Previous linked sections page" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - pageSize))} size="icon" variant="outline"><ChevronLeft size={16}/></Button>
+				<Button aria-label="Next linked sections page" disabled={offset + pageSize >= result.totalItemCount} onClick={() => setOffset(offset + pageSize)} size="icon" variant="outline"><ChevronRight size={16}/></Button>
+			</div>
+		</div>}
+	</section>;
 }
 
 function CourseForm({

@@ -66,6 +66,50 @@ describe('AppController (e2e)', () => {
 		expect(metadata.class).toBe(GameProgressSnapshot);
 	});
 
+	it('traces a game support ticket to its requester, acquisition, and issued license', async () => {
+		const requester = request.agent(app.getHttpServer());
+		const admin = request.agent(app.getHttpServer());
+		const email = 'student2@scholark.com';
+		await requester.post('/api/v1/auth/login').send({ email, password: 'password' }).expect(200);
+		await admin.post('/api/v1/auth/login').send({ email: 'user1@scholark.com', password: 'password' }).expect(200);
+
+		const em = app.get(MikroORM).em.fork();
+		const acquisition = await em.findOneOrFail(GameAcquisition, { user: { email } }, {
+			populate: ['user', 'license.gameVersion.game'],
+		});
+		const userId = acquisition.user.id!;
+		const gameId = acquisition.license.gameVersion.game.id!;
+		const subject = `Game access investigation ${Date.now()}`;
+		const created = await requester.post('/api/v1/user/me/support-tickets').send({
+			category: 'game_technical_support',
+			gameVersionId: acquisition.license.gameVersion.id,
+			message: 'Could you check my license?',
+			subject,
+		}).expect(201);
+		const ticketId = created.body.id as string;
+		try {
+			const queue = () => admin.get('/api/v1/admin/support-tickets').query({ queue: 'needs-reply', q: subject }).expect(200);
+			expect((await queue()).body.itemList).toEqual([expect.objectContaining({ id: ticketId })]);
+			const ticket = await admin.get(`/api/v1/admin/support-tickets/${ticketId}`).expect(200);
+			expect(ticket.body).toMatchObject({ gameId, requester: { id: userId, email } });
+			const account = await admin.get(`/api/v1/admin/users/${userId}`).expect(200);
+			expect(account.body).toMatchObject({ id: userId, email });
+			const access = await admin.get('/api/v1/admin/billing/acquisitions').query({ userId, gameId }).expect(200);
+			expect(access.body.acquisitionList).toEqual(expect.arrayContaining([expect.objectContaining({ id: acquisition.id })]));
+			const detail = await admin.get(`/api/v1/admin/billing/acquisitions/${acquisition.id}`).expect(200);
+			expect(detail.body).toMatchObject({
+				gameId,
+				userId,
+				license: { id: acquisition.license.id, endAt: acquisition.license.endAt.toISOString() },
+			});
+			expect((await queue()).body.itemList).toEqual([expect.objectContaining({ id: ticketId })]);
+		} finally {
+			await em.nativeDelete(SupportMessage, { ticket: ticketId });
+			await em.nativeDelete(SupportTicketEvent, { ticket: ticketId });
+			await em.nativeDelete(SupportTicket, { id: ticketId });
+		}
+	});
+
 	it('keeps requester replies private from Admin notes and reopens resolved tickets', async () => {
 		const requesterAgent = request.agent(app.getHttpServer());
 		const adminAgent = request.agent(app.getHttpServer());

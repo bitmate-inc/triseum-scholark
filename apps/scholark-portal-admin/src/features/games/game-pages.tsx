@@ -30,6 +30,7 @@ import {
 	useSearchParams
 } from 'react-router-dom';
 
+import { ActionConfirmation } from '../../components/action-confirmation';
 import {
 	type AdminGame,
 	type AdminGameListResponse,
@@ -41,18 +42,24 @@ import {
 	type CreateAdminGameVersionInput,
 	createAdminPublicGameListing,
 	type CreateAdminPublicGameListingInput,
+	createAdminSectionGameListing,
 	getAdminGame,
 	getAdminGameList,
+	getAllAdminSectionGameListings,
 	getAllPublishers,
 	getPublisher,
 	type Publisher,
+	type SectionGameListing,
 	updateAdminGame,
 	updateAdminGameVersion,
 	updateAdminPublicGameListing,
 	type UpdateAdminPublicGameListingInput,
 } from '../../lib/admin-api';
+import { useAdminNavigation } from '../../lib/admin-navigation';
+import { useEducationCreate } from '../../lib/education-navigation';
 import { gameVersionSupportSuffix } from '../../lib/game-version-support';
 import { useDebouncedSearch } from '../../lib/use-debounced-search';
+import { SectionGameListingForm, toCreateSectionGameListingInput } from '../section-game-listings/section-game-listing-pages';
 
 const pageSize = 10;
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
@@ -60,7 +67,7 @@ const dateTimeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium',
 
 function publicationLabel(publishedAt?: string): string {
 	if (!publishedAt) {
-		return 'Unpublished';
+		return 'Draft';
 	}
 	const publicationDate = new Date(publishedAt);
 	return publicationDate.getTime() > Date.now() ? `Scheduled ${dateFormat.format(publicationDate)}` : `Published ${dateFormat.format(publicationDate)}`;
@@ -90,16 +97,34 @@ function formatDateTime(value?: string): string {
 
 export function GameListPage() {
 	const [searchParams, setSearchParams] = useSearchParams();
+	const { state: navigationState } = useLocation();
+	const { back } = useAdminNavigation();
 	const navigate = useNavigate();
 	const publisherId = searchParams.get('publisherId') ?? '';
 	const [publisher, setPublisher] = useState<Publisher>();
-	const [search, setSearch] = useState('');
+	const search = searchParams.get('q') ?? '';
 	const debouncedSearch = useDebouncedSearch(search);
 	const isSearchPending = search.trim() !== debouncedSearch;
-	const [publication, setPublication] = useState('');
-	const [offset, setOffset] = useState(0);
+	const publication = searchParams.get('publication') ?? '';
+	const requestedPage = Number(searchParams.get('page'));
+	const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 && requestedPage <= Math.floor(Number.MAX_SAFE_INTEGER / pageSize) ? requestedPage : 1;
+	const offset = (page - 1) * pageSize;
+	const returnParams = new URLSearchParams(searchParams);
+	returnParams.delete('create');
+	const listPath = returnParams.size ? `/games?${returnParams}` : '/games';
+
+	function updateListParams(changes: Record<string, string>, replace = false) {
+		setSearchParams((current) => {
+			const next = new URLSearchParams(current);
+			for (const [key, value] of Object.entries(changes)) {
+				if (value) next.set(key, value);
+				else next.delete(key);
+			}
+			return next;
+		}, { replace, state: navigationState });
+	}
 	const [reloadKey, setReloadKey] = useState(0);
-	const [isCreateOpen, setCreateOpen] = useState(false);
+	const [isCreateOpen, setCreateOpen] = useEducationCreate();
 	const [result, setResult] = useState<AdminGameListResponse>();
 	const [error, setError] = useState<string>();
 	const [isLoading, setLoading] = useState(true);
@@ -112,7 +137,9 @@ export function GameListPage() {
 		const controller = new AbortController();
 		getPublisher(publisherId, controller.signal).then((value) => {
 			if (!controller.signal.aborted) setPublisher(value);
-		}).catch(() => setPublisher(undefined));
+		}).catch(() => {
+			if (!controller.signal.aborted) setPublisher(undefined);
+		});
 		return () => controller.abort();
 	}, [publisherId]);
 
@@ -148,6 +175,7 @@ export function GameListPage() {
 
 	return (
 		<section className="page-content" aria-labelledby="page-title">
+			{back && <Link className="back-link" state={back.state} to={back.path}><ArrowLeft size={15}/> Back</Link>}
 			<div className="page-heading">
 				<div>
 					<p className="eyebrow">Catalog</p>
@@ -170,72 +198,68 @@ export function GameListPage() {
 					onSubmit={async (input) => {
 						const game = await createAdminGame(input);
 						setCreateOpen(false);
-						navigate(`/games/${game.id}`);
+						navigate(`/games/${game.id}`, { replace: true, state: { listPath, gameListState: navigationState } });
 					}}
 					submitLabel="Create game"
 				/>
 			)}
-			{publisherId && <p className="filter-context">Publisher: {publisher ? <Link to={`/publishers/${publisher.id}`}>{publisher.name}</Link> : 'filtered'} <button onClick={() => {
-				setSearchParams((current) => {
-					current.delete('publisherId');
-					return current;
-				});
-				setOffset(0);
-			}} type="button">Clear filter</button></p>}
+			{publisherId && <p className="filter-context">Publisher: {publisher ? <Link to={`/publishers/${publisher.id}`}>{publisher.name}</Link> : 'filtered'} <button onClick={() => updateListParams({ publisherId: '', page: '' })} type="button">Clear filter</button></p>}
 			<div className="table-toolbar">
 				<label className="search-field">
 					<Search aria-hidden="true" size={17}/>
-					<input aria-label="Search games" onChange={(event) => {
-						setSearch(event.target.value);
-						setOffset(0);
-					}} placeholder="Search games or slugs" value={search}/>
+					<input aria-label="Search games" onChange={(event) => updateListParams({ q: event.target.value, page: '' }, true)} type="search" placeholder="Search games or slugs" value={search}/>
 				</label>
-				<label className="status-filter"><span>Publication</span><select aria-label="Filter games by publication" onChange={(event) => {
-					setPublication(event.target.value);
-					setOffset(0);
-				}} value={publication}>
+				<label className="status-filter"><span>Publication</span><select aria-label="Filter games by publication" onChange={(event) => updateListParams({ publication: event.target.value, page: '' })} value={publication}>
 					<option value="">All states</option>
 					<option value="published">Published</option>
 					<option value="scheduled">Scheduled</option>
-					<option value="unpublished">Unpublished</option>
+					<option value="unpublished">Draft</option>
 				</select></label>
+				{(search || publication || publisherId) && <Button onClick={() => updateListParams({ q: '', publication: '', publisherId: '', page: '' })} size="sm" type="button" variant="ghost">Reset filters</Button>}
 			</div>
 			<div className="table-frame">
-				<div className="institution-table-header game-table-header"><span>Game</span><span>Publisher</span><span>Publication</span><span/></div>
 				{error && <div className="inline-error" role="alert"><AlertCircle size={17}/><span>{error}</span><Button onClick={() => setReloadKey(reloadKey + 1)} size="sm" variant="outline">Try again</Button></div>}
 				{isLoading && <div aria-label="Loading games" className="table-loading" role="status"><span/><span/><span/><span/></div>}
-				{!isLoading && !error && result?.gameList.length === 0 && <div className="empty-state"><div className="empty-mark"><Gamepad2 size={20}/></div><strong>No games found</strong><p>Try a different search or publication filter.</p></div>}
-				{!isLoading && !error && result && result.gameList.length > 0 && <div className="institution-rows">{result.gameList.map((game) => <GameRow game={game} key={game.id}/>)}</div>}
+				{!isLoading && !error && result?.gameList.length === 0 && <div className="empty-state"><div className="empty-mark"><Gamepad2 size={20}/></div><strong>No games found</strong><p>{search || publication || publisherId ? 'Try another search or reset the filters.' : 'Add a game to start building the catalog.'}</p></div>}
+				{!isLoading && !error && result && result.gameList.length > 0 && <div aria-label="Game catalog" role="table">
+					<div className="institution-table-header game-table-header" role="row"><span role="columnheader">Game</span><span role="columnheader">Publisher</span><span role="columnheader">Publication</span></div>
+					<div className="institution-rows" role="rowgroup">{result.gameList.map((game) => <GameRow game={game} key={game.id} listPath={listPath}/>)}</div>
+				</div>}
 			</div>
 			<div className="table-pagination">
-				<span>{totalItemCount === 0 ? 'No games' : `Showing ${firstItem}–${lastItem} of ${totalItemCount}`}</span>
+				<span aria-live="polite">{isLoading ? 'Loading games…' : totalItemCount === 0 ? 'No games' : `Showing ${firstItem}–${lastItem} of ${totalItemCount}`}</span>
 				<div>
-					<Button aria-label="Previous page" disabled={offset === 0 || isLoading} onClick={() => setOffset(Math.max(0, offset - pageSize))} size="icon" variant="outline"><ChevronLeft size={16}/></Button>
-					<Button aria-label="Next page" disabled={offset + pageSize >= totalItemCount || isLoading} onClick={() => setOffset(offset + pageSize)} size="icon" variant="outline"><ChevronRight size={16}/></Button>
+					<Button aria-label="Previous page" disabled={offset === 0 || isLoading} onClick={() => updateListParams({ page: page > 2 ? String(page - 1) : '' })} size="icon" variant="outline"><ChevronLeft size={16}/></Button>
+					<Button aria-label="Next page" disabled={offset + pageSize >= totalItemCount || isLoading} onClick={() => updateListParams({ page: String(page + 1) })} size="icon" variant="outline"><ChevronRight size={16}/></Button>
 				</div>
 			</div>
 		</section>
 	);
 }
 
-function GameRow({ game }: { game: AdminGame }) {
+function GameRow({ game, listPath }: { game: AdminGame; listPath: string }) {
+	const { state: gameListState } = useLocation();
 	return (
-		<div className="institution-row game-row">
-			<div className="institution-name-cell">
+		<div className="institution-row game-row" role="row">
+			<div className="institution-name-cell" role="cell">
 				<div className="institution-row-mark"><Gamepad2 size={17}/></div>
-				<div><Link to={`/games/${game.id}`}>{game.title}</Link><span>{game.slug}{game.featured ? ' · Featured' : ''}</span></div>
+				<div><Link className="game-manage-link" state={{ listPath, gameListState }} to={`/games/${game.id}`}>{game.title}<ChevronRight aria-hidden="true" size={15}/></Link><span>{game.slug}{game.featured ? ' · Featured' : ''}</span></div>
 			</div>
-			<Link className="game-publisher-link" to={`/publishers/${game.publisher.id}`}>{game.publisher.name}</Link>
-			<span className={`publication-state state-${publicationState(game.publishedAt)}`}>{publicationLabel(game.publishedAt)}</span>
-			<Link aria-label={`Open ${game.title}`} className="row-open" to={`/games/${game.id}`}><ExternalLink size={15}/></Link>
+			<div role="cell"><Link className="game-publisher-link" to={`/publishers/${game.publisher.id}`}>{game.publisher.name}</Link></div>
+			<div role="cell"><span className={`publication-state state-${publicationState(game.publishedAt)}`}>{publicationLabel(game.publishedAt)}</span></div>
 		</div>
 	);
 }
 
 export function GameDetailPage() {
 	const { id = '' } = useParams();
+	const { state } = useLocation();
+	const { back } = useAdminNavigation();
+	const source = state?.listPath;
+	const listPath = typeof source === 'string' && (source === '/games' || source.startsWith('/games?')) ? source : '/games';
 	const [game, setGame] = useState<AdminGameProfile>();
 	const [error, setError] = useState<string>();
+	const [reloadKey, setReloadKey] = useState(0);
 
 	useEffect(() => {
 		const controller = new AbortController();
@@ -253,12 +277,12 @@ export function GameDetailPage() {
 			});
 
 		return () => controller.abort();
-	}, [id]);
+	}, [id, reloadKey]);
 
 	return (
 		<section className="page-content" aria-labelledby="page-title">
-			<Link className="back-link" to="/games"><ArrowLeft size={15}/> Games</Link>
-			{error && <div className="detail-error" role="alert"><AlertCircle size={18}/>{error}</div>}
+			<Link className="back-link" state={back?.state ?? state?.gameListState} to={back?.path ?? listPath}><ArrowLeft aria-hidden="true" size={15}/> {back ? 'Back' : 'Back to games'}</Link>
+			{error && <div className="detail-error" role="alert"><AlertCircle aria-hidden="true" size={18}/><span>{error}</span><Button onClick={() => setReloadKey((key) => key + 1)} size="sm" type="button" variant="outline">Try again</Button></div>}
 			{!error && !game && <div className="detail-loading" role="status">Loading game...</div>}
 			{game && <GameDetails game={game}/>}
 		</section>
@@ -272,11 +296,57 @@ function GameDetails({ game }: { game: AdminGameProfile }) {
 	const [isEditing, setEditing] = useState(false);
 	const [isVersionFormOpen, setVersionFormOpen] = useState(false);
 	const [editingVersionId, setEditingVersionId] = useState<string>();
+	const [versionSearch, setVersionSearch] = useState('');
+	const [replacementVersion, setReplacementVersion] = useState<AdminGameVersionProfile>();
+	const [sectionListings, setSectionListings] = useState<SectionGameListing[]>();
+	const [sectionError, setSectionError] = useState<string>();
+	const [sectionReload, setSectionReload] = useState(0);
+	const pageParams = new URLSearchParams(location.search);
+	const gameNavState = { listPath: location.state?.listPath, gameListState: location.state?.gameListState, adminBack: location.state?.adminBack };
+	const requestedTab = pageParams.get('tab');
+	const tab = requestedTab === 'availability' || requestedTab === 'versions' || requestedTab === 'overview'
+		? requestedTab
+		: location.hash.startsWith('#game-version-') ? 'versions' : 'overview';
+
+	useEffect(() => {
+		const controller = new AbortController();
+		setSectionError(undefined);
+		getAllAdminSectionGameListings(controller.signal, game.id).then((list) => {
+			if (!controller.signal.aborted) setSectionListings(list);
+		}).catch((error: unknown) => {
+			if (!controller.signal.aborted) setSectionError(error instanceof Error ? error.message : 'Section games could not be loaded.');
+		});
+		return () => controller.abort();
+	}, [game.id, sectionReload]);
+
+	function tabPath(nextTab: typeof tab, versionId?: string) {
+		const params = new URLSearchParams({ tab: nextTab });
+		if (nextTab === 'availability' && versionId) params.set('version', versionId);
+		const fromAvailabilityVersion = pageParams.get('version');
+		const versionHash = location.hash || (fromAvailabilityVersion ? `#game-version-${encodeURIComponent(fromAvailabilityVersion)}` : '');
+		return `?${params}${nextTab === 'versions' ? versionHash : ''}`;
+	}
+
+	function openAvailability(versionId: string, action?: 'public' | 'section') {
+		navigate(tabPath('availability', versionId), { state: { ...gameNavState, availabilityAction: action } });
+	}
+
+	function openNewVersion(template?: AdminGameVersionProfile) {
+		setReplacementVersion(template);
+		setVersionFormOpen(true);
+		navigate(tabPath('versions'), { state: gameNavState });
+	}
+	const newVersionFormRef = useRef<HTMLDivElement>(null);
+	const visibleVersions = currentGame.versionList.filter((version) => version.publisherVersion.toLowerCase().includes(versionSearch.trim().toLowerCase()));
+
+	useEffect(() => {
+		if (tab === 'versions' && isVersionFormOpen) newVersionFormRef.current?.querySelector('input')?.focus();
+	}, [isVersionFormOpen, tab]);
 	const skipVersionHashScrollRef = useRef(false);
 	const versionIdFromHash = location.hash.startsWith('#game-version-')
 		? location.hash.slice('#game-version-'.length)
 		: undefined;
-	const selectedVersion = currentGame.versionList.find((version) => version.id === versionIdFromHash)
+	const selectedVersion = currentGame.versionList.find((version) => version.id === (editingVersionId ?? versionIdFromHash))
 		?? currentGame.versionList[0];
 	const isEditingSelectedVersion = Boolean(selectedVersion && editingVersionId === selectedVersion.id);
 	const listingCount = currentGame.versionList.reduce((count, version) => count + version.publicListingList.length, 0);
@@ -286,12 +356,12 @@ function GameDetails({ game }: { game: AdminGameProfile }) {
 		if (location.hash === hash) {
 			return;
 		}
-		skipVersionHashScrollRef.current = true;
+		skipVersionHashScrollRef.current = window.matchMedia('(min-width: 1280px)').matches;
 		navigate({
 			hash,
 			pathname: location.pathname,
 			search: location.search,
-		});
+		}, { state: gameNavState });
 	}
 
 	useEffect(() => {
@@ -301,7 +371,9 @@ function GameDetails({ game }: { game: AdminGameProfile }) {
 		}
 		const anchorId = location.hash.slice(1);
 		if (anchorId) {
-			document.getElementById(anchorId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+			const selectedPanel = document.getElementById(anchorId);
+			selectedPanel?.scrollIntoView({ block: 'start' });
+			selectedPanel?.focus({ preventScroll: true });
 		}
 	}, [location.hash]);
 
@@ -309,114 +381,145 @@ function GameDetails({ game }: { game: AdminGameProfile }) {
 		<>
 			<div className="detail-heading">
 				<div className="detail-mark"><Gamepad2 size={22}/></div>
-				<div><p className="eyebrow">Catalog / Games</p><h1 id="page-title">{currentGame.title}</h1><p className="page-description">{currentGame.slug}</p></div>
+				<div><p className="eyebrow">Catalog / Games</p><h1 id="page-title">{currentGame.title}</h1><p className="page-description"><Link className="game-profile-publisher" to={`/publishers/${currentGame.publisher.id}`}>{currentGame.publisher.name}</Link> · {currentGame.versionList.length} {currentGame.versionList.length === 1 ? 'version' : 'versions'} · {listingCount} public {listingCount === 1 ? 'listing' : 'listings'}</p></div>
 				<span className={`publication-state state-${publicationState(currentGame.publishedAt)}`}>{publicationLabel(currentGame.publishedAt)}</span>
-				{!isEditing && !isPublished(currentGame.publishedAt) && <Button className="refresh-button" onClick={() => setEditing(true)} size="sm" type="button" variant="outline"><Pencil size={14}/> Edit</Button>}
+				{tab === 'overview' && !isEditing && !isPublished(currentGame.publishedAt) && <Button className="refresh-button" onClick={() => setEditing(true)} size="sm" type="button" variant="outline"><Pencil size={14}/> Edit game</Button>}
 			</div>
-			{isEditing && (
-				<GameForm
-					game={currentGame}
-					onCancel={() => setEditing(false)}
+			<nav aria-label="Game management" className="game-workflow-tabs">
+				{(['overview', 'versions', 'availability'] as const).map((item) => {
+					const label = item === 'overview' ? 'Overview' : item === 'versions' ? 'Versions' : 'Availability';
+					return <Link aria-current={tab === item ? 'page' : undefined} key={item} state={gameNavState} to={tabPath(item)}>{label}</Link>;
+				})}
+			</nav>
+			<div hidden={tab !== 'overview'}>
+				<>
+					<GameReleaseOverview game={currentGame} openNewVersion={() => openNewVersion()} sectionListings={sectionListings} openAvailability={openAvailability}/>
+
+					{isEditing && (
+						<GameForm
+							game={currentGame}
+							onCancel={() => setEditing(false)}
+							onSubmit={async (input) => {
+								setCurrentGame(await updateAdminGame(currentGame.id, {
+									description: input.description,
+									featured: input.featured,
+									publishedAt: input.publishedAt || null,
+									slug: input.slug,
+									summary: input.summary,
+									title: input.title,
+								}));
+								setEditing(false);
+							}}
+							submitLabel="Save changes"
+						/>
+					)}
+					<section className="detail-section">
+						<h2>Game profile</h2>
+						<dl className="detail-grid">
+							<div><dt>Publisher</dt><dd><Link to={`/publishers/${currentGame.publisher.id}`}>{currentGame.publisher.name}</Link></dd></div>
+							<div><dt>Slug</dt><dd>{currentGame.slug}</dd></div>
+							<div><dt>Featured</dt><dd>{currentGame.featured ? 'Yes' : 'No'}</dd></div>
+							{currentGame.summary && <div><dt>Summary</dt><dd>{currentGame.summary}</dd></div>}
+							{currentGame.description && <div className="game-description-field"><dt>Description</dt><dd>{currentGame.description}</dd></div>}
+						</dl>
+					</section>
+				</>
+			</div>
+			<div hidden={tab !== 'versions'}>
+				{isVersionFormOpen && <div className="game-new-version" ref={newVersionFormRef}><GameVersionForm
+					onCancel={() => setVersionFormOpen(false)}
+					template={replacementVersion}
 					onSubmit={async (input) => {
-						setCurrentGame(await updateAdminGame(currentGame.id, {
-							description: input.description,
-							featured: input.featured,
-							publishedAt: input.publishedAt || null,
-							slug: input.slug,
-							summary: input.summary,
-							title: input.title,
-						}));
-						setEditing(false);
+						const updatedGame = await createAdminGameVersion(currentGame.id, {
+							...input,
+							progressStructure: input.progressStructure ?? undefined,
+							publishedAt: input.publishedAt ?? undefined,
+							supportedUntil: input.supportedUntil ?? undefined,
+						});
+						setCurrentGame(updatedGame);
+						setVersionFormOpen(false);
+						const addedVersion = updatedGame.versionList.find((version) =>
+							!currentGame.versionList.some((currentVersion) => currentVersion.id === version.id),
+						);
+						if (addedVersion) {
+							setVersionSearch('');
+							selectVersion(addedVersion.id);
+						}
 					}}
-					submitLabel="Save changes"
-				/>
-			)}
-			<div className="detail-section">
-				<h2>Game profile</h2>
-				<dl className="detail-grid">
-					<div><dt>Publisher</dt><dd><Link to={`/publishers/${currentGame.publisher.id}`}>{currentGame.publisher.name}</Link></dd></div>
-					<div><dt>Slug</dt><dd>{currentGame.slug}</dd></div>
-					<div><dt>Featured</dt><dd>{currentGame.featured ? 'Yes' : 'No'}</dd></div>
-					<div><dt>Versions</dt><dd>{currentGame.versionList.length}</dd></div>
-					<div><dt>Public listings</dt><dd>{listingCount}</dd></div>
-					{currentGame.summary && <div><dt>Summary</dt><dd>{currentGame.summary}</dd></div>}
-					{currentGame.description && <div className="game-description-field"><dt>Description</dt><dd>{currentGame.description}</dd></div>}
-				</dl>
-			</div>
-			<div className="game-version-workspace">
-				<section aria-labelledby="game-versions-heading" className="game-version-master">
-					<div className="game-version-section-heading">
-						<div><p className="eyebrow">Game configuration</p><h2 id="game-versions-heading">Versions</h2></div>
-						<Button disabled={Boolean(editingVersionId)} onClick={() => setVersionFormOpen(!isVersionFormOpen)} size="sm" type="button" variant={isVersionFormOpen ? 'outline' : 'default'}>{isVersionFormOpen ? <X size={14}/> : <Plus size={14}/>} {isVersionFormOpen ? 'Cancel' : 'Add version'}</Button>
-					</div>
-					{isVersionFormOpen && <GameVersionForm
-						onCancel={() => setVersionFormOpen(false)}
-						onSubmit={async (input) => {
-							const updatedGame = await createAdminGameVersion(currentGame.id, {
-								...input,
-								progressStructure: input.progressStructure ?? undefined,
-								publishedAt: input.publishedAt ?? undefined,
-								supportedUntil: input.supportedUntil ?? undefined,
-							});
-							setCurrentGame(updatedGame);
-							setVersionFormOpen(false);
-							const addedVersion = updatedGame.versionList.find((version) =>
-								!currentGame.versionList.some((currentVersion) => currentVersion.id === version.id),
-							);
-							if (addedVersion) {
-								selectVersion(addedVersion.id);
-							}
-						}}
-					/>}
-					{currentGame.versionList.length > 0 && <div aria-label="Game versions" className="game-version-master-table" role="group">
-						<div className="game-version-table-header"><span>Version</span><span>Publication</span><span>Listings</span></div>
-						<div className="game-version-row-list">
-							{currentGame.versionList.map((version) => <button aria-pressed={selectedVersion?.id === version.id} className={`game-version-row${selectedVersion?.id === version.id ? ' is-selected' : ''}`} disabled={Boolean(isVersionFormOpen || (editingVersionId && editingVersionId !== version.id))} key={version.id} onClick={() => selectVersion(version.id)} type="button">
-								<span className="game-version-version-cell"><strong>Version {version.publisherVersion}{gameVersionSupportSuffix(version)}</strong><small>{version.description || 'No version description'}</small></span>
-								<span className={`publication-state state-${publicationState(version.publishedAt)}`}>{publicationLabel(version.publishedAt)}</span>
-								<span className="game-version-listing-count"><strong>{version.publicListingList.length}</strong><small>{version.publicListingList.length === 1 ? 'listing' : 'listings'}</small></span>
-							</button>)}
+				/></div>}
+				<div className="game-version-workspace">
+					<section aria-labelledby="game-versions-heading" className="game-version-master">
+						<div className="game-version-section-heading">
+							<h2 id="game-versions-heading">Versions ({currentGame.versionList.length})</h2>
+							<Button disabled={Boolean(editingVersionId)} onClick={() => isVersionFormOpen ? setVersionFormOpen(false) : openNewVersion()} size="sm" type="button" variant={isVersionFormOpen ? 'outline' : 'default'}>{isVersionFormOpen ? <X size={14}/> : <Plus size={14}/>} {isVersionFormOpen ? 'Cancel' : 'Add version'}</Button>
 						</div>
-					</div>}
-					{currentGame.versionList.length === 0 && <p className="game-version-empty">No versions have been added to this game.</p>}
-				</section>
-				{editingVersionId && <p className="game-version-selection-note" role="status">Save or cancel the version edit to switch versions.</p>}
-				{selectedVersion && <section aria-labelledby={`game-version-${selectedVersion.id}-heading`} className="game-version-detail" id={`game-version-${selectedVersion.id}`}>
-					<div className="game-version-detail-heading">
-						<div><p className="eyebrow">Selected version</p><h2 id={`game-version-${selectedVersion.id}-heading`}>Version {selectedVersion.publisherVersion}{gameVersionSupportSuffix(selectedVersion)}</h2></div>
-						<div className="game-version-detail-actions">
-							<span className={`publication-state state-${publicationState(selectedVersion.publishedAt)}`}>{publicationLabel(selectedVersion.publishedAt)}</span>
-							<Button disabled={isVersionFormOpen || Boolean(editingVersionId && !isEditingSelectedVersion)} onClick={() => {
-								if (isEditingSelectedVersion) {
-									setEditingVersionId(undefined);
-								} else {
-									selectVersion(selectedVersion.id);
-									setEditingVersionId(selectedVersion.id);
-								}
-							}} size="sm" type="button" variant="outline">{isEditingSelectedVersion ? <X size={13}/> : <Pencil size={13}/>} {isEditingSelectedVersion ? 'Cancel edit' : isPublished(selectedVersion.publishedAt) ? 'Edit support date' : 'Edit version'}</Button>
+
+						{currentGame.versionList.length > 5 && <label className="search-field game-version-search"><Search aria-hidden="true" size={16}/><input aria-label="Find a version" onChange={(event) => setVersionSearch(event.target.value)} placeholder="Find a version" type="search" value={versionSearch}/></label>}
+						{currentGame.versionList.length > 0 && <div aria-label="Game versions" className="game-version-master-table" role="group">
+
+							<div className="game-version-row-list">
+								{visibleVersions.map((version) => <button aria-pressed={selectedVersion?.id === version.id} className={`game-version-row${selectedVersion?.id === version.id ? ' is-selected' : ''}`} disabled={Boolean(isVersionFormOpen || (editingVersionId && editingVersionId !== version.id))} key={version.id} onClick={() => selectVersion(version.id)} type="button">
+									<span className="game-version-version-cell"><strong>Version {version.publisherVersion}{gameVersionSupportSuffix(version)}</strong><small>{publicationLabel(version.publishedAt)}</small></span>
+									<span className="game-version-listing-count"><strong>{version.publicListingList.length}</strong><small>{version.publicListingList.length === 1 ? 'listing' : 'listings'}</small></span>
+								</button>)}
+							</div>
+						</div>}
+						{visibleVersions.length === 0 && <p className="game-version-empty" role="status">{currentGame.versionList.length ? 'No versions match your search.' : 'Add a version to configure its runtime and public listings.'}</p>}
+					</section>
+
+					{selectedVersion && <section aria-labelledby={`game-version-${selectedVersion.id}-heading`} className="game-version-detail" id={`game-version-${selectedVersion.id}`} tabIndex={-1}>
+						<div className="game-version-detail-heading">
+							<div><h2 id={`game-version-${selectedVersion.id}-heading`}>Version {selectedVersion.publisherVersion}{gameVersionSupportSuffix(selectedVersion)}</h2></div>
+							<div className="game-version-detail-actions">
+								<span className={`publication-state state-${publicationState(selectedVersion.publishedAt)}`}>{publicationLabel(selectedVersion.publishedAt)}</span>
+								<Button disabled={isVersionFormOpen || Boolean(editingVersionId && !isEditingSelectedVersion)} onClick={() => {
+									if (isEditingSelectedVersion) {
+										setEditingVersionId(undefined);
+									} else {
+										setEditingVersionId(selectedVersion.id);
+									}
+								}} size="sm" type="button" variant="outline">{isEditingSelectedVersion ? <X size={13}/> : <Pencil size={13}/>} {isEditingSelectedVersion ? 'Cancel edit' : isPublished(selectedVersion.publishedAt) ? 'Edit support date' : 'Edit version'}</Button>
+							</div>
 						</div>
-					</div>
-					<div className="game-version-metadata">
-						<div><span>Public listings</span><strong>{selectedVersion.publicListingList.length} {selectedVersion.publicListingList.length === 1 ? 'listing' : 'listings'}</strong></div>
-						<div><span>Supported through (UTC)</span><strong>{selectedVersion.supportedUntil ?? 'No end date set'}</strong></div>
-						<div><span>Runtime</span><a href={selectedVersion.runUrl} rel="noreferrer" target="_blank">Open runtime <ExternalLink size={13}/></a></div>
-					</div>
-					{selectedVersion.description && <p className="game-version-description">{selectedVersion.description}</p>}
-					{isPublished(selectedVersion.publishedAt) && <p className="game-version-readonly-note" role="note">The support date can be updated after publication.</p>}
-					{isEditingSelectedVersion && <GameVersionForm
-						onCancel={() => setEditingVersionId(undefined)}
-						onSubmit={async (input) => {
-							const updates = isPublished(selectedVersion.publishedAt)
-								? { supportedUntil: input.supportedUntil }
-								: input;
-							setCurrentGame(await updateAdminGameVersion(currentGame.id, selectedVersion.id, updates));
-							setEditingVersionId(undefined);
-						}}
-						version={selectedVersion}
-					/>}
-					<GameVersionListingList gameId={currentGame.id} gameTitle={currentGame.title} onSaved={setCurrentGame} version={selectedVersion}/>
-				</section>}
+						<div className="game-version-workflow-actions">
+							<Link className="back-link" state={gameNavState} to={tabPath('availability', selectedVersion.id)}>Manage availability for this version <ChevronRight aria-hidden="true" size={15}/></Link>
+							{!isVersionFormOpen && !isEditingSelectedVersion && !selectedVersion.publicListingList.length && sectionListings && !sectionListings.some((listing) => listing.gameVersionId === selectedVersion.id) && <>
+								<Button onClick={() => openAvailability(selectedVersion.id, 'public')} size="sm" type="button">Create a public listing</Button>
+								<Button onClick={() => openAvailability(selectedVersion.id, 'section')} size="sm" type="button" variant="outline">Assign to a section</Button>
+							</>}
+							{isPublished(selectedVersion.publishedAt) && <Button disabled={isVersionFormOpen || isEditingSelectedVersion} onClick={() => openNewVersion(selectedVersion)} size="sm" type="button" variant="outline">Create replacement version</Button>}
+						</div>
+						<div className="game-version-metadata">
+							<div><span>Supported through (UTC)</span><strong>{selectedVersion.supportedUntil ?? 'No end date set'}</strong></div>
+							<div><span>Runtime</span><a href={selectedVersion.runUrl} rel="noreferrer" target="_blank">Open runtime <ExternalLink size={13}/></a></div>
+						</div>
+						{selectedVersion.description && <p className="game-version-description">{selectedVersion.description}</p>}
+						{isPublished(selectedVersion.publishedAt) && <p className="game-version-readonly-note" role="note">Edit the support date here. To change the runtime or progress configuration, create a replacement version.</p>}
+						{isEditingSelectedVersion && <GameVersionForm
+							onCancel={() => setEditingVersionId(undefined)}
+							onSubmit={async (input) => {
+								const updates = isPublished(selectedVersion.publishedAt)
+									? { supportedUntil: input.supportedUntil }
+									: input;
+								setCurrentGame(await updateAdminGameVersion(currentGame.id, selectedVersion.id, updates));
+								setEditingVersionId(undefined);
+							}}
+							version={selectedVersion}
+						/>}
+					</section>}
+				</div>
 			</div>
+			{tab === 'availability' && <GameAvailability
+				game={currentGame}
+				initialVersionId={pageParams.get('version') ?? ''}
+				key={location.search}
+				onGameSaved={setCurrentGame}
+				onSectionSaved={() => setSectionReload((key) => key + 1)}
+				retrySections={() => setSectionReload((key) => key + 1)}
+				sectionError={sectionError}
+				sectionListings={sectionListings}
+			/>}
+
 		</>
 	);
 }
@@ -673,22 +776,25 @@ type AdminGameVersionFormInput = Omit<CreateAdminGameVersionInput, 'publishedAt'
 function GameVersionForm({
 	onCancel,
 	onSubmit,
+	template,
 	version,
 }: {
 	onCancel: () => void;
 	onSubmit: (input: AdminGameVersionFormInput) => Promise<void>;
-	version?: AdminGameProfile['versionList'][number];
+	template?: AdminGameVersionProfile;
+	version?: AdminGameVersionProfile;
 }) {
+	const initial = version ?? template;
 	const isSupportOnly = isPublished(version?.publishedAt);
-	const [supportedUntil, setSupportedUntil] = useState(version?.supportedUntil ?? '');
+	const [supportedUntil, setSupportedUntil] = useState(initial?.supportedUntil ?? '');
 	const [publisherVersion, setPublisherVersion] = useState(version?.publisherVersion ?? '');
-	const [description, setDescription] = useState(version?.description ?? '');
-	const [runUrl, setRunUrl] = useState(version?.runUrl ?? '');
+	const [description, setDescription] = useState(initial?.description ?? '');
+	const [runUrl, setRunUrl] = useState(initial?.runUrl ?? '');
 	const [publishedAt, setPublishedAt] = useState(toDateTimeInput(version?.publishedAt));
-	const [isProgressStructureEnabled, setProgressStructureEnabled] = useState(Boolean(version?.progressStructure));
-	const [progressSchemaVersion, setProgressSchemaVersion] = useState(version?.progressStructure?.schemaVersion ?? 1);
+	const [isProgressStructureEnabled, setProgressStructureEnabled] = useState(Boolean(initial?.progressStructure));
+	const [progressSchemaVersion, setProgressSchemaVersion] = useState(initial?.progressStructure?.schemaVersion ?? 1);
 	const [progressSectionList, setProgressSectionList] = useState(() =>
-		buildProgressSectionDraftList(version?.progressStructure?.sectionList ?? []),
+		buildProgressSectionDraftList(initial?.progressStructure?.sectionList ?? []),
 	);
 	const [error, setError] = useState<string>();
 	const [isSaving, setSaving] = useState(false);
@@ -723,6 +829,7 @@ function GameVersionForm({
 				<strong>{isSupportOnly ? 'Update the support date' : version ? 'Runtime version details' : 'Set up a runtime version'}</strong>
 				{!isSupportOnly && <p>Connect this publisher version to the hosted game runtime.</p>}
 			</div>
+			{template && <p className="game-empty-note">Runtime and progress settings were copied from version {template.publisherVersion}. Enter a new version number and review the settings before publishing.</p>}
 			<div className="institution-form-fields game-version-form-fields">
 				<label>Supported through (UTC)<input onChange={(event) => setSupportedUntil(event.target.value)} type="date" value={supportedUntil}/><span>Leave blank if there is no scheduled support end date.</span></label>
 				{!isSupportOnly && <>
@@ -780,7 +887,7 @@ function GameVersionForm({
 					</div>
 					<label>Publication date<input onChange={(event) => setPublishedAt(event.target.value)} type="datetime-local" value={publishedAt}/><span>Leave blank to save as a draft.</span></label>
 					<div className="game-version-date-shortcuts institution-form-description">
-						<Button onClick={() => setPublishedAt(toDateTimeInput(new Date().toISOString()))} size="sm" type="button" variant="outline">Publish now</Button>
+						<Button onClick={() => setPublishedAt(toDateTimeInput(new Date().toISOString()))} size="sm" type="button" variant="outline">Set publication to now</Button>
 						<Button disabled={!publishedAt} onClick={() => setPublishedAt('')} size="sm" type="button" variant="outline">Clear date</Button>
 					</div>
 				</>}
@@ -788,7 +895,7 @@ function GameVersionForm({
 			{error && <div className="institution-form-error" role="alert"><AlertCircle size={16}/>{error}</div>}
 			<div className="institution-form-actions">
 				<Button disabled={isSaving} onClick={onCancel} size="sm" type="button" variant="outline"><X size={14}/> Cancel</Button>
-				<Button disabled={isSaving} size="sm" type="submit"><Check size={14}/>{isSaving ? 'Saving...' : version ? 'Save changes' : 'Create version'}</Button>
+				<Button disabled={isSaving} size="sm" type="submit"><Check size={14}/>{isSaving ? 'Saving...' : isSupportOnly ? 'Save support date' : publishedAt ? (Date.parse(publishedAt) > Date.now() ? 'Schedule version' : 'Publish version') : version ? 'Save draft' : 'Create draft'}</Button>
 			</div>
 		</form>
 	);
@@ -797,87 +904,194 @@ function GameVersionForm({
 type AdminGameVersionProfile = AdminGameProfile['versionList'][number];
 type AdminGamePublicListingProfile = AdminGameVersionProfile['publicListingList'][number];
 
-function GameVersionListingList({
-	gameId,
-	gameTitle,
-	onSaved,
-	version,
+type AvailabilityState = 'draft' | 'scheduled' | 'live' | 'closed' | 'blocked';
+
+const availabilityLabel: Record<AvailabilityState, string> = {
+	draft: 'Draft',
+	scheduled: 'Scheduled',
+	live: 'Live',
+	closed: 'Closed',
+	blocked: 'Unavailable',
+};
+
+function availabilityState(
+	listing: { startAt: string; endAt?: string; publishedAt?: string; available?: boolean; licenseEndAt?: string },
+	game: AdminGameProfile,
+	version?: AdminGameVersionProfile,
+): AvailabilityState {
+	const now = Date.now();
+	if ((listing.endAt && Date.parse(listing.endAt) <= now) || (listing.licenseEndAt && Date.parse(listing.licenseEndAt) <= now)) return 'closed';
+	if (!listing.publishedAt) return 'draft';
+	if (Date.parse(listing.publishedAt) > now || Date.parse(listing.startAt) > now) return 'scheduled';
+	if (listing.available === false || !isPublished(game.publishedAt) || !isPublished(version?.publishedAt)) return 'blocked';
+	return 'live';
+}
+
+function GameReleaseOverview({
+	game,
+	openNewVersion,
+	openAvailability,
+	sectionListings,
 }: {
-	gameId: string;
-	gameTitle: string;
-	onSaved: (game: AdminGameProfile) => void;
-	version: AdminGameVersionProfile;
+	game: AdminGameProfile;
+	openNewVersion: () => void;
+	openAvailability: (versionId: string, action?: 'public' | 'section') => void;
+	sectionListings?: SectionGameListing[];
 }) {
-	const [activeForm, setActiveForm] = useState<{ listingId?: string }>();
-	const publicListing = activeForm?.listingId
-		? version.publicListingList.find((listing) => listing.id === activeForm.listingId)
-		: undefined;
+	const featuredVersion = game.versionList.find((version) => isPublished(version.publishedAt)) ?? game.versionList[0];
+	const publicListingCount = game.versionList.reduce((total, version) =>
+		total + version.publicListingList.filter((listing) => availabilityState(listing, game, version) === 'live').length, 0);
+	const sectionListingCount = sectionListings?.filter((listing) =>
+		availabilityState(listing, game, game.versionList.find((version) => version.id === listing.gameVersionId)) === 'live').length;
 
 	return (
-		<div className="game-version-listing-panel">
-			<div className="game-listing-title-row">
-				<div><h3>Public listings</h3><p>{version.publicListingList.length === 0 ? 'No public listings yet.' : `${version.publicListingList.length} ${version.publicListingList.length === 1 ? 'listing' : 'listings'} available to manage.`}</p></div>
-				<Button onClick={() => setActiveForm({})} size="sm" type="button" variant="outline"><Plus size={13}/> Add listing</Button>
-			</div>
-			{version.publicListingList.length > 0 ? <div aria-label={`Public listings for version ${version.publisherVersion}`} className="game-listing-table" role="table">
-				<div className="game-listing-table-header" role="row">
-					<span role="columnheader">Language pricing</span><span role="columnheader">Availability and dates</span><span role="columnheader">Publication</span><span role="columnheader">Actions</span>
+		<section className="detail-section game-release-overview" aria-labelledby="game-release-heading">
+			<h2 id="game-release-heading">Release and availability</h2>
+			<p>{publicListingCount} live public {publicListingCount === 1 ? 'listing' : 'listings'}{sectionListingCount !== undefined && ` · ${sectionListingCount} live section ${sectionListingCount === 1 ? 'assignment' : 'assignments'}`}</p>
+			{!featuredVersion ? <>
+				<p>Add the first version to configure the runtime and start setting up availability.</p>
+				<Button onClick={openNewVersion} size="sm" type="button"><Plus size={14}/> Add a version</Button>
+			</> : featuredVersion.publicListingList.length === 0 && sectionListings?.length === 0 && !game.versionList.some((version) => version.publicListingList.length) ? <>
+				<p>Version {featuredVersion.publisherVersion} has been added. Choose where players can get the game.</p>
+				<div className="game-workflow-actions">
+					<Button onClick={() => openAvailability(featuredVersion.id, 'public')} size="sm" type="button">Create a public listing</Button>
+					<Button onClick={() => openAvailability(featuredVersion.id, 'section')} size="sm" type="button" variant="outline">Assign to a section</Button>
 				</div>
-				<div className="game-listing-slot-list" role="rowgroup">
-					{version.publicListingList.map((listing) => <GameListingSlot
-						key={listing.id}
-						listing={listing}
-						onEdit={() => setActiveForm({ listingId: listing.id })}
-					/>)}
-				</div>
-			</div> : <p className="game-listing-empty" role="status">Add a listing to configure public availability, language pricing, and access dates.</p>}
-			{activeForm && <GameListingForm
-				gameId={gameId}
-				gameTitle={gameTitle}
-				onCancel={() => setActiveForm(undefined)}
-				onSaved={(game) => {
-					onSaved(game);
-					setActiveForm(undefined);
-				}}
-				publicListing={publicListing}
-				version={version}
-			/>}
-		</div>
+			</> : <Button onClick={() => openAvailability('')} size="sm" type="button" variant="outline">Manage availability</Button>}
+			{featuredVersion && !isPublished(game.publishedAt) && <p>Publish the game before players can acquire it.</p>}
+			{featuredVersion && !isPublished(featuredVersion.publishedAt) && <p>Publish version {featuredVersion.publisherVersion} before players can acquire it.</p>}
+		</section>
 	);
 }
 
-function GameListingSlot({
-	listing,
-	onEdit,
+function GameAvailability({
+	game,
+	initialVersionId,
+	onGameSaved,
+	onSectionSaved,
+	retrySections,
+	sectionError,
+	sectionListings,
 }: {
-	listing: AdminGamePublicListingProfile;
-	onEdit: () => void;
+	game: AdminGameProfile;
+	initialVersionId: string;
+	onGameSaved: (game: AdminGameProfile) => void;
+	onSectionSaved: () => void;
+	retrySections: () => void;
+	sectionError?: string;
+	sectionListings?: SectionGameListing[];
 }) {
-	const priceGroupDescription = listing.priceGroupList
-		.map((priceGroup) => `${priceGroup.languageList.join(', ')}: ${formatPrice(priceGroup.price)}`)
-		.join(' · ');
-	const isPublishedListing = isPublished(listing.publishedAt);
+	const location = useLocation();
+	const [versionId, setVersionId] = useState(initialVersionId);
+	const params = new URLSearchParams(location.search);
+	const [kind, setKind] = useState(params.get('kind') ?? '');
+	const [status, setStatus] = useState(params.get('status') ?? '');
+	const [sectionQuery, setSectionQuery] = useState(params.get('section') ?? '');
+	const [sectionFormOpen, setSectionFormOpen] = useState(location.state?.availabilityAction === 'section');
+	const [publicForm, setPublicForm] = useState<{
+		version: AdminGameVersionProfile;
+		listing?: AdminGamePublicListingProfile;
+		replacement?: AdminGamePublicListingProfile;
+	} | undefined>(() => {
+		const version = game.versionList.find(({ id }) => id === initialVersionId);
+		return location.state?.availabilityAction === 'public' && version ? { version } : undefined;
+	});
+	const [notice, setNotice] = useState('');
+	const selectedVersion = game.versionList.find(({ id }) => id === versionId);
+	const creationVersion = selectedVersion ?? game.versionList[0];
+	const returnParams = new URLSearchParams({ tab: 'availability' });
+	if (versionId) returnParams.set('version', versionId);
+	if (kind) returnParams.set('kind', kind);
+	if (status) returnParams.set('status', status);
+	if (sectionQuery.trim()) returnParams.set('section', sectionQuery.trim());
+	const backToAvailability = { availabilityPath: `${location.pathname}?${returnParams}`, gameNavigationState: location.state };
+	const versionById = new Map(game.versionList.map((version) => [version.id, version]));
+	const matches = (id: string, state: AvailabilityState) => (!versionId || versionId === id) && (!status || status === state);
+	const publicRows = kind === 'section' || sectionQuery.trim() ? [] : game.versionList.flatMap((version) => version.publicListingList
+		.map((listing) => ({ listing, version, state: availabilityState(listing, game, version) }))
+		.filter(({ state }) => matches(version.id, state)));
+	const sectionRows = kind === 'public' ? [] : (sectionListings ?? []).map((listing) => ({
+		listing,
+		state: availabilityState(listing, game, versionById.get(listing.gameVersionId)),
+	})).filter(({ listing, state }) => matches(listing.gameVersionId, state)
+		&& `${listing.sectionName} ${listing.institution.name}`.toLowerCase().includes(sectionQuery.trim().toLowerCase()));
+
+	useEffect(() => {
+		if (!location.hash.startsWith('#public-listing-')) return;
+		const target = document.getElementById(location.hash.slice(1));
+		target?.focus({ preventScroll: true });
+		target?.scrollIntoView({ block: 'center' });
+	}, [location.hash]);
 
 	return (
-		<div className="game-listing-slot" role="row">
-			<div className="game-listing-slot-label" role="cell">
-				<span className="game-listing-cell-label">Language pricing</span>
-				<strong>{priceGroupDescription || 'No language pricing'}</strong>
+		<section aria-labelledby="game-availability-heading" className="detail-section game-availability">
+			<div className="game-listing-title-row">
+				<h2 id="game-availability-heading">Availability</h2>
+				{creationVersion && <div className="game-workflow-actions">
+					<Button onClick={() => setPublicForm({ version: creationVersion })} size="sm" type="button"><Plus size={14}/> Create public listing</Button>
+					<Button onClick={() => setSectionFormOpen((open) => !open)} size="sm" type="button" variant="outline">{sectionFormOpen ? 'Cancel section assignment' : 'Assign to a section'}</Button>
+				</div>}
 			</div>
-			<div className="game-listing-slot-value" role="cell">
-				<span className="game-listing-cell-label">Availability and dates</span>
-				<strong>{listing.available ? 'Available to acquire' : 'Unavailable'}</strong>
-				<small>{formatDateTime(listing.startAt)} – {formatDateTime(listing.endAt)}</small>
-			</div>
-			<div className="game-listing-slot-publication" role="cell">
-				<span className="game-listing-cell-label">Publication</span>
-				<span className={`publication-state state-${publicationState(listing.publishedAt)}`}>{publicationLabel(listing.publishedAt)}</span>
-			</div>
-			<div className="game-listing-slot-actions" role="cell">
-				<span className="game-listing-cell-label">Actions</span>
-				<Button onClick={onEdit} size="sm" type="button" variant="outline">{isPublishedListing ? 'Close' : <><Pencil/> Edit</>}</Button>
-			</div>
-		</div>
+			{!creationVersion && <p>Add a version before setting up availability.</p>}
+			{sectionFormOpen && creationVersion && <SectionGameListingForm
+				gameId={game.id}
+				initialGameVersionId={creationVersion.id}
+				initialSectionId=""
+				institutionId=""
+				onCancel={() => setSectionFormOpen(false)}
+				onSubmit={async (input) => {
+					await createAdminSectionGameListing(toCreateSectionGameListingInput(input));
+					setSectionFormOpen(false);
+					setNotice('Section assignment saved.');
+					onSectionSaved();
+				}}
+			/>}
+			{creationVersion && <div className="game-availability-filters">
+				<label>Listing type<select value={kind} onChange={(event) => { setKind(event.target.value); setSectionQuery(''); }}>
+					<option value="">All listing types</option><option value="public">Public listings</option><option value="section">Section games</option>
+				</select></label>
+				<label>Version<select value={versionId} onChange={(event) => setVersionId(event.target.value)}>
+					<option value="">All versions</option>{game.versionList.map((version) => <option key={version.id} value={version.id}>Version {version.publisherVersion}</option>)}
+				</select></label>
+				<label>Status<select value={status} onChange={(event) => setStatus(event.target.value)}>
+					<option value="">All statuses</option>{Object.entries(availabilityLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+				</select></label>
+				{kind !== 'public' && <label>Find a section<input type="search" value={sectionQuery} onChange={(event) => setSectionQuery(event.target.value)} placeholder="Section or institution"/></label>}
+			</div>}
+			{notice && <p ref={(node) => node?.focus()} role="status" tabIndex={-1}>{notice}</p>}
+			{sectionError && kind !== 'public' && <div className="inline-error" role="alert">{sectionError}<Button onClick={retrySections} size="sm" type="button" variant="outline">Try again</Button></div>}
+			{!sectionListings && !sectionError && kind !== 'public' && <p role="status">Loading section games…</p>}
+			{creationVersion && !publicRows.length && !sectionRows.length && (sectionListings || kind === 'public') && <p role="status">No listings match these filters.</p>}
+			<ul className="game-availability-rows">
+				{publicRows.map(({ listing, version, state }) => <li id={`public-listing-${listing.id}`} key={listing.id} tabIndex={-1}>
+					<div><strong>Public listing</strong><small>Version {version.publisherVersion}</small></div>
+					<div><span className={`game-availability-state state-${state}`}>{availabilityLabel[state]}</span><small>{formatDateTime(listing.startAt)} – {formatDateTime(listing.endAt)}</small></div>
+					<div>{listing.priceGroupList.map(({ languageList, price }) => `${languageList.join(', ')}: ${formatPrice(price)}`).join(' · ') || 'No language pricing'}</div>
+					<div className="game-workflow-actions">
+						{!isPublished(listing.publishedAt) ? <Button onClick={() => setPublicForm({ version, listing })} size="sm" type="button" variant="outline">Edit listing</Button> : <>
+							{state !== 'closed' && <Button onClick={() => setPublicForm({ version, listing })} size="sm" type="button" variant="outline">Close listing</Button>}
+							<Button onClick={() => setPublicForm({ version, replacement: listing })} size="sm" type="button" variant="outline">Create replacement</Button>
+						</>}
+					</div>
+				</li>)}
+				{sectionRows.map(({ listing, state }) => <li key={listing.id}>
+					<div><strong>{listing.sectionName}</strong><small>{listing.institution.name} · Version {listing.publisherVersion}</small></div>
+					<div><span className={`game-availability-state state-${state}`}>{availabilityLabel[state]}</span><small>{formatDateTime(listing.startAt)} – {formatDateTime(listing.endAt)}</small></div>
+					<div>{listing.designatedPayor === 'institution' ? 'Institution pays' : listing.price ? formatPrice(listing.price) : 'Student pays'}</div>
+					<Link className="back-link" state={backToAvailability} to={`/section-game-listings/${listing.id}`}>Manage section game <ChevronRight aria-hidden="true" size={15}/></Link>
+				</li>)}
+			</ul>
+			{publicForm && <GameListingForm
+				gameId={game.id}
+				gameTitle={game.title}
+				onCancel={() => setPublicForm(undefined)}
+				onSaved={(updatedGame, message) => { onGameSaved(updatedGame); setPublicForm(undefined); setNotice(message); }}
+				publicListing={publicForm.listing}
+				replacement={publicForm.replacement}
+				version={publicForm.version}
+				versionOptions={game.versionList}
+			/>}
+		</section>
 	);
 }
 
@@ -887,26 +1101,34 @@ function GameListingForm({
 	onCancel,
 	onSaved,
 	publicListing,
-	version,
+	replacement,
+	version: initialVersion,
+	versionOptions,
 }: {
 	gameId: string;
 	gameTitle: string;
 	onCancel: () => void;
-	onSaved: (game: AdminGameProfile) => void;
+	onSaved: (game: AdminGameProfile, message: string) => void;
 	publicListing?: AdminGamePublicListingProfile;
+	replacement?: AdminGamePublicListingProfile;
 	version: AdminGameVersionProfile;
+	versionOptions: AdminGameVersionProfile[];
 }) {
 	const existingListing = publicListing;
+	const [versionId, setVersionId] = useState(initialVersion.id);
+	const version = versionOptions.find(({ id }) => id === versionId) ?? initialVersion;
+	const replacementNeedsClosing = replacement && version.id === initialVersion.id && !replacement.endAt;
+	const terms = existingListing ?? replacement;
 	const dialogRef = useRef<HTMLDialogElement>(null);
-	const [priceGroupFormList, setPriceGroupFormList] = useState(() => existingListing
-		? existingListing.priceGroupList.map((priceGroup) => ({
+	const [priceGroupFormList, setPriceGroupFormList] = useState(() => terms
+		? terms.priceGroupList.map((priceGroup) => ({
 			key: priceGroup.id,
 			languages: priceGroup.languageList.join(', '),
 			price: (priceGroup.price.minorUnitAmount / 100).toFixed(2),
 		}))
 		: [{ key: crypto.randomUUID(), languages: 'en', price: '' }]);
-	const [available, setAvailable] = useState(publicListing?.available ?? true);
-	const [startAt, setStartAt] = useState(toDateTimeInput(existingListing?.startAt ?? new Date().toISOString()));
+	const [available, setAvailable] = useState(terms?.available ?? true);
+	const [startAt, setStartAt] = useState(toDateTimeInput(existingListing?.startAt ?? new Date(Math.ceil(Math.max(Date.now(), replacement?.endAt ? Date.parse(replacement.endAt) : 0) / 60_000) * 60_000).toISOString()));
 	const [endAt, setEndAt] = useState(toDateTimeInput(existingListing?.endAt));
 	const [publishedAt, setPublishedAt] = useState(toDateTimeInput(existingListing?.publishedAt));
 	const [error, setError] = useState<string>();
@@ -926,9 +1148,16 @@ function GameListingForm({
 		};
 	}, []);
 
+	const [review, setReview] = useState<(() => Promise<void>)>();
+	const reviewLabel = isClosingPublishedListing ? 'Close listing' : Date.parse(publishedAt) > Date.now() ? 'Schedule listing' : 'Publish listing';
+
 	async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
 		event.preventDefault();
 		setError(undefined);
+		if (replacementNeedsClosing) {
+			setError('Close the original listing or choose a different version to continue.');
+			return;
+		}
 		if (isClosingPublishedListing && existingListing) {
 			if (!endAt) {
 				setError('Choose an end date to close this listing.');
@@ -941,14 +1170,17 @@ function GameListingForm({
 				setError('The closing date must fall after the listing start and before its current end date.');
 				return;
 			}
-			setSaving(true);
-			try {
-				onSaved(await updateAdminPublicGameListing(gameId, existingListing.id, { endAt: new Date(endAt).toISOString() }));
-			} catch (requestError) {
-				setError(requestError instanceof Error ? requestError.message : 'Listing could not be closed.');
-			} finally {
-				setSaving(false);
-			}
+			setReview(() => async () => {
+				setReview(undefined);
+				setSaving(true);
+				try {
+					onSaved(await updateAdminPublicGameListing(gameId, existingListing.id, { endAt: new Date(endAt).toISOString() }), `Public listing closes on ${formatDateTime(new Date(endAt).toISOString())}.`);
+				} catch (requestError) {
+					setError(requestError instanceof Error ? requestError.message : 'Listing could not be closed.');
+				} finally {
+					setSaving(false);
+				}
+			});
 			return;
 		}
 		if (endAt && new Date(endAt) <= new Date(startAt)) {
@@ -969,50 +1201,63 @@ function GameListingForm({
 			setError('A language can only appear in one price group.');
 			return;
 		}
-		setSaving(true);
-		try {
-			if (publicListing) {
-				const input: UpdateAdminPublicGameListingInput = {
-					available,
-					endAt: endAt ? new Date(endAt).toISOString() : null,
-					priceGroupList,
-					publishedAt: publishedAt ? new Date(publishedAt).toISOString() : null,
-					startAt: new Date(startAt).toISOString(),
-				};
-				onSaved(await updateAdminPublicGameListing(gameId, publicListing.id, input));
-			} else {
-				const input: CreateAdminPublicGameListingInput = {
-					available,
-					endAt: endAt ? new Date(endAt).toISOString() : undefined,
-					gameVersionId: version.id,
-					priceGroupList,
-					publishedAt: publishedAt ? new Date(publishedAt).toISOString() : undefined,
-					startAt: new Date(startAt).toISOString(),
-				};
-				onSaved(await createAdminPublicGameListing(gameId, input));
+		const message = !publishedAt ? 'Public listing draft saved.' : Date.parse(publishedAt) > Date.now()
+			? `Public listing scheduled for ${formatDateTime(new Date(publishedAt).toISOString())}.`
+			: 'Public listing published.';
+		const save = async () => {
+			setReview(undefined);
+			setSaving(true);
+			try {
+				if (publicListing) {
+					const input: UpdateAdminPublicGameListingInput = {
+						available,
+						endAt: endAt ? new Date(endAt).toISOString() : null,
+						priceGroupList,
+						publishedAt: publishedAt ? new Date(publishedAt).toISOString() : null,
+						startAt: new Date(startAt).toISOString(),
+					};
+					onSaved(await updateAdminPublicGameListing(gameId, publicListing.id, input), message);
+				} else {
+					const input: CreateAdminPublicGameListingInput = {
+						available,
+						endAt: endAt ? new Date(endAt).toISOString() : undefined,
+						gameVersionId: version.id,
+						priceGroupList,
+						publishedAt: publishedAt ? new Date(publishedAt).toISOString() : undefined,
+						startAt: new Date(startAt).toISOString(),
+					};
+					onSaved(await createAdminPublicGameListing(gameId, input), message);
+				}
+			} catch (requestError) {
+				setError(requestError instanceof Error ? requestError.message : 'Listing could not be saved.');
+			} finally {
+				setSaving(false);
 			}
-		} catch (requestError) {
-			setError(requestError instanceof Error ? requestError.message : 'Listing could not be saved.');
-		} finally {
-			setSaving(false);
-		}
+		};
+		if (publishedAt) setReview(() => save);
+		else await save();
 	}
 
 	return (
 		<dialog aria-labelledby="game-listing-dialog-title" className="game-listing-dialog" onCancel={(event) => {
+			if (event.target !== event.currentTarget) return;
 			event.preventDefault();
 			onCancel();
 		}} ref={dialogRef}>
 			<div className="game-listing-dialog-content">
 				<div className="game-listing-dialog-heading">
-					<div><p className="eyebrow">{isClosingPublishedListing ? 'Close listing' : existingListing ? 'Edit listing' : 'New listing'}</p><h2 id="game-listing-dialog-title">Public listing</h2></div>
+					<div><p className="eyebrow">{isClosingPublishedListing ? 'Close listing' : existingListing ? 'Edit listing' : replacement ? 'Replacement listing' : 'New listing'}</p><h2 id="game-listing-dialog-title">Public listing</h2></div>
 					<Button aria-label="Close listing form" onClick={onCancel} size="icon" type="button" variant="outline"><X/></Button>
 				</div>
 				<div className="game-listing-version-reference">
 					<span>Game version</span>
-					<Link to={`/games/${gameId}#game-version-${version.id}`}>{gameTitle} · Version {version.publisherVersion}{gameVersionSupportSuffix(version)}<ExternalLink aria-hidden="true" size={14}/></Link>
+					{existingListing ? <strong>{gameTitle} · Version {version.publisherVersion}{gameVersionSupportSuffix(version)}</strong> : <label>Version<select value={versionId} onChange={(event) => setVersionId(event.target.value)}>
+						{versionOptions.map((option) => <option key={option.id} value={option.id}>Version {option.publisherVersion}{gameVersionSupportSuffix(option)}</option>)}
+					</select></label>}
 				</div>
 				<form className="institution-form game-listing-form" onSubmit={handleSubmit}>
+					{replacement && <p className="game-empty-note">Pricing and languages were copied. Choose publication and availability dates for the replacement.</p>}
+					{replacementNeedsClosing && <p role="status">Close the original listing before replacing it on this version, or choose another version.</p>}
 					{isClosingPublishedListing ? <>
 						<p className="game-empty-note">Published terms are fixed. Choose an end date earlier than the listing’s current end date.</p>
 						<label className="game-listing-publication-field">End date<input max={existingListing?.endAt ? toDateTimeInput(existingListing.endAt) : undefined} min={existingListing?.startAt ? toDateTimeInput(existingListing.startAt) : undefined} onChange={(event) => setEndAt(event.target.value)} required type="datetime-local" value={endAt}/></label>
@@ -1047,10 +1292,17 @@ function GameListingForm({
 					{error && <div className="institution-form-error" role="alert"><AlertCircle size={16}/>{error}</div>}
 					<div className="institution-form-actions">
 						<Button disabled={isSaving} onClick={onCancel} size="sm" type="button" variant="outline"><X size={14}/> Cancel</Button>
-						<Button disabled={isSaving} size="sm" type="submit"><Check size={14}/>{isSaving ? 'Saving...' : isClosingPublishedListing ? 'Close listing' : existingListing ? 'Save listing' : 'Create listing'}</Button>
+						<Button disabled={isSaving || Boolean(replacementNeedsClosing)} size="sm" type="submit"><Check size={14}/>{isSaving ? 'Saving...' : isClosingPublishedListing ? 'Review closure' : publishedAt ? 'Review publication' : existingListing ? 'Save draft' : 'Create draft'}</Button>
 					</div>
 				</form>
 			</div>
+			{review && <ActionConfirmation label={reviewLabel} onCancel={() => setReview(undefined)} onConfirm={() => void review()}>
+				<p><strong>{gameTitle} · Version {version.publisherVersion}</strong></p>
+				{isClosingPublishedListing
+					? <p>New acquisitions will close on {formatDateTime(new Date(endAt).toISOString())}. Existing licenses keep their current terms.</p>
+					: <p>The public listing will be published on {formatDateTime(new Date(publishedAt).toISOString())}. {available ? `Purchasing opens no earlier than ${formatDateTime(new Date(startAt).toISOString())}${endAt ? ` and closes on ${formatDateTime(new Date(endAt).toISOString())}` : ''}.` : 'Purchasing stays disabled for this listing.'}</p>}
+			</ActionConfirmation>}
+
 		</dialog>
 	);
 }
@@ -1171,7 +1423,7 @@ function GameForm({
 			{error && <div className="institution-form-error" role="alert"><AlertCircle size={16}/>{error}</div>}
 			<div className="institution-form-actions">
 				<Button disabled={isSaving} onClick={onCancel} size="sm" type="button" variant="outline"><X size={14}/> Cancel</Button>
-				<Button disabled={isSaving || isLoadingPublishers || (!game && !publisherId)} size="sm" type="submit"><Check size={14}/>{isSaving ? 'Saving...' : submitLabel}</Button>
+				<Button disabled={isSaving || isLoadingPublishers || (!game && !publisherId)} size="sm" type="submit"><Check size={14}/>{isSaving ? 'Saving...' : publishedAt ? (Date.parse(publishedAt) > Date.now() ? 'Schedule game' : 'Publish game') : submitLabel}</Button>
 			</div>
 		</form>
 	);

@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
 	IsEnum,
+	IsIn,
 	IsInt,
 	IsOptional,
 	IsString,
@@ -123,6 +124,11 @@ export class UpdateSupportTicketUrgencyRequestDto {
 }
 
 export class AdminSupportTicketListQueryDto {
+
+	@ApiPropertyOptional({ enum: ['needs-reply', 'urgent'] })
+	@IsOptional()
+	@IsIn(['needs-reply', 'urgent'])
+	queue?: 'needs-reply' | 'urgent';
 
 	@ApiPropertyOptional({ maxLength: 200 })
 	@IsOptional()
@@ -285,6 +291,9 @@ export class SupportTicketListItemResponseDto {
 	@ApiPropertyOptional()
 	gameTitle?: string;
 
+	@ApiPropertyOptional({ format: 'uuid' })
+	gameId?: string;
+
 	@ApiPropertyOptional({ type: SupportRequesterResponseDto })
 	requester?: SupportRequesterResponseDto;
 
@@ -298,7 +307,7 @@ export class SupportTicketListItemResponseDto {
 			gameTitle: ticket.gameVersion?.game.title ?? ticket.gameTitleSnapshot ?? ticket.requestedGameTitle,
 			institutionName: ticket.institution?.name ?? ticket.institutionNameSnapshot ?? ticket.requestedInstitutionName,
 			lastActivityAt: ticket.lastActivityAt!,
-			...(includeAdminDetails ? { requester: SupportRequesterResponseDto.fromEntity(ticket.requester), urgency: ticket.urgency } : {}),
+			...(includeAdminDetails ? { gameId: ticket.gameVersion?.game.id, requester: SupportRequesterResponseDto.fromEntity(ticket.requester), urgency: ticket.urgency } : {}),
 			status: ticket.status,
 			subject: ticket.subject,
 			id: ticket.id!,

@@ -1,0 +1,56 @@
+import { useLocation, useSearchParams } from 'react-router-dom';
+
+type EducationNavigationState = {
+	educationBack?: { path: string; state: EducationNavigationState | null };
+};
+
+export function useEducationNavigation() {
+	const { pathname, search, state } = useLocation();
+	const navigation = state as EducationNavigationState | null;
+	const params = new URLSearchParams(search);
+	params.delete('create');
+	params.delete('assign');
+	const path = params.size ? `${pathname}?${params}` : pathname;
+	return {
+		back: navigation?.educationBack,
+		fromHere: { educationBack: { path, state: navigation } } satisfies EducationNavigationState,
+	};
+}
+
+export function useEducationListFilters(prefix = '') {
+	const [params, setParams] = useSearchParams();
+	const { state } = useLocation();
+	const searchKey = `${prefix}q`;
+	const statusKey = `${prefix}status`;
+	const offsetKey = `${prefix}offset`;
+
+	function update(values: Record<string, string>, replace = false) {
+		const next = new URLSearchParams(params);
+		for (const [key, value] of Object.entries(values)) {
+			if (value) next.set(key, value);
+			else next.delete(key);
+		}
+		setParams(next, { replace, state });
+	}
+
+	const offset = Number(params.get(offsetKey));
+	return {
+		search: params.get(searchKey) ?? '',
+		statusFilter: params.get(statusKey) ?? '',
+		offset: Number.isSafeInteger(offset) && offset > 0 ? offset : 0,
+		setSearch: (value: string) => update({ [searchKey]: value, [offsetKey]: '', ...(!prefix && { selectedId: '' }) }, true),
+		setStatusFilter: (value: string) => update({ [statusKey]: value, [offsetKey]: '', ...(!prefix && { selectedId: '' }) }),
+		setOffset: (value: number) => update({ [offsetKey]: value ? String(value) : '', ...(!prefix && { selectedId: '' }) }),
+	};
+}
+
+export function useEducationCreate() {
+	const [params, setParams] = useSearchParams();
+	const { state } = useLocation();
+	return [params.get('create') === '1', (open: boolean) => {
+		const next = new URLSearchParams(params);
+		if (open) next.set('create', '1');
+		else next.delete('create');
+		setParams(next, { replace: true, state });
+	}] as const;
+}

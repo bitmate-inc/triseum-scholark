@@ -13,6 +13,7 @@ import {
 import { Game } from '../../game/model/game.entity';
 import { GameVersion } from '../../game/model/game.version.entity';
 import { Publisher } from '../../publisher/model/publisher.entity';
+import { PublisherMember } from '../../publisher/model/publisher.member.entity';
 
 export interface GetAdminPublisherListQueryData {
 	filterBy?: { q?: string };
@@ -71,6 +72,7 @@ export class GetAdminPublisherQuery {
 		gameList: Game[];
 		gameVersionList: GameVersion[];
 		publisher?: Publisher;
+		memberList?: { id: string; email: string }[];
 	}> {
 		if (!data.filterBy?.id) {
 			return { gameList: [], gameVersionList: [] };
@@ -93,7 +95,13 @@ export class GetAdminPublisherQuery {
 				{ orderBy: { publisherVersion: 'DESC' } },
 			);
 
-		return { gameList, gameVersionList, publisher };
+		const members = await this.publisherRepository.getEntityManager().find(PublisherMember, { publisher: publisher.id! }, {
+			populate: ['user'],
+			fields: ['id', 'user.id', 'user.email'],
+			orderBy: { user: { email: 'ASC' } },
+		});
+		const memberList = members.map(({ user }) => ({ id: user.id!, email: user.email }));
+		return { gameList, gameVersionList, memberList, publisher };
 	}
 
 }

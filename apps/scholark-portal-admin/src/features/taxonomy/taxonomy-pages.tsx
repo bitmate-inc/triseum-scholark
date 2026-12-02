@@ -16,26 +16,30 @@ import {
 	useEffect,
 	useState
 } from 'react';
+import { Link } from 'react-router-dom';
 
 import {
+	type AdminTaxonomyUsage,
 	createTaxonomyTerm,
 	type CreateTaxonomyTermInput,
+	getAdminTaxonomyUsage,
 	getTaxonomyTermList,
 	type TaxonomyTerm,
 	type TaxonomyTermListResponse,
 	type TaxonomyTermType,
 	updateTaxonomyTerm,
 } from '../../lib/admin-api';
+import { useAdminFilters, useAdminNavigation } from '../../lib/admin-navigation';
 import { useDebouncedSearch } from '../../lib/use-debounced-search';
 
 const pageSize = 10;
 
 export function TaxonomyListPage() {
-	const [search, setSearch] = useState('');
+	const { params, update, offset } = useAdminFilters();
+	const search = params.get('q') ?? '';
 	const debouncedSearch = useDebouncedSearch(search);
 	const isSearchPending = search.trim() !== debouncedSearch;
-	const [type, setType] = useState('');
-	const [offset, setOffset] = useState(0);
+	const type = params.get('type') ?? '';
 	const [reloadKey, setReloadKey] = useState(0);
 	const [isCreateOpen, setCreateOpen] = useState(false);
 	const [editingTerm, setEditingTerm] = useState<TaxonomyTerm>();
@@ -114,25 +118,20 @@ export function TaxonomyListPage() {
 					term={editingTerm}
 				/>
 			)}
+			<div aria-label="Taxonomy types" className="billing-tabs" role="group">
+				{[['', 'All terms'], ['category', 'Categories'], ['genre', 'Genres'], ['skill', 'Skills'], ['subject', 'Subjects'], ['theme', 'Themes']].map(([value, label]) => <button
+					aria-pressed={type === value}
+					key={value}
+					onClick={() => update({ type: value, offset: '' })}
+					type="button">{label}</button>)}
+			</div>
 			<div className="table-toolbar">
 				<label className="search-field">
 					<Search aria-hidden="true" size={17}/>
 					<input aria-label="Search taxonomy terms" onChange={(event) => {
-						setSearch(event.target.value);
-						setOffset(0);
+						update({ q: event.target.value, offset: '' }, true);
 					}} placeholder="Search labels or slugs" value={search}/>
 				</label>
-				<label className="status-filter"><span>Type</span><select aria-label="Filter taxonomy by type" onChange={(event) => {
-					setType(event.target.value);
-					setOffset(0);
-				}} value={type}>
-					<option value="">All types</option>
-					<option value="category">Category</option>
-					<option value="genre">Genre</option>
-					<option value="skill">Skill</option>
-					<option value="subject">Subject</option>
-					<option value="theme">Theme</option>
-				</select></label>
 			</div>
 			<div className="table-frame">
 				<div className="institution-table-header taxonomy-table-header"><span>Term</span><span>Type</span><span>Slug</span><span/></div>
@@ -147,8 +146,8 @@ export function TaxonomyListPage() {
 			<div className="table-pagination">
 				<span>{totalItemCount === 0 ? 'No terms' : `Showing ${firstItem}–${lastItem} of ${totalItemCount}`}</span>
 				<div>
-					<Button aria-label="Previous page" disabled={offset === 0 || isLoading} onClick={() => setOffset(Math.max(0, offset - pageSize))} size="icon" variant="outline"><ChevronLeft size={16}/></Button>
-					<Button aria-label="Next page" disabled={offset + pageSize >= totalItemCount || isLoading} onClick={() => setOffset(offset + pageSize)} size="icon" variant="outline"><ChevronRight size={16}/></Button>
+					<Button aria-label="Previous page" disabled={offset === 0 || isLoading} onClick={() => update({ offset: String(Math.max(0, offset - pageSize)) })} size="icon" variant="outline"><ChevronLeft size={16}/></Button>
+					<Button aria-label="Next page" disabled={offset + pageSize >= totalItemCount || isLoading} onClick={() => update({ offset: String(offset + pageSize) })} size="icon" variant="outline"><ChevronRight size={16}/></Button>
 				</div>
 			</div>
 		</section>
@@ -185,6 +184,23 @@ function TaxonomyTermForm({
 	const [slugEdited, setSlugEdited] = useState(Boolean(term));
 	const [type, setType] = useState<TaxonomyTermType>(term?.type ?? 'category');
 	const [error, setError] = useState<string>();
+	const { fromHere } = useAdminNavigation();
+	const [usage, setUsage] = useState<AdminTaxonomyUsage>();
+	const [usageError, setUsageError] = useState('');
+	const [usageAttempt, setUsageAttempt] = useState(0);
+
+	useEffect(() => {
+		if (!term) return;
+		const controller = new AbortController();
+		setUsageError('');
+		getAdminTaxonomyUsage(term.id, controller.signal).then((value) => {
+			if (!controller.signal.aborted) setUsage(value);
+		}).catch((requestError: Error) => {
+			if (!controller.signal.aborted) setUsageError(requestError.message);
+		});
+		return () => controller.abort();
+	}, [term, usageAttempt]);
+
 	const [isSaving, setSaving] = useState(false);
 
 	async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
@@ -222,10 +238,26 @@ function TaxonomyTermForm({
 					<option value="theme">Theme</option>
 				</select></label>
 			</div>
+			{term && <section aria-labelledby="taxonomy-usage-title" className="detail-section">
+				<h3 id="taxonomy-usage-title">Where “{term.label}” is used</h3>
+				{!usage && !usageError && <p role="status">Loading term usage…</p>}
+				{usageError && <div role="alert">{usageError} <Button onClick={() => setUsageAttempt((value) => value + 1)} size="sm" type="button" variant="outline">Retry</Button></div>}
+				{usage && <>
+					{[
+						{ count: usage.gameCount, items: usage.games, name: 'Games', path: '/games' },
+						{ count: usage.sectionCount, items: usage.sections, name: 'Sections', path: '/sections' },
+					].map(({ count, items, name, path }) => <div key={path}>
+						<h4>{name} ({count})</h4>
+						{items.length > 0 && <ul className="related-record-list">{items.map((item) => <li key={item.id}><Link state={fromHere} to={`${path}/${item.id}`}>{item.name}</Link></li>)}</ul>}
+						{count > items.length && <p>Showing the first {items.length} of {count} records.</p>}
+					</div>)}
+				</>}
+			</section>}
+
 			{error && <div className="institution-form-error" role="alert"><AlertCircle size={16}/>{error}</div>}
 			<div className="institution-form-actions">
 				<Button disabled={isSaving} onClick={onCancel} size="sm" type="button" variant="outline"><X size={14}/> Cancel</Button>
-				<Button disabled={isSaving} size="sm" type="submit"><Check size={14}/>{isSaving ? 'Saving...' : submitLabel}</Button>
+				<Button disabled={isSaving || Boolean(term && !usage)} size="sm" type="submit"><Check size={14}/>{isSaving ? 'Saving...' : submitLabel}</Button>
 			</div>
 		</form>
 	);

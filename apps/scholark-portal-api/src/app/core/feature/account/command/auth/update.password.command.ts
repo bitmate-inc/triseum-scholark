@@ -5,6 +5,7 @@ import {
 	Length,
 } from 'class-validator';
 
+import { MikroOrmUnitOfWork } from '../../../../../../lib/database/mikro.orm.unit.of.work';
 import { CommandResult } from '../../../../../../lib/entity/command/command.result';
 import { StaticFactory } from '../../../../../../lib/factory/static.factory';
 import { BCryptPasswordEncoder } from '../../../../../../lib/security/encoder/bcrypt.password-encoder';
@@ -46,6 +47,7 @@ export class UpdatePasswordCommand {
 		private readonly accountAuthTokenRepository: AccountAuthTokenRepository,
 		private readonly sessionRevoker: RedisExpressSessionRevoker,
 		private readonly passwordEncoder: BCryptPasswordEncoder,
+		private readonly unitOfWork: MikroOrmUnitOfWork,
 	) {
 	}
 
@@ -65,20 +67,25 @@ export class UpdatePasswordCommand {
 			return UpdatePasswordCommandResult.fail({ isNotFound: true });
 		}
 
+		const passwordHash = await this.passwordEncoder.encode(data.plainPassword);
 		const { user } = token;
-		const identity = await this.accountIdentityRepository.findByUserAndProvider({
-			provider: AccountIdentityProvider.LOCAL,
-			userId: user.id!,
-		});
+		const updated = await this.unitOfWork.transactional(async () => {
+			const identity = await this.accountIdentityRepository.findByUserAndProvider({
+				provider: AccountIdentityProvider.LOCAL,
+				userId: user.id!,
+			});
+			if (!identity || !await this.accountAuthTokenRepository.consumeActiveToken(token.id!)) {
+				return false;
+			}
 
-		if (!identity) {
+			identity.setPasswordHash(passwordHash);
+			await this.accountIdentityRepository.save(identity);
+			return true;
+		});
+		if (!updated) {
 			return UpdatePasswordCommandResult.fail({ isNotFound: true });
 		}
 
-		identity.setPasswordHash(await this.passwordEncoder.encode(data.plainPassword));
-		await this.accountIdentityRepository.save(identity);
-		token.consume();
-		await this.accountAuthTokenRepository.save(token);
 		await this.sessionRevoker.revoke(user.id!);
 
 		return UpdatePasswordCommandResult.success({ user });

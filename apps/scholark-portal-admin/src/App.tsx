@@ -44,6 +44,12 @@ import {
 } from './auth/admin-auth-context';
 import { LoginPage } from './auth/login-page';
 import { getLoginReturnPath } from './auth/login-redirect';
+import {
+	getAdminGameListingList,
+	getAdminSupportTicketList,
+	getSectionGameListingList
+} from './lib/admin-api';
+
 function lazyPage<T extends Record<K, ComponentType>, K extends keyof T>(
 	load: () => Promise<T>,
 	name: K,
@@ -74,6 +80,7 @@ const SectionListPage = lazyPage(() => import('./features/sections/section-pages
 const SupportTicketDetailPage = lazyPage(() => import('./features/support/support-pages'), 'SupportTicketDetailPage');
 const SupportTicketListPage = lazyPage(() => import('./features/support/support-pages'), 'SupportTicketListPage');
 const TaxonomyListPage = lazyPage(() => import('./features/taxonomy/taxonomy-pages'), 'TaxonomyListPage');
+const UserDetailPage = lazyPage(() => import('./features/users/user-pages'), 'UserDetailPage');
 const UserListPage = lazyPage(() => import('./features/users/user-pages'), 'UserListPage');
 
 const navigation = [
@@ -87,7 +94,7 @@ const navigation = [
 			{ label: 'Institutions', path: '/institutions', icon: Building2 },
 			{ label: 'Courses', path: '/courses', icon: BookOpen },
 			{ label: 'Sections', path: '/sections', icon: GraduationCap },
-			{ label: 'Section games', path: '/section-game-listings', icon: Gamepad2 },
+			{ label: 'Section assignments', path: '/section-game-listings', icon: Gamepad2 },
 			{ label: 'Instructors', path: '/instructors', icon: Users },
 			{ label: 'Acquisition codes', path: '/acquisition-codes', icon: TicketCheck },
 		],
@@ -97,7 +104,7 @@ const navigation = [
 		items: [
 			{ label: 'Publishers', path: '/publishers', icon: Building2 },
 			{ label: 'Games', path: '/games', icon: Gamepad2 },
-			{ label: 'Game listings', path: '/game-listings', icon: Tags },
+			{ label: 'Public listings', path: '/game-listings', icon: Tags },
 			{ label: 'Taxonomy', path: '/taxonomy', icon: Settings2 },
 		],
 	},
@@ -115,13 +122,13 @@ const pageDescriptions: Record<string, { title: string; detail: string }> = {
 	'/': { title: 'Administration overview', detail: 'Operational tools for the ScholArk portal.' },
 	'/institutions': { title: 'Institutions', detail: 'Review institution records and their portal status.' },
 	'/sections': { title: 'Sections', detail: 'Manage section records across institutions.' },
-	'/section-game-listings': { title: 'Section games', detail: 'Review game assignments made available to sections.' },
+	'/section-game-listings': { title: 'Section assignments', detail: 'Review game assignments made available to sections.' },
 	'/courses': { title: 'Courses', detail: 'Manage course records and institutional associations.' },
 	'/instructors': { title: 'Instructors', detail: 'Review instructor accounts and institutional access.' },
 	'/acquisition-codes': { title: 'Acquisition codes', detail: 'Generate institution-funded access codes and review their redemptions.' },
 	'/publishers': { title: 'Publishers', detail: 'Manage publisher accounts and catalog ownership.' },
 	'/games': { title: 'Games', detail: 'Review games, versions, and publication status.' },
-	'/game-listings': { title: 'Game listings', detail: 'Manage public and section game listings.' },
+	'/game-listings': { title: 'Public listings', detail: 'Find public game offers and review their availability.' },
 	'/taxonomy': { title: 'Taxonomy', detail: 'Organize portal discovery categories and terms.' },
 	'/users': { title: 'Users', detail: 'Search portal accounts and review account status.' },
 	'/billing': { title: 'Billing & acquisitions', detail: 'Review purchases, payment outcomes, and issued game licenses.' },
@@ -129,7 +136,24 @@ const pageDescriptions: Record<string, { title: string; detail: string }> = {
 	'/support': { title: 'Support inbox', detail: 'Review requester conversations, urgency, and resolution status.' },
 };
 
+const attentionQueues = [
+	{ label: 'Urgent support tickets', path: '/support?queue=urgent', count: (signal: AbortSignal) => getAdminSupportTicketList({ urgency: 'high', queue: 'urgent', limit: 1, offset: 0 }, signal).then(({ total }) => total) },
+	{ label: 'Public listing drafts', path: '/game-listings?state=draft', count: (signal: AbortSignal) => getAdminGameListingList('public', '', 0, signal, 'draft', 1).then(({ totalItemCount }) => totalItemCount) },
+	{ label: 'Expiring public listings', path: '/game-listings?state=expiring', count: (signal: AbortSignal) => getAdminGameListingList('public', '', 0, signal, 'expiring', 1).then(({ totalItemCount }) => totalItemCount) },
+	{ label: 'Section assignment drafts', path: '/section-game-listings?state=draft', count: (signal: AbortSignal) => getSectionGameListingList('', 0, '', '', signal, 1, undefined, 'draft').then(({ totalItemCount }) => totalItemCount) },
+	{ label: 'Expiring section assignments', path: '/section-game-listings?state=expiring', count: (signal: AbortSignal) => getSectionGameListingList('', 0, '', '', signal, 1, undefined, 'expiring').then(({ totalItemCount }) => totalItemCount) },
+];
+
 function AdminDashboard() {
+	const [counts, setCounts] = useState<PromiseSettledResult<number>[]>();
+	useEffect(() => {
+		const controller = new AbortController();
+		void Promise.allSettled(attentionQueues.map((queue) => queue.count(controller.signal))).then((results) => {
+			if (!controller.signal.aborted) setCounts(results);
+		});
+		return () => controller.abort();
+	}, []);
+
 	return (
 		<section className="page-content admin-dashboard" aria-labelledby="page-title">
 			<div className="page-heading">
@@ -138,6 +162,16 @@ function AdminDashboard() {
 					<p className="page-description">Choose an area to manage ScholArk.</p>
 				</div>
 			</div>
+			<section aria-labelledby="admin-attention-title" className="detail-section">
+				<h2 id="admin-attention-title">Needs attention</h2>
+				{!counts && <p role="status">Loading queue counts…</p>}
+				<ul className="related-record-list">
+					{attentionQueues.map(({ label, path }, index) => {
+						const count = counts?.[index];
+						return <li key={path}><Link to={path}>{label}</Link>{count && <small>{count.status === 'fulfilled' ? count.value : 'Count unavailable'}</small>}</li>;
+					})}
+				</ul>
+			</section>
 			{navigation.slice(1).map(({ label, items }) => (
 				<section className="dashboard-group" key={label} aria-label={label}>
 					<h2>{label}</h2>
@@ -401,6 +435,7 @@ function AdminShell({ user }: { user: AdminUser }) {
 								<Route element={<GameListingListPage/>} path="/game-listings"/>
 								<Route element={<TaxonomyListPage/>} path="/taxonomy"/>
 								<Route element={<UserListPage/>} path="/users"/>
+								<Route element={<UserDetailPage/>} path="/users/:id"/>
 								<Route element={<BillingListPage/>} path="/billing"/>
 								<Route element={<AcquisitionReportPage/>} path="/billing/reports"/>
 								<Route element={<AcquisitionDetailPage/>} path="/billing/acquisitions/:id"/>

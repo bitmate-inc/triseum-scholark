@@ -12,9 +12,11 @@ import {
 import { SectionGameListing } from '../../education/model/section.game.listing.entity';
 import { GameLicense } from '../../game/model/game.license.entity';
 import type { User } from '../../user/model/user.entity';
+import { type AdminListingState, adminListingStateFilter } from './admin.listing.state';
 
 export interface GetAdminSectionGameListingListQueryData {
 	filterBy?: {
+		state?: AdminListingState;
 		sectionId?: string;
 		gameId?: string;
 		institutionId?: string;
@@ -61,6 +63,8 @@ export class GetAdminSectionGameListingListQuery {
 			queryBuilder.andWhere({ gameVersion: { game: data.filterBy.gameId } });
 		}
 
+		if (data.filterBy?.state) queryBuilder.andWhere(adminListingStateFilter(data.filterBy.state));
+
 		const searchQuery = data.filterBy?.q?.trim();
 		if (searchQuery) {
 			const searchPattern = `%${normalizeCatalogSearchQuery(searchQuery)}%`;
@@ -101,13 +105,21 @@ export class GetAdminSectionGameListingQuery {
 		return { sectionGameListing: (await queryBuilder.getSingleResult()) ?? undefined };
 	}
 
-	async getUserList(sectionGameListingId: string): Promise<User[]> {
+	getUserList(sectionGameListingId: string): Promise<Pick<User, 'id' | 'email' | 'firstName' | 'lastName'>[]> {
+		return this.findLicenseUsers({ id: sectionGameListingId });
+	}
+
+	getSectionUserList(sectionId: string): Promise<Pick<User, 'id' | 'email' | 'firstName' | 'lastName'>[]> {
+		return this.findLicenseUsers({ section: sectionId });
+	}
+
+	private async findLicenseUsers(listing: { id: string } | { section: string }): Promise<Pick<User, 'id' | 'email' | 'firstName' | 'lastName'>[]> {
 		const licenseList = await this.entityManager.find(
 			GameLicense,
-			{ sectionGameListing: sectionGameListingId },
-			{ populate: ['user'], orderBy: { user: { email: 'ASC' } } },
+			{ sectionGameListing: listing },
+			{ fields: ['id', 'user.id', 'user.email', 'user.firstName', 'user.lastName'], populate: ['user'], orderBy: { user: { email: 'ASC' } } },
 		);
-		return [...new Set(licenseList.map(({ user }) => user))];
+		return [...new Map(licenseList.map(({ user }) => [user.id, user])).values()];
 	}
 
 }

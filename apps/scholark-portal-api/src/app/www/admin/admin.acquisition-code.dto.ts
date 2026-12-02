@@ -1,8 +1,13 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsUUID } from 'class-validator';
+import {
+	IsIn,
+	IsOptional,
+	IsUUID
+} from 'class-validator';
 
 import { GetListRequestQueryParamsDto } from '../../../lib/http/request-query.dto';
 import {
+	adminAcquisitionCodeStatuses,
 	type GetAdminAcquisitionCodeListQueryData,
 	GetAdminAcquisitionCodeListQueryResult,
 } from '../../core/feature/admin/query/get.admin.acquisition.code.list.query';
@@ -18,8 +23,13 @@ export class GetAdminAcquisitionCodeListQueryDto extends GetListRequestQueryPara
 	@IsUUID()
 	institutionId?: string;
 
+	@ApiPropertyOptional({ enum: adminAcquisitionCodeStatuses })
+	@IsOptional()
+	@IsIn(adminAcquisitionCodeStatuses)
+	status?: typeof adminAcquisitionCodeStatuses[number];
+
 	get adminFilterBy(): GetAdminAcquisitionCodeListQueryData['filterBy'] {
-		return { ...this.filterBy, institutionId: this.institutionId };
+		return { ...this.filterBy, institutionId: this.institutionId, status: this.status };
 	}
 
 }
@@ -35,6 +45,9 @@ export class AdminAcquisitionCodeRedemptionResponseDto {
 	@ApiProperty()
 	userEmail!: string;
 
+	@ApiProperty({ format: 'uuid' })
+	userId!: string;
+
 	@ApiPropertyOptional({ type: String, format: 'date-time' })
 	redeemedAt?: Date;
 
@@ -44,6 +57,7 @@ export class AdminAcquisitionCodeRedemptionResponseDto {
 			id: redemption.id!,
 			redeemedAt: redemption.redeemedAt,
 			userEmail: redemption.redeemedBy.email,
+			userId: redemption.redeemedBy.id!,
 			userName: userName || redemption.redeemedBy.email,
 		};
 	}
@@ -51,6 +65,9 @@ export class AdminAcquisitionCodeRedemptionResponseDto {
 }
 
 export class AdminAcquisitionCodeListItemResponseDto {
+
+	@ApiPropertyOptional({ format: 'uuid' })
+	sectionGameListingId?: string;
 
 	@ApiProperty({ format: 'uuid' })
 	id!: string;
@@ -127,6 +144,7 @@ export class AdminAcquisitionCodeListItemResponseDto {
 		return {
 			code: `******-******-**${code.codeSuffix}`,
 			sectionId: sectionGameListing?.section.id,
+			sectionGameListingId: sectionGameListing?.id,
 			sectionName: sectionGameListing?.section.name,
 			createdAt: code.createdAt,
 			designatedPayor: sectionGameListing?.designatedPayor,

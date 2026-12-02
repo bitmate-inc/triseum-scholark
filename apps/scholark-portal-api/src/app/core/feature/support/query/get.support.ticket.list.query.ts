@@ -1,4 +1,4 @@
-import { FilterQuery } from '@mikro-orm/postgresql';
+import { FilterQuery, raw } from '@mikro-orm/postgresql';
 import { Injectable } from '@nestjs/common';
 
 import {
@@ -11,6 +11,7 @@ import { SupportTicketRepository } from '../repository/support.ticket.repository
 
 export interface GetSupportTicketListQueryData {
 	category?: SupportTicketCategory;
+	queue?: 'needs-reply' | 'urgent';
 	q?: string;
 	status?: SupportTicketStatus;
 	urgency?: SupportTicketUrgency;
@@ -51,6 +52,23 @@ export class GetSupportTicketListQuery {
 		if (data.urgency) {
 			where.urgency = data.urgency;
 		}
+		if (data.queue === 'needs-reply' || data.queue === 'urgent') {
+			where.status = data.status && data.status !== SupportTicketStatus.RESOLVED
+				? data.status
+				: { $ne: SupportTicketStatus.RESOLVED };
+		}
+		if (data.queue === 'needs-reply') {
+			Object.assign(where, {
+				[raw((alias) => `(
+				select message.author_id
+				from support_message message
+				where message.ticket_id = ${alias}.id and message.visibility = 'public'
+				order by message.created_at desc nulls last, message.id desc
+				limit 1
+			) = ${alias}.requester_id`)]: [],
+			});
+		}
+
 		const query = data.q?.trim();
 		if (query) {
 			const searchPattern = `%${query}%`;

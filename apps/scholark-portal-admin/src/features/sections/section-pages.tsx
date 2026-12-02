@@ -24,12 +24,15 @@ import {
 } from 'react';
 import {
 	Link,
+	useLocation,
+	useNavigate,
 	useParams,
 	useSearchParams
 } from 'react-router-dom';
 
 import {
 	type Course,
+	createAdminSectionGameListing,
 	createSection,
 	type CreateSectionInput,
 	getAllCourses,
@@ -39,31 +42,40 @@ import {
 	getSection,
 	getSectionGameListingList,
 	getSectionList,
+	getSectionRoster,
 	type Institution,
 	type Instructor,
 	type Section,
 	type SectionGameListing,
 	type SectionGameListingListResponse,
+	type SectionGameListingUser,
 	type SectionListResponse,
 	type TaxonomyTerm,
 	updateSection,
 } from '../../lib/admin-api';
+import { useAdminNavigation } from '../../lib/admin-navigation';
+import {
+	useEducationCreate,
+	useEducationListFilters,
+	useEducationNavigation
+} from '../../lib/education-navigation';
 import { gameVersionSupportSuffix } from '../../lib/game-version-support';
 import { useDebouncedSearch } from '../../lib/use-debounced-search';
+import { SectionGameListingForm, toCreateSectionGameListingInput } from '../section-game-listings/section-game-listing-pages';
 
 const pageSize = 10;
 
-type SectionTab = 'overview' | 'courses' | 'instructors' | 'section-games' | 'taxonomy';
+type SectionTab = 'overview' | 'people' | 'games';
 
 const sectionTabList: { id: SectionTab; label: string }[] = [
 	{ id: 'overview', label: 'Overview' },
-	{ id: 'courses', label: 'Courses' },
-	{ id: 'instructors', label: 'Instructors' },
-	{ id: 'section-games', label: 'Section games' },
-	{ id: 'taxonomy', label: 'Taxonomy' },
+	{ id: 'people', label: 'People' },
+	{ id: 'games', label: 'Games' },
 ];
 
 function sectionTabFrom(value: string | null): SectionTab {
+	if (value === 'instructors') return 'people';
+	if (value === 'section-games') return 'games';
 	return sectionTabList.find((tab) => tab.id === value)?.id ?? 'overview';
 }
 
@@ -84,13 +96,15 @@ function sectionGameListingState(listing: SectionGameListing): string {
 export function SectionListPage() {
 	const [searchParams, setSearchParams] = useSearchParams();
 	const institutionId = searchParams.get('institutionId') ?? '';
-	const [search, setSearch] = useState('');
+	const courseId = searchParams.get('courseId') ?? '';
+	const navigate = useNavigate();
+	const { state } = useLocation();
+	const { back } = useEducationNavigation();
+	const { search, setSearch, offset, setOffset, statusFilter, setStatusFilter } = useEducationListFilters();
 	const debouncedSearch = useDebouncedSearch(search);
 	const isSearchPending = search.trim() !== debouncedSearch;
-	const [statusFilter, setStatusFilter] = useState('');
-	const [offset, setOffset] = useState(0);
 	const [reloadKey, setReloadKey] = useState(0);
-	const [isCreateOpen, setCreateOpen] = useState(false);
+	const [isCreateOpen, setCreateOpen] = useEducationCreate();
 	const [result, setResult] = useState<SectionListResponse>();
 	const selectedSectionId = searchParams.get('selectedId') ?? result?.sectionList[0]?.id ?? '';
 	const [error, setError] = useState<string>();
@@ -109,7 +123,7 @@ export function SectionListPage() {
 		setLoading(true);
 		setError(undefined);
 		setResult(undefined);
-		getSectionList(debouncedSearch, offset, statusFilter, institutionId, controller.signal)
+		getSectionList(debouncedSearch, offset, statusFilter, institutionId, controller.signal, pageSize, courseId)
 			.then((sectionListResult) => {
 				if (controller.signal.aborted) return;
 				setResult(sectionListResult);
@@ -127,7 +141,7 @@ export function SectionListPage() {
 			});
 
 		return () => controller.abort();
-	}, [institutionId, offset, reloadKey, isSearchPending, statusFilter, debouncedSearch]);
+	}, [courseId, institutionId, offset, reloadKey, isSearchPending, statusFilter, debouncedSearch]);
 
 	useEffect(() => {
 		if (!selectedSectionId) {
@@ -164,17 +178,6 @@ export function SectionListPage() {
 	const firstItem = totalItemCount === 0 ? 0 : offset + 1;
 	const lastItem = Math.min(offset + pageSize, totalItemCount);
 
-	function clearSelectedSection(): void {
-		setSearchParams((current) => {
-			if (!current.has('selectedId')) {
-				return current;
-			}
-			const next = new URLSearchParams(current);
-			next.delete('selectedId');
-			return next;
-		});
-	}
-
 	function selectSection(sectionId: string): void {
 		setSearchParams((current) => {
 			const next = new URLSearchParams(current);
@@ -183,12 +186,13 @@ export function SectionListPage() {
 				next.set('tab', 'overview');
 			}
 			return next;
-		});
+		}, { state });
 	}
 
 	function sectionDetailHref(section: Section): string {
 		const detailParams = new URLSearchParams();
-		detailParams.set('tab', searchParams.get('tab') ?? 'overview');
+		detailParams.set('tab', sectionTabFrom(searchParams.get('tab')));
+		if (courseId) detailParams.set('courseId', courseId);
 		if (institutionId) {
 			detailParams.set('institutionId', institutionId);
 		}
@@ -197,6 +201,7 @@ export function SectionListPage() {
 
 	return (
 		<section className="page-content" aria-labelledby="page-title">
+			{back && <Link className="back-link" state={back.state} to={back.path}><ArrowLeft size={15}/> Back</Link>}
 			<div className="page-heading">
 				<div>
 					<p className="eyebrow">Education</p>
@@ -215,19 +220,19 @@ export function SectionListPage() {
 			{isCreateOpen && (
 				<SectionForm
 					initialInstitutionId={institutionId || undefined}
-					onCancel={() => setCreateOpen(false)}
+					initialCourseId={courseId || undefined}
+					onCancel={() => back && searchParams.get('create') === '1'
+						? navigate(back.path, { replace: true, state: back.state })
+						: setCreateOpen(false)}
 					onSubmit={async (input) => {
 						const section = await createSection(input);
-						setCreateOpen(false);
-						setSearch('');
-						setStatusFilter('');
-						setOffset(0);
-						setReloadKey((current) => current + 1);
-						setSearchParams((current) => {
-							const next = new URLSearchParams(current);
-							next.set('selectedId', section.id);
-							next.set('tab', 'overview');
-							return next;
+						const params = new URLSearchParams(searchParams);
+						params.delete('create');
+						params.set('selectedId', section.id);
+						params.set('tab', 'overview');
+						navigate(`/sections/${section.id}${courseId ? `?courseId=${encodeURIComponent(courseId)}` : ''}`, {
+							replace: true,
+							state: { educationBack: back ?? { path: `/sections?${params}`, state } },
 						});
 					}}
 					submitLabel="Create section"
@@ -238,17 +243,13 @@ export function SectionListPage() {
 				<label className="search-field">
 					<Search aria-hidden="true" size={17}/>
 					<input aria-label="Search sections" onChange={(event) => {
-						clearSelectedSection();
 						setSearch(event.target.value);
-						setOffset(0);
 					}} placeholder="Search sections" value={search}/>
 				</label>
 				<label className="status-filter">
 					<span>Status</span>
 					<select aria-label="Filter by status" onChange={(event) => {
-						clearSelectedSection();
 						setStatusFilter(event.target.value);
-						setOffset(0);
 					}} value={statusFilter}>
 						<option value="">All statuses</option>
 						<option value="active">Active</option>
@@ -290,11 +291,9 @@ export function SectionListPage() {
 				<span>{totalItemCount === 0 ? 'No sections' : `Showing ${firstItem}–${lastItem} of ${totalItemCount}`}</span>
 				<div>
 					<Button aria-label="Previous page" disabled={offset === 0 || isLoading} onClick={() => {
-						clearSelectedSection();
 						setOffset(Math.max(0, offset - pageSize));
 					}} size="icon" variant="outline"><ChevronLeft size={16}/></Button>
 					<Button aria-label="Next page" disabled={offset + pageSize >= totalItemCount || isLoading} onClick={() => {
-						clearSelectedSection();
 						setOffset(offset + pageSize);
 					}} size="icon" variant="outline"><ChevronRight size={16}/></Button>
 				</div>
@@ -330,6 +329,10 @@ function SectionRow({
 	isSelected: boolean;
 	onSelect: () => void;
 }) {
+	const { fromHere } = useEducationNavigation();
+	const params = new URLSearchParams(fromHere.educationBack.path.split('?')[1]);
+	params.set('selectedId', section.id);
+	fromHere.educationBack.path = `/sections?${params}`;
 	return (
 		<div className={`institution-row section-row institution-master-row${isSelected ? ' is-selected' : ''}`}>
 			<div className="institution-name-cell">
@@ -338,13 +341,16 @@ function SectionRow({
 			</div>
 			<Link className="section-institution-link" to={`/institutions/${section.institution.id}`}>{section.institution.name}</Link>
 			<span className={`status-badge status-${section.status}`}>{section.status}</span>
-			<Link aria-label={`Open ${section.name}`} className="row-open" to={detailHref}><ExternalLink size={15}/></Link>
+			<Link aria-label={`Open ${section.name}`} className="row-open" state={fromHere} to={detailHref}><ExternalLink size={15}/></Link>
 		</div>
 	);
 }
 
 export function SectionDetailPage() {
 	const { id = '' } = useParams();
+	const { back: educationBack } = useEducationNavigation();
+	const { back: adminBack } = useAdminNavigation();
+	const back = adminBack ?? educationBack;
 	const [searchParams] = useSearchParams();
 	const [section, setSection] = useState<Section>();
 	const [error, setError] = useState<string>();
@@ -375,11 +381,11 @@ export function SectionDetailPage() {
 
 	return (
 		<section className="page-content" aria-labelledby="page-title">
-			<Link className="back-link" to={`/sections?${returnParams}`}><ArrowLeft size={15}/> Sections</Link>
+			<Link className="back-link" state={back?.state} to={back?.path ?? `/sections?${returnParams}`}><ArrowLeft size={15}/> {back ? 'Back' : 'Sections'}</Link>
 			{error && <div className="detail-error" role="alert"><AlertCircle size={18}/>{error}</div>}
 			{!error && !section && <div className="detail-loading" role="status">Loading section...</div>}
 			{section && <div className="institution-selected-detail section-detail-page-card">
-				<SectionDetails section={section} onSectionUpdate={setSection}/>
+				<SectionDetails key={section.id} section={section} onSectionUpdate={setSection}/>
 			</div>}
 		</section>
 	);
@@ -396,16 +402,24 @@ function SectionDetails({
 }) {
 	const [searchParams, setSearchParams] = useSearchParams();
 	const activeTab = sectionTabFrom(searchParams.get('tab'));
+	const { state } = useLocation();
+	const { back, fromHere } = useEducationNavigation();
+	const parentCourse = section.courseList.find((course) => course.id === searchParams.get('courseId'))
+		?? (section.courseList.length === 1 ? section.courseList[0] : undefined);
+	const coursePath = parentCourse ? `/courses/${parentCourse.id}` : undefined;
+	const isCourseReturn = coursePath && back?.path.split('?')[0] === coursePath;
 	const [isEditing, setEditing] = useState(false);
 	const [statusError, setStatusError] = useState<string>();
 	const [isUpdatingStatus, setUpdatingStatus] = useState(false);
 
-	function selectTab(tab: SectionTab): void {
+	function selectTab(tab: SectionTab, assign = false): void {
 		setSearchParams((current) => {
 			const next = new URLSearchParams(current);
 			next.set('tab', tab);
+			if (assign) next.set('assign', '1');
+			else next.delete('assign');
 			return next;
-		});
+		}, { state });
 	}
 
 	function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, currentTab: SectionTab): void {
@@ -446,7 +460,11 @@ function SectionDetails({
 			<div className={`detail-heading institution-detail-heading${embedded ? ' is-embedded' : ''}`}>
 				<div className="detail-mark"><GraduationCap size={22}/></div>
 				<div>
-					<p className="eyebrow">{embedded ? 'Selected section' : 'Education / Sections'}</p>
+					<nav aria-label="Section breadcrumb" className="education-breadcrumb">
+						<Link to={`/institutions/${section.institution.id}?tab=${parentCourse ? 'courses' : 'sections'}`}>{section.institution.name}</Link>
+						{parentCourse && <Link state={isCourseReturn ? back.state : undefined} to={isCourseReturn ? back.path : `/courses/${parentCourse.id}`}>{parentCourse.name}</Link>}
+						<span aria-current="page">{section.name}</span>
+					</nav>
 					{embedded ? <h2 id={`section-detail-heading-${section.id}`}>{section.name}</h2> : <h1 id="page-title">{section.name}</h1>}
 					<p className="page-description">{section.code} · {section.slug}</p>
 				</div>
@@ -487,7 +505,7 @@ function SectionDetails({
 			</div>
 			<div aria-labelledby={`section-tab-${activeTab}`} className="institution-detail-tabpanel" id="section-detail-tabpanel" role="tabpanel" tabIndex={0}>
 				{activeTab === 'overview' && <div className="institution-profile-panel">
-					<h2>Section profile</h2>
+					<div className="institution-related-heading"><h2>Section profile</h2>{section.status === 'active' && <Button onClick={() => selectTab('games', true)} size="sm" type="button"><Plus size={15}/> Assign a game</Button>}</div>
 					<dl className="detail-grid">
 						<div><dt>Institution</dt><dd><Link to={`/institutions/${section.institution.id}`}>{section.institution.name}<ExternalLink size={13}/></Link></dd></div>
 						<div><dt>Status</dt><dd>{section.status}</dd></div>
@@ -498,16 +516,17 @@ function SectionDetails({
 						<div><dt>Description</dt><dd>{section.description || 'No description provided.'}</dd></div>
 					</dl>
 				</div>}
-				{activeTab === 'courses' && <div className="institution-related-panel">
+				{activeTab === 'overview' && <div className="institution-related-panel">
 					<div className="institution-related-heading"><div><h3>Courses</h3><p>{section.courseList.length} linked {section.courseList.length === 1 ? 'course' : 'courses'}</p></div><Link className="related-section-link" to={`/courses?institutionId=${encodeURIComponent(section.institution.id)}`}><ExternalLink size={14}/> Open full list</Link></div>
-					{section.courseList.length > 0 ? <ul className="related-record-list">{section.courseList.map((course) => <li key={course.id}><Link to={`/courses/${course.id}`}>{course.name}</Link><small>{course.code} · {course.slug} · {course.courseType === 'game-based' ? 'Game-based' : 'Standard'}</small></li>)}</ul> : <p className="section-related-empty">No courses are linked to this section.</p>}
+					{section.courseList.length > 0 ? <ul className="related-record-list">{section.courseList.map((course) => <li key={course.id}><Link state={fromHere} to={`/courses/${course.id}`}>{course.name}</Link><small>{course.code} · {course.slug} · {course.courseType === 'game-based' ? 'Game-based' : 'Standard'}</small></li>)}</ul> : <p className="section-related-empty">No courses are linked to this section.</p>}
 				</div>}
-				{activeTab === 'instructors' && <div className="institution-related-panel">
+				{activeTab === 'people' && <div className="institution-related-panel">
 					<div className="institution-related-heading"><div><h3>Instructors</h3><p>{section.instructorList.length} linked {section.instructorList.length === 1 ? 'instructor' : 'instructors'}</p></div><Link className="related-section-link" to={`/instructors?institutionId=${encodeURIComponent(section.institution.id)}`}><ExternalLink size={14}/> Open full list</Link></div>
-					{section.instructorList.length > 0 ? <ul className="related-record-list">{section.instructorList.map((instructor) => <li key={instructor.id}><Link to={`/instructors/${instructor.id}`}>{instructor.name}</Link><small>{instructor.slug}</small></li>)}</ul> : <p className="section-related-empty">No instructors are linked to this section.</p>}
+					{section.instructorList.length > 0 ? <ul className="related-record-list">{section.instructorList.map((instructor) => <li key={instructor.id}><Link state={fromHere} to={`/instructors/${instructor.id}`}>{instructor.name}</Link><small>{instructor.slug}</small></li>)}</ul> : <p className="section-related-empty">No instructors are linked to this section.</p>}
 				</div>}
-				{activeTab === 'section-games' && <SectionGameListingTab section={section}/>}
-				{activeTab === 'taxonomy' && <div className="institution-related-panel">
+				{activeTab === 'people' && <SectionLearnerRoster key={section.id} sectionId={section.id}/>}
+				{activeTab === 'games' && <SectionGameListingTab section={section}/>}
+				{activeTab === 'overview' && <div className="institution-related-panel">
 					<div className="institution-related-heading"><div><h3>Taxonomy</h3><p>{section.taxonomyTermList.length} assigned {section.taxonomyTermList.length === 1 ? 'term' : 'terms'}</p></div></div>
 					{section.taxonomyTermList.length > 0 ? <ul className="related-record-list">{section.taxonomyTermList.map((term) => <li key={term.id}><span>{term.label}</span><small>{term.type} · {term.slug}</small></li>)}</ul> : <p className="section-related-empty">No taxonomy terms are assigned to this section.</p>}
 				</div>}
@@ -516,11 +535,58 @@ function SectionDetails({
 	);
 }
 
+function SectionLearnerRoster({ sectionId }: { sectionId: string }) {
+	const [users, setUsers] = useState<SectionGameListingUser[]>();
+	const [error, setError] = useState<string>();
+	const [attempt, setAttempt] = useState(0);
+
+	useEffect(() => {
+		const controller = new AbortController();
+		getSectionRoster(sectionId, controller.signal)
+			.then((result) => {
+				if (!controller.signal.aborted) setUsers(result);
+			})
+			.catch((requestError: unknown) => {
+				if (!controller.signal.aborted) setError(requestError instanceof Error ? requestError.message : 'The roster could not be loaded.');
+			});
+		return () => controller.abort();
+	}, [sectionId, attempt]);
+
+	return <section className="institution-related-panel" aria-labelledby="section-roster-title">
+		<div className="institution-related-heading"><div>
+			<h3 id="section-roster-title">Game acquisition roster{users && ` (${users.length})`}</h3>
+			<p>Includes people who acquired at least one game in this section.</p>
+		</div></div>
+		{error && <div className="inline-error" role="alert">{error}<Button onClick={() => {
+			setError(undefined);
+			setAttempt((current) => current + 1);
+		}} size="sm" type="button" variant="outline">Try again</Button></div>}
+		{!users && !error && <p role="status">Loading game acquisition roster…</p>}
+		{users?.length === 0 && <p className="section-related-empty">No users have acquired a game in this section.</p>}
+		{Boolean(users?.length) && <ul className="related-record-list">{users?.map((user) => {
+			const name = [user.firstName, user.lastName].filter(Boolean).join(' ');
+			return <li key={user.id}><span>{name || user.email}</span>{name && <small>{user.email}</small>}</li>;
+		})}</ul>}
+	</section>;
+}
+
 function SectionGameListingTab({ section }: { section: Section }) {
-	const [search, setSearch] = useState('');
+	const { search, setSearch, offset, setOffset } = useEducationListFilters('games-');
+	const [params, setParams] = useSearchParams();
+	const { state } = useLocation();
+	const { fromHere } = useEducationNavigation();
+	const [notice, setNotice] = useState('');
+	const isAssigning = params.get('assign') === '1' && section.status === 'active';
+
+	function toggleAssign(open: boolean) {
+		const next = new URLSearchParams(params);
+		if (open) next.set('assign', '1');
+		else next.delete('assign');
+		if (open) setNotice('');
+		setParams(next, { replace: true, state });
+	}
 	const debouncedSearch = useDebouncedSearch(search);
 	const isSearchPending = search.trim() !== debouncedSearch;
-	const [offset, setOffset] = useState(0);
 	const [reloadKey, setReloadKey] = useState(0);
 	const [result, setResult] = useState<SectionGameListingListResponse>();
 	const [error, setError] = useState<string>();
@@ -562,31 +628,49 @@ function SectionGameListingTab({ section }: { section: Section }) {
 	return (
 		<div className="institution-related-panel">
 			<div className="institution-related-heading">
-				<div><h3>Section games</h3><p>Assignments for {section.name}</p></div>
+				<div><h3>Game assignments</h3></div>
 				<div className="institution-related-actions">
-					<Link className="related-section-link" to={`/section-game-listings?sectionId=${encodeURIComponent(section.id)}`}><ExternalLink size={14}/> Open full list</Link>
+					{section.status === 'active' && !isAssigning && <Button onClick={() => toggleAssign(true)} size="sm" type="button"><Plus size={15}/> Assign a game</Button>}
 					<Button aria-label="Refresh section games" disabled={isLoading} onClick={() => setReloadKey((current) => current + 1)} size="icon" variant="outline"><RefreshCw size={15}/></Button>
 				</div>
 			</div>
+			{notice && <p role="status">{notice}</p>}
+			{isAssigning && <SectionGameListingForm
+				fixedSection={section}
+				initialSectionId={section.id}
+				initialGameVersionId=""
+				institutionId={section.institution.id}
+				onCancel={() => toggleAssign(false)}
+				onSubmit={async (input) => {
+					const listing = await createAdminSectionGameListing(toCreateSectionGameListingInput(input));
+					toggleAssign(false);
+					setNotice(`${listing.gameTitle} was assigned.`);
+					setReloadKey((current) => current + 1);
+				}}
+			/>}
 			<div className="table-toolbar">
 				<label className="search-field"><Search aria-hidden="true" size={17}/><input aria-label="Search section games" onChange={(event) => {
 					setSearch(event.target.value);
-					setOffset(0);
 				}} placeholder="Search games or publishers" value={search}/></label>
 			</div>
 			<div className="table-frame">
-				<div className="institution-table-header section-game-listing-table-header"><span>Game</span><span>Section</span><span>Institution</span><span>Status</span><span/></div>
+
 				{error && <div className="inline-error" role="alert"><AlertCircle size={17}/><span>{error}</span><Button onClick={() => setReloadKey((current) => current + 1)} size="sm" variant="outline">Try again</Button></div>}
 				{isLoading && <div aria-label="Loading section games" className="table-loading" role="status"><span/><span/><span/><span/></div>}
 				{!isLoading && !error && result?.sectionGameListingList.length === 0 && <div className="empty-state"><div className="empty-mark"><Gamepad2 size={20}/></div><strong>No section games found</strong><p>This section has no assignments matching the current search.</p></div>}
 				{!isLoading && !error && result && result.sectionGameListingList.length > 0 && <div className="institution-rows">{result.sectionGameListingList.map((listing) => {
 					const state = sectionGameListingState(listing);
-					return <div className="institution-row section-row section-game-listing-row" key={listing.id}>
-						<div className="institution-name-cell"><div className="institution-row-mark"><Gamepad2 size={17}/></div><div><Link to={`/section-game-listings/${listing.id}`}>{listing.gameTitle}</Link><span>{listing.publisher.name} · Version {listing.publisherVersion}{gameVersionSupportSuffix(listing)} · {listing.language}</span></div></div>
-						<Link className="listing-section" to={`/sections/${section.id}`}>{section.name}</Link>
-						<Link className="listing-institution" to={`/institutions/${listing.institution.id}`}>{listing.institution.name}</Link>
-						<span className={`listing-state state-${state}`}>{state}</span>
-						<Link aria-label={`Open ${listing.gameTitle} listing`} className="row-open" to={`/section-game-listings/${listing.id}`}><ExternalLink size={15}/></Link>
+					const href = `/section-game-listings/${listing.id}`;
+					const isPublished = Boolean(listing.publishedAt && Date.parse(listing.publishedAt) <= Date.now());
+					const course = section.courseList.find(({ id }) => id === listing.courseId);
+					return <div className="education-assignment" key={listing.id}>
+						<div className="institution-name-cell"><div className="institution-row-mark"><Gamepad2 size={17}/></div><div><Link state={fromHere} to={href}>{listing.gameTitle}</Link><span>{listing.publisher.name} · Version {listing.publisherVersion}{gameVersionSupportSuffix(listing)} · {listing.language}{course && ` · ${course.name}`}</span></div></div>
+						<div className="education-assignment-terms"><span>{listing.designatedPayor === 'institution' ? 'Institution pays' : 'Student pays'}</span><span className={`listing-state state-${state}`}>{state}</span></div>
+						<div className="education-assignment-actions" aria-label={`Actions for ${listing.gameTitle}`} role="group">
+							<Link state={fromHere} to={`${href}#section-game-users-title`}>View users</Link>
+							{listing.designatedPayor === 'institution' && <Link state={fromHere} to={`${href}#section-game-acquisition-code-title`}>Generate code</Link>}
+							{isPublished && <Link state={fromHere} to={`${href}?action=replace`}>Create replacement</Link>}
+						</div>
 					</div>;
 				})}</div>}
 			</div>
@@ -604,12 +688,14 @@ function SectionGameListingTab({ section }: { section: Section }) {
 function SectionForm({
 	section,
 	initialInstitutionId,
+	initialCourseId,
 	onCancel,
 	onSubmit,
 	submitLabel,
 }: {
 	section?: Section;
 	initialInstitutionId?: string;
+	initialCourseId?: string;
 	onCancel: () => void;
 	onSubmit: (input: CreateSectionInput) => Promise<void>;
 	submitLabel: string;
@@ -619,7 +705,7 @@ function SectionForm({
 	const [instructors, setInstructors] = useState<Instructor[]>([]);
 	const [taxonomyTerms, setTaxonomyTerms] = useState<TaxonomyTerm[]>([]);
 	const [institutionId, setInstitutionId] = useState(section?.institution.id ?? initialInstitutionId ?? '');
-	const [courseIdList, setCourseIdList] = useState(section?.courseList.map((course) => course.id) ?? []);
+	const [courseIdList, setCourseIdList] = useState(section?.courseList.map((course) => course.id) ?? (initialCourseId ? [initialCourseId] : []));
 	const [instructorIdList, setInstructorIdList] = useState(section?.instructorList.map((instructor) => instructor.id) ?? []);
 	const [taxonomyTermIdList, setTaxonomyTermIdList] = useState(section?.taxonomyTermList.map((term) => term.id) ?? []);
 	const [name, setName] = useState(section?.name ?? '');
@@ -741,7 +827,7 @@ function SectionForm({
 					setSlugEdited(true);
 					setSlug(event.target.value.toLowerCase().trim().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, ''));
 				}} pattern="[a-z0-9]+(-[a-z0-9]+)*" required value={slug}/></label>
-				<label>Institution<select onChange={(event) => {
+				<label>Institution<select aria-label="Institution" onChange={(event) => {
 					setInstitutionId(event.target.value);
 					setCourseIdList([]);
 				}} required value={institutionId}>

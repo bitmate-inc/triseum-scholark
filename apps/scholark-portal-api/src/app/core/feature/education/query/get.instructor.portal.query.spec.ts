@@ -63,7 +63,7 @@ describe('GetInstructorSectionQuery', () => {
 			2,
 			Section,
 			{ id: 'section-1', instructorList: 'instructor-1' },
-			{ populate: ['institution'] },
+			{ populate: ['institution', 'courseList'] },
 		);
 		expect(find).toHaveBeenNthCalledWith(
 			1,

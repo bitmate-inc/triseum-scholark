@@ -26,6 +26,7 @@ import {
 	useParams
 } from 'react-router-dom';
 
+import { ActionConfirmation } from '../../components/action-confirmation';
 import {
 	createPublisher,
 	type CreatePublisherInput,
@@ -37,6 +38,7 @@ import {
 	type PublisherProfile,
 	updatePublisher,
 } from '../../lib/admin-api';
+import { useAdminFilters, useAdminNavigation } from '../../lib/admin-navigation';
 import { gameVersionSupportSuffix } from '../../lib/game-version-support';
 import { useDebouncedSearch } from '../../lib/use-debounced-search';
 
@@ -60,10 +62,10 @@ function publicationState(publishedAt?: string): string {
 
 export function PublisherListPage() {
 	const navigate = useNavigate();
-	const [search, setSearch] = useState('');
+	const { params, update, offset } = useAdminFilters();
+	const search = params.get('q') ?? '';
 	const debouncedSearch = useDebouncedSearch(search);
 	const isSearchPending = search.trim() !== debouncedSearch;
-	const [offset, setOffset] = useState(0);
 	const [reloadKey, setReloadKey] = useState(0);
 	const [isCreateOpen, setCreateOpen] = useState(false);
 	const [result, setResult] = useState<PublisherListResponse>();
@@ -132,8 +134,7 @@ export function PublisherListPage() {
 				<label className="search-field">
 					<Search aria-hidden="true" size={17}/>
 					<input aria-label="Search publishers" onChange={(event) => {
-						setSearch(event.target.value);
-						setOffset(0);
+						update({ q: event.target.value, offset: '' }, true);
 					}} placeholder="Search publishers" value={search}/>
 				</label>
 			</div>
@@ -149,8 +150,8 @@ export function PublisherListPage() {
 			<div className="table-pagination">
 				<span>{totalItemCount === 0 ? 'No publishers' : `Showing ${firstItem}–${lastItem} of ${totalItemCount}`}</span>
 				<div>
-					<Button aria-label="Previous page" disabled={offset === 0 || isLoading} onClick={() => setOffset(Math.max(0, offset - pageSize))} size="icon" variant="outline"><ChevronLeft size={16}/></Button>
-					<Button aria-label="Next page" disabled={offset + pageSize >= totalItemCount || isLoading} onClick={() => setOffset(offset + pageSize)} size="icon" variant="outline"><ChevronRight size={16}/></Button>
+					<Button aria-label="Previous page" disabled={offset === 0 || isLoading} onClick={() => update({ offset: String(Math.max(0, offset - pageSize)) })} size="icon" variant="outline"><ChevronLeft size={16}/></Button>
+					<Button aria-label="Next page" disabled={offset + pageSize >= totalItemCount || isLoading} onClick={() => update({ offset: String(offset + pageSize) })} size="icon" variant="outline"><ChevronRight size={16}/></Button>
 				</div>
 			</div>
 		</section>
@@ -158,21 +159,23 @@ export function PublisherListPage() {
 }
 
 function PublisherRow({ publisher }: { publisher: Publisher }) {
+	const { fromHere } = useAdminNavigation();
 	return (
 		<div className="institution-row publisher-admin-row">
 			<div className="institution-name-cell">
 				<div className="institution-row-mark"><Building2 size={17}/></div>
-				<div><Link to={`/publishers/${publisher.id}`}>{publisher.name}</Link><span>{publisher.websiteUrl ?? 'Publisher record'}</span></div>
+				<div><Link state={fromHere} to={`/publishers/${publisher.id}`}>{publisher.name}</Link><span>{publisher.websiteUrl ?? 'Publisher record'}</span></div>
 			</div>
 			<span className="institution-slug">{publisher.slug}</span>
 			{publisher.websiteUrl ? <a className="publisher-website-link" href={publisher.websiteUrl} rel="noreferrer" target="_blank">Website <ExternalLink size={13}/></a> : <span className="publisher-website-empty">Not provided</span>}
-			<Link aria-label={`Open ${publisher.name}`} className="row-open" to={`/publishers/${publisher.id}`}><ExternalLink size={15}/></Link>
+			<Link aria-label={`Open ${publisher.name}`} className="row-open" state={fromHere} to={`/publishers/${publisher.id}`}><ExternalLink size={15}/></Link>
 		</div>
 	);
 }
 
 export function PublisherDetailPage() {
 	const { id = '' } = useParams();
+	const { back } = useAdminNavigation();
 	const [publisher, setPublisher] = useState<PublisherProfile>();
 	const [error, setError] = useState<string>();
 
@@ -196,7 +199,7 @@ export function PublisherDetailPage() {
 
 	return (
 		<section className="page-content" aria-labelledby="page-title">
-			<Link className="back-link" to="/publishers"><ArrowLeft size={15}/> Publishers</Link>
+			<Link className="back-link" state={back?.state} to={back?.path ?? '/publishers'}><ArrowLeft size={15}/> Back</Link>
 			{error && <div className="detail-error" role="alert"><AlertCircle size={18}/>{error}</div>}
 			{!error && !publisher && <div className="detail-loading" role="status">Loading publisher...</div>}
 			{publisher && <PublisherDetails publisher={publisher}/>}
@@ -206,21 +209,32 @@ export function PublisherDetailPage() {
 
 function PublisherDetails({ publisher }: { publisher: PublisherProfile }) {
 	const [currentPublisher, setCurrentPublisher] = useState(publisher);
+	const { params, update } = useAdminFilters();
+	const { fromHere } = useAdminNavigation();
+	const tab = params.get('tab') ?? 'overview';
+	const gamesPath = `/games?publisherId=${encodeURIComponent(currentPublisher.id)}`;
 	const [isEditing, setEditing] = useState(false);
 	const [memberEmail, setMemberEmail] = useState('');
 	const [memberError, setMemberError] = useState<string>();
 	const [memberMessage, setMemberMessage] = useState<string>();
 	const [isLinkingMember, setLinkingMember] = useState(false);
 
-	async function handleLinkMember(event: FormEvent<HTMLFormElement>): Promise<void> {
-		event.preventDefault();
+	const [reviewMemberEmail, setReviewMemberEmail] = useState<string>();
+
+	async function handleLinkMember(email: string): Promise<void> {
+		setReviewMemberEmail(undefined);
 		setMemberError(undefined);
 		setMemberMessage(undefined);
 		setLinkingMember(true);
 
 		try {
-			setMemberMessage(await linkPublisherMember(currentPublisher.id, memberEmail.trim()));
+			setMemberMessage(await linkPublisherMember(currentPublisher.id, email));
 			setMemberEmail('');
+			try {
+				setCurrentPublisher(await getPublisher(currentPublisher.id));
+			} catch {
+				setMemberMessage(`Linked ${email}. Refresh to see the updated member list.`);
+			}
 		} catch (requestError) {
 			setMemberError(requestError instanceof Error ? requestError.message : 'Publisher account could not be linked.');
 		} finally {
@@ -237,9 +251,12 @@ function PublisherDetails({ publisher }: { publisher: PublisherProfile }) {
 					<h1 id="page-title">{currentPublisher.name}</h1>
 					<p className="page-description">{currentPublisher.slug}</p>
 				</div>
-				{!isEditing && <Button className="refresh-button" onClick={() => setEditing(true)} size="sm" type="button" variant="outline"><Pencil size={14}/> Edit</Button>}
+				{tab === 'overview' && !isEditing && <Button className="refresh-button" onClick={() => setEditing(true)} size="sm" type="button" variant="outline"><Pencil size={14}/> Edit</Button>}
 			</div>
-			{isEditing && (
+			<div aria-label="Publisher workspace" className="billing-tabs" role="group">
+				{[['overview', 'Overview'], ['access', 'Portal access'], ['games', 'Games']].map(([value, label]) => <button aria-pressed={tab === value} key={value} onClick={() => update({ tab: value })} type="button">{label}</button>)}
+			</div>
+			{tab === 'overview' && isEditing && (
 				<PublisherForm
 					key={currentPublisher.id}
 					onCancel={() => setEditing(false)}
@@ -251,7 +268,7 @@ function PublisherDetails({ publisher }: { publisher: PublisherProfile }) {
 					publisher={currentPublisher}
 				/>
 			)}
-			<div className="detail-section">
+			{tab === 'overview' && <div className="detail-section">
 				<h2>Publisher profile</h2>
 				<dl className="detail-grid">
 					<div><dt>Name</dt><dd>{currentPublisher.name}</dd></div>
@@ -259,29 +276,37 @@ function PublisherDetails({ publisher }: { publisher: PublisherProfile }) {
 					<div><dt>Website</dt><dd>{currentPublisher.websiteUrl ? <a href={currentPublisher.websiteUrl} rel="noreferrer" target="_blank">{currentPublisher.websiteUrl}<ExternalLink size={13}/></a> : 'Not provided'}</dd></div>
 					<div><dt>Games</dt><dd>{currentPublisher.gameList.length}</dd></div>
 				</dl>
-			</div>
-			<div className="detail-section">
+			</div>}
+			{tab === 'access' && <div className="detail-section">
 				<h2><Mail size={15}/> Portal access</h2>
+				{currentPublisher.memberList?.length ? <ul className="related-record-list">{currentPublisher.memberList.map((member) => <li key={member.id}><Link state={fromHere} to={`/users/${member.id}`}>{member.email}</Link><small>Linked</small></li>)}</ul> : <p>No linked accounts.</p>}
 				<p>Link an existing, email-confirmed ScholArk account to this publisher.</p>
-				<form className="institution-form" onSubmit={handleLinkMember}>
+				<form className="institution-form" onSubmit={(event) => {
+					event.preventDefault();
+					setReviewMemberEmail(memberEmail.trim());
+				}}>
 					<div className="institution-form-fields">
 						<label>Account email<input autoComplete="email" onChange={(event) => setMemberEmail(event.target.value)} required type="email" value={memberEmail}/></label>
 					</div>
 					{memberError && <div className="institution-form-error" role="alert"><AlertCircle size={16}/>{memberError}</div>}
 					{memberMessage && <p role="status">{memberMessage}</p>}
 					<div className="institution-form-actions">
-						<Button disabled={isLinkingMember} size="sm" type="submit"><Check size={14}/>{isLinkingMember ? 'Linking...' : 'Link account'}</Button>
+						<Button disabled={isLinkingMember} size="sm" type="submit"><Check size={14}/>{isLinkingMember ? 'Linking...' : 'Review account link'}</Button>
 					</div>
 				</form>
-			</div>
-			<div className="detail-section">
-				<h2><Gamepad2 size={15}/> Games <Link className="publisher-catalog-link" to={`/games?publisherId=${encodeURIComponent(currentPublisher.id)}`}>View catalog <ExternalLink size={13}/></Link></h2>
+			</div>}
+			{reviewMemberEmail && <ActionConfirmation label="Link account" onCancel={() => setReviewMemberEmail(undefined)} onConfirm={() => void handleLinkMember(reviewMemberEmail)}>
+				<p><strong>{reviewMemberEmail}</strong> will receive publisher portal access for <strong>{currentPublisher.name}</strong>.</p>
+			</ActionConfirmation>}
+
+			{tab === 'games' && <div className="detail-section">
+				<div className="institution-related-heading"><h2><Gamepad2 size={15}/> Games</h2><div className="institution-related-actions"><Link state={fromHere} to={gamesPath}>View catalog</Link><Link state={fromHere} to={`${gamesPath}&create=1`}>Create game</Link></div></div>
 				{currentPublisher.gameList.length > 0 ? <ul className="related-record-list publisher-game-list">{currentPublisher.gameList.map((game) => <li className="publisher-game-item" key={game.id}>
-					<div className="publisher-game-heading"><Link to={`/games/${game.id}`}>{game.title}</Link><span className={`publication-state state-${publicationState(game.publishedAt)}`}>{publicationLabel(game.publishedAt)}</span></div>
+					<div className="publisher-game-heading"><Link state={fromHere} to={`/games/${game.id}`}>{game.title}</Link><span className={`publication-state state-${publicationState(game.publishedAt)}`}>{publicationLabel(game.publishedAt)}</span></div>
 					<small>{game.slug}{game.summary ? ` · ${game.summary}` : ''}</small>
 					{game.gameVersionList.length > 0 ? <ul className="publisher-version-list">{game.gameVersionList.map((version) => <li key={version.id}><span>Version {version.publisherVersion}{gameVersionSupportSuffix(version)}</span><span className={`publication-state state-${publicationState(version.publishedAt)}`}>{publicationLabel(version.publishedAt)}</span></li>)}</ul> : <small>No versions.</small>}
 				</li>)}</ul> : <p>No games in this publisher catalog.</p>}
-			</div>
+			</div>}
 		</>
 	);
 }

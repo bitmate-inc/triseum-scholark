@@ -44,6 +44,11 @@ import {
 	sendInstructorInvitation,
 	updateInstructor,
 } from '../../lib/admin-api';
+import {
+	useEducationCreate,
+	useEducationListFilters,
+	useEducationNavigation
+} from '../../lib/education-navigation';
 import { useDebouncedSearch } from '../../lib/use-debounced-search';
 
 const pageSize = 10;
@@ -51,13 +56,13 @@ const pageSize = 10;
 export function InstructorListPage() {
 	const [searchParams] = useSearchParams();
 	const navigate = useNavigate();
+	const { back, fromHere } = useEducationNavigation();
 	const institutionId = searchParams.get('institutionId') ?? '';
-	const [search, setSearch] = useState('');
+	const { search, setSearch, offset, setOffset } = useEducationListFilters();
 	const debouncedSearch = useDebouncedSearch(search);
 	const isSearchPending = search.trim() !== debouncedSearch;
-	const [offset, setOffset] = useState(0);
 	const [reloadKey, setReloadKey] = useState(0);
-	const [isCreateOpen, setCreateOpen] = useState(false);
+	const [isCreateOpen, setCreateOpen] = useEducationCreate();
 	const [result, setResult] = useState<InstructorListResponse>();
 	const [error, setError] = useState<string>();
 	const [isLoading, setLoading] = useState(true);
@@ -94,6 +99,7 @@ export function InstructorListPage() {
 
 	return (
 		<section className="page-content" aria-labelledby="page-title">
+			{back && <Link className="back-link" state={back.state} to={back.path}><ArrowLeft size={15}/> Back</Link>}
 			<div className="page-heading">
 				<div>
 					<p className="eyebrow">Education</p>
@@ -112,11 +118,12 @@ export function InstructorListPage() {
 			{isCreateOpen && (
 				<InstructorForm
 					initialInstitutionId={institutionId || undefined}
-					onCancel={() => setCreateOpen(false)}
+					onCancel={() => back && searchParams.get('create') === '1'
+						? navigate(back.path, { replace: true, state: back.state })
+						: setCreateOpen(false)}
 					onSubmit={async (input) => {
 						const instructor = await createInstructor(input);
-						setCreateOpen(false);
-						navigate(`/instructors/${instructor.id}`);
+						navigate(`/instructors/${instructor.id}`, { replace: true, state: back ? { educationBack: back } : fromHere });
 					}}
 					submitLabel="Create instructor"
 				/>
@@ -127,7 +134,6 @@ export function InstructorListPage() {
 					<Search aria-hidden="true" size={17}/>
 					<input aria-label="Search instructors" onChange={(event) => {
 						setSearch(event.target.value);
-						setOffset(0);
 					}} placeholder="Search instructors" value={search}/>
 				</label>
 			</div>
@@ -152,11 +158,12 @@ export function InstructorListPage() {
 }
 
 function InstructorRow({ instructor }: { instructor: InstructorListItem }) {
+	const { fromHere } = useEducationNavigation();
 	return (
 		<div className="institution-row section-row instructor-row">
 			<div className="institution-name-cell">
 				<div className="institution-row-mark"><Users size={17}/></div>
-				<div><Link to={`/instructors/${instructor.id}`}>{instructor.name}</Link><span>{instructor.slug}</span></div>
+				<div><Link state={fromHere} to={`/instructors/${instructor.id}`}>{instructor.name}</Link><span>{instructor.slug}</span></div>
 			</div>
 			<span className="institution-slug">{instructor.slug}</span>
 			<span
@@ -167,13 +174,14 @@ function InstructorRow({ instructor }: { instructor: InstructorListItem }) {
 				{instructor.hasAccount ? <Check aria-hidden="true" size={13}/> : <Mail aria-hidden="true" size={13}/>}
 				{instructor.hasAccount ? 'Linked' : 'No account'}
 			</span>
-			<Link aria-label={`Open ${instructor.name}`} className="row-open" to={`/instructors/${instructor.id}`}><ExternalLink size={15}/></Link>
+			<Link aria-label={`Open ${instructor.name}`} className="row-open" state={fromHere} to={`/instructors/${instructor.id}`}><ExternalLink size={15}/></Link>
 		</div>
 	);
 }
 
 export function InstructorDetailPage() {
 	const { id = '' } = useParams();
+	const { back } = useEducationNavigation();
 	const [instructor, setInstructor] = useState<InstructorProfile>();
 	const [error, setError] = useState<string>();
 
@@ -197,7 +205,7 @@ export function InstructorDetailPage() {
 
 	return (
 		<section className="page-content" aria-labelledby="page-title">
-			<Link className="back-link" to="/instructors"><ArrowLeft size={15}/> Instructors</Link>
+			<Link className="back-link" state={back?.state} to={back?.path ?? '/instructors'}><ArrowLeft size={15}/> {back ? 'Back' : 'Instructors'}</Link>
 			{error && <div className="detail-error" role="alert"><AlertCircle size={18}/>{error}</div>}
 			{!error && !instructor && <div className="detail-loading" role="status">Loading instructor...</div>}
 			{instructor && <InstructorDetails instructor={instructor}/>}

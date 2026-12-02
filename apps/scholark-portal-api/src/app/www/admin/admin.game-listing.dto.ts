@@ -1,7 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum } from 'class-validator';
+import {
+	IsEnum,
+	IsIn,
+	IsOptional
+} from 'class-validator';
 
 import { GetListRequestQueryParamsDto } from '../../../lib/http/request-query.dto';
+import { type AdminListingState, adminListingStates } from '../../core/feature/admin/query/admin.listing.state';
 import type { GetAdminGameListingListQueryData } from '../../core/feature/admin/query/get.admin.game.listing.query';
 import { SectionGameListing, SectionGameListingDesignatedPayor } from '../../core/feature/education/model/section.game.listing.entity';
 import { PublicGameListing } from '../../core/feature/game/model/public.game.listing.entity';
@@ -18,8 +23,13 @@ export class GetAdminGameListingListQueryDto extends GetListRequestQueryParamsDt
 	@IsEnum(AdminGameListingTypeFilter)
 	type!: AdminGameListingTypeFilter;
 
+	@ApiPropertyOptional({ enum: adminListingStates })
+	@IsOptional()
+	@IsIn(adminListingStates)
+	state?: AdminListingState;
+
 	get adminFilterBy(): GetAdminGameListingListQueryData['filterBy'] {
-		return { q: this.q, type: this.type };
+		return { q: this.q, state: this.state, type: this.type };
 	}
 
 }

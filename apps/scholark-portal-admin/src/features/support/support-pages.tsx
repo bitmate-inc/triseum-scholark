@@ -4,7 +4,6 @@ import {
 	ArrowLeft,
 	ChevronLeft,
 	ChevronRight,
-	CircleAlert,
 	LifeBuoy,
 	MessageSquare,
 	RefreshCw,
@@ -25,12 +24,15 @@ import {
 	type AdminSupportStatus,
 	type AdminSupportTicket,
 	type AdminSupportUrgency,
+	getAdminAcquisitionList,
 	getAdminSupportTicket,
 	getAdminSupportTicketList,
 	updateAdminSupportTicketStatus,
 	updateAdminSupportTicketUrgency,
 } from '../../lib/admin-api';
+import { useAdminFilters, useAdminNavigation } from '../../lib/admin-navigation';
 import { gameVersionSupportSuffix } from '../../lib/game-version-support';
+import { useDebouncedSearch } from '../../lib/use-debounced-search';
 
 const pageSize = 10;
 const categoryList: AdminSupportCategory[] = [
@@ -56,29 +58,28 @@ function getErrorMessage(error: unknown, fallback: string): string {
 export function SupportTicketListPage() {
 	const [ticketList, setTicketList] = useState<AdminSupportTicket[]>([]);
 	const [total, setTotal] = useState(0);
-	const [category, setCategory] = useState('');
-	const [status, setStatus] = useState('');
-	const [urgency, setUrgency] = useState('');
-	const [searchText, setSearchText] = useState('');
-	const [query, setQuery] = useState('');
-	const [offset, setOffset] = useState(0);
+	const { params, update, offset } = useAdminFilters();
+	const { fromHere } = useAdminNavigation();
+	const category = params.get('category') ?? '';
+	const status = params.get('status') ?? '';
+	const queue = params.get('queue') ?? '';
+	const urgency = params.get('urgency') ?? (queue === 'urgent' ? 'high' : '');
+	const searchText = params.get('q') ?? '';
+	const query = useDebouncedSearch(searchText);
 	const [reloadKey, setReloadKey] = useState(0);
 	const [error, setError] = useState<string>();
 	const [isLoading, setLoading] = useState(true);
 
 	useEffect(() => {
-		const timeout = window.setTimeout(() => {
-			setQuery(searchText.trim());
-			setOffset(0);
-		}, 250);
-		return () => window.clearTimeout(timeout);
-	}, [searchText]);
-
-	useEffect(() => {
+		if (searchText.trim() !== query) {
+			setLoading(true);
+			setError(undefined);
+			return;
+		}
 		const controller = new AbortController();
 		setLoading(true);
 		setError(undefined);
-		getAdminSupportTicketList({ category, limit: pageSize, offset, q: query, status, urgency }, controller.signal)
+		getAdminSupportTicketList({ category, limit: pageSize, offset, q: query, queue, status, urgency }, controller.signal)
 			.then((result) => {
 				if (controller.signal.aborted) return;
 				setTicketList(result.itemList);
@@ -93,12 +94,7 @@ export function SupportTicketListPage() {
 			});
 
 		return () => controller.abort();
-	}, [category, offset, query, reloadKey, status, urgency]);
-
-	function updateFilter(setFilter: (value: string) => void, value: string) {
-		setFilter(value);
-		setOffset(0);
-	}
+	}, [category, offset, query, queue, reloadKey, searchText, status, urgency]);
 
 	const firstItem = total === 0 ? 0 : offset + 1;
 	const lastItem = Math.min(offset + pageSize, total);
@@ -113,55 +109,64 @@ export function SupportTicketListPage() {
 				</div>
 				<Button className="refresh-button" onClick={() => setReloadKey((key) => key + 1)} size="sm" type="button" variant="outline"><RefreshCw size={15}/>Refresh</Button>
 			</div>
+			<div aria-label="Support queues" className="billing-tabs" role="group">
+				{[
+					{ label: 'All tickets', queue: '', status: '' },
+					{ label: 'Needs reply', queue: 'needs-reply', status: '' },
+					{ label: 'Urgent', queue: 'urgent', status: '' },
+					{ label: 'Resolved', queue: '', status: 'resolved' },
+				].map(({ label, queue: queueValue, status: queueStatus }) => <button
+					aria-pressed={status === queueStatus && queue === queueValue && (!urgency || queueValue === 'urgent')}
+					key={label}
+					onClick={() => update({ queue: queueValue, status: queueStatus, urgency: '', offset: '' })}
+					type="button">{label}</button>)}
+			</div>
 			<div className="table-toolbar support-toolbar">
 				<label className="search-field support-search-field">
 					<Search aria-hidden="true" size={17}/>
-					<input aria-label="Search by subject or requester" maxLength={200} onChange={(event) => setSearchText(event.target.value)} placeholder="Search subject or requester" value={searchText}/>
+					<input aria-label="Search by subject or requester" maxLength={200} onChange={(event) => update({ q: event.target.value, offset: '' }, true)} placeholder="Search subject or requester" value={searchText}/>
 				</label>
-				<label className="status-filter"><span>Category</span><select aria-label="Filter by support category" onChange={(event) => updateFilter(setCategory, event.target.value)} value={category}>
+				<label className="status-filter"><span>Category</span><select aria-label="Filter by support category" onChange={(event) => update({ category: event.target.value, offset: '' })} value={category}>
 					<option value="">All categories</option>
 					{categoryList.map((value) => <option key={value} value={value}>{formatLabel(value)}</option>)}
 				</select></label>
-				<label className="status-filter"><span>Status</span><select aria-label="Filter by support status" onChange={(event) => updateFilter(setStatus, event.target.value)} value={status}>
+				<label className="status-filter"><span>Status</span><select aria-label="Filter by support status" onChange={(event) => update({ status: event.target.value, queue: '', offset: '' })} value={status}>
 					<option value="">All statuses</option>
 					<option value="open">Open</option>
 					<option value="in_progress">In progress</option>
 					<option value="resolved">Resolved</option>
 				</select></label>
-				<label className="status-filter"><span>Urgency</span><select aria-label="Filter by urgency" onChange={(event) => updateFilter(setUrgency, event.target.value)} value={urgency}>
+				<label className="status-filter"><span>Urgency</span><select aria-label="Filter by urgency" onChange={(event) => update({ urgency: event.target.value, queue: '', offset: '' })} value={urgency}>
 					<option value="">All urgency</option>
 					<option value="normal">Normal</option>
 					<option value="low">Low</option>
 					<option value="high">High</option>
 				</select></label>
-				<Button aria-pressed={urgency === 'high'} onClick={() => updateFilter(setUrgency, urgency === 'high' ? '' : 'high')} size="sm" type="button" variant={urgency === 'high' ? 'default' : 'outline'}>
-					<CircleAlert size={15}/>High urgency
-				</Button>
 			</div>
 			<div className="table-frame support-table-frame">
-				<div className="institution-table-header support-table-header"><span>Request</span><span>Requester</span><span>Status</span><span>Urgency</span><span>Last activity</span></div>
+
 				{error ? <div className="inline-error" role="alert"><AlertCircle size={17}/><span>{error}</span><Button onClick={() => setReloadKey((key) => key + 1)} size="sm" variant="outline">Try again</Button></div> : null}
 				{isLoading ? <div aria-label="Loading support requests" className="table-loading" role="status"><span/><span/><span/><span/></div> : null}
 				{!isLoading && !error && ticketList.length === 0 ? <div className="empty-state"><div className="empty-mark"><LifeBuoy size={20}/></div><strong>No support requests found</strong><p>Requests submitted through the portal will appear here.</p></div> : null}
 				{!isLoading && !error && ticketList.length > 0 ? (
-					<div className="institution-rows">
+					<div aria-label="Support requests" role="table"><div className="institution-table-header support-table-header" role="row"><span role="columnheader">Request</span><span role="columnheader">Requester</span><span role="columnheader">Status</span><span role="columnheader">Urgency</span><span role="columnheader">Last activity</span></div><div className="institution-rows" role="rowgroup">
 						{ticketList.map((ticket) => (
-							<Link className="institution-row support-row" key={ticket.id} to={`/support/${ticket.id}`}>
-								<div className="support-request-cell"><strong>{ticket.subject}</strong><span>{formatLabel(ticket.category)} · {ticket.id.slice(0, 8)}</span></div>
-								<div className="support-requester-cell"><strong>{ticket.requester.name || ticket.requester.email}</strong><span>{ticket.requester.email}</span></div>
-								<span className={`support-state support-state-${ticket.status}`}>{formatLabel(ticket.status)}</span>
-								<span className={`support-urgency support-urgency-${ticket.urgency}`}>{formatLabel(ticket.urgency)}</span>
-								<time className="support-activity" dateTime={ticket.lastActivityAt}>{formatDate(ticket.lastActivityAt)}</time>
-							</Link>
+							<div className="institution-row support-row" key={ticket.id} role="row">
+								<div className="support-request-cell" role="cell"><Link state={fromHere} to={`/support/${ticket.id}`}>{ticket.subject}</Link><span>{formatLabel(ticket.category)} · {ticket.id.slice(0, 8)}</span></div>
+								<div className="support-requester-cell" role="cell"><strong>{ticket.requester.name || ticket.requester.email}</strong><span>{ticket.requester.email}</span></div>
+								<span role="cell" className={`support-state support-state-${ticket.status}`}>{formatLabel(ticket.status)}</span>
+								<span role="cell" className={`support-urgency support-urgency-${ticket.urgency}`}>{formatLabel(ticket.urgency)}</span>
+								<time className="support-activity" role="cell" dateTime={ticket.lastActivityAt}>{formatDate(ticket.lastActivityAt)}</time>
+							</div>
 						))}
-					</div>
+					</div></div>
 				) : null}
 			</div>
 			<div className="table-pagination">
 				<span>{total === 0 ? 'No requests' : `Showing ${firstItem}–${lastItem} of ${total}`}</span>
 				<div>
-					<Button aria-label="Previous page" disabled={offset === 0 || isLoading} onClick={() => setOffset(Math.max(0, offset - pageSize))} size="icon" variant="outline"><ChevronLeft size={16}/></Button>
-					<Button aria-label="Next page" disabled={offset + pageSize >= total || isLoading} onClick={() => setOffset(offset + pageSize)} size="icon" variant="outline"><ChevronRight size={16}/></Button>
+					<Button aria-label="Previous page" disabled={offset === 0 || isLoading} onClick={() => update({ offset: String(Math.max(0, offset - pageSize)) })} size="icon" variant="outline"><ChevronLeft size={16}/></Button>
+					<Button aria-label="Next page" disabled={offset + pageSize >= total || isLoading} onClick={() => update({ offset: String(offset + pageSize) })} size="icon" variant="outline"><ChevronRight size={16}/></Button>
 				</div>
 			</div>
 		</section>
@@ -170,6 +175,7 @@ export function SupportTicketListPage() {
 
 export function SupportTicketDetailPage() {
 	const { id = '' } = useParams();
+	const { back, fromHere } = useAdminNavigation();
 	const [ticket, setTicket] = useState<AdminSupportTicket>();
 	const [error, setError] = useState<string>();
 	const [actionError, setActionError] = useState<string>();
@@ -197,6 +203,23 @@ export function SupportTicketDetailPage() {
 
 		return () => controller.abort();
 	}, [id]);
+
+	const requesterId = ticket?.requester.id;
+	const gameId = ticket?.gameId;
+	const [relatedAcquisitionId, setRelatedAcquisitionId] = useState<string>();
+	useEffect(() => {
+		setRelatedAcquisitionId(undefined);
+		if (!requesterId || !gameId) return;
+		const controller = new AbortController();
+		void getAdminAcquisitionList('', 0, '', controller.signal, { userId: requesterId, gameId })
+			.then(({ acquisitionList }) => {
+				if (!controller.signal.aborted) setRelatedAcquisitionId(acquisitionList[0]?.id);
+			})
+			.catch(() => {
+				// The account workspace remains available if this shortcut cannot load.
+			});
+		return () => controller.abort();
+	}, [gameId, requesterId]);
 
 	async function changeStatus(status: AdminSupportStatus) {
 		if (!ticket) return;
@@ -241,7 +264,7 @@ export function SupportTicketDetailPage() {
 
 	return (
 		<section className="page-content" aria-labelledby="page-title">
-			<Link className="back-link" to="/support"><ArrowLeft size={15}/> Support inbox</Link>
+			<Link className="back-link" state={back?.state} to={back?.path ?? '/support'}><ArrowLeft size={15}/> Support inbox</Link>
 			{error ? <div className="detail-error" role="alert"><AlertCircle size={18}/>{error}</div> : null}
 			{isLoading ? <div className="detail-loading" role="status">Loading support request...</div> : null}
 			{ticket ? (
@@ -251,7 +274,7 @@ export function SupportTicketDetailPage() {
 						<div>
 							<p className="eyebrow">Platform / Support · {formatLabel(ticket.category)}</p>
 							<h1 id="page-title">{ticket.subject}</h1>
-							<p className="page-description">{ticket.requester.name || ticket.requester.email} · {ticket.requester.email}</p>
+							<p className="page-description"><Link state={fromHere} to={`/users/${ticket.requester.id}`}>{ticket.requester.name || ticket.requester.email}</Link>{ticket.requester.name && ` · ${ticket.requester.email}`}</p>
 						</div>
 						<span className={`support-state support-state-${ticket.status}`}>{formatLabel(ticket.status)}</span>
 					</div>
@@ -266,7 +289,8 @@ export function SupportTicketDetailPage() {
 						<div><span>Last activity</span><time dateTime={ticket.lastActivityAt}>{formatDate(ticket.lastActivityAt)}</time></div>
 					</div>
 					<section className="detail-section support-context-section">
-						<h2>Request context</h2>
+						<div className="institution-related-heading"><h2>Request context</h2><Link state={fromHere} to={`/users/${ticket.requester.id}?${new URLSearchParams({ tab: 'access', ...(ticket.gameId ? { gameId: ticket.gameId } : ticket.gameTitle && { q: ticket.gameTitle }) })}`}>Check game access</Link></div>
+						{relatedAcquisitionId && <p><Link state={fromHere} to={`/billing/acquisitions/${relatedAcquisitionId}`}>Latest acquisition for this game</Link></p>}
 						<dl className="detail-grid">
 							<div><dt>Institution</dt><dd>{ticket.institutionName ?? 'Not provided'}</dd></div>
 							<div><dt>Course</dt><dd>{ticket.courseName ?? 'Not provided'}</dd></div>
@@ -291,9 +315,12 @@ export function SupportTicketDetailPage() {
 							))}
 						</ul>
 						<form className="support-compose" onSubmit={submitMessage}>
-							<div className="support-compose-heading"><strong>Add a message</strong><label><span>Visibility</span><select onChange={(event) => setVisibility(event.target.value as AdminSupportMessageVisibility)} value={visibility}><option value="public">Public reply</option><option value="private_note">Private note</option></select></label></div>
-							<textarea maxLength={5000} onChange={(event) => setMessageBody(event.target.value)} required rows={4} value={messageBody}/>
-							<div className="support-compose-actions"><span>{visibility === 'private_note' ? 'Only Admin users can see this note.' : 'The requester can see this reply.'}</span><Button disabled={Boolean(savingAction) || !messageBody.trim()} type="submit"><Send size={14}/>{savingAction === 'message' ? 'Sending...' : 'Send message'}</Button></div>
+							<div aria-label="Message audience" className="billing-tabs" role="group">
+								<button aria-pressed={visibility === 'public'} onClick={() => setVisibility('public')} type="button">Public reply</button>
+								<button aria-pressed={visibility === 'private_note'} onClick={() => setVisibility('private_note')} type="button">Private note</button>
+							</div>
+							<textarea aria-label={visibility === 'private_note' ? 'Private note' : 'Public reply'} maxLength={5000} onChange={(event) => setMessageBody(event.target.value)} required rows={4} value={messageBody}/>
+							<div className="support-compose-actions"><span>{visibility === 'private_note' ? 'Only Admin users can see this note.' : 'The requester can see this reply.'}</span><Button disabled={Boolean(savingAction) || !messageBody.trim()} type="submit"><Send size={14}/>{savingAction === 'message' ? 'Sending…' : visibility === 'private_note' ? 'Add private note' : 'Send public reply'}</Button></div>
 						</form>
 					</section>
 					<section className="detail-section support-event-section">

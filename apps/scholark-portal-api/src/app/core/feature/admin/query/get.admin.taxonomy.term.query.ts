@@ -9,6 +9,8 @@ import {
 	DIACRITIC_CHARACTER_LIST,
 	normalizeCatalogSearchQuery,
 } from '../../catalog/query/catalog.search';
+import { Section } from '../../education/model/section.entity';
+import { Game } from '../../game/model/game.entity';
 import { TaxonomyTerm, TaxonomyType } from '../../taxonomy/model/taxonomy.term.entity';
 
 export interface GetAdminTaxonomyTermListQueryData {
@@ -23,6 +25,24 @@ export class GetAdminTaxonomyTermListQuery {
 		@InjectRepository(TaxonomyTerm)
 		private readonly taxonomyTermRepository: EntityRepository<TaxonomyTerm>,
 	) {}
+
+	async getUsage(id: string) {
+		const entityManager = this.taxonomyTermRepository.getEntityManager();
+		const [games, sections] = await Promise.all([
+			entityManager.findAndCount(Game, { taxonomyList: { taxonomyTerm: id } }, {
+				fields: ['id', 'title'], limit: 15, orderBy: { title: 'ASC', id: 'ASC' },
+			}),
+			entityManager.findAndCount(Section, { taxonomyTermList: id }, {
+				fields: ['id', 'name'], limit: 15, orderBy: { name: 'ASC', id: 'ASC' },
+			}),
+		]);
+		return {
+			games: games[0].map(({ id: gameId, title }) => ({ id: gameId!, name: title })),
+			gameCount: games[1],
+			sections: sections[0].map(({ id: sectionId, name }) => ({ id: sectionId!, name })),
+			sectionCount: sections[1],
+		};
+	}
 
 	async execute(data: GetAdminTaxonomyTermListQueryData): Promise<{ taxonomyTermList: TaxonomyTerm[]; totalItemCount: number }> {
 		const queryBuilder = this.taxonomyTermRepository.createQueryBuilder('taxonomyTerm');

@@ -94,6 +94,16 @@ export class AdminPublisherGameResponseDto {
 
 }
 
+class AdminPublisherMemberResponseDto {
+
+	@ApiProperty({ format: 'uuid' })
+	id!: string;
+
+	@ApiProperty()
+	email!: string;
+
+}
+
 export class AdminPublisherResponseDto {
 
 	@ApiProperty({ format: 'uuid' })
@@ -111,9 +121,13 @@ export class AdminPublisherResponseDto {
 	@ApiProperty({ type: [AdminPublisherGameResponseDto] })
 	gameList!: AdminPublisherGameResponseDto[];
 
+	@ApiProperty({ type: [AdminPublisherMemberResponseDto] })
+	memberList!: AdminPublisherMemberResponseDto[];
+
 	static fromQueryResult(result: {
 		gameList: Game[];
 		gameVersionList: GameVersion[];
+		memberList?: AdminPublisherMemberResponseDto[];
 		publisher: Publisher;
 	}): AdminPublisherResponseDto {
 		const versionsByGameId = new Map<string, GameVersion[]>();
@@ -133,6 +147,7 @@ export class AdminPublisherResponseDto {
 				summary: game.summary,
 				title: game.title,
 			})),
+			memberList: result.memberList ?? [],
 			id: result.publisher.id!,
 			name: result.publisher.name,
 			slug: result.publisher.slug,
@@ -167,6 +182,7 @@ export class GetAdminPublisherResponseDto {
 	static fromQueryResult(result: {
 		gameList: Game[];
 		gameVersionList: GameVersion[];
+		memberList?: AdminPublisherMemberResponseDto[];
 		publisher: Publisher;
 	}): GetAdminPublisherResponseDto {
 		return { publisher: AdminPublisherResponseDto.fromQueryResult(result) };

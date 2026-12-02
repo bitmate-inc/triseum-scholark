@@ -6,11 +6,12 @@ import { addOrderBy, addPagination } from '../../../../../lib/database/mikro.orm
 import type { PaginationDto } from '../../../../../lib/entity/query/query.dto';
 import { SectionGameListing } from '../../education/model/section.game.listing.entity';
 import { PublicGameListing } from '../../game/model/public.game.listing.entity';
+import { type AdminListingState, adminListingStateFilter } from './admin.listing.state';
 
 export type AdminGameListingType = 'public' | 'section';
 
 export interface GetAdminGameListingListQueryData {
-	filterBy?: { q?: string; type: AdminGameListingType };
+	filterBy?: { q?: string; state?: AdminListingState; type: AdminGameListingType };
 	pagination?: PaginationDto;
 }
 
@@ -38,6 +39,10 @@ export class GetAdminGameListingListQuery {
 				.leftJoinAndSelect('listing.priceGroupList', 'priceGroup')
 				.leftJoinAndSelect('priceGroup.languageList', 'priceGroupLanguage');
 
+			if (data.filterBy?.state) {
+				queryBuilder.andWhere(adminListingStateFilter(data.filterBy.state));
+				if (data.filterBy.state === 'active' || data.filterBy.state === 'expiring') queryBuilder.andWhere({ isAvailable: true });
+			}
 			if (searchQuery) {
 				const searchPattern = `%${searchQuery}%`;
 				queryBuilder.andWhere({

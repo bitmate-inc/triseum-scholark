@@ -8,8 +8,10 @@ import { AcquisitionCode } from '../../education/model/acquisition.code.entity';
 import { AcquisitionCodeRedemption } from '../../education/model/acquisition.code.redemption.entity';
 import { GameAcquisitionEvent } from '../../game/model/game.acquisition.event.entity';
 
+export const adminAcquisitionCodeStatuses = ['active', 'expired', 'revoked'] as const;
+
 export interface GetAdminAcquisitionCodeListQueryData {
-	filterBy?: { id?: string | string[]; institutionId?: string; q?: string };
+	filterBy?: { id?: string | string[]; institutionId?: string; q?: string; status?: typeof adminAcquisitionCodeStatuses[number] };
 	pagination?: PaginationDto;
 }
 
@@ -47,6 +49,11 @@ export class GetAdminAcquisitionCodeListQuery {
 		if (data.filterBy?.institutionId) {
 			queryBuilder.andWhere({ sectionGameListing: { section: { institution: data.filterBy.institutionId } } });
 		}
+
+		const now = new Date();
+		if (data.filterBy?.status === 'revoked') queryBuilder.andWhere({ revokedAt: { $ne: null } });
+		if (data.filterBy?.status === 'active') queryBuilder.andWhere({ revokedAt: null, expiresAt: { $gt: now } });
+		if (data.filterBy?.status === 'expired') queryBuilder.andWhere({ revokedAt: null, expiresAt: { $lte: now } });
 
 		const searchQuery = data.filterBy?.q?.trim();
 		if (searchQuery) {

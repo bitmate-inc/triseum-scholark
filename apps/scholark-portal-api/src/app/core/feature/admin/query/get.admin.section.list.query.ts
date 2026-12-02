@@ -15,6 +15,7 @@ import { Section } from '../../education/model/section.entity';
 
 export interface GetAdminSectionListQueryData {
 	filterBy?: {
+		courseId?: string;
 		institutionId?: string;
 		q?: string;
 		status?: EducationCatalogStatus;
@@ -36,6 +37,10 @@ export class GetAdminSectionListQuery {
 
 		if (data.filterBy?.institutionId) {
 			queryBuilder.andWhere({ institution: data.filterBy.institutionId });
+		}
+
+		if (data.filterBy?.courseId) {
+			queryBuilder.andWhere({ courseList: data.filterBy.courseId });
 		}
 
 		if (data.filterBy?.status) {

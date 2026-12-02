@@ -17,7 +17,7 @@ import { GamePaymentAttempt, GamePaymentAttemptStatus } from '../../game/model/g
 export type AdminLicenseStatus = 'active' | 'expired' | 'scheduled';
 
 export interface GetAdminAcquisitionListQueryData {
-	filterBy?: { mechanism?: GameAcquisitionMechanism; q?: string };
+	filterBy?: { mechanism?: GameAcquisitionMechanism; q?: string; userId?: string; gameId?: string };
 	pagination?: PaginationDto;
 }
 
@@ -46,6 +46,9 @@ export class GetAdminAcquisitionListQuery {
 			.leftJoinAndSelect('acquisition.license', 'license')
 			.leftJoinAndSelect('license.gameVersion', 'gameVersion')
 			.leftJoinAndSelect('gameVersion.game', 'game');
+
+		if (data.filterBy?.userId) queryBuilder.andWhere({ user: data.filterBy.userId });
+		if (data.filterBy?.gameId) queryBuilder.andWhere({ license: { gameVersion: { game: data.filterBy.gameId } } });
 
 		if (data.filterBy?.mechanism) {
 			queryBuilder.andWhere({ mechanism: data.filterBy.mechanism });
@@ -101,7 +104,7 @@ export class GetAdminPaymentAttemptListQuery {
 		private readonly paymentAttemptRepository: EntityRepository<GamePaymentAttempt>,
 	) {}
 
-	async execute(data: GetAdminPaymentAttemptListQueryData): Promise<{ paymentAttemptList: GamePaymentAttempt[]; totalItemCount: number }> {
+	async execute(data: GetAdminPaymentAttemptListQueryData): Promise<{ paymentAttemptList: GamePaymentAttempt[]; acquisitionByAttemptId: Map<string, string>; totalItemCount: number }> {
 		const queryBuilder = this.paymentAttemptRepository.createQueryBuilder('paymentAttempt');
 		queryBuilder
 			.leftJoinAndSelect('paymentAttempt.user', 'user')
@@ -133,7 +136,12 @@ export class GetAdminPaymentAttemptListQuery {
 		addOrderBy(queryBuilder, undefined, 'paymentAttempt.createdAt', 'DESC');
 
 		const [paymentAttemptList, totalItemCount] = await queryBuilder.getResultAndCount();
-		return { paymentAttemptList, totalItemCount };
+		const attemptIds = paymentAttemptList.map(({ id }) => id!);
+		const acquisitions = attemptIds.length ? await this.paymentAttemptRepository.getEntityManager().find(
+			GameAcquisition, { paymentAttempt: { $in: attemptIds } }, { fields: ['id', 'paymentAttempt'] },
+		) : [];
+		const acquisitionByAttemptId = new Map(acquisitions.map(({ id, paymentAttempt }) => [paymentAttempt!.id!, id!]));
+		return { paymentAttemptList, acquisitionByAttemptId, totalItemCount };
 	}
 
 }

@@ -1,7 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsUUID } from 'class-validator';
+import {
+	IsIn,
+	IsOptional,
+	IsUUID
+} from 'class-validator';
 
 import { GetListRequestQueryParamsDto } from '../../../lib/http/request-query.dto';
+import { type AdminListingState, adminListingStates } from '../../core/feature/admin/query/admin.listing.state';
 import type { GetAdminSectionGameListingListQueryData } from '../../core/feature/admin/query/get.admin.section.game.listing.query';
 import { SectionGameListing, SectionGameListingDesignatedPayor } from '../../core/feature/education/model/section.game.listing.entity';
 import type { User } from '../../core/feature/user/model/user.entity';
@@ -24,12 +29,18 @@ export class GetAdminSectionGameListingListQueryDto extends GetListRequestQueryP
 	@IsUUID()
 	gameId?: string;
 
+	@ApiPropertyOptional({ enum: adminListingStates })
+	@IsOptional()
+	@IsIn(adminListingStates)
+	state?: AdminListingState;
+
 	get adminFilterBy(): GetAdminSectionGameListingListQueryData['filterBy'] {
 		return {
 			sectionId: this.sectionId,
 			gameId: this.gameId,
 			institutionId: this.institutionId,
 			q: this.q,
+			state: this.state,
 		};
 	}
 
@@ -222,7 +233,7 @@ export class GetAdminSectionGameListingResponseDto {
 	}
 
 }
-class AdminSectionGameListingUserResponseDto {
+export class AdminSectionGameListingUserResponseDto {
 
 	@ApiProperty({ format: 'uuid' })
 	id!: string;
@@ -236,6 +247,17 @@ class AdminSectionGameListingUserResponseDto {
 	@ApiPropertyOptional()
 	lastName?: string;
 
+	static fromUser({ id, email, firstName, lastName }: Pick<User, 'id' | 'email' | 'firstName' | 'lastName'>): AdminSectionGameListingUserResponseDto {
+		return { id: id!, email, firstName, lastName };
+	}
+
+}
+
+export class AdminSectionRosterResponseDto {
+
+	@ApiProperty({ type: [AdminSectionGameListingUserResponseDto] })
+	userList!: AdminSectionGameListingUserResponseDto[];
+
 }
 
 export class GetAdminSectionGameListingDetailResponseDto extends GetAdminSectionGameListingResponseDto {
@@ -243,10 +265,10 @@ export class GetAdminSectionGameListingDetailResponseDto extends GetAdminSection
 	@ApiProperty({ type: [AdminSectionGameListingUserResponseDto] })
 	userList!: AdminSectionGameListingUserResponseDto[];
 
-	static fromDetail(sectionGameListing: SectionGameListing, userList: User[]): GetAdminSectionGameListingDetailResponseDto {
+	static fromDetail(sectionGameListing: SectionGameListing, userList: Pick<User, 'id' | 'email' | 'firstName' | 'lastName'>[]): GetAdminSectionGameListingDetailResponseDto {
 		return {
 			...GetAdminSectionGameListingResponseDto.fromEntity(sectionGameListing),
-			userList: userList.map(({ id, email, firstName, lastName }) => ({ id: id!, email, firstName, lastName })),
+			userList: userList.map(AdminSectionGameListingUserResponseDto.fromUser),
 		};
 	}
 

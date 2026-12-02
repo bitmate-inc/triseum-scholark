@@ -27,6 +27,13 @@ export class GetAdminUserListQuery {
 		private readonly adminUserRepository: EntityRepository<AdminUser>,
 	) {}
 
+	async executeOne(id: string): Promise<{ user: User; isAdmin: boolean } | undefined> {
+		const user = await this.userRepository.findOne(id);
+		if (!user) return undefined;
+		const isAdmin = Boolean(await this.adminUserRepository.count({ user: id }));
+		return { user, isAdmin };
+	}
+
 	async execute(data: GetAdminUserListQueryData): Promise<{
 		adminUserIdSet: Set<string>;
 		totalItemCount: number;
