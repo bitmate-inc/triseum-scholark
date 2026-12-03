@@ -35,6 +35,10 @@ type GameLaunchTicketClaims = {
 	jti?: string;
 };
 
+export type GameContentLicense = Pick<GameLicense, 'id' | 'isActive'> & {
+	gameVersion: Pick<GameLicense['gameVersion'], 'id' | 'isPublished' | 'runUrl'>;
+};
+
 @Injectable()
 export class GameLaunchSessionService {
 
@@ -106,7 +110,9 @@ export class GameLaunchSessionService {
 		return { license: license!, sessionToken, sessionTtlSeconds };
 	}
 
-	async authorizeGameSession(cookieHeader?: string): Promise<GameLicense> {
+	authorizeGameSession(cookieHeader?: string, forContent?: false): Promise<GameLicense>;
+	authorizeGameSession(cookieHeader: string | undefined, forContent: true): Promise<GameContentLicense>;
+	async authorizeGameSession(cookieHeader?: string, forContent = false): Promise<GameContentLicense> {
 		const token = readCookie(cookieHeader, this.gameProxy.cookieName);
 		if (!token) {
 			throw new UnauthorizedException('Game session is required');
@@ -127,7 +133,9 @@ export class GameLaunchSessionService {
 			throw new UnauthorizedException('Game session is invalid');
 		}
 
-		const license = await this.gameLicenseRepository.findOwnedById(session.sub, session.licenseId);
+		const license = forContent
+			? await this.gameLicenseRepository.findOwnedForContent(session.sub, session.licenseId)
+			: await this.gameLicenseRepository.findOwnedById(session.sub, session.licenseId);
 		if (!this.isMatchingActiveLicense(license, session)) {
 			throw new UnauthorizedException('Game license is unavailable');
 		}
@@ -135,7 +143,7 @@ export class GameLaunchSessionService {
 		return license!;
 	}
 
-	getLicensedUpstream(license: GameLicense): URL {
+	getLicensedUpstream(license: GameContentLicense): URL {
 		const upstream = new URL(license.gameVersion.runUrl);
 		if (upstream.username || upstream.password || upstream.hash) {
 			throw new UnauthorizedException('Game upstream URL is invalid');
@@ -152,9 +160,9 @@ export class GameLaunchSessionService {
 	}
 
 	private isMatchingActiveLicense(
-		license: GameLicense | undefined,
+		license: GameContentLicense | undefined,
 		claims: Pick<GameSessionClaims, 'gameVersionId'> & { licenseId: string },
-	): license is GameLicense {
+	): license is GameContentLicense {
 		return Boolean(
 			license
 				&& license.id === claims.licenseId

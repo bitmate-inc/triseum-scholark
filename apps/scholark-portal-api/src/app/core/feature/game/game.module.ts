@@ -15,6 +15,7 @@ import { GameCustomization } from './model/game.customization.entity';
 import { Game } from './model/game.entity';
 import { GameLicense } from './model/game.license.entity';
 import { GamePaymentAttempt } from './model/game.payment.attempt.entity';
+import { GameProgressSnapshot } from './model/game.progress.snapshot.entity';
 import { GameTaxonomyTerm } from './model/game.taxonomy.term.entity';
 import { GameVersion } from './model/game.version.entity';
 import { PublicGameListing } from './model/public.game.listing.entity';
@@ -27,6 +28,7 @@ import { GameAcquisitionRepository } from './repository/game.acquisition.reposit
 import { GameCustomizationRepository } from './repository/game.customization.repository';
 import { GameLicenseRepository } from './repository/game.license.repository';
 import { GamePaymentAttemptRepository } from './repository/game.payment.attempt.repository';
+import { GameProgressSnapshotRepository } from './repository/game.progress.snapshot.repository';
 import { GameRepository } from './repository/game.repository';
 import { GameVersionRepository } from './repository/game.version.repository';
 import { PublicGameListingPriceGroupLanguageRepository } from './repository/public.game.listing.price.group.language.repository';
@@ -37,6 +39,7 @@ import { StripeWebhookEventRepository } from './repository/stripe.webhook.event.
 @Global()
 @Module({
 	exports: [
+		GameProgressSnapshotRepository,
 		AcquirePublicListingCommand,
 		CreateGameCheckoutCommand,
 		FulfillGamePaymentCommand,
@@ -65,6 +68,7 @@ import { StripeWebhookEventRepository } from './repository/stripe.webhook.event.
 			GameAcquisitionEvent,
 			GameCustomization,
 			GamePaymentAttempt,
+			GameProgressSnapshot,
 			StripeWebhookEvent,
 			GameLicense,
 			PublicGameListing,
@@ -76,6 +80,7 @@ import { StripeWebhookEventRepository } from './repository/stripe.webhook.event.
 		TaxonomyModule,
 	],
 	providers: [
+		GameProgressSnapshotRepository,
 		AcquirePublicListingCommand,
 		CreateGameCheckoutCommand,
 		FulfillGamePaymentCommand,

@@ -13,7 +13,17 @@ describe('LinkAdminInstructorAccountCommand', () => {
 	const transactionEntityManager = { create, findOne, flush, persist };
 	const transactional = jest.fn(async (callback: (entityManager: unknown) => unknown) => callback(transactionEntityManager));
 	const entityManager = { transactional } as unknown as EntityManager;
-	const command = new LinkAdminInstructorAccountCommand(entityManager);
+	const command = new LinkAdminInstructorAccountCommand(
+		entityManager as never,
+		{ findOneBy: (query: unknown, options: unknown) => findOne('Instructor', query, options) } as never,
+		{
+			findByUserId: (user: string) => findOne(InstructorUser, { user }),
+			findByInstructorId: (instructor: string) => findOne(InstructorUser, { instructor }),
+			create: (data: unknown) => create(InstructorUser, data),
+			save: async (entity: unknown) => { persist(entity); await flush(); return entity; },
+		} as never,
+		{ findOneBy: (query: unknown) => findOne(User, query) } as never,
+	);
 
 	beforeEach(() => {
 		findOne.mockReset();

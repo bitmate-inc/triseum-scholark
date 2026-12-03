@@ -1,3 +1,4 @@
+import type { Opt } from '@mikro-orm/core';
 import {
 	Entity,
 	PrimaryKey,
@@ -26,6 +27,9 @@ export class User {
 
 	@Property({ default: UserStatus.PENDING, type: 'string' })
 	status: UserStatus = UserStatus.PENDING;
+
+	@Property({ type: 'integer', default: 0, hidden: true })
+	credentialVersion: number & Opt = 0;
 
 	@Property({ onCreate: () => new Date() })
 	createdAt?: Date;

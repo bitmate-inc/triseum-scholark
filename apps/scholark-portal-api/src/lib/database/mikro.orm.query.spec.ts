@@ -52,8 +52,7 @@ describe('addOrderBy', () => {
 		});
 
 		expect(orderList).toEqual([
-			{ 'game.publishedAt': 'DESC' },
-			{ 'game.title': 'ASC' },
+			{ 'game.publishedAt': 'DESC', 'game.title': 'ASC', id: 'ASC' },
 		]);
 	});
 
@@ -70,6 +69,6 @@ describe('addOrderBy', () => {
 
 		addOrderBy(queryBuilder, undefined, 'game.title', 'ASC');
 
-		expect(orderList).toEqual([{ 'game.title': 'ASC' }]);
+		expect(orderList).toEqual([{ 'game.title': 'ASC', id: 'ASC' }]);
 	});
 });

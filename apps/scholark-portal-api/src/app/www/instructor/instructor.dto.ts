@@ -1,13 +1,16 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import {
 	ArrayMaxSize,
 	ArrayUnique,
 	IsArray,
 	IsEnum,
+	IsIn,
 	IsInt,
 	IsNumber,
 	IsOptional,
 	IsString,
+	IsUUID,
 	Matches,
 	Max,
 	MaxLength,
@@ -18,7 +21,6 @@ import type { Course } from '../../core/feature/education/model/course.entity';
 import {
 	type GameGradeActivityProgress,
 	type GameGradeProgress,
-	GameGradeResult,
 	type GameGradeResultContent,
 	type GameGradeSectionResult,
 } from '../../core/feature/education/model/game.grade.result.entity';
@@ -26,6 +28,7 @@ import { Instructor } from '../../core/feature/education/model/instructor.entity
 import { Section } from '../../core/feature/education/model/section.entity';
 import { SectionGameGradingMethod, SectionGameGradingRule } from '../../core/feature/education/model/section.game.grading.rule.entity';
 import { SectionGameListing,SectionGameListingDesignatedPayor  } from '../../core/feature/education/model/section.game.listing.entity';
+import type { EffectiveGradeResult } from '../../core/feature/education/query/find.effective.grade.results';
 import type { GetInstructorSectionListResult, GetInstructorSectionResult } from '../../core/feature/education/query/get.instructor.portal.query';
 import { GameLicense } from '../../core/feature/game/model/game.license.entity';
 import {
@@ -410,7 +413,7 @@ class InstructorStudentResponseDto {
 		license: GameLicense,
 		referenceDate: Date,
 		progressSnapshot?: GameProgressSnapshot,
-		gradeResult?: GameGradeResult,
+		gradeResult?: EffectiveGradeResult,
 	): InstructorStudentResponseDto {
 		const licenseStatus = license.isActive(referenceDate)
 			? 'active'
@@ -462,6 +465,9 @@ class InstructorSectionGameListingResponseDto {
 	@ApiProperty({ type: [InstructorStudentResponseDto] })
 	studentList!: InstructorStudentResponseDto[];
 
+	@ApiProperty()
+	totalStudentCount!: number;
+
 	@ApiPropertyOptional({ type: InstructorSectionGameGradingRuleResponseDto })
 	gradingRule?: InstructorSectionGameGradingRuleResponseDto;
 
@@ -473,14 +479,16 @@ class InstructorSectionGameListingResponseDto {
 		gameLicenseList: GameLicense[],
 		progressSnapshotList: GameProgressSnapshot[],
 		gradingRule: SectionGameGradingRule | undefined,
-		gradeResultList: GameGradeResult[],
+		gradeResultList: EffectiveGradeResult[],
 		referenceDate: Date,
+		totalStudentCount: number,
+		includeProgressDetails: boolean,
 	): InstructorSectionGameListingResponseDto {
-		const licenseList = getLatestListingLicenseList(sectionGameListing, gameLicenseList, referenceDate);
+		const licenseList = gameLicenseList.filter((license) => license.sectionGameListing?.id === sectionGameListing.id);
 		const progressSnapshotByLicenseId = new Map(
 			progressSnapshotList.map((progressSnapshot) => [progressSnapshot.gameLicense.id!, progressSnapshot]),
 		);
-		const gradeResultByLicenseId = new Map<string, GameGradeResult>();
+		const gradeResultByLicenseId = new Map<string, EffectiveGradeResult>();
 		for (const gradeResult of gradeResultList) {
 			if (gradeResult.gradingRule.id === gradingRule?.id && !gradeResultByLicenseId.has(gradeResult.gameLicense.id!)) {
 				gradeResultByLicenseId.set(gradeResult.gameLicense.id!, gradeResult);
@@ -497,46 +505,57 @@ class InstructorSectionGameListingResponseDto {
 			progressStructure: sectionGameListing.gameVersion.progressStructure,
 			publisherVersion: sectionGameListing.gameVersion.publisherVersion,
 			supportedUntil: sectionGameListing.gameVersion.supportedUntil ?? undefined,
-			studentList: licenseList.map((license) => InstructorStudentResponseDto.fromEntity(
-				license,
-				referenceDate,
-				progressSnapshotByLicenseId.get(license.id!),
-				gradeResultByLicenseId.get(license.id!),
-			)),
+			totalStudentCount,
+			studentList: licenseList.map((license) => {
+				const student = InstructorStudentResponseDto.fromEntity(
+					license, referenceDate, progressSnapshotByLicenseId.get(license.id!), gradeResultByLicenseId.get(license.id!),
+				);
+				if (!includeProgressDetails && student.progress) {
+					student.progress = {
+						schemaVersion: student.progress.schemaVersion,
+						updatedAt: student.progress.updatedAt,
+						summary: {
+							completionPercent: student.progress.summary?.completionPercent,
+							completed: student.progress.summary?.completed,
+						},
+					};
+				}
+				if (!includeProgressDetails && student.gradeResult) {
+					student.gradeResult.content = { ...student.gradeResult.content, sectionResultList: [] };
+				}
+				return student;
+			}),
 		};
 	}
 
 }
 
-function getLatestListingLicenseList(
-	sectionGameListing: SectionGameListing,
-	gameLicenseList: GameLicense[],
-	referenceDate: Date,
-): GameLicense[] {
-	const licenseStatusOrder = (license: GameLicense): number => {
-		if (license.isActive(referenceDate)) {
-			return 2;
-		}
+export class InstructorSectionRosterQueryDto {
 
-		return license.startAt > referenceDate ? 1 : 0;
-	};
-	const matchingLicenseList = gameLicenseList
-		.filter((license) => license.sectionGameListing?.id === sectionGameListing.id)
-		.sort((firstLicense, secondLicense) =>
-			licenseStatusOrder(secondLicense) - licenseStatusOrder(firstLicense)
-			|| secondLicense.startAt.getTime() - firstLicense.startAt.getTime()
-			|| secondLicense.endAt.getTime() - firstLicense.endAt.getTime()
-			|| (secondLicense.createdAt?.getTime() ?? 0) - (firstLicense.createdAt?.getTime() ?? 0),
-		);
-	const latestLicenseByUserId = new Map<string, GameLicense>();
+	@IsOptional()
+	@IsUUID()
+	listingId?: string;
 
-	for (const license of matchingLicenseList) {
-		if (!latestLicenseByUserId.has(license.user.id!)) {
-			latestLicenseByUserId.set(license.user.id!, license);
-		}
-	}
+	@IsOptional()
+	@IsUUID()
+	studentId?: string;
 
-	return [...latestLicenseByUserId.values()];
+	@IsOptional()
+	@Type(() => Number)
+	@IsInt()
+	@Min(0)
+	@Max(1_000_000)
+	offset?: number;
+
+	@IsOptional()
+	@IsString()
+	@MaxLength(200)
+	search?: string;
+
+	@IsOptional()
+	@IsIn(['all', 'unreported', 'incomplete', 'complete'])
+	progress?: string;
+
 }
 
 export class InstructorSectionResponseDto {
@@ -560,6 +579,8 @@ export class InstructorSectionResponseDto {
 					result.gradingRuleList.find((gradingRule) => gradingRule.sectionGameListing.id === listing.id),
 					result.gradeResultList,
 					referenceDate,
+					result.rosterCountByListingId.get(listing.id!) ?? 0,
+					result.includeProgressDetails,
 				),
 			),
 		};

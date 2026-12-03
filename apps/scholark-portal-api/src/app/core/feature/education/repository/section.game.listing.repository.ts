@@ -16,6 +16,13 @@ export class SectionGameListingRepository extends MikroOrmEntityRepository<Secti
 		super(SectionGameListing, repository, transactionContext);
 	}
 
+	async findForInstructor(id: string, sectionId: string, instructorId: string, lockMode?: LockMode): Promise<SectionGameListing | undefined> {
+		return (await this.repository.findOne(
+			{ id, section: { id: sectionId, instructorList: instructorId } },
+			{ lockMode, populate: ['gameVersion.game'] },
+		)) ?? undefined;
+	}
+
 	findBySectionAndGameVersion(
 		sectionId: string,
 		gameVersionId: string,

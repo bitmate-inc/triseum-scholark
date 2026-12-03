@@ -8,7 +8,7 @@ import type { JwtSessionPayload } from '../../../../infrastructure/auth/transpor
 export class UserJwtSessionSerializer implements SessionSerializerContract<AuthSessionData, JwtSessionPayload> {
 
 	serialize(session: AuthSessionData): JwtSessionPayload {
-		return { id: session.user.id };
+		return { id: session.user.id, credentialVersion: session.credentialVersion };
 	}
 
 }

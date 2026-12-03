@@ -1,9 +1,15 @@
+import { MikroOrmModule } from '@mikro-orm/nestjs';
 import { Module } from '@nestjs/common';
 
+import { Publisher } from './model/publisher.entity';
+import { PublisherMember } from './model/publisher.member.entity';
 import { GetPublisherRevenueReportQuery } from './query/get.publisher.revenue.report.query';
+import { PublisherMemberRepository } from './repository/publisher.member.repository';
+import { PublisherRepository } from './repository/publisher.repository';
 
 @Module({
-	exports: [GetPublisherRevenueReportQuery],
-	providers: [GetPublisherRevenueReportQuery],
+	imports: [MikroOrmModule.forFeature([Publisher, PublisherMember])],
+	exports: [PublisherRepository, PublisherMemberRepository, GetPublisherRevenueReportQuery],
+	providers: [PublisherRepository, PublisherMemberRepository, GetPublisherRevenueReportQuery],
 })
 export class PublisherFeatureModule {}

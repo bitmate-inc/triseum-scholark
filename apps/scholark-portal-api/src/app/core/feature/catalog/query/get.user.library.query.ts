@@ -1,9 +1,9 @@
 import { EntityManager } from '@mikro-orm/postgresql';
 import { Injectable } from '@nestjs/common';
 
-import { GameGradeResult } from '../../education/model/game.grade.result.entity';
 import { SectionGameGradingRule } from '../../education/model/section.game.grading.rule.entity';
-import { getCurrentOrFrozenGradeResultByLicenseId, getEffectiveSectionGameGradingRuleList } from '../../education/service/section.game.grade.lifecycle';
+import { type EffectiveGradeResult, findEffectiveGradeResults } from '../../education/query/find.effective.grade.results';
+import { getEffectiveSectionGameGradingRuleList } from '../../education/service/section.game.grade.lifecycle';
 import { GameAcquisition } from '../../game/model/game.acquisition.entity';
 import { GameLicense } from '../../game/model/game.license.entity';
 import { GameProgressSnapshot } from '../../game/model/game.progress.snapshot.entity';
@@ -12,7 +12,7 @@ export type UserLibraryItem = {
 	license: GameLicense;
 	acquisition?: GameAcquisition;
 	progressSnapshot?: GameProgressSnapshot;
-	gradeResult?: GameGradeResult;
+	gradeResult?: EffectiveGradeResult;
 };
 
 @Injectable()
@@ -64,26 +64,14 @@ export class GetUserLibraryQuery {
 			.map((license) => license.sectionGameListing)
 			.filter((listing): listing is NonNullable<GameLicense['sectionGameListing']> => Boolean(listing));
 		const latestGradingRuleList = getEffectiveSectionGameGradingRuleList(gradingRuleList, sectionGameListingList);
-		const gradeResultList = latestGradingRuleList.length === 0
-			? []
-			: await this.entityManager.find(
-				GameGradeResult,
-				{
-					gameLicense: { $in: licenseList },
-					gradingRule: { $in: latestGradingRuleList },
-				},
-				{ orderBy: { sourceProgressUpdatedAt: 'DESC', createdAt: 'DESC' }, populate: ['gradingRule'] },
-			);
-		const currentGradeResultByLicenseId = getCurrentOrFrozenGradeResultByLicenseId(
-			gradeResultList,
-			licenseList,
-			progressSnapshotList,
-			new Date(),
+		const now = new Date();
+		const gradeResultList = await findEffectiveGradeResults(
+			this.entityManager, licenseList, latestGradingRuleList, progressSnapshotList, now,
 		);
+		const currentGradeResultByLicenseId = new Map(gradeResultList.map((grade) => [grade.gameLicense.id!, grade]));
 
 		return licenseList
 			.sort((firstLicense, secondLicense) => {
-				const now = new Date();
 				const getStatusOrder = (license: GameLicense): number => {
 					if (license.isActive(now)) return 2;
 					if (license.startAt > now) return 1;

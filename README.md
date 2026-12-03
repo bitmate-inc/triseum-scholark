@@ -58,7 +58,7 @@ Create/update the local PostgreSQL schema and seed development fixtures:
 pnpm db:setup
 ```
 
-Schema sync is for local development only. `pnpm db:seed` refreshes fixture data without resetting the database. `pnpm db:reset` drops and recreates the PostgreSQL schema, then seeds it; this is destructive to PostgreSQL data but preserves MinIO and other Docker volumes. The `docker:remove` and `docker:start:clean` commands remove all Compose volumes and are not database-only reset commands.
+Schema sync is for local development only. `pnpm db:seed` refreshes fixture data without resetting the database. `pnpm db:reset` drops and recreates the PostgreSQL schema and preserves MinIO and other Docker volumes. Run `pnpm db:seed` afterward to load fixtures. The `docker:remove` and `docker:start:clean` commands remove all Compose volumes and are not database-only reset commands.
 
 ## Run apps
 

@@ -1,5 +1,4 @@
 import { LockMode } from '@mikro-orm/core';
-import { EntityManager } from '@mikro-orm/postgresql';
 import {
 	ConflictException,
 	Inject,
@@ -12,11 +11,13 @@ import type { Transporter } from 'nodemailer';
 import accountConfig from '../../../../../config/account';
 import authConfig from '../../../../../config/auth';
 import nodemailerConfig from '../../../../../config/nodemailer';
+import { MikroOrmUnitOfWork } from '../../../../../lib/database/mikro.orm.unit.of.work';
 import { MailerClient } from '../../../infrastructure/nodemailer/nodemailer.module';
-import { User } from '../../user/model/user.entity';
-import { Instructor } from '../model/instructor.entity';
+import { UserEntityRepository } from '../../user/repository/user.entity.repository';
 import { InstructorInvitation } from '../model/instructor.invitation.entity';
-import { InstructorUser } from '../model/instructor.user.entity';
+import { InstructorInvitationRepository } from '../repository/instructor.invitation.repository';
+import { InstructorRepository } from '../repository/instructor.repository';
+import { InstructorUserRepository } from '../repository/instructor.user.repository';
 
 export interface CreateInstructorInvitationResult {
 	email: string;
@@ -29,7 +30,11 @@ export interface CreateInstructorInvitationResult {
 export class CreateInstructorInvitationCommand {
 
 	constructor(
-		private readonly entityManager: EntityManager,
+		private readonly unitOfWork: MikroOrmUnitOfWork,
+		private readonly invitationRepository: InstructorInvitationRepository,
+		private readonly instructorUserRepository: InstructorUserRepository,
+		private readonly userRepository: UserEntityRepository,
+		private readonly instructorRepository: InstructorRepository,
 		@Inject(authConfig.KEY) private readonly authConfiguration: ConfigType<typeof authConfig>,
 		@Inject(accountConfig.KEY) private readonly accountConfiguration: ConfigType<typeof accountConfig>,
 		@Inject(nodemailerConfig.KEY) private readonly mailerConfiguration: ConfigType<typeof nodemailerConfig>,
@@ -47,52 +52,38 @@ export class CreateInstructorInvitationCommand {
 		const invitationUrl = this.getInvitationUrl(tokenValue);
 		const expiresAt = new Date(now.getTime() + this.authConfiguration.tokenTtlSeconds * 1000);
 
-		const result = await this.entityManager.transactional(async (transactionalEntityManager) => {
-			const instructor = await transactionalEntityManager.findOne(
-				Instructor,
-				{ id: data.instructorId },
-				{ lockMode: LockMode.PESSIMISTIC_WRITE },
-			);
+		const result = await this.unitOfWork.transactional(async () => {
+			const instructor = await this.instructorRepository.findOneBy({ id: data.instructorId }, { lockMode: LockMode.PESSIMISTIC_WRITE });
 			if (!instructor) {
 				throw new NotFoundException('Instructor not found.');
 			}
 
-			const instructorLink = await transactionalEntityManager.findOne(
-				InstructorUser,
-				{ instructor: instructor.id! },
-			);
+			const instructorLink = await this.instructorUserRepository.findByInstructorId(instructor.id!);
 			if (instructorLink) {
 				throw new ConflictException('This instructor is already linked to an account.');
 			}
 
-			const invitedBy = await transactionalEntityManager.findOne(User, { id: data.invitedByUserId });
+			const invitedBy = await this.userRepository.findOneBy({ id: data.invitedByUserId });
 			if (!invitedBy) {
 				throw new NotFoundException('Inviting user not found.');
 			}
 
-			const existingUser = await transactionalEntityManager.findOne(User, { email });
+			const existingUser = await this.userRepository.findOneBy({ email });
 			if (existingUser) {
-				const existingUserLink = await transactionalEntityManager.findOne(
-					InstructorUser,
-					{ user: existingUser.id! },
-				);
+				const existingUserLink = await this.instructorUserRepository.findByUserId(existingUser.id!);
 				if (existingUserLink) {
 					throw new ConflictException('This account is already linked to an instructor.');
 				}
 			}
 
-			const existingInvitationList = await transactionalEntityManager.find(
-				InstructorInvitation,
-				{
-					acceptedAt: null,
-					expiresAt: { $gt: now },
-					instructor: instructor.id!,
-					revokedAt: null,
-				},
-			);
+			const existingInvitationList = await this.invitationRepository.findBy({
+				acceptedAt: null,
+				expiresAt: { $gt: now },
+				instructor: instructor.id!,
+				revokedAt: null,
+			});
 			for (const existingInvitation of existingInvitationList) {
 				existingInvitation.revoke(now);
-				transactionalEntityManager.persist(existingInvitation);
 			}
 
 			const invitation = InstructorInvitation.create({
@@ -102,8 +93,7 @@ export class CreateInstructorInvitationCommand {
 				invitedBy,
 				tokenHash: InstructorInvitation.hashTokenValue(tokenValue),
 			});
-			transactionalEntityManager.persist(invitation);
-			await transactionalEntityManager.flush();
+			await this.invitationRepository.saveBatch([...existingInvitationList, invitation]);
 
 			return { instructorName: instructor.name, invitation };
 		});

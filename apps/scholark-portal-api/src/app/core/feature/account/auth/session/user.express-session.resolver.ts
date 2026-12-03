@@ -19,13 +19,18 @@ export class UserExpressSessionResolver implements SessionResolverContract<strin
 		private readonly sessionBuilder: SessionBuilderContract<unknown, AuthSessionData>,
 	) {}
 
-	async resolve(userId: string): Promise<AuthSessionData | undefined> {
+	async resolve(serialized: string): Promise<AuthSessionData | undefined> {
+		const [userId, version = '0'] = serialized.split(':');
+		const credentialVersion = Number(version);
+		if (!Number.isSafeInteger(credentialVersion) || credentialVersion < 0) {
+			return undefined;
+		}
 		const activeUserId = await RequestContext.create(
 			this.orm.em,
-			() => this.userRepository.findActiveId(userId),
+			() => this.userRepository.findActiveId(userId, credentialVersion),
 		);
 
-		return activeUserId ? this.sessionBuilder.build({ id: activeUserId }) : undefined;
+		return activeUserId ? this.sessionBuilder.build({ id: activeUserId, credentialVersion }) : undefined;
 	}
 
 }

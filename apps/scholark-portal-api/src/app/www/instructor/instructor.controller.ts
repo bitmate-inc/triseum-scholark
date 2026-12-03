@@ -1,4 +1,5 @@
 import {
+	BadRequestException,
 	Body,
 	Controller,
 	Get,
@@ -7,6 +8,7 @@ import {
 	Param,
 	ParseUUIDPipe,
 	Post,
+	Query,
 	UseGuards,
 } from '@nestjs/common';
 import {
@@ -35,6 +37,7 @@ import {
 	InstructorSectionInviteResponseDto,
 	InstructorSectionListResponseDto,
 	InstructorSectionResponseDto,
+	InstructorSectionRosterQueryDto,
 } from './instructor.dto';
 
 @ApiTags('Instructor Portal')
@@ -75,8 +78,12 @@ export class InstructorController {
 	async getSection(
 		@AuthSession() session: AuthSessionData,
 		@Param('sectionId', ParseUUIDPipe) sectionId: string,
+		@Query() query: InstructorSectionRosterQueryDto,
 	): Promise<InstructorSectionResponseDto> {
-		const result = await this.getInstructorSectionQuery.execute(session.user.id, sectionId);
+		if (query.studentId && !query.listingId) {
+			throw new BadRequestException('A game listing is required when fetching a student.');
+		}
+		const result = await this.getInstructorSectionQuery.execute(session.user.id, sectionId, query);
 		if (!result) {
 			throw new NotFoundException();
 		}

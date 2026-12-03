@@ -1,23 +1,34 @@
+import { raw } from '@mikro-orm/core';
 import { EntityManager } from '@mikro-orm/postgresql';
 import { Injectable } from '@nestjs/common';
 
 import { GameLicense } from '../../game/model/game.license.entity';
 import { GameProgressSnapshot } from '../../game/model/game.progress.snapshot.entity';
-import { GameGradeResult } from '../model/game.grade.result.entity';
 import { Instructor } from '../model/instructor.entity';
 import { InstructorUser } from '../model/instructor.user.entity';
 import { Section } from '../model/section.entity';
 import { SectionGameGradingRule } from '../model/section.game.grading.rule.entity';
 import { SectionGameListing } from '../model/section.game.listing.entity';
-import { getCurrentOrFrozenGradeResultByLicenseId, getEffectiveSectionGameGradingRuleList } from '../service/section.game.grade.lifecycle';
+import { getEffectiveSectionGameGradingRuleList } from '../service/section.game.grade.lifecycle';
+import { type EffectiveGradeResult, findEffectiveGradeResults } from './find.effective.grade.results';
+
+export interface InstructorRosterOptions {
+	listingId?: string;
+	studentId?: string;
+	offset?: number;
+	search?: string;
+	progress?: string;
+}
 
 export interface GetInstructorSectionResult {
+	rosterCountByListingId: Map<string, number>;
+	includeProgressDetails: boolean;
 	section: Section;
 	sectionGameListingList: SectionGameListing[];
 	gameLicenseList: GameLicense[];
 	progressSnapshotList: GameProgressSnapshot[];
 	gradingRuleList: SectionGameGradingRule[];
-	gradeResultList: GameGradeResult[];
+	gradeResultList: EffectiveGradeResult[];
 }
 
 export interface GetInstructorSectionListResult {
@@ -81,7 +92,7 @@ export class GetInstructorSectionQuery {
 
 	constructor(private readonly entityManager: EntityManager) {}
 
-	async execute(userId: string, sectionId: string): Promise<GetInstructorSectionResult | undefined> {
+	async execute(userId: string, sectionId: string, options: InstructorRosterOptions = {}): Promise<GetInstructorSectionResult | undefined> {
 		const instructorUser = await this.entityManager.findOne(
 			InstructorUser,
 			{ user: userId },
@@ -107,13 +118,61 @@ export class GetInstructorSectionQuery {
 		);
 
 		const sectionGameListingIdList = sectionGameListingList.map(({ id }) => id!);
-		const gameLicenseList = sectionGameListingIdList.length === 0
-			? []
-			: await this.entityManager.find(
-				GameLicense,
-				{ sectionGameListing: { id: { $in: sectionGameListingIdList } } },
-				{ populate: ['user', 'sectionGameListing'], orderBy: { createdAt: 'DESC' } },
-			);
+		const rosterListingIdList = options.listingId
+			? sectionGameListingIdList.filter((id) => id === options.listingId)
+			: sectionGameListingIdList;
+		const now = new Date();
+		const offset = options.offset ?? 0;
+		const rosterRowList = rosterListingIdList.length === 0 ? [] : await this.entityManager.execute<{
+			id: string | null;
+			listing_id: string;
+			total: number;
+		}[]>(`
+			WITH ranked AS (
+				SELECT id, section_game_listing_id AS listing_id, user_id, start_at, end_at, created_at,
+					CASE WHEN start_at > ? THEN 1 WHEN end_at > ? THEN 2 ELSE 0 END AS status_order
+				FROM game_license
+				WHERE section_game_listing_id IN (
+					SELECT id FROM section_game_listing WHERE section_id = ?
+						AND (?::uuid IS NULL OR id = ?::uuid)
+				)
+					AND (?::uuid IS NULL OR user_id = ?::uuid)
+			), latest AS (
+				SELECT DISTINCT ON (listing_id, user_id) *
+				FROM ranked
+				ORDER BY listing_id, user_id, status_order DESC, start_at DESC, end_at DESC, created_at DESC, id DESC
+			), numbered AS (
+				SELECT latest.id, listing_id,
+					row_number() OVER (PARTITION BY listing_id ORDER BY lower(account.last_name) NULLS LAST,
+						lower(account.first_name) NULLS LAST, lower(account.email), latest.id) AS position,
+					count(*) OVER (PARTITION BY listing_id) AS total
+				FROM latest
+				JOIN user_account AS account ON account.id = latest.user_id
+				LEFT JOIN game_progress_snapshot AS progress ON progress.game_license_id = latest.id
+				CROSS JOIN LATERAL (
+					SELECT CASE WHEN jsonb_typeof(progress.content #> '{summary,completionPercent}') = 'number'
+						THEN (progress.content #>> '{summary,completionPercent}')::numeric END AS completion
+				) AS metric
+				WHERE strpos(lower(concat_ws(' ', account.first_name, account.last_name, account.email)), lower(?)) > 0
+					AND CASE ? WHEN 'unreported' THEN metric.completion IS NULL
+						WHEN 'incomplete' THEN metric.completion < 100
+						WHEN 'complete' THEN metric.completion >= 100 ELSE true END
+			)
+			SELECT CASE WHEN position > ? AND position <= ? THEN id END AS id, listing_id, total
+			FROM numbered WHERE position = 1 OR (position > ? AND position <= ?) ORDER BY listing_id, position
+		`, [now, now, sectionId, options.listingId ?? null, options.listingId ?? null,
+			options.studentId ?? null, options.studentId ?? null, options.search?.trim() ?? '', options.progress ?? 'all', offset, offset + 50, offset, offset + 50]);
+		const licenseIdList = rosterRowList.flatMap(({ id }) => id ? [id] : []);
+		const loadedLicenseList = licenseIdList.length === 0 ? [] : await this.entityManager.find(
+			GameLicense, { id: { $in: licenseIdList } },
+			{ populate: ['user', 'sectionGameListing'], orderBy: { createdAt: 'DESC' } },
+		);
+		const licenseById = new Map(loadedLicenseList.map((license) => [license.id!, license]));
+		const gameLicenseList = licenseIdList.flatMap((id) => {
+			const license = licenseById.get(id);
+			return license ? [license] : [];
+		});
+
 		const gradingRuleList = sectionGameListingIdList.length === 0
 			? []
 			: await this.entityManager.find(
@@ -122,37 +181,32 @@ export class GetInstructorSectionQuery {
 				{ orderBy: { revision: 'DESC' } },
 			);
 		const latestGradingRuleList = getEffectiveSectionGameGradingRuleList(gradingRuleList, sectionGameListingList);
-		const [progressSnapshotList, gradeResultList] = gameLicenseList.length === 0
-			? [[], []]
-			: await Promise.all([
-				this.entityManager.find(GameProgressSnapshot, {
-					gameLicense: { $in: gameLicenseList },
-				}),
-				latestGradingRuleList.length === 0
-					? Promise.resolve([])
-					: this.entityManager.find(
-						GameGradeResult,
-						{
-							gameLicense: { $in: gameLicenseList },
-							gradingRule: { $in: latestGradingRuleList },
-						},
-						{ orderBy: { sourceProgressUpdatedAt: 'DESC', createdAt: 'DESC' }, populate: ['gradingRule'] },
-					),
-			]);
-		const gradeResultByLicenseId = getCurrentOrFrozenGradeResultByLicenseId(
-			gradeResultList,
-			gameLicenseList,
-			progressSnapshotList,
-			new Date(),
+		const progressSnapshotList = gameLicenseList.length === 0
+			? []
+			: options.studentId
+				? await this.entityManager.find(GameProgressSnapshot, { gameLicense: { $in: gameLicenseList } })
+				: await this.entityManager.createQueryBuilder(GameProgressSnapshot, 'snapshot')
+					.select(['id', 'gameLicense', 'revisionId', 'schemaVersion', 'updatedAt', raw(`
+						CASE WHEN snapshot.revision_id IS NULL THEN snapshot.content
+						ELSE jsonb_build_object('summary', jsonb_build_object(
+							'completionPercent', snapshot.content #> '{summary,completionPercent}',
+							'completed', snapshot.content #> '{summary,completed}'
+						)) END AS content
+					`)])
+					.where({ gameLicense: { $in: gameLicenseList } }).getResultList() as GameProgressSnapshot[];
+		const gradeResultList = await findEffectiveGradeResults(
+			this.entityManager, gameLicenseList, latestGradingRuleList, progressSnapshotList, now,
 		);
 
 		return {
 			section,
 			sectionGameListingList,
+			rosterCountByListingId: new Map(rosterRowList.map(({ listing_id, total }) => [listing_id, Number(total)])),
+			includeProgressDetails: !!options.studentId,
 			gameLicenseList,
 			progressSnapshotList,
 			gradingRuleList: latestGradingRuleList,
-			gradeResultList: [...gradeResultByLicenseId.values()],
+			gradeResultList,
 		};
 	}
 

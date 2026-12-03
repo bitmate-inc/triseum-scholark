@@ -15,7 +15,20 @@ describe(LinkAdminPublisherMemberCommand.name, () => {
 	const entityManager = {
 		transactional: async (callback: (manager: typeof transactionalEntityManager) => Promise<unknown>) => callback(transactionalEntityManager),
 	} as unknown as EntityManager;
-	const command = new LinkAdminPublisherMemberCommand(entityManager);
+	const command = new LinkAdminPublisherMemberCommand(
+		entityManager as never,
+		{ findOneBy: (query: unknown) => transactionalEntityManager.findOne(Publisher, query) } as never,
+		{
+			findOneBy: (query: unknown) => transactionalEntityManager.findOne(PublisherMember, query),
+			create: (data: unknown) => transactionalEntityManager.create(PublisherMember, data),
+			save: async (entity: unknown) => {
+				transactionalEntityManager.persist(entity);
+				await transactionalEntityManager.flush();
+				return entity;
+			},
+		} as never,
+		{ findOneBy: (query: unknown) => transactionalEntityManager.findOne(User, query) } as never,
+	);
 	const publisher = { id: 'publisher-id' } as Publisher;
 	const user = { id: 'user-id', isActive: () => true } as User;
 

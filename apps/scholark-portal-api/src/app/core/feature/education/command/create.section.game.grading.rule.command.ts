@@ -1,20 +1,20 @@
 import { LockMode } from '@mikro-orm/core';
-import { EntityManager } from '@mikro-orm/postgresql';
 import {
 	BadRequestException,
 	Injectable,
 	NotFoundException
 } from '@nestjs/common';
 
+import { MikroOrmUnitOfWork } from '../../../../../lib/database/mikro.orm.unit.of.work';
 import { validateGameProgressStructure } from '../../game/model/game.progress.structure';
-import { User } from '../../user/model/user.entity';
 import {
 	SectionGameGradingMethod,
 	SectionGameGradingRule,
 	type SectionGameGradingRuleConfig,
 } from '../model/section.game.grading.rule.entity';
-import { SectionGameListing } from '../model/section.game.listing.entity';
-import { GetInstructorSectionQuery } from '../query/get.instructor.portal.query';
+import { InstructorUserRepository } from '../repository/instructor.user.repository';
+import { SectionGameGradingRuleRepository } from '../repository/section.game.grading.rule.repository';
+import { SectionGameListingRepository } from '../repository/section.game.listing.repository';
 import { RecalculateSectionGameGradesCommand } from './recalculate.section.game.grades.command';
 
 export type CreateSectionGameGradingRuleCommandData = {
@@ -28,47 +28,20 @@ export type CreateSectionGameGradingRuleCommandData = {
 export class CreateSectionGameGradingRuleCommand {
 
 	constructor(
-		private readonly entityManager: EntityManager,
-		private readonly getInstructorSectionQuery: GetInstructorSectionQuery,
+		private readonly unitOfWork: MikroOrmUnitOfWork,
+		private readonly instructorUserRepository: InstructorUserRepository,
+		private readonly listingRepository: SectionGameListingRepository,
+		private readonly ruleRepository: SectionGameGradingRuleRepository,
 		private readonly recalculateSectionGameGradesCommand: RecalculateSectionGameGradesCommand,
 	) {}
 
 	async execute(data: CreateSectionGameGradingRuleCommandData): Promise<SectionGameGradingRule> {
 		validateGradingRuleConfig(data.config);
 
-		const sectionResult = await this.getInstructorSectionQuery.execute(data.userId, data.sectionId);
-		const sectionGameListing = sectionResult?.sectionGameListingList.find((listing) => listing.id === data.sectionGameListingId);
-		if (!sectionGameListing) {
-			throw new NotFoundException('Section game listing not found.');
-		}
-		if (sectionGameListing.isExpired()) {
-			throw new BadRequestException('Grading rules cannot be changed after the section game expires.');
-		}
-		const progressStructure = sectionGameListing.gameVersion.progressStructure;
-		if (!progressStructure || progressStructure.schemaVersion !== data.config.progressSchemaVersion) {
-			throw new BadRequestException('Grading rule must match the configured GameVersion progress structure.');
-		}
-		const structureValidationError = validateGameProgressStructure(progressStructure);
-		if (structureValidationError) {
-			throw new BadRequestException(structureValidationError);
-		}
-		const sectionByIndex = new Map(progressStructure.sectionList.map((section) => [section.sectionIndex, section]));
-		for (const sectionIndex of data.config.sectionIndexList) {
-			const section = sectionByIndex.get(sectionIndex);
-			if (!section) {
-				throw new BadRequestException(`Unknown GameVersion section index: ${sectionIndex}.`);
-			}
-			if (data.config.method === SectionGameGradingMethod.POINTS
-				&& !section.metricList.some((metric) => metric.pointsPossible !== undefined)) {
-				throw new BadRequestException(`Section ${sectionIndex} has no gradeable point metric.`);
-			}
-		}
-
-		const gradingRule = await this.entityManager.transactional(async (transactionalEntityManager) => {
-			const sectionGameListing = await transactionalEntityManager.findOne(
-				SectionGameListing,
-				{ id: data.sectionGameListingId, section: data.sectionId },
-				{ lockMode: LockMode.PESSIMISTIC_WRITE },
+		return this.unitOfWork.transactional(async () => {
+			const link = await this.instructorUserRepository.findByUserId(data.userId);
+			const sectionGameListing = link && await this.listingRepository.findForInstructor(
+				data.sectionGameListingId, data.sectionId, link.instructor.id!, LockMode.PESSIMISTIC_WRITE,
 			);
 			if (!sectionGameListing) {
 				throw new NotFoundException('Section game listing not found.');
@@ -76,27 +49,36 @@ export class CreateSectionGameGradingRuleCommand {
 			if (sectionGameListing.isExpired()) {
 				throw new BadRequestException('Grading rules cannot be changed after the section game expires.');
 			}
+			const progressStructure = sectionGameListing.gameVersion.progressStructure;
+			if (!progressStructure || progressStructure.schemaVersion !== data.config.progressSchemaVersion) {
+				throw new BadRequestException('Grading rule must match the configured GameVersion progress structure.');
+			}
+			const structureValidationError = validateGameProgressStructure(progressStructure);
+			if (structureValidationError) {
+				throw new BadRequestException(structureValidationError);
+			}
+			const sectionByIndex = new Map(progressStructure.sectionList.map((section) => [section.sectionIndex, section]));
+			for (const sectionIndex of data.config.sectionIndexList) {
+				const section = sectionByIndex.get(sectionIndex);
+				if (!section) {
+					throw new BadRequestException(`Unknown GameVersion section index: ${sectionIndex}.`);
+				}
+				if (data.config.method === SectionGameGradingMethod.POINTS
+					&& !section.metricList.some((metric) => metric.pointsPossible !== undefined)) {
+					throw new BadRequestException(`Section ${sectionIndex} has no gradeable point metric.`);
+				}
+			}
 
-			const latestGradingRule = await transactionalEntityManager.findOne(
-				SectionGameGradingRule,
-				{ sectionGameListing },
-				{ orderBy: { revision: 'DESC' } },
-			);
-			const nextRevision = (latestGradingRule?.revision ?? 0) + 1;
-			const nextGradingRule = transactionalEntityManager.create(SectionGameGradingRule, {
+			const latestGradingRule = await this.ruleRepository.findLatest(data.sectionGameListingId);
+			const nextGradingRule = await this.ruleRepository.save(this.ruleRepository.create({
 				sectionGameListing,
 				config: data.config,
-				createdBy: transactionalEntityManager.getReference(User, data.userId),
-				revision: nextRevision,
-			});
-
-			transactionalEntityManager.persist(nextGradingRule);
-			await transactionalEntityManager.flush();
+				createdBy: data.userId,
+				revision: (latestGradingRule?.revision ?? 0) + 1,
+			}));
+			await this.recalculateSectionGameGradesCommand.execute(nextGradingRule, sectionGameListing.endAt);
 			return nextGradingRule;
 		});
-
-		await this.recalculateSectionGameGradesCommand.execute(data.sectionGameListingId);
-		return gradingRule;
 	}
 
 }

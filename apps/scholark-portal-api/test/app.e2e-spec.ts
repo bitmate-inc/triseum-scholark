@@ -4,6 +4,8 @@ import { Test, TestingModule } from '@nestjs/testing';
 import type { Transporter } from 'nodemailer';
 import request from 'supertest';
 
+import { hashAccountAuthToken } from '../src/app/core/feature/account/auth/token/account.auth-token.hash';
+import { AccountAuthToken, AccountAuthTokenType } from '../src/app/core/feature/account/model/account.auth-token.entity';
 import { AccountIdentity } from '../src/app/core/feature/account/model/account.identity.entity';
 import { AcquisitionCode } from '../src/app/core/feature/education/model/acquisition.code.entity';
 import { AcquisitionCodeRedemption } from '../src/app/core/feature/education/model/acquisition.code.redemption.entity';
@@ -30,6 +32,7 @@ import { MailerClient } from '../src/app/core/infrastructure/nodemailer/nodemail
 import { Currency } from '../src/app/core/shared/commerce/model/currency';
 import { Money } from '../src/app/core/shared/commerce/model/money.entity';
 import { configureApp } from '../src/app/server';
+import { BCryptPasswordEncoder } from '../src/lib/security/encoder/bcrypt.password-encoder';
 import { WwwModule } from './../src/app/www/www.module';
 
 describe('AppController (e2e)', () => {
@@ -54,6 +57,50 @@ describe('AppController (e2e)', () => {
 			.get('/api/v1/health/alive')
 			.expect(200)
 			.expect('');
+	});
+
+	it('preserves admin OpenAPI operation IDs after splitting the controllers', async () => {
+		const response = await request(app.getHttpServer()).get('/api/v1/doc-json').expect(200);
+		expect(response.body.paths['/api/v1/admin/sections'].get.operationId).toBe('admin_getSectionList');
+		expect(response.body.paths['/api/v1/admin/games'].get.operationId).toBe('admin_getGameList');
+		expect(response.body.paths['/api/v1/admin/billing/acquisitions'].get.operationId).toBe('admin_getAcquisitionList');
+	});
+
+	it('accepts a password reset token only once across concurrent requests', async () => {
+		const em = app.get(MikroORM).em.fork();
+		const email = `reset-${crypto.randomUUID()}@test.invalid`;
+		const user = em.create(User, { email, status: UserStatus.ACTIVE });
+		const identity = AccountIdentity.createLocalIdentity({
+			email, user, passwordHash: await app.get(BCryptPasswordEncoder).encode('old-password'),
+		});
+		const tokenValue = AccountAuthToken.createTokenValue();
+		const token = AccountAuthToken.create({
+			expiresAt: new Date(Date.now() + 60_000),
+			type: AccountAuthTokenType.PASSWORD_RESET,
+			user,
+			valueHash: hashAccountAuthToken(tokenValue),
+		});
+		em.persist([user, identity, token]);
+		await em.flush();
+
+		try {
+			const priorSession = request.agent(app.getHttpServer());
+			await priorSession.post('/api/v1/auth/login').send({ email, password: 'old-password' }).expect(200);
+			const confirmationList = await Promise.all(['reset-password-1', 'reset-password-2'].map(async (password) => ({
+				password,
+				response: await request(app.getHttpServer())
+					.post('/api/v1/auth/password/reset/confirmation')
+					.send({ token: tokenValue, password }),
+			})));
+			expect(confirmationList.map(({ response }) => response.status).sort()).toEqual([200, 400]);
+			await priorSession.get('/api/v1/user/me').expect(401);
+			const successfulPassword = confirmationList.find(({ response }) => response.status === 200)!.password;
+			const newSession = request.agent(app.getHttpServer());
+			await newSession.post('/api/v1/auth/login').send({ email, password: successfulPassword }).expect(200);
+			await newSession.get('/api/v1/user/me').expect(200);
+		} finally {
+			await em.nativeDelete(User, { id: user.id });
+		}
 	});
 
 	it('registers the acquisition event entity prototype', () => {
@@ -1394,6 +1441,7 @@ describe('AppController (e2e)', () => {
 
 			const frozenSectionResponse = await instructorAgent
 				.get(`/api/v1/instructor/me/sections/${section.id}`)
+				.query({ listingId: listing.id, studentId: learner!.id })
 				.expect(200);
 			const frozenListing = frozenSectionResponse.body.sectionGameListingList.find(
 				(item: { id: string }) => item.id === listing.id,

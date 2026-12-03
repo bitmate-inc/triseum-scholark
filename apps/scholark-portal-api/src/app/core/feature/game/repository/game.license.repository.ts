@@ -55,6 +55,23 @@ export class GameLicenseRepository extends MikroOrmEntityRepository<GameLicense>
 		})) ?? undefined;
 	}
 
+	findForGradingBatch(sectionGameListing: string, afterId?: string): Promise<GameLicense[]> {
+		return this.repository.find(
+			{ sectionGameListing, ...(afterId && { id: { $gt: afterId } }) },
+			{ populate: ['gameVersion'], orderBy: { id: 'ASC' }, limit: 100 },
+		);
+	}
+
+	async findOwnedForContent(userId: string, id: string) {
+		return (await this.repository.findOne(
+			{ id, user: userId },
+			{
+				fields: ['id', 'startAt', 'endAt', 'gameVersion.id', 'gameVersion.publishedAt', 'gameVersion.runUrl'],
+				populate: ['gameVersion'],
+			},
+		)) ?? undefined;
+	}
+
 	findOwnedById(userId: string, licenseId: string): Promise<GameLicense | undefined> {
 		return this.findOneBy(
 			{ id: licenseId, user: userId },

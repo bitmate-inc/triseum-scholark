@@ -1,3 +1,4 @@
+import type { Opt } from '@mikro-orm/core';
 import {
 	Entity,
 	ManyToOne,
@@ -45,6 +46,12 @@ export class GameProgressSnapshot {
 
 	@Property({ type: 'json' })
 	content!: GameProgressSnapshotContent;
+
+	@Property({ type: 'uuid', nullable: true })
+	revisionId?: string;
+
+	@Property({ type: 'integer', default: 0 })
+	revisionNumber: number & Opt = 0;
 
 	@Property({ onCreate: () => new Date(), onUpdate: () => new Date() })
 	updatedAt?: Date;

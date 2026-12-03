@@ -1,64 +1,65 @@
-import { EntityManager } from '@mikro-orm/postgresql';
 import { Injectable } from '@nestjs/common';
 
 import { GameLicense } from '../../game/model/game.license.entity';
 import { GameProgressSnapshot } from '../../game/model/game.progress.snapshot.entity';
-import { GameGradeResult } from '../model/game.grade.result.entity';
-import { SectionGameGradingRule } from '../model/section.game.grading.rule.entity';
+import type { SectionGameGradingRule } from '../model/section.game.grading.rule.entity';
+import { GameGradeResultRepository } from '../repository/game.grade.result.repository';
+import { SectionGameGradingRuleRepository } from '../repository/section.game.grading.rule.repository';
 import { getGameProgressSnapshotHash } from '../service/game.progress.snapshot.hash';
 import { calculateSectionGameGrade } from '../service/section.game.grading.calculator';
 
 @Injectable()
 export class CalculateGameLicenseGradeCommand {
 
-	constructor(private readonly entityManager: EntityManager) {}
+	constructor(
+		private readonly ruleRepository: SectionGameGradingRuleRepository,
+		private readonly gradeRepository: GameGradeResultRepository,
+	) {}
 
-	async execute(gameLicenseId: string): Promise<void> {
-		const license = await this.entityManager.findOne(
-			GameLicense,
-			{ id: gameLicenseId },
-			{ populate: ['sectionGameListing', 'gameVersion'] },
-		);
-		if (!license?.sectionGameListing) {
+	async gradeProgress(license: GameLicense, snapshot: GameProgressSnapshot): Promise<void> {
+		const listing = license.sectionGameListing;
+		if (!listing || !snapshot.updatedAt || snapshot.updatedAt > listing.endAt) {
+			return;
+		}
+		const gradingRule = await this.ruleRepository.findLatest(listing.id!, listing.endAt);
+		if (!gradingRule) {
 			return;
 		}
 
-		const [gradingRule, progressSnapshot] = await Promise.all([
-			this.entityManager.findOne(
-				SectionGameGradingRule,
-				{
-					sectionGameListing: license.sectionGameListing,
-					createdAt: { $lte: license.sectionGameListing.endAt },
-				},
-				{ orderBy: { revision: 'DESC' } },
-			),
-			this.entityManager.findOne(GameProgressSnapshot, { gameLicense: license }),
-		]);
-		if (!gradingRule || !progressSnapshot
-			|| (progressSnapshot.updatedAt && progressSnapshot.updatedAt > license.sectionGameListing.endAt)) {
-			return;
-		}
-		const sourceProgressHash = getGameProgressSnapshotHash(progressSnapshot.schemaVersion, progressSnapshot.content);
+		await this.gradeRepository.recordBatch([this.buildGrade(license, snapshot, gradingRule)]);
+	}
 
-		const gradeResult = this.entityManager.create(GameGradeResult, {
+	async gradeBatch(
+		licenseList: GameLicense[],
+		snapshotList: GameProgressSnapshot[],
+		gradingRule: SectionGameGradingRule,
+		cutoff: Date,
+	): Promise<void> {
+		const licenseById = new Map(licenseList.map((license) => [license.id!, license]));
+		await this.gradeRepository.recordBatch(snapshotList.flatMap((snapshot) =>
+			snapshot.updatedAt && snapshot.updatedAt <= cutoff
+				? [this.buildGrade(licenseById.get(snapshot.gameLicense.id!)!, snapshot, gradingRule)]
+				: [],
+		));
+	}
+
+	private buildGrade(license: GameLicense, snapshot: GameProgressSnapshot, gradingRule: SectionGameGradingRule) {
+		return {
 			content: calculateSectionGameGrade(
-				progressSnapshot.schemaVersion,
+				snapshot.schemaVersion,
 				license.gameVersion.progressStructure,
-				progressSnapshot.content,
+				snapshot.content,
 				gradingRule.config,
 			),
 			gameLicense: license,
 			gradingRule,
-			progressSnapshot,
-			sourceProgressContent: progressSnapshot.content,
-			sourceProgressHash,
-			sourceProgressUpdatedAt: progressSnapshot.updatedAt!,
-		});
-
-		await this.entityManager.upsert(GameGradeResult, gradeResult, {
-			onConflictAction: 'ignore',
-			onConflictFields: ['gameLicense', 'gradingRule', 'sourceProgressHash'],
-		});
+			progressSnapshot: snapshot,
+			sourceProgressContent: snapshot.content,
+			sourceProgressHash: getGameProgressSnapshotHash(snapshot.schemaVersion, snapshot.content),
+			sourceProgressRevisionId: snapshot.revisionId ?? snapshot.id,
+			sourceProgressRevisionNumber: snapshot.revisionNumber,
+			sourceProgressUpdatedAt: snapshot.updatedAt,
+		};
 	}
 
 }

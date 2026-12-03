@@ -35,7 +35,7 @@ describe(UserExpressSessionResolver.name, () => {
 		await expect(resolver.resolve('active-user')).resolves.toEqual(
 			AuthSessionData.create({ user: { id: 'active-user' } }),
 		);
-		expect(sessionBuilder.build).toHaveBeenCalledWith({ id: 'active-user' });
+		expect(sessionBuilder.build).toHaveBeenCalledWith({ id: 'active-user', credentialVersion: 0 });
 	});
 
 	it('rejects a session when the user is missing or inactive', async () => {

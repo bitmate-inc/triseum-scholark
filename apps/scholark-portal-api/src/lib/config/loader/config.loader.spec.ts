@@ -14,9 +14,6 @@ jest.mock('@mikro-orm/core', () => ({
 jest.mock('@mikro-orm/decorators/legacy', () => ({
 	ReflectMetadataProvider: class ReflectMetadataProvider {},
 }));
-jest.mock('@mikro-orm/migrations', () => ({
-	Migrator: class Migrator {},
-}));
 jest.mock('@mikro-orm/postgresql', () => ({
 	PostgreSqlDriver: class PostgreSqlDriver {},
 }));

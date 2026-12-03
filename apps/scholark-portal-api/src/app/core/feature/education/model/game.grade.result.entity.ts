@@ -1,5 +1,7 @@
+import type { Opt } from '@mikro-orm/core';
 import {
 	Entity,
+	Index,
 	ManyToOne,
 	PrimaryKey,
 	Property,
@@ -31,7 +33,8 @@ export type GameGradeResultContent = {
 };
 
 @Entity({ tableName: 'game_grade_result' })
-@Unique({ properties: ['gameLicense', 'gradingRule', 'sourceProgressHash'] })
+@Index({ name: 'game_grade_result_effective_grade_idx', properties: ['gameLicense', 'gradingRule', 'sourceProgressUpdatedAt', 'createdAt'] })
+@Unique({ properties: ['gameLicense', 'gradingRule', 'sourceProgressRevisionId'] })
 export class GameGradeResult {
 
 	@PrimaryKey({ defaultRaw: 'gen_random_uuid()', type: 'uuid' })
@@ -48,6 +51,12 @@ export class GameGradeResult {
 
 	@Property()
 	sourceProgressUpdatedAt!: Date;
+
+	@Property({ type: 'uuid', nullable: true })
+	sourceProgressRevisionId?: string;
+
+	@Property({ type: 'integer', default: 0 })
+	sourceProgressRevisionNumber: number & Opt = 0;
 
 	@Property({ length: 64 })
 	sourceProgressHash!: string;

@@ -1,4 +1,4 @@
-import { EntityRepository } from '@mikro-orm/core';
+import { EntityRepository, raw } from '@mikro-orm/core';
 import { InjectRepository } from '@mikro-orm/nestjs';
 import { Injectable } from '@nestjs/common';
 
@@ -34,13 +34,17 @@ export class UserEntityRepository extends MikroOrmEntityRepository<User> {
 		return this.findOneBy(query);
 	}
 
-	async findActiveId(id: string): Promise<string | undefined> {
+	async findActiveId(id: string, credentialVersion = 0): Promise<string | undefined> {
 		const user = await this.repository.findOne(
-			{ id, status: UserStatus.ACTIVE },
+			{ id, status: UserStatus.ACTIVE, credentialVersion },
 			{ fields: ['id'] },
 		);
 
 		return user?.id;
+	}
+
+	async incrementCredentialVersion(id: string): Promise<void> {
+		await this.repository.nativeUpdate({ id }, { credentialVersion: raw('"credential_version" + 1') });
 	}
 
 }

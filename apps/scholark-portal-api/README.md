@@ -29,6 +29,8 @@ Instructor grading rules are revisioned per SectionGameListing and calculate a n
 
 Instructors publish a new rule revision with `POST /api/v1/instructor/me/sections/{sectionId}/game-listings/{sectionGameListingId}/grading-rules`. The section response includes current progress, the latest result for the current rule, and rule status. While a SectionGameListing is active, progress and rule changes recalculate the grade while retaining prior results. At `endAt`, the grade freezes using the latest eligible progress and rule created on or before that cutoff. Later progress remains available but does not affect the grade, and grading-rule changes are rejected.
 
+The instructor section endpoint returns up to 50 roster rows per game listing and includes the total matching student count. Use `listingId`, `offset`, `search`, and `progress` to browse a listing. Supply `listingId` and `studentId` together to fetch that student's full progress and grade breakdown.
+
 Controllers remain thin and delegate to one-use-case command or query classes. Features own their models and repositories. Infrastructure exposes technical capabilities and must not contain business workflows.
 
 ## Naming
@@ -49,6 +51,7 @@ pnpm dev:api
 The HTTP API listens on the configured `PORT`. Its liveness endpoint is `GET /api/v1/health/alive`, and its dependency health endpoint is `GET /api/v1/health/status`.
 
 Swagger UI is available at `http://localhost:3001/api/v1/doc`. The OpenAPI JSON document is available at `http://localhost:3001/api/v1/doc-json`.
+
 
 ## Configuration
 
@@ -77,7 +80,8 @@ Configuration files under `src/config` are loaded automatically. Each file must 
 | `AUTH_COOKIE_SECURE` | No | `false` | Send the browser-session cookie only over HTTPS |
 | `AUTH_COOKIE_SAME_SITE` | No | `strict` | Browser-session cookie policy: `strict`, `lax`, or `none` |
 | `AUTH_SESSION_REDIS_PREFIX` | No | `scholark:session:` | Redis key prefix used for browser sessions |
-| `CORS_ORIGIN` | No | Reflect request origin | Comma-separated allowed web origins |
+| `CORS_ALLOW_ANY_ORIGIN_DEV` | No | `false` | Reflect the request origin when no explicit origins are configured outside stage and production |
+| `CORS_ORIGIN` | No | Cross-origin access disabled | Comma-separated allowed web origins |
 | `PORT` | Yes | - | HTTP listen port |
 | `ROUTER_BASE_URL` | No | `api` | Base URL used when generating API links |
 | `TRUST_PROXY` | No | `false` | Trust Express proxy headers |

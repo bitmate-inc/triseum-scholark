@@ -25,14 +25,10 @@ export function addOrderBy<Entity extends object>(
 	defaultSort?: string,
 	defaultOrder?: 'ASC' | 'DESC',
 ) {
-	if (orderBy) {
-		for (const property of Object.keys(orderBy)) {
-			const direction = orderBy[property];
-			queryBuilder.orderBy({
-				[property]: direction.toUpperCase(),
-			});
-		}
-	} else if (defaultSort) {
-		queryBuilder.orderBy({ [defaultSort]: defaultOrder });
+	const requestedOrder = orderBy
+		? Object.fromEntries(Object.entries(orderBy).map(([field, direction]) => [field, direction.toUpperCase()]))
+		: defaultSort ? { [defaultSort]: defaultOrder } : undefined;
+	if (requestedOrder) {
+		queryBuilder.orderBy({ ...requestedOrder, id: requestedOrder.id ?? 'ASC' });
 	}
 }

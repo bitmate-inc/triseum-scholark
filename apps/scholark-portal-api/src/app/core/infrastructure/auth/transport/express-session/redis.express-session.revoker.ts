@@ -1,3 +1,5 @@
+import { setTimeout } from 'node:timers/promises';
+
 import { Inject, Injectable } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import type { RedisClientType } from '@redis/client';
@@ -20,10 +22,27 @@ export class RedisExpressSessionRevoker {
 	) {}
 
 	async revoke(userId: string): Promise<void> {
+		for (let attempt = 1; ; attempt++) {
+			try {
+				await this.revokeMatchingSessions(userId);
+				return;
+			} catch (error) {
+				if (attempt === 3) {
+					throw error;
+				}
+				await setTimeout(100 * attempt);
+			}
+		}
+	}
+
+	private async revokeMatchingSessions(userId: string): Promise<void> {
 		for await (const keys of this.redisClient.scanIterator({
 			COUNT: 100,
 			MATCH: `${this.auth.session.redisPrefix}*`,
 		})) {
+			if (keys.length === 0) {
+				continue;
+			}
 			const values = await this.redisClient.mGet(keys);
 			const matchingKeys = keys.filter((_, index) => hasPassportUser(values[index], userId));
 
@@ -41,7 +60,7 @@ function hasPassportUser(value: string | null, userId: string): boolean {
 	}
 
 	try {
-		return (JSON.parse(value) as StoredSession).passport?.user === userId;
+		return (JSON.parse(value) as StoredSession).passport?.user?.split(':')[0] === userId;
 	} catch {
 		return false;
 	}

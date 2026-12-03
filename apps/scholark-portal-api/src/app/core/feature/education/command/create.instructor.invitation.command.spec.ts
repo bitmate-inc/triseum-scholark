@@ -19,7 +19,11 @@ describe(CreateInstructorInvitationCommand.name, () => {
 	const mailer = { sendMail };
 	const mailerConfiguration = { jsonTransport: true };
 	const command = new CreateInstructorInvitationCommand(
-		entityManager,
+		entityManager as never,
+		{ findBy: find, saveBatch: async (list: unknown[]) => { list.forEach((entity) => persist(entity)); await flush(); } } as never,
+		{ findByInstructorId: findOne, findByUserId: findOne } as never,
+		{ findOneBy: (query: unknown) => findOne(User, query) } as never,
+		{ findOneBy: (query: unknown, options: unknown) => findOne(Instructor, query, options) } as never,
 		{ tokenTtlSeconds: 3600 } as never,
 		{
 			confirmEmailFrom: 'noreply@scholark.com',

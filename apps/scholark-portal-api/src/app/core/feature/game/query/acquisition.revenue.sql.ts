@@ -1,6 +1,8 @@
 // Assign the included allowance across the listing's lifetime before filtering report dates.
-export const acquisitionRevenueCte = `
-	WITH ranked_institution_acquisition AS (
+export function createAcquisitionRevenueCte(publisherScopeCte?: string): string {
+	const listingScope = publisherScopeCte ? '(SELECT id FROM report_listings)' : undefined;
+	return `
+	WITH ${publisherScopeCte ?? ''}ranked_institution_acquisition AS (
 		SELECT acquisition.license_id, acquisition.created_at, acquisition.price_currency,
 			acquisition.section_game_listing_id,
 			ROW_NUMBER() OVER (
@@ -9,6 +11,7 @@ export const acquisitionRevenueCte = `
 			) AS license_number
 		FROM game_acquisition AS acquisition
 		WHERE acquisition.mechanism = 'institution_funded'
+			${listingScope ? `AND acquisition.section_game_listing_id IN ${listingScope}` : ''}
 	), acquisition_revenue AS (
 		SELECT license.game_version_id, acquisition.section_game_listing_id, acquisition.created_at,
 			acquisition.price_currency AS currency, acquisition.price_minor_unit_amount::bigint AS student_amount,
@@ -16,6 +19,7 @@ export const acquisitionRevenueCte = `
 		FROM game_acquisition AS acquisition
 		INNER JOIN game_license AS license ON license.id = acquisition.license_id
 		WHERE acquisition.mechanism = 'user_paid'
+		${publisherScopeCte ? 'AND license.game_version_id IN (SELECT id FROM report_versions)' : ''}
 
 		UNION ALL
 
@@ -38,5 +42,9 @@ export const acquisitionRevenueCte = `
 			AND GREATEST(listing.start_at, listing.published_at) <= now()
 			AND GREATEST(listing.start_at, listing.published_at) < listing.end_at
 			AND listing.included_license_price_minor_unit_amount IS NOT NULL
+		${listingScope ? `AND listing.id IN ${listingScope}` : ''}
 	)
-`;
+	`;
+}
+
+export const acquisitionRevenueCte = createAcquisitionRevenueCte();

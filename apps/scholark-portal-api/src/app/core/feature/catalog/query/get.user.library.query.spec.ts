@@ -63,17 +63,21 @@ describe(GetUserLibraryQuery.name, () => {
 			gradingRule: latestGradingRule,
 			sourceProgressHash: getGameProgressSnapshotHash(progressSnapshot.schemaVersion, progressSnapshot.content),
 		} as GameGradeResult;
-		const staleGradeResult = {
-			...currentGradeResult,
-			createdAt: new Date('2026-02-03T00:00:00.000Z'),
-			sourceProgressHash: 'stale-progress-hash',
-		} as GameGradeResult;
+		const gradeQuery = {
+			select: jest.fn().mockReturnThis(),
+			distinctOn: jest.fn().mockReturnThis(),
+			where: jest.fn().mockReturnThis(),
+			andWhere: jest.fn().mockReturnThis(),
+			orderBy: jest.fn().mockReturnThis(),
+			getResultList: jest.fn().mockResolvedValue([currentGradeResult]),
+		};
 		const entityManager = {
+			createQueryBuilder: jest.fn().mockReturnValue(gradeQuery),
+			populate: jest.fn(),
 			find: jest.fn(async (entity: unknown) => {
 				if (entity === GameLicense) return [license];
 				if (entity === GameProgressSnapshot) return [progressSnapshot];
 				if (entity === SectionGameGradingRule) return [latestGradingRule, olderGradingRule];
-				if (entity === GameGradeResult) return [staleGradeResult, currentGradeResult];
 				return [];
 			}),
 		};
@@ -82,10 +86,16 @@ describe(GetUserLibraryQuery.name, () => {
 		const result = await query.execute('user-1');
 
 		expect(result[0].gradeResult).toBe(currentGradeResult);
-		expect(entityManager.find).toHaveBeenCalledWith(
-			GameGradeResult,
-			{ gameLicense: { $in: [license] }, gradingRule: { $in: [latestGradingRule] } },
-			{ orderBy: { sourceProgressUpdatedAt: 'DESC', createdAt: 'DESC' }, populate: ['gradingRule'] },
-		);
+		expect(entityManager.createQueryBuilder).toHaveBeenCalledWith(GameGradeResult, 'grade');
+		expect(gradeQuery.where).toHaveBeenCalledWith({
+			gameLicense: { $in: [license] },
+			gradingRule: { $in: [latestGradingRule] },
+		});
+		expect(gradeQuery.andWhere).toHaveBeenCalledWith({
+			$or: expect.arrayContaining([{
+				gameLicense: license.id,
+				sourceProgressHash: currentGradeResult.sourceProgressHash,
+			}]),
+		});
 	});
 });

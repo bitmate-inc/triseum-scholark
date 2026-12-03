@@ -17,9 +17,27 @@ describe(AcceptInstructorInvitationCommand.name, () => {
 	const entityManager = { transactional } as unknown as EntityManager;
 	const encode = jest.fn();
 	const passwordEncoder = { encode };
-	const command = new AcceptInstructorInvitationCommand(entityManager, passwordEncoder as never);
+	let candidate: InstructorInvitation | undefined;
+	const lockInstructor = jest.fn(async () => candidate?.instructor);
+	const lockInvitation = jest.fn(async () => candidate);
+	const command = new AcceptInstructorInvitationCommand(
+		entityManager as never,
+		{ findOneBy: async (query: unknown) => { candidate = await findOne(InstructorInvitation, query); return candidate; }, findByTokenForUpdate: lockInvitation, save: persist } as never,
+		{
+			findByUserId: (user: string) => findOne(InstructorUser, { user }, { populate: ['instructor'] }),
+			findByInstructorId: (instructor: string) => findOne(InstructorUser, { instructor }),
+			create: (data: unknown) => create(InstructorUser, data),
+			save: persist,
+		} as never,
+		{ findOneBy: (query: unknown) => findOne(User, query), create: (data: unknown) => create(User, data), save: persist } as never,
+		{ createLocalIdentity: (data: Parameters<typeof AccountIdentity.createLocalIdentity>[0]) => persist(AccountIdentity.createLocalIdentity(data)) } as never,
+		passwordEncoder as never,
+		{ findOneBy: lockInstructor } as never,
+	);
 
 	beforeEach(() => {
+		lockInstructor.mockClear();
+		lockInvitation.mockClear();
 		create.mockReset();
 		findOne.mockReset();
 		flush.mockReset();
@@ -53,6 +71,7 @@ describe(AcceptInstructorInvitationCommand.name, () => {
 			instructorName: 'Economics',
 		});
 
+		expect(lockInstructor.mock.invocationCallOrder[0]).toBeLessThan(lockInvitation.mock.invocationCallOrder[0]);
 		expect(encode).toHaveBeenCalledWith('a-secure-password');
 		expect(create).toHaveBeenCalledWith(User, expect.objectContaining({
 			email: 'teacher@example.com',

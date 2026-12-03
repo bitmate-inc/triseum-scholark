@@ -6,11 +6,10 @@ import type {
 } from 'express';
 import { createProxyMiddleware } from 'http-proxy-middleware';
 
-import { GameLicense } from '../../core/feature/game/model/game.license.entity';
-import { GameLaunchSessionService } from './game-launch-session.service';
+import { type GameContentLicense, GameLaunchSessionService } from './game-launch-session.service';
 
 type GameProxyRequest = Request & {
-	gameProxyLicense?: GameLicense;
+	gameProxyLicense?: GameContentLicense;
 	gameProxyUpstreamRequestUrl?: string;
 };
 
@@ -86,7 +85,7 @@ export class GameContentProxyMiddleware implements NestMiddleware {
 				return;
 			}
 
-			const license = await this.gameLaunchSessionService.authorizeGameSession(request.headers.cookie);
+			const license = await this.gameLaunchSessionService.authorizeGameSession(request.headers.cookie, true);
 			const requestedLicenseId = request.originalUrl.match(/^\/api\/v1\/game\/content\/([^/?#]+)/)?.[1];
 			if (!requestedLicenseId || requestedLicenseId !== license.id) {
 				response.sendStatus(404);

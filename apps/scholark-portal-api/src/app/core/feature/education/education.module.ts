@@ -30,9 +30,12 @@ import {
 } from './query/get.instructor.portal.query';
 import { AcquisitionCodeRepository } from './repository/acquisition.code.repository';
 import { CourseRepository } from './repository/course.repository';
+import { GameGradeResultRepository } from './repository/game.grade.result.repository';
 import { InstitutionRepository } from './repository/institution.repository';
+import { InstructorInvitationRepository } from './repository/instructor.invitation.repository';
 import { InstructorRepository } from './repository/instructor.repository';
 import { InstructorUserRepository } from './repository/instructor.user.repository';
+import { SectionGameGradingRuleRepository } from './repository/section.game.grading.rule.repository';
 import { SectionGameListingRepository } from './repository/section.game.listing.repository';
 import { SectionRepository } from './repository/section.repository';
 import { AcquisitionCodeIssuer } from './service/acquisition.code.issuer';
@@ -40,6 +43,9 @@ import { AcquisitionCodeIssuer } from './service/acquisition.code.issuer';
 @Global()
 @Module({
 	exports: [
+		InstructorInvitationRepository,
+		SectionGameGradingRuleRepository,
+		GameGradeResultRepository,
 		AcquireSectionGameListingCommand,
 		RedeemAcquisitionCodeCommand,
 		CreateSectionGameGradingRuleCommand,
@@ -80,6 +86,9 @@ import { AcquisitionCodeIssuer } from './service/acquisition.code.issuer';
 		TaxonomyModule,
 	],
 	providers: [
+		InstructorInvitationRepository,
+		SectionGameGradingRuleRepository,
+		GameGradeResultRepository,
 		AcquireSectionGameListingCommand,
 		RedeemAcquisitionCodeCommand,
 		CreateSectionGameGradingRuleCommand,

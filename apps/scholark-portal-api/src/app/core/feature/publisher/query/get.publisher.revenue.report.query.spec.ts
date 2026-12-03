@@ -5,8 +5,8 @@ import { GetPublisherRevenueReportQuery, PublisherRevenueInterval } from './get.
 
 describe(GetPublisherRevenueReportQuery.name, () => {
 	it('returns per-game revenue and time buckets within the membership-scoped date range', async () => {
-		const execute = jest.fn()
-			.mockResolvedValueOnce([{
+		const execute = jest.fn().mockResolvedValueOnce([{
+			reportList: [{
 				currency: 'USD',
 				gameId: 'game-id',
 				gameTitle: 'History Game',
@@ -16,16 +16,17 @@ describe(GetPublisherRevenueReportQuery.name, () => {
 				institutionRevenueMinorUnitAmount: '12500',
 				publisherId: 'publisher-id',
 				publisherName: 'Example Publisher',
-			}])
-			.mockResolvedValueOnce([{
+			}],
+			timeSeriesList: [{
 				bucketStartAt: '2026-10-05',
 				currency: 'USD',
 				paidAcquisitionCount: '2',
 				paidSalesMinorUnitAmount: '4900',
 				institutionRevenueMinorUnitAmount: '12500',
-			}]);
+			}],
+		}]);
 		const entityManager = {
-			getConnection: () => ({ execute }),
+			execute,
 		} as unknown as EntityManager;
 		const query = new GetPublisherRevenueReportQuery(entityManager);
 
@@ -57,12 +58,11 @@ describe(GetPublisherRevenueReportQuery.name, () => {
 			institutionRevenueMinorUnitAmount: 12500,
 		});
 		expect(execute.mock.calls[0][0]).toContain('publisher_member.user_id = ?');
-		expect(execute.mock.calls[0][0]).toContain('LEFT JOIN acquisition_revenue');
+		expect(execute.mock.calls[0][0]).toContain('LEFT JOIN report_revenue');
 		expect(execute.mock.calls[0][1]).toEqual(['2026-10-01', '2026-10-31', 'user-id']);
-		expect(execute.mock.calls[1][0]).toContain("date_trunc('week'");
-		expect(execute.mock.calls[1][0]).toContain('publisher_member.user_id = ?');
-		expect(execute.mock.calls[1][1]).toEqual(['2026-10-01', '2026-10-31', 'user-id']);
-		expect(execute).toHaveBeenCalledTimes(2);
+		expect(execute.mock.calls[0][0]).toContain("date_trunc('week'");
+		expect(execute.mock.calls[0][0]).toContain('publisher_member.user_id = ?');
+		expect(execute).toHaveBeenCalledTimes(1);
 	});
 
 	it('defaults to daily revenue for the last 30 days', async () => {
@@ -70,9 +70,9 @@ describe(GetPublisherRevenueReportQuery.name, () => {
 		jest.setSystemTime(new Date('2026-10-31T12:00:00.000Z'));
 
 		try {
-			const execute = jest.fn().mockResolvedValue([]);
+			const execute = jest.fn().mockResolvedValue([{ reportList: [], timeSeriesList: [] }]);
 			const entityManager = {
-				getConnection: () => ({ execute }),
+				execute,
 			} as unknown as EntityManager;
 			const query = new GetPublisherRevenueReportQuery(entityManager);
 			const result = await query.execute('user-id');
@@ -91,7 +91,7 @@ describe(GetPublisherRevenueReportQuery.name, () => {
 	it('rejects a reversed date range before querying the database', async () => {
 		const execute = jest.fn();
 		const entityManager = {
-			getConnection: () => ({ execute }),
+			execute,
 		} as unknown as EntityManager;
 		const query = new GetPublisherRevenueReportQuery(entityManager);
 

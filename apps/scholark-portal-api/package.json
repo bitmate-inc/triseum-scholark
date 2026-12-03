@@ -21,7 +21,6 @@
     "test:debug": "node --inspect-brk node_modules/jest/bin/jest.js --runInBand",
     "cli": "node --require @swc-node/register src/app/cli.ts",
     "env:export:stage": "NODE_ENV=stage pnpm --silent cli env:export",
-    "migration:up": "mikro-orm migration:up",
     "mikro-orm": "mikro-orm",
     "seed": "mikro-orm seeder:run",
     "seed:triseum-catalog": "mikro-orm seeder:run --class=TriseumCatalogSeeder",
@@ -31,7 +30,6 @@
   "dependencies": {
     "@mikro-orm/core": "^7.1.14",
     "@mikro-orm/decorators": "^7.1.14",
-    "@mikro-orm/migrations": "^7.1.14",
     "@mikro-orm/nestjs": "7.1.0",
     "@mikro-orm/postgresql": "^7.1.14",
     "@nestjs/common": "12.0.1",

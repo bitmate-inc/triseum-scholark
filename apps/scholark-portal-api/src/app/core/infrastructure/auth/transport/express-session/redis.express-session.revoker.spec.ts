@@ -13,6 +13,7 @@ import { RedisExpressSessionRevoker } from './redis.express-session.revoker';
 describe(RedisExpressSessionRevoker.name, () => {
 	it('scans only session keys and deletes sessions serialized for the user', async () => {
 		async function* scanIterator(): AsyncGenerator<string[]> {
+			yield [];
 			yield ['test:session:one', 'test:session:two'];
 			yield ['test:session:three', 'test:session:expired'];
 		}
@@ -44,6 +45,7 @@ describe(RedisExpressSessionRevoker.name, () => {
 			COUNT: 100,
 			MATCH: 'test:session:*',
 		});
+		expect(redisClient.mGet).toHaveBeenCalledTimes(2);
 		expect(redisClient.del).toHaveBeenCalledTimes(1);
 		expect(redisClient.del).toHaveBeenCalledWith(['test:session:one']);
 	});

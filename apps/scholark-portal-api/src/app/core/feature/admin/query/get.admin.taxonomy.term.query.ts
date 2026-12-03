@@ -62,7 +62,7 @@ export class GetAdminTaxonomyTermListQuery {
 		}
 
 		addPagination(queryBuilder, data.pagination);
-		queryBuilder.orderBy({ 'taxonomyTerm.type': 'ASC', 'taxonomyTerm.label': 'ASC' });
+		queryBuilder.orderBy({ 'taxonomyTerm.type': 'ASC', 'taxonomyTerm.label': 'ASC', 'taxonomyTerm.id': 'ASC' });
 
 		const [taxonomyTermList, totalItemCount] = await queryBuilder.getResultAndCount();
 		return { taxonomyTermList, totalItemCount };

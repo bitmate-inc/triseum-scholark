@@ -13,7 +13,17 @@ import { GetInstructorSectionQuery } from './get.instructor.portal.query';
 describe('GetInstructorSectionQuery', () => {
 	const find = jest.fn();
 	const findOne = jest.fn();
-	const entityManager = { find, findOne } as unknown as EntityManager;
+	const execute = jest.fn();
+	const gradeQuery = {
+		select: jest.fn().mockReturnThis(),
+		distinctOn: jest.fn().mockReturnThis(),
+		where: jest.fn().mockReturnThis(),
+		andWhere: jest.fn().mockReturnThis(),
+		orderBy: jest.fn().mockReturnThis(),
+		getResultList: jest.fn(),
+	};
+	const createQueryBuilder = jest.fn().mockReturnValue(gradeQuery);
+	const entityManager = { execute, find, findOne, createQueryBuilder, populate: jest.fn() } as unknown as EntityManager;
 	const query = new GetInstructorSectionQuery(entityManager);
 
 	beforeEach(() => {
@@ -48,10 +58,11 @@ describe('GetInstructorSectionQuery', () => {
 			.mockResolvedValueOnce(listingList)
 			.mockResolvedValueOnce(licenseList)
 			.mockResolvedValueOnce(gradingRuleList)
-			.mockResolvedValueOnce(progressSnapshotList)
-			.mockResolvedValueOnce(gradeResultList);
+			.mockResolvedValueOnce(progressSnapshotList);
+		gradeQuery.getResultList.mockResolvedValueOnce([gradeResultList[1]]);
 
-		const result = await query.execute('user-1', 'section-1');
+		execute.mockResolvedValueOnce([{ id: 'license-1', listing_id: 'listing-1', total: 1 }]);
+		const result = await query.execute('user-1', 'section-1', { listingId: 'listing-1', studentId: 'student-1' });
 
 		expect(findOne).toHaveBeenNthCalledWith(
 			1,
@@ -74,7 +85,7 @@ describe('GetInstructorSectionQuery', () => {
 		expect(find).toHaveBeenNthCalledWith(
 			2,
 			GameLicense,
-			{ sectionGameListing: { id: { $in: ['listing-1'] } } },
+			{ id: { $in: ['license-1'] } },
 			expect.objectContaining({ populate: ['user', 'sectionGameListing'] }),
 		);
 		expect(find).toHaveBeenNthCalledWith(
@@ -88,15 +99,16 @@ describe('GetInstructorSectionQuery', () => {
 			GameProgressSnapshot,
 			{ gameLicense: { $in: licenseList } },
 		);
-		expect(find).toHaveBeenNthCalledWith(
-			5,
-			GameGradeResult,
-			expect.objectContaining({ gameLicense: { $in: licenseList } }),
-			expect.objectContaining({ populate: ['gradingRule'] }),
-		);
+		expect(createQueryBuilder).toHaveBeenCalledWith(GameGradeResult, 'grade');
+		expect(gradeQuery.where).toHaveBeenCalledWith({
+			gameLicense: { $in: licenseList },
+			gradingRule: { $in: gradingRuleList },
+		});
 		expect(result).toEqual({
 			section,
 			sectionGameListingList: listingList,
+			rosterCountByListingId: new Map([['listing-1', 1]]),
+			includeProgressDetails: true,
 			gameLicenseList: licenseList,
 			progressSnapshotList,
 			gradingRuleList,

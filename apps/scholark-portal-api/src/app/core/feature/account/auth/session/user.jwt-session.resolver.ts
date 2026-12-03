@@ -18,8 +18,8 @@ export class UserJwtSessionResolver implements SessionResolverContract<JwtSessio
 	) {}
 
 	async resolve(payload: JwtSessionPayload): Promise<AuthSessionData | undefined> {
-		const userId = await this.userRepository.findActiveId(payload.id);
-		return userId ? this.sessionBuilder.build({ id: userId }) : undefined;
+		const userId = await this.userRepository.findActiveId(payload.id, payload.credentialVersion);
+		return userId ? this.sessionBuilder.build({ id: userId, credentialVersion: payload.credentialVersion }) : undefined;
 	}
 
 }

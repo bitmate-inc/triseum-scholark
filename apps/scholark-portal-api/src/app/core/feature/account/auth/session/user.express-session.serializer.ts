@@ -7,7 +7,7 @@ import type { AuthSessionData } from '../../../../infrastructure/auth/model/auth
 export class UserExpressSessionSerializer implements SessionSerializerContract<AuthSessionData, string> {
 
 	serialize(session: AuthSessionData): string {
-		return session.user.id;
+		return session.credentialVersion ? `${session.user.id}:${session.credentialVersion}` : session.user.id;
 	}
 
 }

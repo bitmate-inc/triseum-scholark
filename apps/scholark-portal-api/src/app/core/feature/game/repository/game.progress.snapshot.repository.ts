@@ -1,0 +1,46 @@
+import { randomUUID } from 'node:crypto';
+
+import { EntityRepository } from '@mikro-orm/core';
+import { InjectRepository } from '@mikro-orm/nestjs';
+import { Injectable } from '@nestjs/common';
+
+import { MikroOrmEntityRepository } from '../../../../../lib/database/mikro.orm.entity.repository';
+import { MikroOrmTransactionContext } from '../../../../../lib/database/mikro.orm.transaction.context';
+import { GameProgressSnapshot } from '../model/game.progress.snapshot.entity';
+
+@Injectable()
+export class GameProgressSnapshotRepository extends MikroOrmEntityRepository<GameProgressSnapshot> {
+
+	constructor(
+		@InjectRepository(GameProgressSnapshot) repository: EntityRepository<GameProgressSnapshot>,
+		transactionContext: MikroOrmTransactionContext,
+	) {
+		super(GameProgressSnapshot, repository, transactionContext);
+	}
+
+	async replace(data: Pick<GameProgressSnapshot, 'content' | 'gameLicense' | 'schemaVersion' | 'updatedAt'>): Promise<GameProgressSnapshot> {
+		const em = this.repository.getEntityManager();
+		const [row] = await em.getConnection().execute<{ id: string; revision_id: string; revision_number: number }[]>(`
+			INSERT INTO game_progress_snapshot AS snapshot
+				(game_license_id, schema_version, content, updated_at, revision_id, revision_number)
+			VALUES (?, ?, ?::jsonb, ?, ?, 1)
+			ON CONFLICT (game_license_id) DO UPDATE SET
+				schema_version = excluded.schema_version,
+				content = excluded.content,
+				updated_at = excluded.updated_at,
+				revision_id = CASE WHEN (snapshot.schema_version, snapshot.content) = (excluded.schema_version, excluded.content)
+					THEN coalesce(snapshot.revision_id, snapshot.id) ELSE excluded.revision_id END,
+				revision_number = CASE WHEN (snapshot.schema_version, snapshot.content) = (excluded.schema_version, excluded.content)
+					THEN snapshot.revision_number ELSE snapshot.revision_number + 1 END
+			RETURNING id, revision_id, revision_number
+		`, [data.gameLicense.id, data.schemaVersion, JSON.stringify(data.content), data.updatedAt, randomUUID()],
+		'all', em.getTransactionContext());
+
+		return Object.assign(new GameProgressSnapshot(), data, {
+			id: row.id,
+			revisionId: row.revision_id,
+			revisionNumber: row.revision_number,
+		});
+	}
+
+}

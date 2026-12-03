@@ -2,9 +2,11 @@ import { Transform, Type } from 'class-transformer';
 import {
 	IsArray,
 	IsDate,
-	IsNumber,
+	IsInt,
 	IsOptional,
 	IsString,
+	Max,
+	Min,
 } from 'class-validator';
 
 import { GetListFilterByDto, PaginationDto } from '../entity/query/query.dto';
@@ -14,12 +16,15 @@ import { trimAndNullEmptyString } from '../util/string';
 export class GetListRequestQueryParamsDto {
 
 	@IsOptional()
-	@IsNumber()
+	@IsInt()
+	@Min(1)
+	@Max(100)
 	@Type(() => Number)
 	limit?: number;
 
 	@IsOptional()
-	@IsNumber()
+	@IsInt()
+	@Min(0)
 	@Type(() => Number)
 	offset?: number;
 
@@ -33,13 +38,9 @@ export class GetListRequestQueryParamsDto {
 	@Transform(({ value }) => transformArrayParamValue(value))
 	id?: string[];
 
-	get pagination(): PaginationDto | undefined {
-		if (!this.limit && !this.offset) {
-			return undefined;
-		}
-
+	get pagination(): PaginationDto {
 		return PaginationDto.create({
-			limit: this.limit,
+			limit: this.limit ?? 50,
 			offset: this.offset,
 		});
 	}

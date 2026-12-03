@@ -1,7 +1,7 @@
 import { EntityManager } from '@mikro-orm/postgresql';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
-import { acquisitionRevenueCte } from '../../game/query/acquisition.revenue.sql';
+import { createAcquisitionRevenueCte } from '../../game/query/acquisition.revenue.sql';
 import { PublisherMember } from '../model/publisher.member.entity';
 
 export enum PublisherRevenueInterval {
@@ -111,66 +111,71 @@ export class GetPublisherRevenueReportQuery {
 		const { from, to } = getDateRange(data);
 		const interval = data.interval ?? PublisherRevenueInterval.DAY;
 		const dateTruncUnit = dateTruncUnitByInterval[interval];
-		const connection = this.entityManager.getConnection();
-		const reportRawList = await connection.execute<PublisherRevenueReportRawRow[]>(`
-			${acquisitionRevenueCte}
-			SELECT
-				publisher.id AS "publisherId",
-				publisher.name AS "publisherName",
-				game.id AS "gameId",
-				game.title AS "gameTitle",
-				COALESCE(revenue.currency, 'USD') AS currency,
-				COALESCE(SUM(revenue.paid_acquisition_count), 0)::int AS "paidAcquisitionCount",
-				COALESCE(SUM(revenue.student_amount), 0)::text AS "paidSalesMinorUnitAmount",
-				COALESCE(SUM(revenue.institution_amount), 0)::text AS "institutionRevenueMinorUnitAmount",
-				COALESCE(SUM(revenue.institution_license_count), 0)::int AS "institutionFundedLicenseCount"
-			FROM game
-			INNER JOIN publisher ON publisher.id = game.publisher_id
-			LEFT JOIN game_version AS game_version ON game_version.game_id = game.id
-			LEFT JOIN acquisition_revenue AS revenue
-				ON revenue.game_version_id = game_version.id
-				AND revenue.created_at >= (?::date::timestamp AT TIME ZONE 'UTC')
-				AND revenue.created_at < ((?::date + interval '1 day') AT TIME ZONE 'UTC')
-			WHERE EXISTS (
-				SELECT 1
-				FROM publisher_member AS publisher_member
-				WHERE publisher_member.publisher_id = publisher.id
-					AND publisher_member.user_id = ?
+		const revenueCte = createAcquisitionRevenueCte(`
+				report_bounds AS (SELECT ?::date AS from_date, ?::date AS to_date),
+				report_games AS (
+					SELECT game.id, game.title, publisher.id AS publisher_id, publisher.name AS publisher_name
+					FROM game
+					JOIN publisher ON publisher.id = game.publisher_id
+					WHERE EXISTS (
+						SELECT 1 FROM publisher_member
+						WHERE publisher_member.publisher_id = publisher.id AND publisher_member.user_id = ?
+					)
+				),
+				report_versions AS (
+					SELECT game_version.id, game_version.game_id
+					FROM game_version JOIN report_games ON report_games.id = game_version.game_id
+				),
+				report_listings AS (
+					SELECT listing.id FROM section_game_listing AS listing
+					JOIN report_versions ON report_versions.id = listing.game_version_id
+				),
+		`);
+		const [report] = await this.entityManager.execute<{
+			reportList: PublisherRevenueReportRawRow[];
+			timeSeriesList: PublisherRevenueTimeSeriesRawRow[];
+		}[]>(`
+			${revenueCte},
+			report_revenue AS (
+				SELECT revenue.*
+				FROM acquisition_revenue AS revenue CROSS JOIN report_bounds
+				WHERE revenue.created_at >= (report_bounds.from_date::timestamp AT TIME ZONE 'UTC')
+					AND revenue.created_at < ((report_bounds.to_date + interval '1 day') AT TIME ZONE 'UTC')
+			), per_game AS (
+				SELECT
+					game.publisher_id AS "publisherId",
+					game.publisher_name AS "publisherName",
+					game.id AS "gameId",
+					game.title AS "gameTitle",
+					COALESCE(revenue.currency, 'USD') AS currency,
+					COALESCE(SUM(revenue.paid_acquisition_count), 0)::text AS "paidAcquisitionCount",
+					COALESCE(SUM(revenue.student_amount), 0)::text AS "paidSalesMinorUnitAmount",
+					COALESCE(SUM(revenue.institution_amount), 0)::text AS "institutionRevenueMinorUnitAmount",
+					COALESCE(SUM(revenue.institution_license_count), 0)::text AS "institutionFundedLicenseCount"
+				FROM report_games AS game
+				LEFT JOIN report_versions AS version ON version.game_id = game.id
+				LEFT JOIN report_revenue AS revenue ON revenue.game_version_id = version.id
+				GROUP BY game.publisher_id, game.publisher_name, game.id, game.title, COALESCE(revenue.currency, 'USD')
+			), time_series AS (
+				SELECT
+					to_char(date_trunc('${dateTruncUnit}', revenue.created_at AT TIME ZONE 'UTC'), 'YYYY-MM-DD') AS "bucketStartAt",
+					revenue.currency,
+					SUM(revenue.paid_acquisition_count)::text AS "paidAcquisitionCount",
+					SUM(revenue.student_amount)::text AS "paidSalesMinorUnitAmount",
+					SUM(revenue.institution_amount)::text AS "institutionRevenueMinorUnitAmount"
+				FROM report_revenue AS revenue
+				WHERE revenue.paid_acquisition_count > 0 OR revenue.institution_amount > 0
+				GROUP BY "bucketStartAt", revenue.currency
 			)
-			GROUP BY publisher.id, publisher.name, game.id, game.title, COALESCE(revenue.currency, 'USD')
-			ORDER BY publisher.name ASC, game.title ASC, currency ASC
-		`, [from, to, userId]);
-
-		const bucketExpression = `date_trunc('${dateTruncUnit}', revenue.created_at AT TIME ZONE 'UTC')::date`;
-		const timeSeriesRawList = await connection.execute<PublisherRevenueTimeSeriesRawRow[]>(`
-			${acquisitionRevenueCte}
 			SELECT
-				to_char(${bucketExpression}, 'YYYY-MM-DD') AS "bucketStartAt",
-				revenue.currency AS currency,
-				SUM(revenue.paid_acquisition_count)::int AS "paidAcquisitionCount",
-				SUM(revenue.student_amount)::text AS "paidSalesMinorUnitAmount",
-				SUM(revenue.institution_amount)::text AS "institutionRevenueMinorUnitAmount"
-			FROM acquisition_revenue AS revenue
-			INNER JOIN game_version ON game_version.id = revenue.game_version_id
-			INNER JOIN game ON game.id = game_version.game_id
-			INNER JOIN publisher ON publisher.id = game.publisher_id
-			WHERE (revenue.paid_acquisition_count > 0 OR revenue.institution_amount > 0)
-				AND revenue.created_at >= (?::date::timestamp AT TIME ZONE 'UTC')
-				AND revenue.created_at < ((?::date + interval '1 day') AT TIME ZONE 'UTC')
-				AND EXISTS (
-					SELECT 1
-					FROM publisher_member AS publisher_member
-					WHERE publisher_member.publisher_id = publisher.id
-						AND publisher_member.user_id = ?
-				)
-			GROUP BY ${bucketExpression}, revenue.currency
-			ORDER BY "bucketStartAt" ASC, currency ASC
+				COALESCE((SELECT jsonb_agg(per_game ORDER BY "publisherName", "gameTitle", currency, "gameId") FROM per_game), '[]') AS "reportList",
+				COALESCE((SELECT jsonb_agg(time_series ORDER BY "bucketStartAt", currency) FROM time_series), '[]') AS "timeSeriesList"
 		`, [from, to, userId]);
 
 		return {
 			from,
 			interval,
-			reportList: reportRawList.map((row) => ({
+			reportList: report.reportList.map((row) => ({
 				currency: row.currency,
 				gameId: row.gameId,
 				gameTitle: row.gameTitle,
@@ -181,7 +186,7 @@ export class GetPublisherRevenueReportQuery {
 				publisherId: row.publisherId,
 				publisherName: row.publisherName,
 			})),
-			timeSeriesList: timeSeriesRawList.map((row) => ({
+			timeSeriesList: report.timeSeriesList.map((row) => ({
 				bucketStartAt: row.bucketStartAt,
 				currency: row.currency,
 				paidAcquisitionCount: numberValue(row.paidAcquisitionCount),

@@ -6,12 +6,14 @@ import { useId, useRef } from "react";
 
 import styles from "../../../../asset/style/library.module.css";
 import type { InstructorSectionGameListingResponseDto, InstructorStudentResponseDto } from "../../../api/client/api/generated-api";
+import { useLazyGetInstructorRosterQuery } from "../api/instructor-roster-api";
 
 function formatNumber(value: number, locale: string): string {
 	return new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(value);
 }
 
-export function StudentDetailsDialog({ listing, student, studentName }: {
+export function StudentDetailsDialog({ listing, sectionId, student, studentName }: {
+	sectionId: string;
 	listing: InstructorSectionGameListingResponseDto;
 	student: InstructorStudentResponseDto;
 	studentName: string;
@@ -21,16 +23,18 @@ export function StudentDetailsDialog({ listing, student, studentName }: {
 	const library = useTranslations("library");
 	const dialogRef = useRef<HTMLDialogElement>(null);
 	const titleId = useId();
-	const progress = student.progress;
+	const [loadDetails, details] = useLazyGetInstructorRosterQuery();
+	const fullStudent = details.currentData?.sectionGameListingList.find(({ id }) => id === listing.id)?.studentList[0];
+	const progress = fullStudent?.progress ?? student.progress;
 	const completion = progress?.summary?.completionPercent;
 	const summaryMetricList = Object.entries(progress?.summary?.metrics ?? {});
 	const sectionList = progress?.sectionList ?? [];
-	const grade = student.gradeResult;
+	const grade = fullStudent?.gradeResult ?? student.gradeResult;
 	const valueText = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? formatNumber(value, locale) : t("progressUnavailable");
 
 	return (
 		<>
-			<button aria-label={t("studentDetailsFor", { studentName })} className={styles.detailsButton} onClick={() => dialogRef.current?.showModal()} type="button">{t("viewDetails")}</button>
+			<button aria-label={t("studentDetailsFor", { studentName })} className={styles.detailsButton} onClick={() => { dialogRef.current?.showModal(); void loadDetails({ sectionId, listingId: listing.id, studentId: student.id }); }} type="button">{t("viewDetails")}</button>
 			<dialog aria-labelledby={titleId} className={styles.detailDialog} onKeyDown={(event) => {
 				if (event.key === "Escape") {
 					event.preventDefault();
@@ -41,7 +45,9 @@ export function StudentDetailsDialog({ listing, student, studentName }: {
 					<div><p className={styles.eyebrow}>{listing.gameTitle}</p><h2 id={titleId}>{studentName}</h2><p>{student.email}</p></div>
 					<button aria-label={library("closeDetails")} className={styles.closeButton} onClick={() => dialogRef.current?.close()} type="button"><X aria-hidden="true"/></button>
 				</header>
-				<div className={styles.dialogBody}>
+				<div className={styles.dialogBody} aria-busy={details.isFetching}>
+					{details.isFetching && <p role="status">{t("loadingStudentDetails")}</p>}
+					{details.isError && <p role="alert">{t("studentDetailsLoadFailed")}</p>}
 					<section className={styles.dialogSection}>
 						<div className={styles.progressHeading}><h3>{t("progress")}</h3><strong>{completion == null ? t("progressUnavailable") : `${formatNumber(completion, locale)}%`}</strong></div>
 						{completion != null ? <div className={styles.progressTrack} role="progressbar" aria-label={t("studentProgress", { studentName })} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.max(0, Math.min(100, completion))} aria-valuetext={t("progressPercentage", { percentage: formatNumber(completion, locale) })}><span className={styles.progressFill} style={{ width: `${Math.max(0, Math.min(100, completion))}%` }}/></div> : null}

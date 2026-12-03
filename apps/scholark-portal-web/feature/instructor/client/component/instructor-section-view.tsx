@@ -8,7 +8,11 @@ import {
 	Save
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { type FormEvent,useState } from "react";
+import {
+	type FormEvent,
+	useDeferredValue,
+	useState
+} from "react";
 
 import styles from "../../../../asset/style/instructor.module.css";
 import { Link } from "../../../../i18n/navigation";
@@ -16,9 +20,9 @@ import {
 	type CreateInstructorSectionGameGradingRuleRequestDto,
 	type InstructorSectionGameListingResponseDto,
 	useInstructorCreateSectionGameGradingRuleMutation,
-	useInstructorGetSectionQuery,
 } from "../../../api/client/api/generated-api";
 import { GameVersionSupportBadge } from "../../../catalog/client/component/game-version-support-badge";
+import { useGetInstructorRosterQuery } from "../api/instructor-roster-api";
 import { LmsExportSelect } from "./lms-export-select";
 import { SectionInvite } from "./section-invite";
 import { StudentDetailsDialog } from "./student-details-dialog";
@@ -26,9 +30,13 @@ import { StudentDetailsDialog } from "./student-details-dialog";
 export function InstructorSectionView({ sectionId, gameListingId }: { sectionId: string; gameListingId: string }) {
 	const locale = useLocale();
 	const t = useTranslations("instructor");
-	const { data, error, isLoading, refetch } = useInstructorGetSectionQuery({ sectionId });
 	const [studentQuery, setStudentQuery] = useState("");
 	const [progressFilter, setProgressFilter] = useState("all");
+	const [offset, setOffset] = useState(0);
+	const search = useDeferredValue(studentQuery.trim());
+	const { data, error, isLoading, isFetching, refetch } = useGetInstructorRosterQuery({
+		sectionId, listingId: gameListingId, offset, search, progress: progressFilter,
+	});
 
 	if (isLoading) {
 		return <main className={styles.page}><div className={styles.state}><RefreshCw className={styles.spin} aria-hidden="true"/><p>{t("loadingSection")}</p></div></main>;
@@ -48,7 +56,7 @@ export function InstructorSectionView({ sectionId, gameListingId }: { sectionId:
 	}
 
 	const { section, sectionGameListingList } = data;
-	const listingList: (InstructorSectionGameListingResponseDto & { supportedUntil?: string; canCreateInvite?: boolean })[] = sectionGameListingList;
+	const listingList = sectionGameListingList;
 	const selectedGameList = listingList.filter((listing) => listing.id === gameListingId);
 
 	return (
@@ -65,13 +73,13 @@ export function InstructorSectionView({ sectionId, gameListingId }: { sectionId:
 
 			{selectedGameList[0]?.canCreateInvite && <SectionInvite key={gameListingId} sectionId={sectionId} listingId={gameListingId}/>}
 
-			{selectedGameList.some((listing) => listing.studentList.length > 0) ? (
+			{selectedGameList.some((listing) => listing.totalStudentCount > 0) || studentQuery || progressFilter !== "all" ? (
 				<div className={styles.rosterFilters}>
 					<label>{t("searchStudents")}
-						<input onChange={(event) => setStudentQuery(event.target.value)} placeholder={t("searchStudentsPlaceholder")} type="search" value={studentQuery}/>
+						<input maxLength={200} onChange={(event) => { setStudentQuery(event.target.value); setOffset(0); }} placeholder={t("searchStudentsPlaceholder")} type="search" value={studentQuery}/>
 					</label>
 					<label>{t("filterProgress")}
-						<select onChange={(event) => setProgressFilter(event.target.value)} value={progressFilter}>
+						<select onChange={(event) => { setProgressFilter(event.target.value); setOffset(0); }} value={progressFilter}>
 							<option value="all">{t("allProgress")}</option>
 							<option value="unreported">{t("progressUnavailable")}</option>
 							<option value="incomplete">{t("progressBelowFull")}</option>
@@ -82,25 +90,12 @@ export function InstructorSectionView({ sectionId, gameListingId }: { sectionId:
 			) : null}
 
 			{selectedGameList.length ? selectedGameList.map((listing) => {
-				const search = studentQuery.trim().toLocaleLowerCase(locale);
-				const studentList = listing.studentList.filter((student) => {
-					const nameAndEmail = [student.firstName, student.lastName, student.email].filter(Boolean).join(" ").toLocaleLowerCase(locale);
-					const progress = student.progress?.summary?.completionPercent;
-					const matchesProgress = progressFilter === "all"
-						|| (progressFilter === "unreported" && progress == null)
-						|| (progressFilter === "incomplete" && progress != null && progress < 100)
-						|| (progressFilter === "complete" && progress != null && progress >= 100);
-					return (!search || nameAndEmail.includes(search)) && matchesProgress;
-				}).sort((first, second) => {
-					const firstName = [first.lastName, first.firstName, first.email].filter(Boolean).join(" ");
-					const secondName = [second.lastName, second.firstName, second.email].filter(Boolean).join(" ");
-					return firstName.localeCompare(secondName, locale);
-				});
+				const studentList = listing.studentList;
 				return (
 					<section className={styles.gameSection} key={listing.id}>
 						<header className={styles.gameHeader}>
 							<h2>{t("students")}</h2>
-							<p className={styles.count}>{search || progressFilter !== "all" ? t("filteredStudentCount", { shown: studentList.length, total: listing.studentList.length }) : t("studentCount", { count: listing.studentList.length })}</p>
+							<p className={styles.count}>{search || progressFilter !== "all" ? t("filteredStudentCount", { shown: studentList.length, total: listing.totalStudentCount }) : t("studentCount", { count: listing.totalStudentCount })}</p>
 						</header>
 						<details className={styles.gradingDisclosure}>
 							<summary><strong>{t("gradingRule")}</strong><span>{listing.isGradingFinalized ? t("gradingFinalized") : listing.gradingRule ? t("gradingRevision", { revision: listing.gradingRule.revision }) : t("gradingRuleMissing")}</span></summary>
@@ -160,7 +155,7 @@ export function InstructorSectionView({ sectionId, gameListingId }: { sectionId:
 															</div>
 														) : <span className={styles.progressUnavailable}>{listing.gradingRule ? t("gradePending") : t("gradingRuleMissing")}</span>}
 													</td>
-													<td data-label={t("details")}><StudentDetailsDialog listing={listing} student={student} studentName={studentName}/></td>
+													<td data-label={t("details")}><StudentDetailsDialog sectionId={section.id} listing={listing} student={student} studentName={studentName}/></td>
 												</tr>
 											);
 										})}
@@ -168,8 +163,14 @@ export function InstructorSectionView({ sectionId, gameListingId }: { sectionId:
 								</table>
 							</div>
 						) : (
-							<p className={styles.emptyInline}>{listing.studentList.length ? t("noMatchingStudents") : t("noStudents")}</p>
+							<p className={styles.emptyInline}>{search || progressFilter !== "all" ? t("noMatchingStudents") : t("noStudents")}</p>
 						)}
+						{listing.totalStudentCount > 50 || offset > 0 ? (
+							<div className={styles.rosterFilters}>
+								<button type="button" disabled={isFetching || offset === 0} onClick={() => setOffset(Math.max(0, offset - 50))}>{t("previousStudents")}</button>
+								<button type="button" disabled={isFetching || offset + 50 >= listing.totalStudentCount} onClick={() => setOffset(offset + 50)}>{t("nextStudents")}</button>
+							</div>
+						) : null}
 					</section>
 				);
 			}) : (

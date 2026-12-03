@@ -30,15 +30,9 @@ function createLicense(
 }
 
 describe('InstructorSectionResponseDto', () => {
-	it('uses the active license progress instead of a newer-created expired license', () => {
+	it('maps a roster page to progress summaries and exposes the total', () => {
 		const referenceDate = new Date();
 		const dayMilliseconds = 24 * 60 * 60 * 1000;
-		const expiredLicense = createLicense(
-			'license-expired',
-			new Date(referenceDate.getTime() - 2 * dayMilliseconds),
-			new Date(referenceDate.getTime() - 1),
-			referenceDate,
-		);
 		const activeLicense = createLicense(
 			'license-active',
 			new Date(referenceDate.getTime() - dayMilliseconds),
@@ -68,7 +62,9 @@ describe('InstructorSectionResponseDto', () => {
 				slug: 'triseum-demo-section',
 			},
 			sectionGameListingList: [sectionGameListing],
-			gameLicenseList: [expiredLicense, activeLicense],
+			gameLicenseList: [activeLicense],
+			rosterCountByListingId: new Map([['listing-1', 63]]),
+			includeProgressDetails: false,
 			progressSnapshotList: [progressSnapshot],
 			gradingRuleList: [],
 			gradeResultList: [],
@@ -79,6 +75,7 @@ describe('InstructorSectionResponseDto', () => {
 
 		expect(response.sectionGameListingList[0].supportedUntil).toBe('2026-11-01');
 		expect(response.sectionGameListingList[0].studentList).toHaveLength(1);
+		expect(response.sectionGameListingList[0].totalStudentCount).toBe(63);
 		expect(student.licenseStatus).toBe('active');
 		expect(student.progress?.summary?.completionPercent).toBe(62);
 	});

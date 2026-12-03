@@ -1,5 +1,4 @@
 import { LockMode } from '@mikro-orm/core';
-import { EntityManager } from '@mikro-orm/postgresql';
 import {
 	BadRequestException,
 	ConflictException,
@@ -7,11 +6,15 @@ import {
 	NotFoundException,
 } from '@nestjs/common';
 
+import { MikroOrmUnitOfWork } from '../../../../../lib/database/mikro.orm.unit.of.work';
 import { BCryptPasswordEncoder } from '../../../../../lib/security/encoder/bcrypt.password-encoder';
-import { AccountIdentity } from '../../account/model/account.identity.entity';
-import { User, UserStatus } from '../../user/model/user.entity';
+import { AccountIdentityRepository } from '../../account/repository/account.identity.repository';
+import { UserStatus } from '../../user/model/user.entity';
+import { UserEntityRepository } from '../../user/repository/user.entity.repository';
 import { InstructorInvitation } from '../model/instructor.invitation.entity';
-import { InstructorUser } from '../model/instructor.user.entity';
+import { InstructorInvitationRepository } from '../repository/instructor.invitation.repository';
+import { InstructorRepository } from '../repository/instructor.repository';
+import { InstructorUserRepository } from '../repository/instructor.user.repository';
 
 export interface AcceptInstructorInvitationResult {
 	accountCreated: boolean;
@@ -23,8 +26,13 @@ export interface AcceptInstructorInvitationResult {
 export class AcceptInstructorInvitationCommand {
 
 	constructor(
-		private readonly entityManager: EntityManager,
+		private readonly unitOfWork: MikroOrmUnitOfWork,
+		private readonly invitationRepository: InstructorInvitationRepository,
+		private readonly instructorUserRepository: InstructorUserRepository,
+		private readonly userRepository: UserEntityRepository,
+		private readonly accountIdentityRepository: AccountIdentityRepository,
 		private readonly passwordEncoder: BCryptPasswordEncoder,
+		private readonly instructorRepository: InstructorRepository,
 	) {}
 
 	async execute(data: {
@@ -34,19 +42,18 @@ export class AcceptInstructorInvitationCommand {
 		token: string;
 	}): Promise<AcceptInstructorInvitationResult> {
 		const tokenHash = InstructorInvitation.hashTokenValue(data.token);
-		const now = new Date();
 
-		return await this.entityManager.transactional(async (transactionalEntityManager) => {
-			const invitation = await transactionalEntityManager.findOne(
-				InstructorInvitation,
-				{ tokenHash },
-				{ lockMode: LockMode.PESSIMISTIC_WRITE, populate: ['instructor'] },
+		return this.unitOfWork.transactional(async () => {
+			const candidate = await this.invitationRepository.findOneBy({ tokenHash });
+			const instructor = candidate && await this.instructorRepository.findOneBy(
+				{ id: candidate.instructor.id }, { lockMode: LockMode.PESSIMISTIC_WRITE },
 			);
-			if (!invitation || !invitation.isActive(now)) {
+			const invitation = instructor && await this.invitationRepository.findByTokenForUpdate(tokenHash);
+			if (!invitation || !invitation.isActive(new Date())) {
 				throw new NotFoundException('This instructor invitation is invalid or expired.');
 			}
 
-			let user = await transactionalEntityManager.findOne(User, { email: invitation.email });
+			let user = await this.userRepository.findOneBy({ email: invitation.email });
 			const accountCreated = !user;
 			if (!user) {
 				if (!data.password) {
@@ -54,54 +61,43 @@ export class AcceptInstructorInvitationCommand {
 				}
 
 				const passwordHash = await this.passwordEncoder.encode(data.password);
-				user = transactionalEntityManager.create(User, {
+				user = this.userRepository.create({
 					email: invitation.email,
 					firstName: data.firstName?.trim() || undefined,
 					lastName: data.lastName?.trim() || undefined,
 					status: UserStatus.ACTIVE,
 				});
-				const accountIdentity = AccountIdentity.createLocalIdentity({
+				await this.userRepository.save(user);
+				await this.accountIdentityRepository.createLocalIdentity({
 					email: invitation.email,
 					passwordHash,
 					user,
 				});
-				transactionalEntityManager.persist(user);
-				transactionalEntityManager.persist(accountIdentity);
 			} else if (!user.isActive()) {
 				user.status = UserStatus.ACTIVE;
-				transactionalEntityManager.persist(user);
+				await this.userRepository.save(user);
 			}
 
 			const userLink = accountCreated
 				? undefined
-				: await transactionalEntityManager.findOne(
-					InstructorUser,
-					{ user: user.id! },
-					{ populate: ['instructor'] },
-				);
+				: await this.instructorUserRepository.findByUserId(user.id!);
 			if (userLink && userLink.instructor.id !== invitation.instructor.id) {
 				throw new ConflictException('This account is already linked to another instructor.');
 			}
 
-			const instructorLink = await transactionalEntityManager.findOne(
-				InstructorUser,
-				{ instructor: invitation.instructor.id! },
-				{ populate: ['user'] },
-			);
+			const instructorLink = await this.instructorUserRepository.findByInstructorId(invitation.instructor.id!);
 			if (instructorLink && instructorLink.user.id !== user.id) {
 				throw new ConflictException('This instructor is already linked to another account.');
 			}
 			if (!userLink && !instructorLink) {
-				const instructorUser = transactionalEntityManager.create(InstructorUser, {
+				await this.instructorUserRepository.save(this.instructorUserRepository.create({
 					instructor: invitation.instructor,
 					user,
-				});
-				transactionalEntityManager.persist(instructorUser);
+				}));
 			}
 
-			invitation.accept(now);
-			transactionalEntityManager.persist(invitation);
-			await transactionalEntityManager.flush();
+			invitation.accept(new Date());
+			await this.invitationRepository.save(invitation);
 
 			return {
 				accountCreated,

@@ -1,6 +1,5 @@
 import { defineConfig } from '@mikro-orm/core';
 import { ReflectMetadataProvider } from '@mikro-orm/decorators/legacy';
-import { Migrator } from '@mikro-orm/migrations';
 import { PostgreSqlDriver } from '@mikro-orm/postgresql';
 import { registerAs } from '@nestjs/config';
 import Joi from 'joi';
@@ -48,11 +47,6 @@ export function createConfig() {
 		entitiesTs: ['./src/app/core/**/*.entity.ts'],
 		preferTs: process.env.NODE_ENV === 'test',
 		metadataProvider: ReflectMetadataProvider,
-		extensions: [Migrator],
-		migrations: {
-			path: './dist/migration',
-			pathTs: './src/migration',
-		},
 		seeder: {
 			defaultSeeder: 'DatabaseSeeder',
 			path: './dist/seeder',

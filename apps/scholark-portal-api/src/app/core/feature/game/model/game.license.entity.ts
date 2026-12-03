@@ -1,5 +1,6 @@
 import {
 	Entity,
+	Index,
 	ManyToOne,
 	PrimaryKey,
 	Property,
@@ -12,6 +13,8 @@ import { User } from '../../user/model/user.entity';
 import { GameCustomization } from './game.customization.entity';
 import { GameVersion } from './game.version.entity';
 
+@Index({ name: 'game_license_listing_id_idx', properties: ['sectionGameListing', 'id'] })
+@Index({ name: 'game_license_user_end_at_idx', properties: ['user', 'endAt'] })
 @Entity({ tableName: 'game_license' })
 export class GameLicense extends StaticFactory {
 

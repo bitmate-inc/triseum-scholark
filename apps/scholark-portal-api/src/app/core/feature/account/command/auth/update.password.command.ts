@@ -9,10 +9,10 @@ import { MikroOrmUnitOfWork } from '../../../../../../lib/database/mikro.orm.uni
 import { CommandResult } from '../../../../../../lib/entity/command/command.result';
 import { StaticFactory } from '../../../../../../lib/factory/static.factory';
 import { BCryptPasswordEncoder } from '../../../../../../lib/security/encoder/bcrypt.password-encoder';
-import { RedisExpressSessionRevoker } from '../../../../infrastructure/auth/transport/express-session/redis.express-session.revoker';
 import { Validator } from '../../../../infrastructure/validation/validator/validator';
 import { User } from '../../../user/model/user.entity';
-import { AccountAuthTokenVerifier } from '../../auth/token/account.auth-token.verifier';
+import { UserEntityRepository } from '../../../user/repository/user.entity.repository';
+import { hashAccountAuthToken } from '../../auth/token/account.auth-token.hash';
 import { AccountAuthTokenType } from '../../model/account.auth-token.entity';
 import { AccountIdentityProvider } from '../../model/account.identity.entity';
 import { AccountAuthTokenRepository } from '../../repository/account.auth-token.repository';
@@ -43,11 +43,10 @@ export class UpdatePasswordCommand {
 	constructor(
 		private readonly validator: Validator,
 		private readonly accountIdentityRepository: AccountIdentityRepository,
-		private readonly accountAuthTokenVerifier: AccountAuthTokenVerifier,
 		private readonly accountAuthTokenRepository: AccountAuthTokenRepository,
-		private readonly sessionRevoker: RedisExpressSessionRevoker,
 		private readonly passwordEncoder: BCryptPasswordEncoder,
 		private readonly unitOfWork: MikroOrmUnitOfWork,
+		private readonly userRepository: UserEntityRepository,
 	) {
 	}
 
@@ -58,9 +57,9 @@ export class UpdatePasswordCommand {
 			return UpdatePasswordCommandResult.fail({ validationResult });
 		}
 
-		const token = await this.accountAuthTokenVerifier.findActive({
+		const token = await this.accountAuthTokenRepository.findActiveTokenByValue({
 			type: AccountAuthTokenType.PASSWORD_RESET,
-			value: data.passwordResetToken,
+			valueHash: hashAccountAuthToken(data.passwordResetToken),
 		});
 
 		if (!token) {
@@ -80,13 +79,12 @@ export class UpdatePasswordCommand {
 
 			identity.setPasswordHash(passwordHash);
 			await this.accountIdentityRepository.save(identity);
+			await this.userRepository.incrementCredentialVersion(user.id!);
 			return true;
 		});
 		if (!updated) {
 			return UpdatePasswordCommandResult.fail({ isNotFound: true });
 		}
-
-		await this.sessionRevoker.revoke(user.id!);
 
 		return UpdatePasswordCommandResult.success({ user });
 	}

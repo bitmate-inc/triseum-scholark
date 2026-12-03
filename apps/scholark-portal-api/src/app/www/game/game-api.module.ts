@@ -7,8 +7,9 @@ import {
 } from '@nestjs/common';
 
 import { GamePlayEvent } from '../../core/feature/game/model/game.play.event.entity';
-import { GameProgressSnapshot } from '../../core/feature/game/model/game.progress.snapshot.entity';
 import { GameState } from '../../core/feature/game/model/game.state.entity';
+import { GamePlayEventRepository } from '../../core/feature/game/repository/game.play.event.repository';
+import { GameStateRepository } from '../../core/feature/game/repository/game.state.repository';
 import { GameApiController } from './game-api.controller';
 import { GameContentProxyMiddleware } from './game-content-proxy.middleware';
 import { GameInteractionService } from './game-interaction.service';
@@ -16,8 +17,8 @@ import { GameLaunchSessionService } from './game-launch-session.service';
 
 @Module({
 	controllers: [GameApiController],
-	imports: [MikroOrmModule.forFeature([GamePlayEvent, GameProgressSnapshot, GameState])],
-	providers: [GameContentProxyMiddleware, GameInteractionService, GameLaunchSessionService],
+	imports: [MikroOrmModule.forFeature([GamePlayEvent, GameState])],
+	providers: [GameStateRepository, GamePlayEventRepository, GameContentProxyMiddleware, GameInteractionService, GameLaunchSessionService],
 })
 export class GameApiModule implements NestModule {
 

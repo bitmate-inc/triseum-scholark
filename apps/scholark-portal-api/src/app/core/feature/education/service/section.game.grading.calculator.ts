@@ -65,11 +65,16 @@ export function calculateSectionGameGrade(
 		let sectionPointsPossible = 0;
 		for (const metricDefinition of gradeMetricDefinitionList) {
 			const metricValue = progressSection.metrics?.[metricDefinition.key];
-			if (typeof metricValue !== 'number' || !Number.isFinite(metricValue) || metricDefinition.pointsPossible === undefined) {
+			if (typeof metricValue !== 'number' || !Number.isFinite(metricValue) || metricDefinition.pointsPossible === undefined
+				|| metricValue < 0 || metricValue > metricDefinition.pointsPossible) {
 				return result;
 			}
 			sectionPoints += metricValue;
 			sectionPointsPossible += metricDefinition.pointsPossible;
+		}
+
+		if (!Number.isFinite(sectionPoints) || !Number.isFinite(sectionPointsPossible)) {
+			return result;
 		}
 
 		sectionResultList.push({
@@ -84,6 +89,9 @@ export function calculateSectionGameGrade(
 	const points = sectionResultList.reduce((total, section) => total + section.points, 0);
 	const pointsPossible = sectionResultList.reduce((total, section) => total + section.pointsPossible, 0);
 	const percentage = points / pointsPossible * 100;
+	if (!Number.isFinite(pointsPossible) || !Number.isFinite(percentage) || !Number.isFinite(percentage / 100 * config.scoreMaximum)) {
+		return result;
+	}
 	const complete = activityProgress === 'completed';
 	result.sectionResultList = sectionResultList;
 	result.percentage = percentage;

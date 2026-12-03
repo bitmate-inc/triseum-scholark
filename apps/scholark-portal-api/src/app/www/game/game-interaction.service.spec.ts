@@ -1,7 +1,5 @@
 import { PayloadTooLargeException } from '@nestjs/common';
 
-import { GamePlayEvent } from '../../core/feature/game/model/game.play.event.entity';
-import { GameProgressSnapshot } from '../../core/feature/game/model/game.progress.snapshot.entity';
 import type { GameProgressStructure } from '../../core/feature/game/model/game.progress.structure';
 import { GameInteractionService } from './game-interaction.service';
 import { GameLaunchSessionService } from './game-launch-session.service';
@@ -25,13 +23,20 @@ describe(GameInteractionService.name, () => {
 			gameVersion,
 			id: 'license-id',
 		};
-		const entityManager = { upsert: jest.fn() };
+		const eventRepository = { record: jest.fn() };
+		const stateRepository = { replace: jest.fn() };
 		const sessionService = { authorizeGameSession: jest.fn().mockResolvedValue(license) };
-		const calculateGradeCommand = { execute: jest.fn() };
+		const progressRepository = { replace: jest.fn(async (data: unknown) => data) };
+		const calculateGradeCommand = { gradeProgress: jest.fn() };
 		const service = new GameInteractionService(
-			entityManager as never,
+			eventRepository as never,
+			stateRepository as never,
 			sessionService as unknown as GameLaunchSessionService,
 			calculateGradeCommand as never,
+			progressRepository as never,
+			{ transactional: async (work: () => Promise<void>) => work() } as never,
+			{} as never,
+			{ findOneBy: jest.fn().mockResolvedValue({ isActive: () => true }) } as never,
 		);
 		const event = {
 			eventId: 'event-1',
@@ -42,16 +47,11 @@ describe(GameInteractionService.name, () => {
 		};
 
 		await expect(service.recordEvent('session=token', event)).resolves.toEqual({ accepted: true, eventId: 'event-1' });
-		expect(entityManager.upsert).toHaveBeenCalledWith(
-			GamePlayEvent,
+		expect(eventRepository.record).toHaveBeenCalledWith(
 			expect.objectContaining({
 				eventId: 'event-1',
 				gameLicense: license,
 				gameVersion,
-			}),
-			expect.objectContaining({
-				onConflictAction: 'ignore',
-				onConflictFields: ['gameLicense', 'eventId'],
 			}),
 		);
 	});
@@ -61,20 +61,27 @@ describe(GameInteractionService.name, () => {
 			gameVersion: { id: 'version-id', progressStructure: testProgressStructure },
 			id: 'license-id',
 		};
-		const entityManager = { upsert: jest.fn() };
+		const eventRepository = { record: jest.fn() };
+		const stateRepository = { replace: jest.fn() };
 		const sessionService = { authorizeGameSession: jest.fn().mockResolvedValue(license) };
-		const calculateGradeCommand = { execute: jest.fn() };
+		const progressRepository = { replace: jest.fn(async (data: unknown) => data) };
+		const calculateGradeCommand = { gradeProgress: jest.fn() };
 		const service = new GameInteractionService(
-			entityManager as never,
+			eventRepository as never,
+			stateRepository as never,
 			sessionService as unknown as GameLaunchSessionService,
 			calculateGradeCommand as never,
+			progressRepository as never,
+			{ transactional: async (work: () => Promise<void>) => work() } as never,
+			{} as never,
+			{ findOneBy: jest.fn().mockResolvedValue({ isActive: () => true }) } as never,
 		);
 
 		await expect(service.saveState('session=token', {
 			schemaVersion: 1,
 			state: { value: 'x'.repeat(1024 * 1024) },
 		})).rejects.toBeInstanceOf(PayloadTooLargeException);
-		expect(entityManager.upsert).not.toHaveBeenCalled();
+		expect(stateRepository.replace).not.toHaveBeenCalled();
 	});
 
 	it('replaces the progress snapshot for the authorized license', async () => {
@@ -82,13 +89,20 @@ describe(GameInteractionService.name, () => {
 			gameVersion: { id: 'version-id', progressStructure: testProgressStructure },
 			id: 'license-id',
 		};
-		const entityManager = { upsert: jest.fn() };
+		const eventRepository = { record: jest.fn() };
+		const stateRepository = { replace: jest.fn() };
 		const sessionService = { authorizeGameSession: jest.fn().mockResolvedValue(license) };
-		const calculateGradeCommand = { execute: jest.fn() };
+		const progressRepository = { replace: jest.fn(async (data: unknown) => data) };
+		const calculateGradeCommand = { gradeProgress: jest.fn() };
 		const service = new GameInteractionService(
-			entityManager as never,
+			eventRepository as never,
+			stateRepository as never,
 			sessionService as unknown as GameLaunchSessionService,
 			calculateGradeCommand as never,
+			progressRepository as never,
+			{ transactional: async (work: () => Promise<void>) => work() } as never,
+			{} as never,
+			{ findOneBy: jest.fn().mockResolvedValue({ isActive: () => true }) } as never,
 		);
 		const progressData = {
 			schemaVersion: 1,
@@ -99,8 +113,7 @@ describe(GameInteractionService.name, () => {
 		const result = await service.saveProgress('session=token', progressData);
 
 		expect(result).toMatchObject({ schemaVersion: 1, updatedAt: expect.any(Date) });
-		expect(entityManager.upsert).toHaveBeenCalledWith(
-			GameProgressSnapshot,
+		expect(progressRepository.replace).toHaveBeenCalledWith(
 			expect.objectContaining({
 				content: {
 					sectionList: progressData.sectionList,
@@ -110,22 +123,25 @@ describe(GameInteractionService.name, () => {
 				schemaVersion: 1,
 				updatedAt: expect.any(Date),
 			}),
-			expect.objectContaining({
-				onConflictAction: 'merge',
-				onConflictFields: ['gameLicense'],
-			}),
 		);
 	});
 
 	it('rejects invalid section references and non-numeric metrics before persistence', async () => {
 		const license = { gameVersion: { id: 'version-id', progressStructure: testProgressStructure }, id: 'license-id' };
-		const entityManager = { upsert: jest.fn() };
+		const eventRepository = { record: jest.fn() };
+		const stateRepository = { replace: jest.fn() };
 		const sessionService = { authorizeGameSession: jest.fn().mockResolvedValue(license) };
-		const calculateGradeCommand = { execute: jest.fn() };
+		const progressRepository = { replace: jest.fn(async (data: unknown) => data) };
+		const calculateGradeCommand = { gradeProgress: jest.fn() };
 		const service = new GameInteractionService(
-			entityManager as never,
+			eventRepository as never,
+			stateRepository as never,
 			sessionService as unknown as GameLaunchSessionService,
 			calculateGradeCommand as never,
+			progressRepository as never,
+			{ transactional: async (work: () => Promise<void>) => work() } as never,
+			{} as never,
+			{ findOneBy: jest.fn().mockResolvedValue({ isActive: () => true }) } as never,
 		);
 
 		await expect(service.saveProgress('session=token', {
@@ -136,18 +152,31 @@ describe(GameInteractionService.name, () => {
 			schemaVersion: 1,
 			summary: { metrics: { totalPoints: '108' as unknown as number } },
 		})).rejects.toThrow('Game progress metrics must have valid names and finite numeric values');
-		expect(entityManager.upsert).not.toHaveBeenCalled();
+		for (const points of [-1, 121, Number.MAX_VALUE]) {
+			await expect(service.saveProgress('session=token', {
+				schemaVersion: 1,
+				sectionList: [{ sectionIndex: '0', metrics: { points } }],
+			})).rejects.toThrow('Metric points must be between zero and 120.');
+		}
+		expect(progressRepository.replace).not.toHaveBeenCalled();
 	});
 
 	it('rejects oversized progress before attempting to persist it', async () => {
 		const license = { gameVersion: { id: 'version-id' }, id: 'license-id' };
-		const entityManager = { upsert: jest.fn() };
+		const eventRepository = { record: jest.fn() };
+		const stateRepository = { replace: jest.fn() };
 		const sessionService = { authorizeGameSession: jest.fn().mockResolvedValue(license) };
-		const calculateGradeCommand = { execute: jest.fn() };
+		const progressRepository = { replace: jest.fn(async (data: unknown) => data) };
+		const calculateGradeCommand = { gradeProgress: jest.fn() };
 		const service = new GameInteractionService(
-			entityManager as never,
+			eventRepository as never,
+			stateRepository as never,
 			sessionService as unknown as GameLaunchSessionService,
 			calculateGradeCommand as never,
+			progressRepository as never,
+			{ transactional: async (work: () => Promise<void>) => work() } as never,
+			{} as never,
+			{ findOneBy: jest.fn().mockResolvedValue({ isActive: () => true }) } as never,
 		);
 		const metrics = Object.fromEntries(
 			Array.from({ length: 300 }, (_, index) => [`${'metric'.repeat(170)}-${index}`, index]),
@@ -157,6 +186,6 @@ describe(GameInteractionService.name, () => {
 			schemaVersion: 1,
 			summary: { metrics },
 		})).rejects.toBeInstanceOf(PayloadTooLargeException);
-		expect(entityManager.upsert).not.toHaveBeenCalled();
+		expect(progressRepository.replace).not.toHaveBeenCalled();
 	});
 });

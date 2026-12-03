@@ -8,11 +8,7 @@ The committed `apps/scholark-portal-api/.env` contains local-development default
 
 Create a Neon project and database, then copy its **pooled** connection string. Set it as `MIKRO_ORM_DATABASE_URL` in Render. Keep the TLS query parameters supplied by Neon.
 
-Run production migrations from a trusted shell before releasing an API version that requires schema changes:
-
-```bash
-NODE_ENV=stage pnpm --filter scholark-portal-api migration:up
-```
+For a disposable development deployment, set `MIKRO_ORM_DATABASE_URL` to that database's connection string and run `pnpm db:schema:update` to create the schema from the API entities. Run `pnpm db:seed` if you need development fixtures.
 
 ## 2. Upstash
 
