@@ -22,12 +22,8 @@
 		"institutionsTitle": "Instituciones · ScholArk",
 		"institutionsDescription": "Explora instituciones, cursos y aulas en ScholArk.",
 		"detailTitle": "{title} · ScholArk",
-		"libraryTitle": "Tu biblioteca · ScholArk",
-		"libraryDescription": "Tus juegos de ScholArk obtenidos por cuenta propia y su progreso.",
 		"sectionLibraryTitle": "Portal de estudiante · ScholArk",
 		"sectionLibraryDescription": "Tus juegos de aula, progreso y calificaciones.",
-		"standaloneLibraryTitle": "Juegos independientes · ScholArk",
-		"standaloneLibraryDescription": "Juegos independientes y periodos de acceso en tu biblioteca de ScholArk.",
 		"instructorTitle": "Portal de instructor · ScholArk",
 		"instructorDescription": "Administra las aulas asignadas y consulta las licencias de juegos de tus estudiantes.",
 		"publisherTitle": "Portal de editor · ScholArk",
@@ -36,6 +32,12 @@
 		"supportDescription": "Envía una solicitud y continúa la conversación en tu portal ScholArk."
 	},
 	"navigation": {
+		"instructorGames": "Juegos",
+		"help": "Ayuda",
+		"loadingSession": "Comprobando tu sesión…",
+		"openingPage": "Abriendo la página…",
+		"sessionUnavailable": "No se pudo comprobar tu sesión.",
+		"retrySession": "Reintentar",
 		"home": "Inicio de ScholArk",
 		"primaryNavigation": "Navegación principal",
 		"catalog": "Explorar juegos",
@@ -69,9 +71,16 @@
 		"signOut": "Cerrar sesión"
 	},
 	"publisher": {
+		"chartValues": "Valores del gráfico ({currency})",
+		"chartDate": "Período",
+		"currency": "Moneda",
+		"customDates": "Fechas personalizadas",
+		"periodPreset": "Período predefinido",
+		"lastDays": "Últimos {days} días",
+		"applyDates": "Aplicar fechas",
 		"portalLabel": "Espacio del editor",
 		"pageTitle": "Ingresos de juegos",
-		"description": "Ingresos por adquisiciones pagadas y licencias financiadas por instituciones.",
+		"description": "Ingresos por el acceso de pago y financiado por instituciones a tus juegos de clase.",
 		"allTime": "Histórico",
 		"summaryLabel": "Resumen de ingresos",
 		"institutionRevenue": "Ingresos institucionales",
@@ -108,6 +117,11 @@
 		"chartPoint": "{date}: {revenue}"
 	},
 	"instructor": {
+		"backToGames": "Todos los juegos",
+		"gameListView": "Vista de juegos",
+		"flatList": "Lista plana",
+		"groupByCourse": "Agrupar por curso",
+		"preview": "Vista previa",
 		"portalLabel": "Espacio docente",
 		"games": "Tus juegos",
 		"gamesDescription": "Juegos asignados a tus cursos, con el progreso y las calificaciones de los estudiantes.",
@@ -136,7 +150,6 @@
 		"tryAgain": "Intentar de nuevo",
 		"noSections": "No hay aulas asignadas",
 		"noSectionsDescription": "Las aulas asignadas a tu perfil de instructor aparecerán aquí.",
-		"backToSections": "Todas las aulas",
 		"backToSection": "Juegos del aula",
 		"previousStudents": "Estudiantes anteriores",
 		"nextStudents": "Estudiantes siguientes",
@@ -464,11 +477,6 @@
 		"acquire": "Obtener",
 		"lengthVaries": "La duración varía"
 	},
-	"catalogPage": {
-		"kicker": "Catálogo de juegos",
-		"heading": "Encuentra tu próxima obsesión por aprender.",
-		"description": "Explora simulaciones, misterios y juegos de estrategia pensados para la educación superior y para quienes aprenden por su cuenta."
-	},
 	"academicPages": {
 		"institutionsKicker": "Buscar un aula",
 		"institutionsHeading": "Encuentra tu institución.",
@@ -493,17 +501,6 @@
 		"requestMissingGameForCourse": "Informar de un juego que falta para {course}",
 		"requestMissingGame": "Informar de un juego que falta"
 	},
-	"gamePage": {
-		"backToCatalog": "Volver al catálogo",
-		"typicalLength": "Duración habitual",
-		"publisher": "Editorial",
-		"aboutGame": "Acerca de este juego",
-		"gameMoreInfo": "Próximamente habrá más información sobre este juego.",
-		"insideExperience": "Dentro de la experiencia",
-		"mediaLibrary": "Galería multimedia",
-		"mediaCount": "{count} capturas",
-		"needGameHelp": "¿Necesitas ayuda con este juego? Contacta con Soporte de ScholArk."
-	},
 	"academic": {
 		"resourceTypes": {
 			"institution": "institución",
@@ -517,6 +514,9 @@
 		"exploreCoursesAndSections": "Explorar cursos y aulas"
 	},
 	"library": {
+		"accessStarts": "Inicio del acceso",
+		"resumeGame": "Continuar",
+		"gameHistory": "Juegos vencidos ({count})",
 		"customization": "Personalización",
 		"fullCustomizationId": "ID completo de personalización: {id}",
 		"access": "Acceso",
@@ -558,12 +558,9 @@
 		"tryAgain": "Intentar de nuevo",
 		"gameLibrary": "Biblioteca de juegos",
 		"section": "Aula",
-		"standalone": "Independiente",
 		"gameCount": "{count, plural, one {# juego} other {# juegos}}",
 		"noSectionGames": "Aún no tienes juegos de aula",
-		"noStandaloneGames": "Aún no tienes juegos independientes",
 		"noSectionGamesDescription": "Aquí aparecerán los juegos que te asignen en tus aulas.",
-		"noStandaloneGamesDescription": "Aquí aparecerán los juegos que obtengas por tu cuenta.",
 		"exploreInstitution": "Explorar tu institución",
 		"browseCatalog": "Explorar el catálogo",
 		"preparingGame": "Preparando tu juego.",
@@ -601,10 +598,8 @@
 	"libraryPage": {
 		"kicker": "Tu biblioteca",
 		"studentKicker": "Portal de estudiante",
-		"sectionTitle": "Tus juegos de aula.",
-		"sectionDescription": "Consulta los juegos asignados, los periodos de acceso y tu progreso en cada aula.",
-		"standaloneTitle": "Tus juegos independientes.",
-		"standaloneDescription": "Inicia y administra los juegos que obtuviste fuera de un aula."
+		"sectionTitle": "Mis juegos",
+		"sectionDescription": "Encuentra los juegos asignados a tus clases y consulta tu progreso."
 	},
 	"support": {
 		"kicker": "Soporte de ScholArk",
@@ -669,26 +664,6 @@
 		"support": "Ayuda"
 	},
 	"home": {
-		"featuredBadge": "Experiencia de aprendizaje destacada",
-		"featuredFallback": "Descubre una experiencia de aprendizaje basada en decisiones importantes y consecuencias duraderas.",
-		"exploreGame": "Explorar el juego",
-		"browseHighlights": "Ver destacados",
-		"featuredCaption": "Una selección para mentes curiosas",
-		"defaultBadge": "Educación a través del juego",
-		"defaultEyebrow": "Aprende jugando",
-		"defaultCopy": "Empieza por tu aula y los juegos seleccionados para tu curso, o explora el catálogo público por tu cuenta.",
-		"browseCatalog": "Buscar un aula",
-		"exploreSubjects": "Explorar juegos",
-		"defaultCaption": "Creados para mentes curiosas",
-		"educatorKicker": "Para docentes",
-		"educatorHeading": "Tus aulas en un solo lugar",
-		"educatorDescription": "Consulta tus aulas y el progreso de tus estudiantes en cada juego.",
-		"educatorAction": "Portal docente",
-		"editorsSelection": "Explora por tu cuenta",
-		"featuredHeading": "Juegos educativos para mentes curiosas",
-		"viewFullCatalog": "Ver todos los juegos",
-		"syllabusKicker": "Pensados para el plan de estudios",
-		"subjectHeading": "Temas serios. Sistemas lúdicos.",
-		"subjectDescription": "Descubre experiencias de aprendizaje basadas en decisiones, consecuencias y preguntas que te acompañan después de clase."
+		"educatorAction": "Portal del instructor"
 	}
 }

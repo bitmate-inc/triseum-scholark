@@ -14,6 +14,7 @@ export enum PublisherRevenueInterval {
 export interface GetPublisherRevenueReportQueryData {
 	from?: string;
 	interval?: PublisherRevenueInterval;
+	scope?: 'section';
 	to?: string;
 }
 
@@ -111,6 +112,7 @@ export class GetPublisherRevenueReportQuery {
 		const { from, to } = getDateRange(data);
 		const interval = data.interval ?? PublisherRevenueInterval.DAY;
 		const dateTruncUnit = dateTruncUnitByInterval[interval];
+		const sectionOnly = data.scope === 'section';
 		const revenueCte = createAcquisitionRevenueCte(`
 				report_bounds AS (SELECT ?::date AS from_date, ?::date AS to_date),
 				report_games AS (
@@ -121,6 +123,11 @@ export class GetPublisherRevenueReportQuery {
 						SELECT 1 FROM publisher_member
 						WHERE publisher_member.publisher_id = publisher.id AND publisher_member.user_id = ?
 					)
+					${sectionOnly ? `AND EXISTS (
+						SELECT 1 FROM game_version AS version
+						JOIN section_game_listing AS listing ON listing.game_version_id = version.id
+						WHERE version.game_id = game.id
+					)` : ''}
 				),
 				report_versions AS (
 					SELECT game_version.id, game_version.game_id
@@ -141,6 +148,7 @@ export class GetPublisherRevenueReportQuery {
 				FROM acquisition_revenue AS revenue CROSS JOIN report_bounds
 				WHERE revenue.created_at >= (report_bounds.from_date::timestamp AT TIME ZONE 'UTC')
 					AND revenue.created_at < ((report_bounds.to_date + interval '1 day') AT TIME ZONE 'UTC')
+					${sectionOnly ? 'AND revenue.section_game_listing_id IS NOT NULL' : ''}
 			), per_game AS (
 				SELECT
 					game.publisher_id AS "publisherId",

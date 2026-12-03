@@ -11,6 +11,7 @@ import {
 	KeyRound,
 	Library,
 	LoaderCircle,
+	Play,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type FormEvent, useState } from "react";
@@ -61,6 +62,7 @@ export function SectionGameListingCodeRedemption({
 					<AlertTitle>{t("codeRedeemed")}</AlertTitle>
 					<AlertDescription>{t("institutionAccessActive")}</AlertDescription>
 				</Alert>
+				<Link className={buttonVariants({ size: "sm" })} href={`/library/${redemption.data.licenseId}/run`}><Play data-icon="inline-start"/>{t("runGame")}</Link>
 				<Link className={buttonVariants({ size: "sm", variant: "outline" })} href="/student"><Library data-icon="inline-start"/>{t("goToStudentPortal")}</Link>
 			</div>
 		);

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect } from "react";
 
 import { usePathname, useRouter } from "../../../../i18n/navigation";
@@ -14,13 +15,17 @@ export function PortalAccessGate({ children }: { children: ReactNode }) {
 	const pathname = usePathname();
 	const router = useRouter();
 	const session = useAuthGetSessionQuery();
+	const t = useTranslations("navigation");
+	const isPending = session.isLoading || session.isUninitialized;
+	const isSignedOut = (session.isSuccess && !session.data) || (session.isError && "status" in session.error && session.error.status === 401);
+	const ownsSignIn = /^\/section-game-listing\/[^/]+\/invite$/.test(pathname);
 	const isHome = pathname === "/";
 	const isAuth = isAuthRoute(pathname);
 	const isUnauthorizedInstructor = (pathname === "/instructor" || pathname.startsWith("/instructor/")) && !session.data?.roles.includes("instructor");
 	const isUnauthorizedPublisher = (pathname === "/publisher" || pathname.startsWith("/publisher/")) && !session.data?.roles.includes("publisher_member");
 
 	useEffect(() => {
-		if (session.isLoading || session.isUninitialized) return;
+		if (isPending || ownsSignIn) return;
 
 		if (isHome) {
 			if (session.data) router.replace(getPreferredPortal(session.data.roles));
@@ -30,18 +35,25 @@ export function PortalAccessGate({ children }: { children: ReactNode }) {
 		if (isAuth) return;
 
 		if (!session.data) {
-			router.replace(`/auth/login?backTo=${encodeURIComponent(pathname)}`);
+			if (isSignedOut) {
+				const backTo = pathname + window.location.search;
+				router.replace(`/auth/login?backTo=${encodeURIComponent(backTo)}`);
+			}
 			return;
 		}
 
 		if (isUnauthorizedInstructor || isUnauthorizedPublisher) {
 			router.replace("/student");
 		}
-	}, [isAuth, isHome, isUnauthorizedInstructor, isUnauthorizedPublisher, pathname, router, session.data, session.isLoading, session.isUninitialized]);
+	}, [isAuth, isHome, isUnauthorizedInstructor, isUnauthorizedPublisher, pathname, router, session.data, isPending, isSignedOut, ownsSignIn]);
 
-	if (isHome && (session.isLoading || session.isUninitialized || session.data)) return null;
-	if (isHome || isAuth) return children;
-	if (!session.data || isUnauthorizedInstructor || isUnauthorizedPublisher) return null;
+	if (isAuth || ownsSignIn) return children;
+	if (isPending) return <main className="portal-session-state" role="status">{t("loadingSession")}</main>;
+	if (!session.data && session.isError && !isSignedOut) {
+		return <main className="portal-session-state"><p role="alert">{t("sessionUnavailable")}</p><button type="button" onClick={() => void session.refetch()}>{t("retrySession")}</button></main>;
+	}
+	if (isHome && !session.data) return children;
+	if (isHome || isSignedOut || isUnauthorizedInstructor || isUnauthorizedPublisher) return <main className="portal-session-state" role="status">{t("openingPage")}</main>;
 
 	return children;
 }

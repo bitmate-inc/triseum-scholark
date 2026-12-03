@@ -22,12 +22,8 @@
 		"institutionsTitle": "Institutions · ScholArk",
 		"institutionsDescription": "Browse institutions, courses, and sections on ScholArk.",
 		"detailTitle": "{title} · ScholArk",
-		"libraryTitle": "Your library · ScholArk",
-		"libraryDescription": "Your personally acquired ScholArk games and progress.",
 		"sectionLibraryTitle": "Student portal · ScholArk",
 		"sectionLibraryDescription": "Your section games, progress, and grades.",
-		"standaloneLibraryTitle": "Standalone games · ScholArk",
-		"standaloneLibraryDescription": "Standalone games and access windows in your ScholArk library.",
 		"instructorTitle": "Instructor portal · ScholArk",
 		"instructorDescription": "Manage assigned sections and view student game licenses.",
 		"publisherTitle": "Publisher portal · ScholArk",
@@ -36,6 +32,12 @@
 		"supportDescription": "Submit a request and continue the conversation in your ScholArk portal."
 	},
 	"navigation": {
+		"instructorGames": "Games",
+		"help": "Help",
+		"loadingSession": "Checking your session…",
+		"openingPage": "Opening your page…",
+		"sessionUnavailable": "Your session could not be checked.",
+		"retrySession": "Try again",
 		"home": "ScholArk home",
 		"primaryNavigation": "Primary navigation",
 		"catalog": "Explore games",
@@ -69,9 +71,16 @@
 		"signOut": "Sign out"
 	},
 	"publisher": {
+		"chartValues": "Chart values ({currency})",
+		"chartDate": "Period",
+		"currency": "Currency",
+		"customDates": "Custom dates",
+		"periodPreset": "Date preset",
+		"lastDays": "Last {days} days",
+		"applyDates": "Apply dates",
 		"portalLabel": "Publisher workspace",
 		"pageTitle": "Game revenue",
-		"description": "Revenue from paid acquisitions and institution-funded listings across your games.",
+		"description": "Revenue from paid and institution-funded access to your class games.",
 		"allTime": "All time",
 		"summaryLabel": "Revenue summary",
 		"institutionRevenue": "Institution revenue",
@@ -108,6 +117,11 @@
 		"chartPoint": "{date}: {revenue}"
 	},
 	"instructor": {
+		"backToGames": "All games",
+		"gameListView": "Game list view",
+		"flatList": "Flat list",
+		"groupByCourse": "Group by course",
+		"preview": "Preview",
 		"portalLabel": "Teaching workspace",
 		"games": "Your games",
 		"gamesDescription": "Section games assigned to your courses, with student progress and grades.",
@@ -136,7 +150,6 @@
 		"tryAgain": "Try again",
 		"noSections": "No assigned sections",
 		"noSectionsDescription": "Sections assigned to your instructor profile will appear here.",
-		"backToSections": "All sections",
 		"backToSection": "Section games",
 		"previousStudents": "Previous students",
 		"nextStudents": "Next students",
@@ -464,11 +477,6 @@
 		"acquire": "Acquire",
 		"lengthVaries": "Length varies"
 	},
-	"catalogPage": {
-		"kicker": "The game catalog",
-		"heading": "Find your next learning obsession.",
-		"description": "Search simulations, mysteries, and strategy games designed for higher education and ambitious independent learners."
-	},
 	"academicPages": {
 		"institutionsKicker": "Section finder",
 		"institutionsHeading": "Find your institution.",
@@ -493,17 +501,6 @@
 		"requestMissingGameForCourse": "Report a missing game for {course}",
 		"requestMissingGame": "Report a missing game"
 	},
-	"gamePage": {
-		"backToCatalog": "Back to catalog",
-		"typicalLength": "Typical length",
-		"publisher": "Publisher",
-		"aboutGame": "About this game",
-		"gameMoreInfo": "More information about this game is coming soon.",
-		"insideExperience": "Inside the experience",
-		"mediaLibrary": "Media library",
-		"mediaCount": "{count} captures",
-		"needGameHelp": "Need help with this game? Contact ScholArk Support."
-	},
 	"academic": {
 		"resourceTypes": {
 			"institution": "institution",
@@ -517,6 +514,9 @@
 		"exploreCoursesAndSections": "Explore courses and sections"
 	},
 	"library": {
+		"accessStarts": "Access starts",
+		"resumeGame": "Resume",
+		"gameHistory": "Expired games ({count})",
 		"customization": "Customization",
 		"fullCustomizationId": "Full customization ID: {id}",
 		"access": "Access",
@@ -558,12 +558,9 @@
 		"tryAgain": "Try again",
 		"gameLibrary": "Game library",
 		"section": "Section",
-		"standalone": "Standalone",
 		"gameCount": "{count, plural, one {# game} other {# games}}",
 		"noSectionGames": "No section games yet",
-		"noStandaloneGames": "No standalone games yet",
 		"noSectionGamesDescription": "Games assigned to your sections will appear here.",
-		"noStandaloneGamesDescription": "Games you acquire independently will appear here.",
 		"exploreInstitution": "Explore your institution",
 		"browseCatalog": "Browse the catalog",
 		"preparingGame": "Preparing your game.",
@@ -601,10 +598,8 @@
 	"libraryPage": {
 		"kicker": "Your library",
 		"studentKicker": "Student portal",
-		"sectionTitle": "Your section games.",
-		"sectionDescription": "Follow assigned games, access windows, and your progress in each section.",
-		"standaloneTitle": "Your standalone games.",
-		"standaloneDescription": "Run and manage games you acquired outside a section."
+		"sectionTitle": "My games",
+		"sectionDescription": "Find the games assigned to your classes and see your progress."
 	},
 	"support": {
 		"kicker": "ScholArk Support",
@@ -669,26 +664,6 @@
 		"support": "Support"
 	},
 	"home": {
-		"featuredBadge": "Featured learning experience",
-		"featuredFallback": "Discover a learning experience built around meaningful decisions and lasting consequences.",
-		"exploreGame": "Explore the game",
-		"browseHighlights": "Browse highlights",
-		"featuredCaption": "Curated for the curious",
-		"defaultBadge": "Education through play",
-		"defaultEyebrow": "Learn through play",
-		"defaultCopy": "Start with your section and the games selected for your course, or explore the public catalog on your own.",
-		"browseCatalog": "Find a section",
-		"exploreSubjects": "Explore games",
-		"defaultCaption": "Built for curious minds",
-		"educatorKicker": "For instructors",
-		"educatorHeading": "Your sections, all in one place",
-		"educatorDescription": "See your sections and follow student progress in each game.",
-		"educatorAction": "Instructor portal",
-		"editorsSelection": "Browse independently",
-		"featuredHeading": "Educational games for curious minds",
-		"viewFullCatalog": "Browse all games",
-		"syllabusKicker": "Made for the syllabus",
-		"subjectHeading": "Serious subjects. Playful systems.",
-		"subjectDescription": "Discover learning experiences built around decisions, consequences, and the kind of questions that stay with you after class."
+		"educatorAction": "Instructor portal"
 	}
 }

@@ -1,38 +1,33 @@
-.page { width: min(1400px, 100%); flex: 1 0 auto; margin: 0 auto; padding: 36px clamp(20px, 3vw, 48px) 48px; }
+.page { width: min(1400px, 100%); flex: 1 0 auto; margin: 0 auto; padding: 24px clamp(16px, 3vw, 48px) 40px; }
 .pageHeader { display: flex; align-items: end; justify-content: space-between; gap: 28px; padding-bottom: 24px; }
-.pageHeader h1 { margin: 8px 0 10px; font-family: var(--font-display); font-size: 48px; font-weight: 400; line-height: 1.04; overflow-wrap: anywhere; }
+.pageHeader h1 { margin: 8px 0 10px; font-size: clamp(24px, 3vw, 32px); font-weight: 650; line-height: 1.04; overflow-wrap: anywhere; }
 .kicker { margin: 0; color: #147a74; font-family: var(--font-geist-mono); font-size: 11px; font-weight: 700; text-transform: uppercase; }
 .description { max-width: 680px; margin: 0; color: var(--muted-foreground); line-height: 1.55; }
 .count { flex: 0 0 auto; margin: 0; padding-left: 14px; border-left: 3px solid #c65039; color: var(--muted-foreground); font-family: var(--font-geist-mono); font-size: 12px; font-variant-numeric: tabular-nums; }
 .pageActions { display: flex; align-items: center; gap: 18px; }
-.exportControl { position: relative; }
 .exportPreview { display: grid; gap: 5px; color: var(--muted-foreground); }
 .exportPreview option { color: var(--foreground); background: var(--card); }
 .exportButton { display: inline-flex; min-height: 42px; align-items: center; gap: 8px; padding: 0 13px; border: 1px solid #147a74; border-radius: 3px; color: white; background: #147a74; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .exportButton:hover, .exportButton[aria-expanded="true"] { background: #126862; }
 .exportButton svg { width: 15px; height: 15px; }
-.exportMenu { position: absolute; z-index: 2; top: calc(100% + 6px); right: 0; min-width: 210px; margin: 0; padding: 5px; border: 1px solid var(--border); border-radius: 4px; background: var(--card); box-shadow: 0 8px 24px rgba(30, 37, 32, .14); list-style: none; }
-.exportMenu button { display: block; width: 100%; padding: 9px 10px; border: 0; border-radius: 2px; color: var(--foreground); background: transparent; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
-.exportMenu button:hover, .exportMenu button:focus-visible { background: var(--secondary); }
-.instructorGameItem { border-bottom: 1px solid var(--border); }
 .tableWrap { width: 100%; overflow-x: auto; }
 .table { width: 100%; min-width: 880px; border-collapse: collapse; text-align: left; }
 .studentTable { min-width: 650px; }
-.table th, .table td { padding: 15px 14px; border-bottom: 1px solid var(--border); vertical-align: middle; }
-.table thead th { color: var(--muted-foreground); font-family: var(--font-geist-mono); font-size: 11px; font-weight: 600; text-transform: uppercase; }
+.table th, .table td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.table thead th { color: var(--muted-foreground); font-family: var(--font-geist-mono); font-size: 13px; font-weight: 600; }
 .table tbody th { min-width: 190px; font-weight: 650; }
 .studentName, .studentEmail { display: block; overflow-wrap: anywhere; }
-.studentEmail { margin-top: 4px; color: var(--muted-foreground); font-size: 11px; font-weight: 400; }
+.studentEmail { margin-top: 4px; color: var(--muted-foreground); font-size: 13px; font-weight: 400; }
 .sectionLink { text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 4px; transition: text-decoration-color 160ms ease; }
 .sectionLink:hover { text-decoration-color: currentColor; }
-.secondary { display: block; margin-top: 5px; color: var(--muted-foreground); font-family: var(--font-geist-mono); font-size: 11px; font-weight: 400; }
+.secondary { display: block; margin-top: 5px; color: var(--muted-foreground); font-family: var(--font-geist-mono); font-size: 13px; font-weight: 400; }
 .openLink { display: inline-flex; align-items: center; gap: 7px; color: #147a74; font-size: 13px; font-weight: 700; white-space: nowrap; }
 .openLink svg { width: 15px; height: 15px; }
 .backLink { display: inline-flex; align-items: center; gap: 7px; margin-bottom: 28px; color: #147a74; font-size: 14px; font-weight: 700; }
 .backLink svg { width: 16px; height: 16px; }
-.gameList { margin: 24px 0 0; padding: 0; list-style: none; }
+.gameList { margin: 0; padding: 0; list-style: none; }
 .gameList li { border-bottom: 1px solid var(--border); }
-.gameListLink { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 76px; padding: 14px 4px; }
+.gameListLink { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; padding: 10px 4px; }
 .gameListLink:hover { background: var(--secondary); }
 .gameListLink > span:first-child { display: grid; min-width: 0; gap: 5px; }
 .gameListLink strong { overflow-wrap: anywhere; font-size: 16px; }
@@ -105,12 +100,11 @@
 @keyframes spin { to { transform: rotate(360deg); } }
 
 @media (max-width: 680px) {
-	.page { padding-top: 32px; padding-bottom: 40px; }
+	.page { padding-top: 20px; padding-bottom: 32px; }
 	.pageHeader { align-items: flex-start; flex-direction: column; gap: 18px; }
-	.pageHeader h1 { font-size: 38px; }
+	.pageHeader h1 { font-size: 26px; }
 	.count { align-self: flex-start; }
 	.pageActions { align-self: stretch; justify-content: space-between; width: 100%; }
-	.exportMenu { right: 0; }
 	.gameHeader { align-items: flex-start; flex-direction: column; gap: 12px; }
 	.gameHeader h2 { font-size: 27px; }
 	.gradingEditorHeading { align-items: flex-start; flex-direction: column; gap: 6px; }
@@ -150,3 +144,10 @@
 	border-radius: 6px;
 	padding: 8px;
 }
+
+.viewToolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+.viewChoices { display: inline-flex; gap: 3px; padding: 3px; border: 1px solid var(--border); border-radius: 5px; background: var(--card); }
+.viewChoices a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 10px; border-radius: 3px; font-size: 14px; font-weight: 600; }
+.viewChoices a[aria-current="page"] { color: var(--primary-foreground); background: var(--primary); }
+.courseGroup { margin-top: 16px; }
+.courseGroup h2 { margin: 0; padding: 8px 4px; border-bottom: 1px solid var(--border); font-size: 16px; font-weight: 700; }

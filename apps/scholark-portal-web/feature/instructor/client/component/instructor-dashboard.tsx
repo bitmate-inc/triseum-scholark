@@ -3,28 +3,24 @@
 import {
 	AlertCircle,
 	ArrowUpRight,
-	ChevronDown,
-	Download,
 	RefreshCw
 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
 
 import styles from "../../../../asset/style/instructor.module.css";
 import { Link } from "../../../../i18n/navigation";
 import { type InstructorSectionListItemResponseDto, useInstructorGetSectionListQuery } from "../../../api/client/api/generated-api";
 import { GameVersionSupportBadge } from "../../../catalog/client/component/game-version-support-badge";
-import { lmsList } from "./lms-export-select";
+import { LmsExportSelect } from "./lms-export-select";
 
 type InstructorSectionListItemWithGames = InstructorSectionListItemResponseDto & {
 	courseList: Array<{ id: string; name: string }>;
 	sectionGameListingList: Array<{ id: string; gameTitle: string; publisherVersion: string; supportedUntil?: string }>;
 };
 
-export function InstructorDashboard() {
+export function InstructorDashboard({ groupByCourse }: { groupByCourse: boolean }) {
 	const t = useTranslations("instructor");
 	const { data, error, isLoading, refetch } = useInstructorGetSectionListQuery();
-	const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
 
 	if (isLoading) {
 		return <main className={styles.page}><div className={styles.state}><RefreshCw className={styles.spin} aria-hidden="true"/><p>{t("loadingGames")}</p></div></main>;
@@ -46,64 +42,73 @@ export function InstructorDashboard() {
 	const sectionList = (data?.sectionList ?? []) as InstructorSectionListItemWithGames[];
 	const gameList = sectionList.flatMap((section) => section.sectionGameListingList.map((listing) => ({ listing, section })));
 
+	const courseGroups = new Map<string, { heading: string; games: typeof gameList }>();
+	if (groupByCourse) {
+		for (const game of gameList) {
+			const { section } = game;
+			const courses = section.courseList.length ? section.courseList : [{ id: "", name: t("courseUnavailable") }];
+			for (const course of courses) {
+				const key = `${section.institution.id}:${course.id}`;
+				const group = courseGroups.get(key);
+				if (group) group.games.push(game);
+				else courseGroups.set(key, { heading: `${section.institution.name} · ${course.name}`, games: [game] });
+			}
+		}
+	}
+
+	function renderGames(games: typeof gameList) {
+		return (
+			<ul className={styles.gameList}>
+				{games.map(({ listing, section }) => {
+					const version = t("publisherVersion", { version: listing.publisherVersion });
+					const courseName = section.courseList.map((course) => course.name).join(" / ") || t("courseUnavailable");
+					const title = groupByCourse ? listing.gameTitle : [section.institution.name, courseName, section.name, listing.gameTitle, version].join(" · ");
+					return (
+						<li key={`${section.id}-${listing.id}`}>
+							<Link className={styles.gameListLink} href={`/instructor/sections/${section.id}/games/${listing.id}${groupByCourse ? "?view=course" : ""}`}>
+								<span>
+									<strong>{title}<GameVersionSupportBadge supportedUntil={listing.supportedUntil}/></strong>
+									{groupByCourse && <span>{section.name} · {version}</span>}
+								</span>
+								<ArrowUpRight aria-hidden="true"/>
+							</Link>
+						</li>
+					);
+				})}
+			</ul>
+		);
+	}
+
 	return (
 		<main className={styles.page}>
 			<header className={styles.pageHeader}>
 				<div>
-					<p className={styles.kicker}>{t("portalLabel")}</p>
 					<h1>{t("games")}</h1>
 					<p className={styles.description}>{t("gamesDescription")}</p>
 				</div>
 				<div className={styles.pageActions}>
-					<p className={styles.count}>{t("gameCount", { count: gameList.length })}</p>
-					<div className={styles.exportControl}>
-						<button
-							aria-controls="lms-export-options"
-							aria-expanded={isExportMenuOpen}
-							aria-haspopup="true"
-							className={styles.exportButton}
-							onClick={() => setIsExportMenuOpen((isOpen) => !isOpen)}
-							type="button"
-						>
-							<Download aria-hidden="true"/>
-							{t("exportToLms")}
-							<ChevronDown aria-hidden="true"/>
-						</button>
-						{isExportMenuOpen ? (
-							<ul aria-label={t("lmsListLabel")} className={styles.exportMenu} id="lms-export-options">
-								{lmsList.map((lms) => (
-									<li key={lms}>
-										<button onClick={() => setIsExportMenuOpen(false)} type="button">{lms}</button>
-									</li>
-								))}
-							</ul>
-						) : null}
-					</div>
+					<LmsExportSelect/>
 				</div>
 			</header>
 
 			{gameList.length ? (
-				<ul className={styles.gameList}>
-					{gameList.map(({ listing, section }) => {
-						const courseName = section.courseList.map((course) => course.name).join(" / ") || t("courseUnavailable");
-						const entryTitle = [
-							section.institution.name,
-							courseName,
-							section.name,
-							listing.gameTitle,
-							t("publisherVersion", { version: listing.publisherVersion })
-						].join(" · ");
-
-						return (
-							<li className={styles.instructorGameItem} key={`${section.id}-${listing.id}`}>
-								<Link className={styles.gameListLink} href={`/instructor/sections/${section.id}/games/${listing.id}`}>
-									<strong>{entryTitle}<GameVersionSupportBadge supportedUntil={listing.supportedUntil}/></strong>
-									<ArrowUpRight aria-hidden="true"/>
-								</Link>
-							</li>
-						);
-					})}
-				</ul>
+				<>
+					<div className={styles.viewToolbar}>
+						<div className={styles.viewChoices} role="group" aria-label={t("gameListView")}>
+							<Link aria-current={!groupByCourse ? "page" : undefined} href="/instructor" scroll={false}>{t("flatList")}</Link>
+							<Link aria-current={groupByCourse ? "page" : undefined} href="/instructor?view=course" scroll={false}>{t("groupByCourse")}</Link>
+						</div>
+						<p className={styles.count}>{t("gameCount", { count: gameList.length })}</p>
+					</div>
+					{groupByCourse
+						? [...courseGroups].map(([key, group]) => (
+							<section className={styles.courseGroup} key={key}>
+								<h2>{group.heading}</h2>
+								{renderGames(group.games)}
+							</section>
+						))
+						: renderGames(gameList)}
+				</>
 			) : (
 				<div className={styles.emptyState}>
 					<h2>{t("noGames")}</h2>

@@ -145,12 +145,14 @@ const attentionQueues = [
 ];
 
 function AdminDashboard() {
-	const [counts, setCounts] = useState<PromiseSettledResult<number>[]>();
+	const [counts, setCounts] = useState<Partial<Record<string, number | null>>>({});
 	useEffect(() => {
 		const controller = new AbortController();
-		void Promise.allSettled(attentionQueues.map((queue) => queue.count(controller.signal))).then((results) => {
-			if (!controller.signal.aborted) setCounts(results);
-		});
+		for (const { count, path } of attentionQueues) {
+			void count(controller.signal).catch(() => null).then((value) => {
+				if (!controller.signal.aborted) setCounts((current) => ({ ...current, [path]: value }));
+			});
+		}
 		return () => controller.abort();
 	}, []);
 
@@ -164,11 +166,11 @@ function AdminDashboard() {
 			</div>
 			<section aria-labelledby="admin-attention-title" className="detail-section">
 				<h2 id="admin-attention-title">Needs attention</h2>
-				{!counts && <p role="status">Loading queue counts…</p>}
+				{Object.keys(counts).length < attentionQueues.length && <p role="status">Loading queue counts…</p>}
 				<ul className="related-record-list">
-					{attentionQueues.map(({ label, path }, index) => {
-						const count = counts?.[index];
-						return <li key={path}><Link to={path}>{label}</Link>{count && <small>{count.status === 'fulfilled' ? count.value : 'Count unavailable'}</small>}</li>;
+					{attentionQueues.map(({ label, path }) => {
+						const count = counts[path];
+						return <li key={path}><Link to={path}>{label}</Link>{count !== undefined && <small>{count ?? 'Count unavailable'}</small>}</li>;
 					})}
 				</ul>
 			</section>

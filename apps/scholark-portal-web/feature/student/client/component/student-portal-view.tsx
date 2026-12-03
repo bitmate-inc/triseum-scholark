@@ -9,6 +9,7 @@ import {
 	RefreshCw
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import { useState } from "react";
 
 import styles from "../../../../asset/style/student.module.css";
 import { Link } from "../../../../i18n/navigation";
@@ -30,12 +31,6 @@ function getProgressPercentage(item: UserLibraryItem): number | undefined {
 	return Math.round(Math.max(0, Math.min(100, completionPercent)));
 }
 
-function sortByExpiry(itemList: UserLibraryItem[]): UserLibraryItem[] {
-	return [...itemList]
-		.filter((item) => Boolean(item.section))
-		.sort((first, second) => Date.parse(second.endAt) - Date.parse(first.endAt) || first.id.localeCompare(second.id));
-}
-
 function StudentGameRow({ item }: { item: UserLibraryItem }) {
 	const locale = useLocale();
 	const t = useTranslations("library");
@@ -48,8 +43,8 @@ function StudentGameRow({ item }: { item: UserLibraryItem }) {
 		<li className={styles.gameRow}>
 			<article className={styles.gameItem}>
 				<div className={styles.gameIdentity}>
-					<p className={styles.eyebrow}>{item.gameVersion.publisherVersion}<GameVersionSupportBadge supportedUntil={item.gameVersion.supportedUntil}/></p>
 					<h2>{item.game.title}</h2>
+					<p className={styles.eyebrow}>{item.gameVersion.publisherVersion}<GameVersionSupportBadge supportedUntil={item.gameVersion.supportedUntil}/></p>
 					<Link className={styles.sectionLink} href={`/section/${section.slug}`}>
 						<BookOpen aria-hidden="true"/>{section.name}<ArrowRight aria-hidden="true"/>
 					</Link>
@@ -75,11 +70,11 @@ function StudentGameRow({ item }: { item: UserLibraryItem }) {
 						: `${formatNumber(item.gradeResult.content.scoreGiven, locale)} / ${formatNumber(item.gradeResult.content.scoreMaximum, locale)}`}</p> : null}
 				</div>
 				<dl className={styles.licenseMeta}>
-					<div><dt><CalendarDays aria-hidden="true"/>{t("accessEnds")}</dt><dd>{formatDate(item.endAt, locale)}</dd></div>
+					<div><dt><CalendarDays aria-hidden="true"/>{item.status === "scheduled" ? t("accessStarts") : t("accessEnds")}</dt><dd>{formatDate(item.status === "scheduled" ? item.startAt : item.endAt, locale)}</dd></div>
 					<div><dt>{t("licenseStatus")}</dt><dd className={item.status === "active" ? styles.activeStatus : styles.inactiveStatus}>{status}</dd></div>
 				</dl>
 				<div className={styles.gameAction}>
-					{item.status === "active" ? <Link className={styles.runLink} href={`/library/${item.id}/run`}><Play aria-hidden="true"/>{t("runGame")}</Link> : <Link className={styles.viewSectionLink} href={`/section/${section.slug}`}>{t("viewSection")}<ArrowRight aria-hidden="true"/></Link>}
+					{item.status === "active" ? <Link className={styles.runLink} href={`/library/${item.id}/run`}><Play aria-hidden="true"/>{progress !== undefined && progress > 0 ? t("resumeGame") : t("runGame")}</Link> : <Link className={styles.viewSectionLink} href={`/section/${section.slug}`}>{t("viewSection")}<ArrowRight aria-hidden="true"/></Link>}
 				</div>
 			</article>
 		</li>
@@ -91,13 +86,16 @@ export function StudentPortalView() {
 	const pageT = useTranslations("libraryPage");
 	const accountT = useTranslations("account");
 	const { data, error, isLoading, refetch } = useGetUserLibraryQuery();
-	const itemList = sortByExpiry(data?.itemList ?? []);
+	const itemList = data?.itemList.filter((item) => item.section) ?? [];
+	const currentGames = itemList.filter((item) => item.status !== "expired");
+	const history = itemList.filter((item) => item.status === "expired");
+	const [showHistory, setShowHistory] = useState(false);
+	const historyOpen = showHistory || currentGames.length === 0;
 
 	return (
 		<main className={styles.page}>
 			<header className={styles.pageHeader}>
 				<div>
-					<p className={styles.kicker}>{pageT("studentKicker")}</p>
 					<h1>{pageT("sectionTitle")}</h1>
 					<p>{pageT("sectionDescription")}</p>
 				</div>
@@ -107,8 +105,11 @@ export function StudentPortalView() {
 			{error ? <div className={styles.state} role="alert"><AlertCircle aria-hidden="true"/><h2>{t("unavailable")}</h2><p>{t("loadFailed")}</p><button className={styles.retryButton} onClick={() => refetch()} type="button">{t("tryAgain")}</button></div> : null}
 			{!isLoading && !error && itemList.length ? (
 				<>
-					<div className={styles.listHeading}><h2>{t("gameLibrary")}</h2><span>{t("gameCount", { count: itemList.length })}</span></div>
-					<ol className={styles.gameList}>{itemList.map((item) => <StudentGameRow item={item} key={item.id}/>)}</ol>
+					{currentGames.length > 0 && <ol className={styles.gameList}>{currentGames.map((item) => <StudentGameRow item={item} key={item.id}/>)}</ol>}
+					{history.length > 0 && <section className={styles.history}>
+						{currentGames.length > 0 ? <button aria-controls="game-history" aria-expanded={historyOpen} onClick={() => setShowHistory(!showHistory)} type="button">{t("gameHistory", { count: history.length })}</button> : <h2>{t("gameHistory", { count: history.length })}</h2>}
+						<div hidden={!historyOpen} id="game-history">{historyOpen && <ol className={styles.gameList}>{history.map((item) => <StudentGameRow item={item} key={item.id}/>)}</ol>}</div>
+					</section>}
 				</>
 			) : null}
 			{!isLoading && !error && !itemList.length ? (

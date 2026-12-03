@@ -8,11 +8,7 @@ import {
 	Save
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import {
-	type FormEvent,
-	useDeferredValue,
-	useState
-} from "react";
+import { type FormEvent, useState } from "react";
 
 import styles from "../../../../asset/style/instructor.module.css";
 import { Link } from "../../../../i18n/navigation";
@@ -22,18 +18,20 @@ import {
 	useInstructorCreateSectionGameGradingRuleMutation,
 } from "../../../api/client/api/generated-api";
 import { GameVersionSupportBadge } from "../../../catalog/client/component/game-version-support-badge";
+import { useDebouncedValue } from "../../../catalog/client/hook/use-debounced-value";
 import { useGetInstructorRosterQuery } from "../api/instructor-roster-api";
 import { LmsExportSelect } from "./lms-export-select";
 import { SectionInvite } from "./section-invite";
 import { StudentDetailsDialog } from "./student-details-dialog";
 
-export function InstructorSectionView({ sectionId, gameListingId }: { sectionId: string; gameListingId: string }) {
+export function InstructorSectionView({ sectionId, gameListingId, groupedView }: { sectionId: string; gameListingId: string; groupedView: boolean }) {
 	const locale = useLocale();
 	const t = useTranslations("instructor");
 	const [studentQuery, setStudentQuery] = useState("");
 	const [progressFilter, setProgressFilter] = useState("all");
-	const [offset, setOffset] = useState(0);
-	const search = useDeferredValue(studentQuery.trim());
+	const search = useDebouncedValue(studentQuery.trim(), 300);
+	const [page, setPage] = useState({ offset: 0, search: "" });
+	const offset = page.search === search ? page.offset : 0;
 	const { data, error, isLoading, isFetching, refetch } = useGetInstructorRosterQuery({
 		sectionId, listingId: gameListingId, offset, search, progress: progressFilter,
 	});
@@ -61,7 +59,7 @@ export function InstructorSectionView({ sectionId, gameListingId }: { sectionId:
 
 	return (
 		<main className={styles.page}>
-			<Link className={styles.backLink} href="/instructor"><ArrowLeft aria-hidden="true"/>{t("backToSections")}</Link>
+			<Link className={styles.backLink} href={groupedView ? "/instructor?view=course" : "/instructor"}><ArrowLeft aria-hidden="true"/>{t("backToGames")}</Link>
 			<header className={styles.pageHeader}>
 				<div>
 					<p className={styles.kicker}>{section.name}</p>
@@ -76,10 +74,10 @@ export function InstructorSectionView({ sectionId, gameListingId }: { sectionId:
 			{selectedGameList.some((listing) => listing.totalStudentCount > 0) || studentQuery || progressFilter !== "all" ? (
 				<div className={styles.rosterFilters}>
 					<label>{t("searchStudents")}
-						<input maxLength={200} onChange={(event) => { setStudentQuery(event.target.value); setOffset(0); }} placeholder={t("searchStudentsPlaceholder")} type="search" value={studentQuery}/>
+						<input maxLength={200} onChange={(event) => setStudentQuery(event.target.value)} placeholder={t("searchStudentsPlaceholder")} type="search" value={studentQuery}/>
 					</label>
 					<label>{t("filterProgress")}
-						<select onChange={(event) => { setProgressFilter(event.target.value); setOffset(0); }} value={progressFilter}>
+						<select onChange={(event) => { setProgressFilter(event.target.value); setPage({ offset: 0, search }); }} value={progressFilter}>
 							<option value="all">{t("allProgress")}</option>
 							<option value="unreported">{t("progressUnavailable")}</option>
 							<option value="incomplete">{t("progressBelowFull")}</option>
@@ -167,8 +165,8 @@ export function InstructorSectionView({ sectionId, gameListingId }: { sectionId:
 						)}
 						{listing.totalStudentCount > 50 || offset > 0 ? (
 							<div className={styles.rosterFilters}>
-								<button type="button" disabled={isFetching || offset === 0} onClick={() => setOffset(Math.max(0, offset - 50))}>{t("previousStudents")}</button>
-								<button type="button" disabled={isFetching || offset + 50 >= listing.totalStudentCount} onClick={() => setOffset(offset + 50)}>{t("nextStudents")}</button>
+								<button type="button" disabled={isFetching || search !== studentQuery.trim() || offset === 0} onClick={() => setPage({ offset: Math.max(0, offset - 50), search })}>{t("previousStudents")}</button>
+								<button type="button" disabled={isFetching || search !== studentQuery.trim() || offset + 50 >= listing.totalStudentCount} onClick={() => setPage({ offset: offset + 50, search })}>{t("nextStudents")}</button>
 							</div>
 						) : null}
 					</section>

@@ -1,7 +1,11 @@
 "use client";
 
 import { buttonVariants } from "@repo/ui/button";
-import { CheckCircle2, Library } from "lucide-react";
+import {
+	CheckCircle2,
+	Library,
+	Play,
+} from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef } from "react";
@@ -12,6 +16,7 @@ import { Link } from "../../../../i18n/navigation";
 import type { AppDispatch } from "../../../api/client/store/store";
 import { refreshUserAccess } from "../../../auth/client/lib/refresh-user-access";
 import type { SectionGameListing } from "../../../catalog/shared/model/education";
+import { useGetUserLibraryQuery } from "../../../library/client/api/library-api";
 import { useGetCheckoutStatusQuery } from "../api/acquisition-api";
 
 export function SectionGameListingAcquisitionSuccess({ sectionGameListing }: { sectionGameListing: SectionGameListing }) {
@@ -24,15 +29,17 @@ export function SectionGameListingAcquisitionSuccess({ sectionGameListing }: { s
 	});
 	const checkoutStatus = status.data?.status;
 	const { refetch } = status;
+	const library = useGetUserLibraryQuery(undefined, { skip: checkoutStatus !== "fulfilled" });
+	const activeLicense = library.data?.itemList.find((item) => item.status === "active" && item.sectionGameListingId === sectionGameListing.id);
 
 	useEffect(() => {
-		if (!checkoutSessionId || checkoutStatus !== "pending") {
+		if (!checkoutSessionId || checkoutStatus !== "pending" || status.isError) {
 			return;
 		}
 
-		const timeout = window.setTimeout(() => void refetch(), 1500);
-		return () => window.clearTimeout(timeout);
-	}, [checkoutSessionId, checkoutStatus, refetch]);
+		const poll = window.setInterval(() => void refetch(), 2000);
+		return () => window.clearInterval(poll);
+	}, [checkoutSessionId, checkoutStatus, refetch, status.isError]);
 
 	useEffect(() => {
 		if (checkoutSessionId && checkoutStatus === "fulfilled" && refreshedCheckout.current !== checkoutSessionId) {
@@ -44,7 +51,7 @@ export function SectionGameListingAcquisitionSuccess({ sectionGameListing }: { s
 	if (!checkoutSessionId) {
 		return <main className={styles.page}><p className={styles.kicker}>{t("invalidCheckout")}</p><h1>{t("paymentNotFound")}</h1><p className={styles.detail}>{t("returnToSectionRetry")}</p><Link className={buttonVariants({ variant: "outline" })} href={`/section/${sectionGameListing.section.slug}`}>{t("returnToSection")}</Link></main>;
 	}
-	if (status.data?.status === "pending" || status.isLoading || !status.data && !status.isError) {
+	if (!status.isError && (checkoutStatus === "pending" || !checkoutStatus)) {
 		return <main className={styles.page}><p className={styles.kicker}>{t("paymentProcessing")}</p><h1>{t("confirmingPayment")}</h1><p className={styles.detail}>{t("sectionPaymentPending")}</p><Link className={buttonVariants({ variant: "outline" })} href="/billing">{t("goToBilling")}</Link></main>;
 	}
 	if (status.data?.status === "failed" || status.isError) {
@@ -58,7 +65,8 @@ export function SectionGameListingAcquisitionSuccess({ sectionGameListing }: { s
 			<h1>{t("gameNowInStudentPortal", { gameTitle: sectionGameListing.game.title })}</h1>
 			<p className={styles.detail}>{t("sectionLicenseLinked", { sectionName: sectionGameListing.section.name })}</p>
 			<div className={styles.actions}>
-				<Link className={buttonVariants({ size: "lg" })} href="/student"><Library data-icon="inline-start"/>{t("goToStudentPortal")}</Link>
+				{activeLicense && <Link className={buttonVariants({ size: "lg" })} href={`/library/${activeLicense.id}/run`}><Play data-icon="inline-start"/>{t("runGame")}</Link>}
+				<Link className={buttonVariants({ size: "lg", variant: activeLicense ? "outline" : "default" })} href="/student"><Library data-icon="inline-start"/>{t("goToStudentPortal")}</Link>
 				<Link className={buttonVariants({ variant: "outline" })} href={`/section/${sectionGameListing.section.slug}`}>{t("returnToSection")}</Link>
 			</div>
 		</main>

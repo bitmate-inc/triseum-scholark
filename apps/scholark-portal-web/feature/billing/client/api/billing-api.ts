@@ -20,7 +20,7 @@ const billingApi = api.injectEndpoints({
 	endpoints: (build) => ({
 		getPaymentAttempts: build.query<PaymentAttemptListResponse, void>({
 			providesTags: ["PaymentAttempts"],
-			query: () => ({ url: "/api/v1/user/me/payment-attempts" }),
+			query: () => ({ url: "/api/v1/user/me/payment-attempts?scope=section" }),
 		}),
 		revalidatePaymentAttempt: build.mutation<{ checkoutUrl?: string; status: PaymentAttemptStatus }, string>({
 			invalidatesTags: ["PaymentAttempts"],

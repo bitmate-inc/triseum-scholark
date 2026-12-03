@@ -56,19 +56,20 @@ button:not(:disabled), [role="button"]:not(:disabled) { cursor: pointer; }
 .site-footer {
   display: grid;
   flex: 0 0 auto;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: 1fr auto;
   align-items: center;
   gap: 32px;
-  padding: 38px clamp(20px, 5vw, 76px);
+  padding: 12px clamp(16px, 3vw, 48px);
   color: #f8f4e9;
   background: #151715;
   font-size: 13px;
 }
-.footer-brand { font-family: var(--font-display); font-size: 24px; font-weight: 700; }
-.site-footer p { color: #aaa99f; }
+.footer-brand { font-family: var(--font-display); font-size: 18px; font-weight: 700; }
 .site-footer div { display: flex; justify-content: flex-end; gap: 22px; }
 
 @media (max-width: 720px) {
-  .site-footer { grid-template-columns: 1fr; gap: 14px; }
-  .site-footer div { justify-content: flex-start; }
+  .site-footer { gap: 12px; }
 }
+
+.portal-session-state { flex: 1; width: min(100%, 1400px); margin: 0 auto; padding: 24px clamp(16px, 3vw, 48px); }
+.portal-session-state button { margin-top: 12px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 4px; background: var(--card); }

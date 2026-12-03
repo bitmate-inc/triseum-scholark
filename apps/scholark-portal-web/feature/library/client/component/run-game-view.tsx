@@ -13,7 +13,7 @@ import { useGetUserLibraryQuery, useLaunchGameMutation } from "../api/library-ap
 export function RunGameView({ id }: { id: string }) {
 	const t = useTranslations("library");
 	const { data, error, isLoading, refetch } = useGetUserLibraryQuery();
-	const item = data?.itemList.find((libraryItem) => libraryItem.id === id);
+	const item = data?.itemList.find((libraryItem) => libraryItem.id === id && libraryItem.section);
 	const [createLaunchTicket, launch] = useLaunchGameMutation();
 	const requestedLicenseId = useRef<string | null>(null);
 	const launchData = launch.originalArgs === id ? launch.data : undefined;
@@ -44,7 +44,7 @@ export function RunGameView({ id }: { id: string }) {
 				<div className={styles.actions}>
 					{error ? <Button onClick={() => void refetch()} type="button"><RefreshCw data-icon="inline-start"/>{t("tryAgain")}</Button> : null}
 					{!error && launchError ? <Button onClick={() => void createLaunchTicket(id)} type="button"><RefreshCw data-icon="inline-start"/>{t("tryAgain")}</Button> : null}
-					<Link className={buttonVariants({ variant: "outline" })} href={item?.section ? "/student" : "/library"}>{item?.section ? t("returnToStudentPortal") : t("returnToLibrary")}</Link>
+					<Link className={buttonVariants({ variant: "outline" })} href="/student">{t("returnToStudentPortal")}</Link>
 				</div>
 			</main>
 		);

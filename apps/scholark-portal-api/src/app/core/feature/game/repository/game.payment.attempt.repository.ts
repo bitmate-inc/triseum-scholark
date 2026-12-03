@@ -43,9 +43,9 @@ export class GamePaymentAttemptRepository extends MikroOrmEntityRepository<GameP
 		return attempt ? this.findByCheckoutSessionId(stripeCheckoutSessionId) : undefined;
 	}
 
-	async findAllByUserId(userId: string): Promise<GamePaymentAttempt[]> {
+	async findAllByUserId(userId: string, sectionOnly = false): Promise<GamePaymentAttempt[]> {
 		return this.repository.find(
-			{ user: userId },
+			{ user: userId, ...(sectionOnly ? { sectionGameListing: { $ne: null } } : {}) },
 			{
 				orderBy: { createdAt: 'DESC' },
 				populate: [

@@ -7,6 +7,19 @@ import { GameProgressSnapshot } from '../../game/model/game.progress.snapshot.en
 import { GetUserLibraryQuery } from './get.user.library.query';
 
 describe(GetUserLibraryQuery.name, () => {
+	it('filters to section licenses in the portal scope before loading related data', async () => {
+		const entityManager = { find: jest.fn().mockResolvedValue([]) };
+		const query = new GetUserLibraryQuery(entityManager as never);
+
+		await expect(query.execute('user-1', true)).resolves.toEqual([]);
+		expect(entityManager.find).toHaveBeenCalledTimes(1);
+		expect(entityManager.find).toHaveBeenCalledWith(
+			GameLicense,
+			{ user: 'user-1', sectionGameListing: { $ne: null } },
+			expect.any(Object),
+		);
+	});
+
 	it('returns progress snapshots matched to each license in one bulk query', async () => {
 		const license = {
 			createdAt: new Date('2026-01-01T00:00:00.000Z'),

@@ -8,7 +8,6 @@ export function SiteFooter() {
 	return (
 		<footer className="site-footer">
 			<Link className="footer-brand" href="/">ScholArk</Link>
-			<p>{t("tagline")}</p>
 			<div>
 				<Link href="/support">{t("support")}</Link>
 			</div>

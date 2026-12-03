@@ -47,7 +47,7 @@ export function SectionInviteRedemption({ listing }: { listing: SectionGameListi
 		window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
 	}
 
-	const isSignedOut = session.isError && "status" in session.error && session.error.status === 401;
+	const isSignedOut = (session.isSuccess && !session.data) || (session.isError && "status" in session.error && session.error.status === 401);
 
 	return (
 		<main className={styles.page}>

@@ -38,7 +38,7 @@ const publisherApi = api.injectEndpoints({
 		>({
 			query: ({ from, interval, to }) => ({
 				url: "/api/v1/publisher/me/revenue",
-				params: { from, interval, to },
+				params: { from, interval, scope: "section", to },
 			}),
 		}),
 	}),

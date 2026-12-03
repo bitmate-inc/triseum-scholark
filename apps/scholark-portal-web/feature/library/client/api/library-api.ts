@@ -79,7 +79,7 @@ const libraryApi = api.injectEndpoints({
 	endpoints: (build) => ({
 		getUserLibrary: build.query<UserLibraryResponse, void>({
 			providesTags: ["Library"],
-			query: () => "/api/v1/user/me/library",
+			query: () => "/api/v1/user/me/library?scope=section&view=summary",
 		}),
 		launchGame: build.mutation<{ licenseId: string; launchUrl: string; launchTicket: string; gameVersionId: string; validForSeconds: number }, string>({
 			query: (licenseId) => ({

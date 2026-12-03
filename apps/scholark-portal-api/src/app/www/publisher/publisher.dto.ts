@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
 	IsDateString,
 	IsEnum,
+	IsIn,
 	IsOptional
 } from 'class-validator';
 
@@ -24,6 +25,11 @@ export class GetPublisherRevenueReportQueryDto implements GetPublisherRevenueRep
 	@IsOptional()
 	@IsEnum(PublisherRevenueInterval)
 	interval?: PublisherRevenueInterval;
+
+	@ApiPropertyOptional({ enum: ['section'] })
+	@IsOptional()
+	@IsIn(['section'])
+	scope?: 'section';
 
 	@ApiPropertyOptional({ format: 'date', example: '2026-10-31' })
 	@IsOptional()

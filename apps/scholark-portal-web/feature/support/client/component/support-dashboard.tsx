@@ -63,7 +63,7 @@ export function SupportDashboard({ initialContext }: { initialContext: SupportCo
 	const t = useTranslations("support");
 	const session = useAuthGetSessionQuery();
 	const { data: library } = useGetUserLibraryQuery(undefined, { skip: !session.data || !initialContext.gameVersionId });
-	const contextGameVersion = library?.itemList.find((item) => item.gameVersion.id === initialContext.gameVersionId)?.gameVersion;
+	const contextGameVersion = library?.itemList.find((item) => item.section && item.gameVersion.id === initialContext.gameVersionId)?.gameVersion;
 	const [ticketOffset, setTicketOffset] = useState(0);
 	const ticketListQuery = useGetUserSupportTicketListQuery(
 		{ limit: TICKET_PAGE_SIZE, offset: ticketOffset },
@@ -71,8 +71,11 @@ export function SupportDashboard({ initialContext }: { initialContext: SupportCo
 	);
 	const [createTicket, createResult] = useCreateUserSupportTicketMutation();
 	const [addMessage, addMessageResult] = useAddUserSupportTicketMessageMutation();
-	const [selectedTicketId, setSelectedTicketId] = useState<string>();
-	const [isComposing, setIsComposing] = useState(true);
+	const [ticketSelection, setTicketSelection] = useState<string | null>();
+	const hasContext = Object.values(initialContext).some(Boolean);
+	const firstTicketId = ticketListQuery.data?.itemList[0]?.id;
+	const selectedTicketId = ticketSelection === undefined && !hasContext ? firstTicketId : ticketSelection;
+	const isComposing = ticketSelection === null || (ticketSelection === undefined && (hasContext || (ticketListQuery.isSuccess && !firstTicketId)));
 	const [category, setCategory] = useState<SupportTicketCategory>(initialContext.category ?? "general");
 	const [institutionId, setInstitutionId] = useState(initialContext.institutionId ?? "");
 	const [courseId, setCourseId] = useState(initialContext.courseId ?? "");
@@ -81,11 +84,11 @@ export function SupportDashboard({ initialContext }: { initialContext: SupportCo
 	const needsCatalogContext = category === "unlisted_section" || category === "unlisted_game";
 	const institutionListQuery = useInstitutionGetInstitutionListQuery(
 		{ limit: 100 },
-		{ skip: !needsCatalogContext },
+		{ skip: !isComposing || !needsCatalogContext },
 	);
 	const courseListQuery = useCourseGetCourseListQuery(
 		{ institutionId, limit: 100 },
-		{ skip: !needsCatalogContext || !institutionId },
+		{ skip: !isComposing || !needsCatalogContext || !institutionId },
 	);
 	const institutionList = institutionListQuery.data?.institutionList ?? [];
 	const courseList = courseListQuery.data?.courseList ?? [];
@@ -96,7 +99,7 @@ export function SupportDashboard({ initialContext }: { initialContext: SupportCo
 
 	const ticketList = ticketListQuery.currentData?.itemList ?? [];
 	const ticketTotal = ticketListQuery.currentData?.total ?? 0;
-	const ticketDetail = ticketDetailQuery.data;
+	const ticketDetail = ticketDetailQuery.currentData;
 
 	function startNewRequest() {
 		createResult.reset();
@@ -105,8 +108,7 @@ export function SupportDashboard({ initialContext }: { initialContext: SupportCo
 		setInstitutionId(initialContext.institutionId ?? "");
 		setCourseId(initialContext.courseId ?? "");
 		setTicketOffset(0);
-		setSelectedTicketId(undefined);
-		setIsComposing(true);
+		setTicketSelection(null);
 	}
 
 	async function submitRequest(event: FormEvent<HTMLFormElement>) {
@@ -142,8 +144,7 @@ export function SupportDashboard({ initialContext }: { initialContext: SupportCo
 		try {
 			const createdTicket = await createTicket(input).unwrap();
 			setTicketOffset(0);
-			setSelectedTicketId(createdTicket.id);
-			setIsComposing(false);
+			setTicketSelection(createdTicket.id);
 		} catch {
 			return;
 		}
@@ -164,7 +165,6 @@ export function SupportDashboard({ initialContext }: { initialContext: SupportCo
 		<main className={styles.page}>
 			<header className={styles.pageHeader}>
 				<div>
-					<p className={styles.kicker}>{t("kicker")}</p>
 					<h1>{t("title")}</h1>
 					<p>{t("description")}</p>
 				</div>
@@ -198,8 +198,7 @@ export function SupportDashboard({ initialContext }: { initialContext: SupportCo
 										onClick={() => {
 											createResult.reset();
 											addMessageResult.reset();
-											setSelectedTicketId(ticket.id);
-											setIsComposing(false);
+											setTicketSelection(ticket.id);
 										}}
 										type="button"
 									>
@@ -247,7 +246,7 @@ export function SupportDashboard({ initialContext }: { initialContext: SupportCo
 						{isComposing ? (
 							<form className={styles.requestForm} onSubmit={submitRequest}>
 								<div className={styles.sectionHeading}>
-									<div><p className={styles.kicker}>{t("newRequest")}</p><h2>{t("title")}</h2></div>
+									<h2>{t("newRequest")}</h2>
 								</div>
 								{createResult.isSuccess ? <p className={styles.success} role="status">{t("submissionSuccess")}</p> : null}
 								{createResult.isError ? <p className={styles.error} role="alert">{t("submissionError")}</p> : null}
@@ -359,7 +358,7 @@ export function SupportDashboard({ initialContext }: { initialContext: SupportCo
 									</article>
 								) : null}
 							</>
-						) : (
+						) : ticketListQuery.isFetching ? <p role="status">{t("loading")}</p> : (
 							<div className={styles.emptyDetail}><MessageSquare aria-hidden="true"/><h2>{t("noTickets")}</h2><p>{t("noTicketsDescription")}</p></div>
 						)}
 					</section>

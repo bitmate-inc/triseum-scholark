@@ -20,6 +20,7 @@ import {
 	ApiCookieAuth,
 	ApiCreatedResponse,
 	ApiOkResponse,
+	ApiQuery,
 	ApiTags,
 } from '@nestjs/swagger';
 
@@ -63,10 +64,17 @@ export class UserController {
 	}
 
 	@Get('library')
+	@ApiQuery({ name: 'scope', enum: ['section'], required: false })
+	@ApiQuery({ name: 'view', enum: ['summary'], required: false })
 	@ApiOkResponse({ type: UserLibraryResponseDto })
-	async getLibrary(@AuthSession() session: AuthSessionData): Promise<UserLibraryResponseDto> {
+	async getLibrary(
+		@AuthSession() session: AuthSessionData,
+		@Query('scope') scope?: string,
+		@Query('view') view?: string,
+	): Promise<UserLibraryResponseDto> {
 		return UserLibraryResponseDto.fromQueryResult(
-			await this.getUserLibraryQuery.execute(session.user.id),
+			await this.getUserLibraryQuery.execute(session.user.id, scope === 'section'),
+			view === 'summary',
 		);
 	}
 
@@ -123,9 +131,13 @@ export class UserController {
 	}
 
 	@Get('payment-attempts')
+	@ApiQuery({ name: 'scope', enum: ['section'], required: false })
 	@ApiOkResponse({ type: UserPaymentAttemptListResponseDto })
-	async getPaymentAttempts(@AuthSession() session: AuthSessionData): Promise<UserPaymentAttemptListResponseDto> {
-		const attemptList = await this.gamePaymentAttemptRepository.findAllByUserId(session.user.id);
+	async getPaymentAttempts(
+		@AuthSession() session: AuthSessionData,
+		@Query('scope') scope?: string,
+	): Promise<UserPaymentAttemptListResponseDto> {
+		const attemptList = await this.gamePaymentAttemptRepository.findAllByUserId(session.user.id, scope === 'section');
 		return { itemList: attemptList.map(UserPaymentAttemptResponseDto.fromEntity) };
 	}
 

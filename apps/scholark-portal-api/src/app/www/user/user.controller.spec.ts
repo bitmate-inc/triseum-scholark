@@ -54,7 +54,9 @@ describe(UserController.name, () => {
 
 		await expect(controller.getPaymentAttempts({ user: { id: 'user-id' } } as never))
 			.resolves.toEqual({ itemList: [] });
-		expect(paymentAttemptRepository.findAllByUserId).toHaveBeenCalledWith('user-id');
+		expect(paymentAttemptRepository.findAllByUserId).toHaveBeenCalledWith('user-id', false);
+		await controller.getPaymentAttempts({ user: { id: 'user-id' } } as never, 'section');
+		expect(paymentAttemptRepository.findAllByUserId).toHaveBeenLastCalledWith('user-id', true);
 	});
 
 	it('revalidates using the authenticated user identity', async () => {

@@ -65,6 +65,16 @@ describe(GetPublisherRevenueReportQuery.name, () => {
 		expect(execute).toHaveBeenCalledTimes(1);
 	});
 
+	it('restricts portal revenue and game rows to section listings', async () => {
+		const execute = jest.fn().mockResolvedValue([{ reportList: [], timeSeriesList: [] }]);
+		const query = new GetPublisherRevenueReportQuery({ execute } as unknown as EntityManager);
+
+		await query.execute('user-id', { scope: 'section' });
+
+		expect(execute.mock.calls[0][0]).toContain('JOIN section_game_listing AS listing ON listing.game_version_id = version.id');
+		expect(execute.mock.calls[0][0]).toContain('AND revenue.section_game_listing_id IS NOT NULL');
+	});
+
 	it('defaults to daily revenue for the last 30 days', async () => {
 		jest.useFakeTimers();
 		jest.setSystemTime(new Date('2026-10-31T12:00:00.000Z'));

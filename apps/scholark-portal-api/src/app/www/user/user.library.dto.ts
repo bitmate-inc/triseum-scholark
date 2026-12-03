@@ -257,7 +257,7 @@ export class UserLibraryResponseDto {
 	@ApiProperty({ type: [UserLibraryItemResponseDto] })
 	itemList!: UserLibraryItemResponseDto[];
 
-	static fromQueryResult(result: UserLibraryItem[]): UserLibraryResponseDto {
+	static fromQueryResult(result: UserLibraryItem[], summaryOnly = false): UserLibraryResponseDto {
 		const now = new Date();
 
 		return {
@@ -281,7 +281,7 @@ export class UserLibraryResponseDto {
 					},
 					gameVersion: {
 						id: license.gameVersion.id!,
-						progressStructure: license.gameVersion.progressStructure,
+						progressStructure: summaryOnly ? undefined : license.gameVersion.progressStructure,
 						publisherVersion: license.gameVersion.publisherVersion,
 						supportedUntil: license.gameVersion.supportedUntil ?? undefined,
 						runUrl: license.gameVersion.runUrl,
@@ -294,7 +294,7 @@ export class UserLibraryResponseDto {
 					status: license.isActive(now) ? 'active' : license.startAt > now ? 'scheduled' : 'expired',
 					acquisitionMechanism: acquisition?.mechanism ?? 'unknown',
 					progress: progressSnapshot ? {
-						...progressSnapshot.content,
+						...(summaryOnly ? { summary: { completionPercent: progressSnapshot.content.summary?.completionPercent } } : progressSnapshot.content),
 						schemaVersion: progressSnapshot.schemaVersion,
 						updatedAt: progressSnapshot.updatedAt!,
 					} : undefined,

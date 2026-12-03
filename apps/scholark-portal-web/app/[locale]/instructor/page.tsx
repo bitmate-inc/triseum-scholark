@@ -12,6 +12,6 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 	return { title: t("instructorTitle"), description: t("instructorDescription") };
 }
 
-export default function InstructorPage() {
-	return <InstructorDashboard/>;
+export default async function InstructorPage({ searchParams }: { searchParams: Promise<{ view?: string | string[] }> }) {
+	return <InstructorDashboard groupByCourse={(await searchParams).view === "course"}/>;
 }

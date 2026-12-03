@@ -22,11 +22,12 @@ export function PortalContextNavigation() {
 	return (
 		<nav aria-label={navigation("contextNavigation")} className={styles.contextNav}>
 			{portal === "/student" ? <>
-				<Link aria-current={pathname === "/student" ? "page" : undefined} href="/student">{t("myGames")}</Link>
-				<Link aria-current={pathname === "/student/sections" ? "page" : undefined} href="/student/sections">{t("findSection")}</Link>
+				<Link aria-current={(pathname === "/student" || pathname.startsWith("/library/") || pathname.startsWith("/section/") || pathname.startsWith("/section-game-listing/")) ? "page" : undefined} href="/student">{t("myGames")}</Link>
+				<Link aria-current={pathname.startsWith("/student/sections") ? "page" : undefined} href="/student/sections">{t("findSection")}</Link>
 			</> : null}
-			{portal === "/instructor" ? <Link aria-current={pathname === "/instructor" ? "page" : undefined} href="/instructor">{t("sections")}</Link> : null}
+			{portal === "/instructor" ? <Link aria-current={pathname.startsWith("/instructor") ? "page" : undefined} href="/instructor">{navigation("instructorGames")}</Link> : null}
 			{portal === "/publisher" ? <Link aria-current={pathname === "/publisher" ? "page" : undefined} href="/publisher">{t("overview")}</Link> : null}
+			<Link aria-current={pathname === "/support" ? "page" : undefined} href="/support">{navigation("help")}</Link>
 		</nav>
 	);
 }

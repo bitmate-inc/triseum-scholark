@@ -99,7 +99,7 @@ export function AccountControl() {
 				<div className={styles.headerUtilities}>
 					{!user.data ? <LocaleSwitcher/> : null}
 					{!user.data && !user.isLoading && !user.isUninitialized && !isAuthPage ? <Link className={buttonVariants({ variant: "outline", size: "sm" })} href="/auth/login"><UserRound data-icon="inline-start"/>{t("signIn")}</Link> : null}
-					{user.data ? <details className={styles.portalSwitcher} onClick={() => {
+					{user.data && (roles.includes("instructor") || roles.includes("publisher_member")) ? <details className={styles.portalSwitcher} onClick={() => {
 						if (accountMenuRef.current) accountMenuRef.current.open = false;
 					}} ref={portalMenuRef}>
 						<summary aria-label={t("switchPortal")}>
