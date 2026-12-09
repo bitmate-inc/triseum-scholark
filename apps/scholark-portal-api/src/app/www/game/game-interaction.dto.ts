@@ -62,6 +62,11 @@ export class GameStateDto {
 	@IsObject()
 	state!: Record<string, unknown>;
 
+	@ApiPropertyOptional({ type: String, format: 'date-time', nullable: true })
+	@IsOptional()
+	@IsDateString({ strict: true })
+	expectedSavedAt?: string | null;
+
 }
 
 export class GameProgressSummaryDto implements GameProgressSummary {

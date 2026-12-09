@@ -73,7 +73,7 @@ export class UserController {
 		@Query('view') view?: string,
 	): Promise<UserLibraryResponseDto> {
 		return UserLibraryResponseDto.fromQueryResult(
-			await this.getUserLibraryQuery.execute(session.user.id, scope === 'section'),
+			await this.getUserLibraryQuery.execute(session.user.id, scope === 'section', view === 'summary'),
 			view === 'summary',
 		);
 	}

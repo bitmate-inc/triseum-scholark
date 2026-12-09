@@ -24,7 +24,7 @@ export type SectionGameGradingRuleConfig = {
 };
 
 @Entity({ tableName: 'section_game_grading_rule' })
-@Unique({ properties: ['sectionGameListing', 'revision'] })
+@Unique({ properties: ['sectionGameListing'] })
 export class SectionGameGradingRule {
 
 	@PrimaryKey({ defaultRaw: 'gen_random_uuid()', type: 'uuid' })
@@ -35,9 +35,6 @@ export class SectionGameGradingRule {
 
 	@ManyToOne(() => User, { deleteRule: 'restrict' })
 	createdBy!: User;
-
-	@Property()
-	revision!: number;
 
 	@Property({ type: 'json' })
 	config!: SectionGameGradingRuleConfig;

@@ -2,9 +2,8 @@ import { Injectable } from '@nestjs/common';
 
 import { GameLicense } from '../../game/model/game.license.entity';
 import { GameProgressSnapshot } from '../../game/model/game.progress.snapshot.entity';
-import type { SectionGameGradingRule } from '../model/section.game.grading.rule.entity';
+import { SectionGameGradingMethod, type SectionGameGradingRule } from '../model/section.game.grading.rule.entity';
 import { GameGradeResultRepository } from '../repository/game.grade.result.repository';
-import { SectionGameGradingRuleRepository } from '../repository/section.game.grading.rule.repository';
 import { getGameProgressSnapshotHash } from '../service/game.progress.snapshot.hash';
 import { calculateSectionGameGrade } from '../service/section.game.grading.calculator';
 
@@ -12,35 +11,58 @@ import { calculateSectionGameGrade } from '../service/section.game.grading.calcu
 export class CalculateGameLicenseGradeCommand {
 
 	constructor(
-		private readonly ruleRepository: SectionGameGradingRuleRepository,
 		private readonly gradeRepository: GameGradeResultRepository,
 	) {}
 
-	async gradeProgress(license: GameLicense, snapshot: GameProgressSnapshot): Promise<void> {
-		const listing = license.sectionGameListing;
-		if (!listing || !snapshot.updatedAt || snapshot.updatedAt > listing.endAt) {
-			return;
-		}
-		const gradingRule = await this.ruleRepository.findLatest(listing.id!, listing.endAt);
-		if (!gradingRule) {
-			return;
-		}
-
-		await this.gradeRepository.recordBatch([this.buildGrade(license, snapshot, gradingRule)]);
-	}
-
-	async gradeBatch(
-		licenseList: GameLicense[],
-		snapshotList: GameProgressSnapshot[],
-		gradingRule: SectionGameGradingRule,
-		cutoff: Date,
+	async freezeBatch(
+		licenses: GameLicense[], snapshots: GameProgressSnapshot[], rule: SectionGameGradingRule, cutoff: Date,
 	): Promise<void> {
-		const licenseById = new Map(licenseList.map((license) => [license.id!, license]));
-		await this.gradeRepository.recordBatch(snapshotList.flatMap((snapshot) =>
-			snapshot.updatedAt && snapshot.updatedAt <= cutoff
-				? [this.buildGrade(licenseById.get(snapshot.gameLicense.id!)!, snapshot, gradingRule)]
-				: [],
-		));
+		const stored = await this.gradeRepository.findEligibleForFreeze(licenses, rule, cutoff);
+		const byLicense = new Map(snapshots.map((snapshot) => [snapshot.gameLicense.id, snapshot]));
+		const resultList = licenses.flatMap((license) => {
+			if (license.startAt > cutoff) {
+				return [];
+			}
+			const current = byLicense.get(license.id);
+			const archived = current?.cutoffSnapshot;
+			const snapshot = current?.updatedAt && current.updatedAt <= cutoff ? current : archived && current
+				? Object.assign(new GameProgressSnapshot(), current, { ...archived, updatedAt: new Date(archived.updatedAt) })
+				: undefined;
+			const grade = snapshot && this.buildGrade(license, snapshot, rule);
+			const finalizeIncomplete = rule.config.method === SectionGameGradingMethod.COMPLETION_THRESHOLD
+				&& rule.config.sectionIndexList.length > 0;
+			const legacy = stored.get(license.id);
+			const legacyContent = legacy?.progressSnapshot && calculateSectionGameGrade(
+				rule.config.progressSchemaVersion, license.gameVersion.progressStructure, legacy.sourceProgressContent, rule.config,
+			);
+			const content = grade?.content ?? legacyContent;
+			if (!content && !finalizeIncomplete) {
+				return [];
+			}
+			return [{
+				...grade,
+				gameLicense: license,
+				gradingRule: rule,
+				frozen: true,
+				sourceProgressRevisionId: snapshot?.revisionId ?? legacy?.sourceProgressRevisionId,
+				progressSnapshot: snapshot ?? legacy?.progressSnapshot ?? null,
+				sourceProgressUpdatedAt: snapshot?.updatedAt ?? legacy?.sourceProgressUpdatedAt ?? cutoff,
+				sourceProgressContent: snapshot?.content ?? legacy?.sourceProgressContent ?? {},
+				sourceProgressHash: grade?.sourceProgressHash ?? legacy?.sourceProgressHash ?? getGameProgressSnapshotHash(rule.config.progressSchemaVersion, {}),
+				createdAt: cutoff,
+				content: finalizeIncomplete && (!content || content.gradingProgress === 'pending') ? {
+					activityProgress: content?.activityProgress ?? 'unknown',
+					gradingProgress: 'fully_graded' as const,
+					scoreGiven: 0,
+					scoreMaximum: rule.config.scoreMaximum,
+					percentage: 0,
+					sectionResultList: content?.sectionResultList ?? [],
+				} : content!,
+			}];
+		});
+		const gradedIds = new Set(resultList.map(({ gameLicense }) => gameLicense.id));
+		await this.gradeRepository.removeGrades(licenses.filter(({ id }) => !gradedIds.has(id)), rule);
+		await this.gradeRepository.recordBatch(resultList);
 	}
 
 	private buildGrade(license: GameLicense, snapshot: GameProgressSnapshot, gradingRule: SectionGameGradingRule) {

@@ -5,6 +5,7 @@ import { GameGradeResult } from '../src/app/core/feature/education/model/game.gr
 import { SectionGameGradingRule } from '../src/app/core/feature/education/model/section.game.grading.rule.entity';
 import { findEffectiveGradeResults } from '../src/app/core/feature/education/query/find.effective.grade.results';
 import { GetInstructorSectionQuery } from '../src/app/core/feature/education/query/get.instructor.portal.query';
+import { GetInstructorPowerScoreQuery } from '../src/app/core/feature/education/query/get.instructor.power.score.query';
 import { GameGradeResultRepository } from '../src/app/core/feature/education/repository/game.grade.result.repository';
 import { SectionGameGradingRuleRepository } from '../src/app/core/feature/education/repository/section.game.grading.rule.repository';
 import { GameLicense } from '../src/app/core/feature/game/model/game.license.entity';
@@ -25,7 +26,7 @@ describe('Frozen grade history (e2e)', () => {
 			const ruleRepository = new SectionGameGradingRuleRepository(manager.getRepository(SectionGameGradingRule), context);
 			const progressRepository = new GameProgressSnapshotRepository(manager.getRepository(GameProgressSnapshot), context);
 			const gradeRepository = new GameGradeResultRepository(manager.getRepository(GameGradeResult), context);
-			const gradeCommand = new CalculateGameLicenseGradeCommand(ruleRepository, gradeRepository);
+			const gradeCommand = new CalculateGameLicenseGradeCommand(gradeRepository);
 			const rollback = new Error('Rollback test data');
 
 			await expect(unitOfWork.transactional(async () => {
@@ -48,7 +49,7 @@ describe('Frozen grade history (e2e)', () => {
 						SELECT 'Grade fixture', gen_random_uuid(), id FROM studio RETURNING id
 					), version AS (
 						INSERT INTO game_version (game_id, publisher_version, run_url, progress_structure, created_at)
-						SELECT id, '1.0', 'https://example.test/', '{"schemaVersion":1,"sectionList":[]}', now() FROM title RETURNING id
+						SELECT id, '1.0', 'https://example.test/', '{"schemaVersion":1,"sectionList":[{"sectionIndex":"1","label":"Level 1","metricList":[{"key":"powerScore","label":"Power score"}]}]}', now() FROM title RETURNING id
 					), listing AS (
 						INSERT INTO section_game_listing (
 							section_id, game_version_id, language, course_type, designated_payor, start_at, end_at, created_at, updated_at
@@ -56,8 +57,8 @@ describe('Frozen grade history (e2e)', () => {
 						SELECT class.id, version.id, 'en', 'standard', 'student', '2029-01-01', '2030-01-01', now(), now()
 						FROM class CROSS JOIN version RETURNING id
 					), rule AS (
-						INSERT INTO section_game_grading_rule (section_game_listing_id, created_by_id, revision, config, created_at)
-						SELECT listing.id, learner.id, 1,
+						INSERT INTO section_game_grading_rule (section_game_listing_id, created_by_id, config, created_at)
+						SELECT listing.id, learner.id,
 							'{"schemaVersion":1,"progressSchemaVersion":1,"method":"completion_threshold","sectionIndexList":[],"scoreMaximum":10,"completionThresholdPercent":50}',
 							'2029-01-01'
 						FROM listing CROSS JOIN learner
@@ -68,9 +69,8 @@ describe('Frozen grade history (e2e)', () => {
 				`);
 				const license = await em.findOneOrFail(GameLicense, { id }, { populate: ['gameVersion', 'sectionGameListing'] });
 				const listing = license.sectionGameListing!;
-				const rule = (await ruleRepository.findLatest(listing.id!))!;
+				const rule = (await ruleRepository.findForListing(listing.id!))!;
 
-				let snapshot: GameProgressSnapshot | undefined;
 				for (const [timestamp, completionPercent] of [
 					['2029-12-28T00:00:00Z', 30],
 					['2029-12-28T00:00:01Z', 30],
@@ -78,18 +78,18 @@ describe('Frozen grade history (e2e)', () => {
 					['2029-12-29T00:00:00Z', 30],
 					['2030-01-02T00:00:00Z', 100],
 				] as const) {
-					snapshot = await progressRepository.replace({
+					await progressRepository.replace({
 						gameLicense: license,
 						content: { summary: { completed: true, completionPercent } },
 						schemaVersion: 1,
 						updatedAt: new Date(timestamp),
 					});
-					await gradeCommand.gradeProgress(license, snapshot);
 				}
 
-				expect(await em.count(GameGradeResult, { gameLicense: license })).toBe(3);
-				await em.nativeUpdate(GameGradeResult, { gameLicense: license }, { createdAt: new Date('2029-12-29T00:00:00Z') });
-				const [grade] = await findEffectiveGradeResults(em, [license], [rule], [snapshot!], new Date('2030-01-03T00:00:00Z'));
+				expect(await em.count(GameGradeResult, { gameLicense: license })).toBe(0);
+				const cutoffSnapshot = await em.findOneOrFail(GameProgressSnapshot, { gameLicense: license }, { refresh: true });
+				await gradeCommand.freezeBatch([license], [cutoffSnapshot], rule, listing.endAt);
+				const [grade] = await findEffectiveGradeResults(em, [license], [rule], new Date('2030-01-03T00:00:00Z'));
 				expect(grade.content.scoreGiven).toBe(0);
 				await em.execute(`
 					INSERT INTO publisher_member (publisher_id, user_id)
@@ -139,6 +139,17 @@ describe('Frozen grade history (e2e)', () => {
 				expect(firstPage?.gameLicenseList).toHaveLength(50);
 				expect(secondPage?.gameLicenseList).toHaveLength(1);
 				expect(firstPage?.gameLicenseList.map(({ id }) => id)).not.toContain(secondPage?.gameLicenseList[0].id);
+
+				const fresh = await progressRepository.replace({
+					gameLicense: license, schemaVersion: 1, updatedAt: new Date('2029-12-31T00:00:00Z'),
+					content: { sectionList: [{ sectionIndex: '1', completed: true, metrics: { powerScore: 37 } }] },
+				});
+
+				const leaderboard = new GetInstructorPowerScoreQuery(em);
+				const queryLeaderboard = () => leaderboard.execute(license.user.id!, listing.section.id!, listing.id!, '1');
+				expect(await queryLeaderboard()).toEqual([expect.objectContaining({ rank: 1, powerScore: 37 })]);
+				await progressRepository.replacePowerScores(fresh, new Set(['1']));
+				expect(await queryLeaderboard()).toEqual([expect.objectContaining({ rank: 1, powerScore: 37 })]);
 
 				throw rollback;
 			})).rejects.toBe(rollback);

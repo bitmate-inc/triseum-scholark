@@ -13,8 +13,10 @@ import { useState } from "react";
 
 import styles from "../../../../asset/style/student.module.css";
 import { Link } from "../../../../i18n/navigation";
+import { useAuthGetSessionQuery } from "../../../api/client/api/generated-api";
 import { GameVersionSupportBadge } from "../../../catalog/client/component/game-version-support-badge";
 import { useGetUserLibraryQuery, type UserLibraryItem } from "../../../library/client/api/library-api";
+import { getRecentInstitution } from "./get-recent-institution";
 
 function formatDate(value: string, locale: string): string {
 	return new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(value));
@@ -48,6 +50,7 @@ function StudentGameRow({ item }: { item: UserLibraryItem }) {
 					<Link className={styles.sectionLink} href={`/section/${section.slug}`}>
 						<BookOpen aria-hidden="true"/>{section.name}<ArrowRight aria-hidden="true"/>
 					</Link>
+					{section.institution && <p className={styles.gameInstitution}>{section.institution.name}</p>}
 				</div>
 				<div className={styles.progressColumn}>
 					<div className={styles.progressHeading}>
@@ -82,15 +85,50 @@ function StudentGameRow({ item }: { item: UserLibraryItem }) {
 }
 
 export function StudentPortalView() {
+	const { data: user } = useAuthGetSessionQuery();
+	return user ? <StudentLibrary key={user.id} preferenceKey={`scholark:library-institution:${user.id}`}/> : null;
+}
+
+function StudentLibrary({ preferenceKey }: { preferenceKey: string }) {
+	const locale = useLocale();
 	const t = useTranslations("library");
 	const pageT = useTranslations("libraryPage");
 	const accountT = useTranslations("account");
-	const { data, error, isLoading, refetch } = useGetUserLibraryQuery();
-	const itemList = data?.itemList.filter((item) => item.section) ?? [];
+	const academicT = useTranslations("academicPages");
+	const { data, error, isLoading, refetch } = useGetUserLibraryQuery(undefined, { refetchOnMountOrArgChange: true });
+	const [preference, setPreference] = useState(() => {
+		try {
+			return window.localStorage.getItem(preferenceKey);
+		} catch {
+			return null;
+		}
+	});
+	const sectionGames = data?.itemList.filter((item) => item.section) ?? [];
+	const institutions = new Map<string, string>();
+	for (const game of sectionGames) {
+		const institution = game.section?.institution;
+		if (institution) institutions.set(institution.id, institution.name);
+	}
+	const hasValidPreference = preference === "" || (preference !== null && institutions.has(preference));
+	const selectedInstitution = hasValidPreference ? preference : getRecentInstitution(sectionGames)?.id ?? "";
+	const itemList = selectedInstitution
+		? sectionGames.filter((item) => item.section?.institution?.id === selectedInstitution)
+		: sectionGames;
+
 	const currentGames = itemList.filter((item) => item.status !== "expired");
 	const history = itemList.filter((item) => item.status === "expired");
 	const [showHistory, setShowHistory] = useState(false);
 	const historyOpen = showHistory || currentGames.length === 0;
+
+	function selectInstitution(id: string) {
+		setPreference(id);
+		setShowHistory(false);
+		try {
+			window.localStorage.setItem(preferenceKey, id);
+		} catch {
+			// The selection still applies for this visit.
+		}
+	}
 
 	return (
 		<main className={styles.page}>
@@ -99,6 +137,16 @@ export function StudentPortalView() {
 					<h1>{pageT("sectionTitle")}</h1>
 					<p>{pageT("sectionDescription")}</p>
 				</div>
+				{!error && institutions.size > 1 && <label className={styles.institutionSelector}>
+					<span>{pageT("institution")}</span>
+					<select value={selectedInstitution} onChange={(event) => selectInstitution(event.target.value)}>
+						<option value="">{academicT("allInstitutions")}</option>
+						{[...institutions].sort(([, first], [, second]) => first.localeCompare(second, locale)).map(([id, name]) => (
+							<option key={id} value={id}>{name}</option>
+						))}
+					</select>
+				</label>}
+				{!error && institutions.size === 1 && <p className={styles.gameInstitution}>{institutions.values().next().value}</p>}
 			</header>
 
 			{isLoading ? <div className={styles.state}><RefreshCw className={styles.spin} aria-hidden="true"/><p>{t("loadingLibrary")}</p></div> : null}

@@ -25,9 +25,9 @@ src/lib/                        Adapted, app-local reusable primitives
 - `taxonomy/` — Classification terms used to organize and discover games.
 - `user/` — Portal user records and user profile read/update operations.
 
-Instructor grading rules are revisioned per SectionGameListing and calculate a numeric result from a license-scoped GameProgressSnapshot. LMS file export remains format-specific work; the pilot LMS format and stable external student identifier must be selected before an export adapter is added.
+Each SectionGameListing has one grading option. LMS file export remains format-specific work; the pilot LMS format and stable external student identifier must be selected before an export adapter is added.
 
-Instructors publish a new rule revision with `POST /api/v1/instructor/me/sections/{sectionId}/game-listings/{sectionGameListingId}/grading-rules`. The section response includes current progress, the latest result for the current rule, and rule status. While a SectionGameListing is active, progress and rule changes recalculate the grade while retaining prior results. At `endAt`, the grade freezes using the latest eligible progress and rule created on or before that cutoff. Later progress remains available but does not affect the grade, and grading-rule changes are rejected.
+Instructors save grading options with `POST /api/v1/instructor/me/sections/{sectionId}/game-listings/{sectionGameListingId}/grading-rules`. The API displays grades only after they are stored by the cutoff job. Editing the option after cutoff queues a replacement calculation using the same cutoff progress.
 
 The instructor section endpoint returns up to 50 roster rows per game listing and includes the total matching student count. Use `listingId`, `offset`, `search`, and `progress` to browse a listing. Supply `listingId` and `studentId` together to fetch that student's full progress and grade breakdown.
 

@@ -34,7 +34,7 @@ export type GameGradeResultContent = {
 
 @Entity({ tableName: 'game_grade_result' })
 @Index({ name: 'game_grade_result_effective_grade_idx', properties: ['gameLicense', 'gradingRule', 'sourceProgressUpdatedAt', 'createdAt'] })
-@Unique({ properties: ['gameLicense', 'gradingRule', 'sourceProgressRevisionId'] })
+@Unique({ properties: ['gameLicense', 'gradingRule'] })
 export class GameGradeResult {
 
 	@PrimaryKey({ defaultRaw: 'gen_random_uuid()', type: 'uuid' })
@@ -46,8 +46,8 @@ export class GameGradeResult {
 	@ManyToOne(() => SectionGameGradingRule, { deleteRule: 'restrict' })
 	gradingRule!: SectionGameGradingRule;
 
-	@ManyToOne(() => GameProgressSnapshot, { deleteRule: 'restrict' })
-	progressSnapshot!: GameProgressSnapshot;
+	@ManyToOne(() => GameProgressSnapshot, { deleteRule: 'restrict', nullable: true })
+	progressSnapshot?: GameProgressSnapshot;
 
 	@Property()
 	sourceProgressUpdatedAt!: Date;
@@ -66,6 +66,9 @@ export class GameGradeResult {
 
 	@Property({ type: 'json' })
 	content!: GameGradeResultContent;
+
+	@Property({ type: 'boolean', default: false })
+	frozen?: boolean;
 
 	@Property({ onCreate: () => new Date() })
 	createdAt?: Date;

@@ -7,6 +7,7 @@ import request from 'supertest';
 import { hashAccountAuthToken } from '../src/app/core/feature/account/auth/token/account.auth-token.hash';
 import { AccountAuthToken, AccountAuthTokenType } from '../src/app/core/feature/account/model/account.auth-token.entity';
 import { AccountIdentity } from '../src/app/core/feature/account/model/account.identity.entity';
+import { FreezeDueSectionGradesCommand } from '../src/app/core/feature/education/command/freeze.due.section.grades.command';
 import { AcquisitionCode } from '../src/app/core/feature/education/model/acquisition.code.entity';
 import { AcquisitionCodeRedemption } from '../src/app/core/feature/education/model/acquisition.code.redemption.entity';
 import { digestAcquisitionCode, getAcquisitionCodeSuffix } from '../src/app/core/feature/education/model/acquisition.code.util';
@@ -309,7 +310,7 @@ describe('AppController (e2e)', () => {
 		}
 	});
 
-	it('returns the signed-in student\'s mapped progress and current grade result', async () => {
+	it('returns the signed-in student\'s mapped progress before grades are calculated', async () => {
 		const userAgent = request.agent(app.getHttpServer());
 		await userAgent
 			.post('/api/v1/auth/login')
@@ -328,23 +329,7 @@ describe('AppController (e2e)', () => {
 				expect.objectContaining({ sectionIndex: '0', label: 'Level 1' }),
 			]),
 		});
-		expect(libraryItem.gradeResult).toMatchObject({
-			ruleRevision: 1,
-			content: {
-				activityProgress: 'completed',
-				gradingProgress: 'fully_graded',
-				scoreGiven: 85,
-				scoreMaximum: 100,
-				sectionResultList: expect.arrayContaining([
-					expect.objectContaining({
-						sectionIndex: '0',
-						label: 'Level 1',
-						points: 24,
-						pointsPossible: 25,
-					}),
-				]),
-			},
-		});
+		expect(libraryItem.gradeResult).toBeUndefined();
 	});
 
 	it('searches billing records by game title', async () => {
@@ -1270,10 +1255,7 @@ describe('AppController (e2e)', () => {
 			(student: { email: string }) => student.email === 'user1@scholark.com',
 		);
 		expect(seededLearner.progress.summary).toMatchObject({ completionPercent: 85, completed: true });
-		expect(seededLearner.gradeResult).toMatchObject({
-			ruleRevision: 1,
-			content: { scoreGiven: 85, scoreMaximum: 100, gradingProgress: 'fully_graded' },
-		});
+		expect(seededLearner.gradeResult).toBeUndefined();
 	});
 
 	it('grades a section game from progress using an instructor rule', async () => {
@@ -1352,7 +1334,7 @@ describe('AppController (e2e)', () => {
 				})
 				.expect(201);
 			gradingRuleIdList.push(createRuleResponse.body.id);
-			expect(createRuleResponse.body.revision).toBe(1);
+			expect(createRuleResponse.body).not.toHaveProperty('revision');
 
 			const updatedSectionResponse = await instructorAgent
 				.get(`/api/v1/instructor/me/sections/${section.id}`)
@@ -1361,20 +1343,15 @@ describe('AppController (e2e)', () => {
 				(item: { id: string }) => item.id === listing.id,
 			);
 			const learnerResult = updatedListing.studentList.find((student: { id: string }) => student.id === learner!.id);
-			expect(updatedListing.gradingRule).toMatchObject({ revision: 1 });
-			expect(learnerResult.gradeResult.content).toMatchObject({
-				activityProgress: 'completed',
-				gradingProgress: 'fully_graded',
-				scoreGiven: 80,
-				scoreMaximum: 100,
-			});
+			expect(updatedListing.gradingRule.id).toBe(createRuleResponse.body.id);
+			expect(learnerResult.gradeResult).toBeUndefined();
 
 			await gameAgent
 				.put('/api/v1/game/progress')
 				.set('Origin', gameOrigin)
 				.send(firstProgressPayload)
 				.expect(200);
-			expect(await entityManager.count(GameGradeResult, { gameLicense: license! })).toBe(1);
+			expect(await entityManager.count(GameGradeResult, { gameLicense: license! })).toBe(0);
 
 			await gameAgent
 				.put('/api/v1/game/progress')
@@ -1391,8 +1368,8 @@ describe('AppController (e2e)', () => {
 				(item: { id: string }) => item.id === listing.id,
 			);
 			const updatedSnapshotLearner = updatedSnapshotListing.studentList.find((student: { id: string }) => student.id === learner!.id);
-			expect(updatedSnapshotLearner.gradeResult.content.scoreGiven).toBe(70);
-			expect(await entityManager.count(GameGradeResult, { gameLicense: license! })).toBe(2);
+			expect(updatedSnapshotLearner.gradeResult).toBeUndefined();
+			expect(await entityManager.count(GameGradeResult, { gameLicense: license! })).toBe(0);
 
 			const revisedRuleResponse = await instructorAgent
 				.post(`/api/v1/instructor/me/sections/${section.id}/game-listings/${listing.id}/grading-rules`)
@@ -1405,7 +1382,7 @@ describe('AppController (e2e)', () => {
 				})
 				.expect(201);
 			gradingRuleIdList.push(revisedRuleResponse.body.id);
-			expect(revisedRuleResponse.body.revision).toBe(2);
+			expect(revisedRuleResponse.body.id).toBe(createRuleResponse.body.id);
 
 			const revisedSectionResponse = await instructorAgent
 				.get(`/api/v1/instructor/me/sections/${section.id}`)
@@ -1415,11 +1392,8 @@ describe('AppController (e2e)', () => {
 			);
 			expect(revisedListing.isGradingFinalized).toBe(false);
 			const revisedLearnerResult = revisedListing.studentList.find((student: { id: string }) => student.id === learner!.id);
-			expect(revisedLearnerResult.gradeResult).toMatchObject({
-				ruleRevision: 2,
-				content: { scoreGiven: 35, scoreMaximum: 50 },
-			});
-			expect(await entityManager.count(GameGradeResult, { gameLicense: license! })).toBe(3);
+			expect(revisedLearnerResult.gradeResult).toBeUndefined();
+			expect(await entityManager.count(GameGradeResult, { gameLicense: license! })).toBe(0);
 
 			const progressSnapshot = await entityManager.findOne(GameProgressSnapshot, { gameLicense: license! });
 			const latestGradingRule = await entityManager.findOne(SectionGameGradingRule, { id: revisedRuleResponse.body.id });
@@ -1437,7 +1411,8 @@ describe('AppController (e2e)', () => {
 					sectionList: [{ sectionIndex: '0', metrics: { points: 10 }, completed: true }],
 				})
 				.expect(200);
-			expect(await entityManager.count(GameGradeResult, { gameLicense: license! })).toBe(3);
+			while (await app.get(FreezeDueSectionGradesCommand).execute(new Date(frozenAt.getTime() + 1))) { /* Drain due batches. */ }
+			expect(await entityManager.count(GameGradeResult, { gameLicense: license!, frozen: true })).toBe(1);
 
 			const frozenSectionResponse = await instructorAgent
 				.get(`/api/v1/instructor/me/sections/${section.id}`)
@@ -1450,7 +1425,6 @@ describe('AppController (e2e)', () => {
 			const frozenLearner = frozenListing.studentList.find((student: { id: string }) => student.id === learner!.id);
 			expect(frozenLearner.progress.sectionList[0].metrics.points).toBe(10);
 			expect(frozenLearner.gradeResult).toMatchObject({
-				ruleRevision: 2,
 				content: { scoreGiven: 35, scoreMaximum: 50 },
 			});
 
@@ -1463,13 +1437,15 @@ describe('AppController (e2e)', () => {
 					scoreMaximum: 100,
 					sectionIndexList: ['0'],
 				})
-				.expect(400);
+				.expect(201);
+
+			while (await app.get(FreezeDueSectionGradesCommand).execute(new Date())) { /* Drain due batches. */ }
+			expect(await entityManager.count(GameGradeResult, { gameLicense: license! })).toBe(1);
 
 			const libraryResponse = await learnerAgent.get('/api/v1/user/me/library').expect(200);
 			const libraryItem = libraryResponse.body.itemList.find((item: { id: string }) => item.id === license!.id);
 			expect(libraryItem.gradeResult).toMatchObject({
-				ruleRevision: 2,
-				content: { scoreGiven: 35, scoreMaximum: 50 },
+				content: { scoreGiven: 70, scoreMaximum: 100 },
 			});
 
 			const studentAgent = request.agent(app.getHttpServer());

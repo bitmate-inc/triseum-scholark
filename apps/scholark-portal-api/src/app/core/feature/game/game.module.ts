@@ -14,6 +14,7 @@ import { GameAcquisitionEvent } from './model/game.acquisition.event.entity';
 import { GameCustomization } from './model/game.customization.entity';
 import { Game } from './model/game.entity';
 import { GameLicense } from './model/game.license.entity';
+import { GameLicensePowerScore } from './model/game.license.power.score.entity';
 import { GamePaymentAttempt } from './model/game.payment.attempt.entity';
 import { GameProgressSnapshot } from './model/game.progress.snapshot.entity';
 import { GameTaxonomyTerm } from './model/game.taxonomy.term.entity';
@@ -71,6 +72,7 @@ import { StripeWebhookEventRepository } from './repository/stripe.webhook.event.
 			GameProgressSnapshot,
 			StripeWebhookEvent,
 			GameLicense,
+			GameLicensePowerScore,
 			PublicGameListing,
 			PublicGameListingPriceGroup,
 			PublicGameListingPriceGroupLanguage,

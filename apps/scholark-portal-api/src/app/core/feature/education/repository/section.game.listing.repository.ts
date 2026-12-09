@@ -59,4 +59,16 @@ export class SectionGameListingRepository extends MikroOrmEntityRepository<Secti
 		)) ?? undefined;
 	}
 
+	async findDueForGradeFreeze(now: Date): Promise<SectionGameListing | undefined> {
+		return (await this.repository.findOne(
+			{ gradesFrozenAt: null, endAt: { $lt: now } },
+			{ orderBy: { endAt: 'ASC', id: 'ASC' }, lockMode: LockMode.PESSIMISTIC_PARTIAL_WRITE, refresh: true },
+		)) ?? undefined;
+	}
+
+
+	async queueGradeRecalculation(id: string): Promise<void> {
+		await this.repository.nativeUpdate({ id }, { gradesFrozenAt: null, gradeFreezeCursor: null });
+	}
+
 }

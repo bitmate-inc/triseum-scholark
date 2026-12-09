@@ -1,6 +1,7 @@
 import {
 	Embedded,
 	Entity,
+	Index,
 	ManyToOne,
 	PrimaryKey,
 	Property,
@@ -17,6 +18,7 @@ export enum SectionGameListingDesignatedPayor {
 	INSTITUTION = 'institution',
 }
 
+@Index({ properties: ['gradesFrozenAt', 'endAt', 'id'] })
 @Entity({ tableName: 'section_game_listing' })
 export class SectionGameListing {
 
@@ -67,6 +69,12 @@ export class SectionGameListing {
 
 	@Property()
 	endAt!: Date;
+
+	@Property({ type: 'datetime', nullable: true })
+	gradesFrozenAt?: Date;
+
+	@Property({ type: 'uuid', nullable: true })
+	gradeFreezeCursor?: string;
 
 	@Property({ nullable: true })
 	publishedAt?: Date;

@@ -59,14 +59,14 @@ export function StudentDetailsDialog({ listing, sectionId, student, studentName 
 										const definition = listing.progressStructure?.schemaVersion === progress.schemaVersion
 											? listing.progressStructure.sectionList.find((item) => item.sectionIndex === section.sectionIndex)
 											: undefined;
-										const metricList = definition?.metricList ?? [];
+										const metricList = definition?.metricList.filter((metric) => metric.key !== "powerScore") ?? [];
 										const metricTextList = metricList.map((metric) => {
 											const value = section.metrics?.[metric.key];
 											const text = valueText(value);
 											return `${metric.label}: ${value != null && metric.pointsPossible != null ? `${text} / ${formatNumber(metric.pointsPossible, locale)}` : text}`;
 										});
 										for (const [key, value] of Object.entries(section.metrics ?? {})) {
-											if (!metricList.some((metric) => metric.key === key)) metricTextList.push(`${key}: ${valueText(value)}`);
+											if (key !== "powerScore" && !metricList.some((metric) => metric.key === key)) metricTextList.push(`${key}: ${valueText(value)}`);
 										}
 										if (section.completionPercent != null) metricTextList.push(`${library("sectionCompletion")}: ${formatNumber(section.completionPercent, locale)}%`);
 										return <li key={section.sectionIndex}><strong>{definition?.label ?? library("sectionIndexFallback", { sectionIndex: section.sectionIndex })}</strong><span>{metricTextList.join(" · ") || t("progressUnavailable")}</span></li>;
@@ -80,8 +80,10 @@ export function StudentDetailsDialog({ listing, sectionId, student, studentName 
 						<div className={styles.progressHeading}><h3>{t("grade")}</h3><strong>{grade?.content.scoreGiven == null ? t("gradeUnavailable") : `${formatNumber(grade.content.scoreGiven, locale)} / ${formatNumber(grade.content.scoreMaximum, locale)}`}</strong></div>
 						{grade ? (
 							<>
-								<div className={styles.gradeMeta}><span>{t(`gradingStatus.${grade.content.gradingProgress}`)}</span><span>{library("gradingRuleRevision", { revision: grade.ruleRevision })}</span></div>
-								{grade.content.sectionResultList.length ? <div className={styles.progressDetails}><h4>{library("gradeDetails")}</h4><ul>{grade.content.sectionResultList.map((section) => <li key={section.sectionIndex}><strong>{section.label}</strong><span>{library("gradeSectionValue", { points: formatNumber(section.points, locale), pointsPossible: formatNumber(section.pointsPossible, locale), percentage: formatNumber(section.percentage, locale) })}</span></li>)}</ul></div> : null}
+								<div className={styles.gradeMeta}><span>{t(`gradingStatus.${grade.content.gradingProgress}`)}</span></div>
+								{grade.content.sectionResultList.length ? <div className={styles.progressDetails}><h4>{library("gradeDetails")}</h4><ul>{grade.content.sectionResultList.map((section) => <li key={section.sectionIndex}><strong>{section.label}</strong><span>{listing.gradingRule?.config.method === "completion_threshold"
+									? t(section.percentage === 100 ? "levelWon" : "levelNotWon")
+									: library("gradeSectionValue", { points: formatNumber(section.points, locale), pointsPossible: formatNumber(section.pointsPossible, locale), percentage: formatNumber(section.percentage, locale) })}</span></li>)}</ul></div> : null}
 							</>
 						) : <p>{listing.gradingRule ? t("gradePending") : t("gradingRuleMissing")}</p>}
 					</section>

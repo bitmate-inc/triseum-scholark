@@ -42,6 +42,22 @@ import type {
 	GameProgressStructure,
 } from '../../core/feature/game/model/game.progress.structure';
 
+export class InstructorPowerScoreEntryResponseDto {
+
+	@ApiProperty({ minimum: 1 })
+	rank!: number;
+
+	@ApiProperty({ type: String, nullable: true })
+	firstName!: string | null;
+
+	@ApiProperty({ type: String, nullable: true })
+	lastName!: string | null;
+
+	@ApiProperty()
+	powerScore!: number;
+
+}
+
 export class CreateInstructorSectionGameGradingRuleRequestDto {
 
 	@ApiProperty({ minimum: 1 })
@@ -86,8 +102,6 @@ export class InstructorSectionGameGradingRuleResponseDto {
 	@ApiProperty({ format: 'uuid' })
 	id!: string;
 
-	@ApiProperty()
-	revision!: number;
 
 	@ApiProperty({ type: CreateInstructorSectionGameGradingRuleRequestDto })
 	config!: CreateInstructorSectionGameGradingRuleRequestDto;
@@ -100,7 +114,6 @@ export class InstructorSectionGameGradingRuleResponseDto {
 			config: gradingRule.config,
 			createdAt: gradingRule.createdAt!,
 			id: gradingRule.id!,
-			revision: gradingRule.revision,
 		};
 	}
 
@@ -236,8 +249,6 @@ class InstructorGradeResultContentResponseDto implements GameGradeResultContent 
 
 class InstructorGradeResultResponseDto {
 
-	@ApiProperty()
-	ruleRevision!: number;
 
 	@ApiProperty({ type: InstructorGradeResultContentResponseDto })
 	content!: InstructorGradeResultContentResponseDto;
@@ -434,7 +445,6 @@ class InstructorStudentResponseDto {
 			gradeResult: gradeResult ? {
 				content: gradeResult.content,
 				createdAt: gradeResult.createdAt!,
-				ruleRevision: gradeResult.gradingRule.revision,
 			} : undefined,
 			startAt: license.startAt,
 		};
@@ -455,6 +465,9 @@ class InstructorSectionGameListingResponseDto {
 
 	@ApiProperty()
 	isGradingFinalized!: boolean;
+
+	@ApiProperty()
+	isGradeCalculationPending!: boolean;
 
 	@ApiProperty()
 	publisherVersion!: string;
@@ -499,7 +512,8 @@ class InstructorSectionGameListingResponseDto {
 			gameTitle: sectionGameListing.gameVersion.game.title,
 			canCreateInvite: sectionGameListing.designatedPayor === SectionGameListingDesignatedPayor.INSTITUTION
 				&& sectionGameListing.canBeAcquired(referenceDate),
-			isGradingFinalized: sectionGameListing.isExpired(referenceDate),
+			isGradingFinalized: !!sectionGameListing.gradesFrozenAt,
+			isGradeCalculationPending: !!gradingRule && sectionGameListing.isExpired(referenceDate) && !sectionGameListing.gradesFrozenAt,
 			gradingRule: gradingRule ? InstructorSectionGameGradingRuleResponseDto.fromEntity(gradingRule) : undefined,
 			id: sectionGameListing.id!,
 			progressStructure: sectionGameListing.gameVersion.progressStructure,

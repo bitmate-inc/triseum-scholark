@@ -163,15 +163,15 @@ export const triseumSectionSeedData: CatalogSeedData = {
 		{
 			sectionGameListingSeedId: triseumDemoSectionGameListingId,
 			config: {
-				method: SectionGameGradingMethod.POINTS,
-				progressSchemaVersion: 1,
+				method: SectionGameGradingMethod.COMPLETION_THRESHOLD,
+				completionThresholdPercent: 100,
+				progressSchemaVersion: 2,
 				schemaVersion: 1,
 				scoreMaximum: 100,
 				sectionIndexList: ['0', '1', '2', '3'],
 			},
 			createdByEmail: 'user2@scholark.com',
 			id: '00000000-0000-4000-8000-000000000907',
-			revision: 1,
 		},
 	],
 	sectionGameListingSeedList: [
@@ -204,22 +204,22 @@ export const triseumSectionSeedData: CatalogSeedData = {
 		{
 			content: {
 				sectionList: [
-					{ sectionIndex: '0', metrics: { points: 24, turns: 21 }, completionPercent: 100, completed: true },
-					{ sectionIndex: '1', metrics: { points: 18, turns: 17 }, completionPercent: 75, completed: false },
-					{ sectionIndex: '2', metrics: { points: 12, turns: 14 }, completionPercent: 50, completed: false },
-					{ sectionIndex: '3', metrics: { points: 5, turns: 10 }, completionPercent: 20, completed: false },
+					{ sectionIndex: '0', metrics: { powerScore: 2_400, turns: 21 }, completionPercent: 100, completed: true },
+					{ sectionIndex: '1', metrics: { turns: 17 }, completionPercent: 75, completed: false },
+					{ sectionIndex: '2', metrics: { turns: 14 }, completionPercent: 50, completed: false },
+					{ sectionIndex: '3', metrics: { turns: 10 }, completionPercent: 20, completed: false },
 				],
 				summary: {
 					completed: false,
-					completionPercent: 62,
-					metrics: { points: 59, turns: 62 },
+					completionPercent: 25,
+					metrics: { turns: 62 },
 					playTimeSeconds: 4_680,
 					sessionCount: 6,
 				},
 			},
 			gameLicenseSeedId: '00000000-0000-4000-8000-000000000905',
 			id: '00000000-0000-4000-8000-000000000906',
-			schemaVersion: 1,
+			schemaVersion: 2,
 		},
 	],
 	courseSeedList: [

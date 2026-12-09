@@ -71,3 +71,7 @@
 
 .history { margin-top: 18px; }
 .history button, .history > h2 { padding: 10px 0; cursor: pointer; font-weight: 650; }
+
+.institutionSelector { display: grid; gap: 5px; max-width: 100%; color: var(--muted-foreground); font-size: 13px; font-weight: 650; }
+.institutionSelector select { min-height: 40px; max-width: min(100%, 340px); padding: 6px 10px; border: 1px solid var(--input); border-radius: 4px; background: var(--card); color: var(--foreground); font-size: 14px; }
+.gameInstitution { margin: 3px 0 0; color: var(--muted-foreground); font-size: 13px; overflow-wrap: anywhere; }

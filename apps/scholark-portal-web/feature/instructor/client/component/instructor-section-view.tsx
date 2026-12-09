@@ -8,7 +8,11 @@ import {
 	Save
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { type FormEvent, useState } from "react";
+import {
+	type FormEvent,
+	useEffect,
+	useState
+} from "react";
 
 import styles from "../../../../asset/style/instructor.module.css";
 import { Link } from "../../../../i18n/navigation";
@@ -19,7 +23,7 @@ import {
 } from "../../../api/client/api/generated-api";
 import { GameVersionSupportBadge } from "../../../catalog/client/component/game-version-support-badge";
 import { useDebouncedValue } from "../../../catalog/client/hook/use-debounced-value";
-import { useGetInstructorRosterQuery } from "../api/instructor-roster-api";
+import { useGetInstructorPowerScoreLeaderboardQuery, useGetInstructorRosterQuery } from "../api/instructor-roster-api";
 import { LmsExportSelect } from "./lms-export-select";
 import { SectionInvite } from "./section-invite";
 import { StudentDetailsDialog } from "./student-details-dialog";
@@ -35,6 +39,15 @@ export function InstructorSectionView({ sectionId, gameListingId, groupedView }:
 	const { data, error, isLoading, isFetching, refetch } = useGetInstructorRosterQuery({
 		sectionId, listingId: gameListingId, offset, search, progress: progressFilter,
 	});
+
+	const gradesPending = data?.sectionGameListingList.some((listing) => listing.isGradeCalculationPending);
+	useEffect(() => {
+		if (!gradesPending) {
+			return;
+		}
+		const timer = setInterval(() => { void refetch(); }, 3000);
+		return () => clearInterval(timer);
+	}, [gradesPending, refetch]);
 
 	if (isLoading) {
 		return <main className={styles.page}><div className={styles.state}><RefreshCw className={styles.spin} aria-hidden="true"/><p>{t("loadingSection")}</p></div></main>;
@@ -96,9 +109,11 @@ export function InstructorSectionView({ sectionId, gameListingId, groupedView }:
 							<p className={styles.count}>{search || progressFilter !== "all" ? t("filteredStudentCount", { shown: studentList.length, total: listing.totalStudentCount }) : t("studentCount", { count: listing.totalStudentCount })}</p>
 						</header>
 						<details className={styles.gradingDisclosure}>
-							<summary><strong>{t("gradingRule")}</strong><span>{listing.isGradingFinalized ? t("gradingFinalized") : listing.gradingRule ? t("gradingRevision", { revision: listing.gradingRule.revision }) : t("gradingRuleMissing")}</span></summary>
-							<GradingRuleEditor sectionId={section.id} isGradingFinalized={listing.isGradingFinalized} listing={listing} onSaved={() => refetch()}/>
+							<summary><strong>{t("gradingRule")}</strong><span>{listing.isGradingFinalized ? t("gradingFinalized") : listing.isGradeCalculationPending ? t("gradingCalculating") : listing.gradingRule ? t("gradingScheduled") : t("gradingRuleMissing")}</span></summary>
+							<GradingRuleEditor sectionId={section.id} listing={listing} onSaved={() => refetch()}/>
 						</details>
+
+						<PowerScoreLeaderboard key={listing.id} listing={listing} sectionId={sectionId}/>
 
 						{studentList.length ? (
 							<div className={styles.tableWrap}>
@@ -184,22 +199,68 @@ function formatNumber(value: number, locale: string): string {
 	return new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(value);
 }
 
+function PowerScoreLeaderboard({ listing, sectionId }: { listing: InstructorSectionGameListingResponseDto; sectionId: string }) {
+	const t = useTranslations("instructor");
+	const locale = useLocale();
+	const levelList = listing.progressStructure?.sectionList.filter((level) =>
+		level.metricList.some((metric) => metric.key === "powerScore" && metric.pointsPossible === undefined),
+	) ?? [];
+	const [open, setOpen] = useState(false);
+	const [selectedIndex, setSelectedIndex] = useState("");
+	const sectionIndex = selectedIndex || levelList[0]?.sectionIndex || "";
+	const { currentData, isError, isFetching, refetch } = useGetInstructorPowerScoreLeaderboardQuery(
+		{ sectionId, listingId: listing.id, sectionIndex },
+		{ skip: !open || !sectionIndex, refetchOnMountOrArgChange: true },
+	);
+	if (!levelList.length) {
+		return null;
+	}
+
+	return (
+		<details className={styles.gradingDisclosure} onToggle={(event) => setOpen(event.currentTarget.open)}>
+			<summary><strong>{t("powerScoreLeaderboard")}</strong></summary>
+			<label>{t("leaderboardLevel")}
+				<select value={sectionIndex} onChange={(event) => setSelectedIndex(event.target.value)}>
+					{levelList.map((level) => <option key={level.sectionIndex} value={level.sectionIndex}>{level.label}</option>)}
+				</select>
+			</label>
+			{isFetching ? <p role="status">{t("leaderboardLoading")}</p> : null}
+			{isError ? <button type="button" onClick={() => refetch()}>{t("tryAgain")}</button> : null}
+			{currentData?.length ? (
+				<div className={styles.tableWrap}>
+					<table className={styles.table}>
+						<thead><tr><th scope="col">{t("leaderboardRank")}</th><th scope="col">{t("student")}</th><th scope="col">{t("powerScore")}</th></tr></thead>
+						<tbody>{currentData.map((entry, index) => (
+							<tr key={index}>
+								<td>{entry.rank}</td>
+								<td>{[entry.firstName, entry.lastName].filter(Boolean).join(" ") || t("student")}</td>
+								<td>{formatNumber(entry.powerScore, locale)}</td>
+							</tr>
+						))}</tbody>
+					</table>
+				</div>
+			) : currentData && <p>{t("leaderboardEmpty")}</p>}
+		</details>
+	);
+}
+
 function GradingRuleEditor({
 	sectionId,
-	isGradingFinalized,
 	listing,
 	onSaved,
 }: {
 	sectionId: string;
-	isGradingFinalized: boolean;
 	listing: InstructorSectionGameListingResponseDto;
 	onSaved: () => void;
 }) {
 	const t = useTranslations("instructor");
 	const currentConfig = listing.gradingRule?.config;
-	const progressSchemaVersion = listing.studentList.find((student) => student.progress)?.progress?.schemaVersion ?? currentConfig?.progressSchemaVersion ?? 1;
+	const progressSchemaVersion = listing.progressStructure?.schemaVersion ?? currentConfig?.progressSchemaVersion ?? 1;
 	const sectionOptionList = listing.progressStructure?.sectionList ?? [];
-	const [method, setMethod] = useState<CreateInstructorSectionGameGradingRuleRequestDto["method"]>(currentConfig?.method ?? "points");
+	const pointSectionList = sectionOptionList.filter((section) => section.metricList.some((metric) => metric.pointsPossible !== undefined));
+	const [method, setMethod] = useState<CreateInstructorSectionGameGradingRuleRequestDto["method"]>(
+		currentConfig?.method ?? (pointSectionList.length ? "points" : "completion_threshold"),
+	);
 	const [sectionIndexList, setSectionIndexList] = useState<string[]>(currentConfig?.sectionIndexList ?? []);
 	const [scoreMaximum, setScoreMaximum] = useState(currentConfig?.scoreMaximum ?? 100);
 	const [completionThresholdPercent, setCompletionThresholdPercent] = useState(currentConfig?.completionThresholdPercent ?? 100);
@@ -213,9 +274,6 @@ function GradingRuleEditor({
 
 	async function handleSubmit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
-		if (isGradingFinalized) {
-			return;
-		}
 		setSaved(false);
 		setSaveFailed(false);
 		try {
@@ -228,7 +286,7 @@ function GradingRuleEditor({
 					progressSchemaVersion,
 					schemaVersion: 1,
 					scoreMaximum,
-					sectionIndexList: method === "points" ? sectionIndexList : [],
+					sectionIndexList,
 				},
 			}).unwrap();
 			setSaved(true);
@@ -241,29 +299,36 @@ function GradingRuleEditor({
 	return (
 		<form className={styles.gradingEditor} onSubmit={handleSubmit}>
 			<div className={styles.gradingEditorHeading}>
-				<div><h3>{t("gradingRule")}</h3>{isGradingFinalized ? <span>{t("gradingFinalized")}</span> : listing.gradingRule ? <span>{t("gradingRevision", { revision: listing.gradingRule.revision })}</span> : null}</div>
+				<div><h3>{t("gradingRule")}</h3></div>
 				<p>{t("progressSchemaVersion", { version: progressSchemaVersion })}</p>
 			</div>
 			<div className={styles.gradingFields}>
 				<label>{t("gradingMethod")}
-					<select disabled={isGradingFinalized} onChange={(event) => setMethod(event.target.value as CreateInstructorSectionGameGradingRuleRequestDto["method"])} value={method}>
-						<option value="points">{t("pointsToPercentage")}</option>
+					<select onChange={(event) => {
+						const nextMethod = event.target.value as CreateInstructorSectionGameGradingRuleRequestDto["method"];
+						setMethod(nextMethod);
+						if (nextMethod === "points") {
+							setSectionIndexList(sectionIndexList.filter((index) => pointSectionList.some((section) => section.sectionIndex === index)));
+						}
+					}} value={method}>
+						<option disabled={!pointSectionList.length} value="points">{t("pointsToPercentage")}</option>
 						<option value="completion_threshold">{t("completionThreshold")}</option>
 					</select>
 				</label>
 				<label>{t("scoreMaximum")}
-					<input disabled={isGradingFinalized} min="0.01" onChange={(event) => setScoreMaximum(Number(event.target.value))} required step="any" type="number" value={scoreMaximum}/>
+					<input min="0.01" onChange={(event) => setScoreMaximum(Number(event.target.value))} required step="any" type="number" value={scoreMaximum}/>
 				</label>
 				{method === "completion_threshold" ? (
 					<label>{t("completionThresholdPercent")}
-						<input disabled={isGradingFinalized} max="100" min="0" onChange={(event) => setCompletionThresholdPercent(Number(event.target.value))} required step="any" type="number" value={completionThresholdPercent}/>
+						<input max="100" min="0" onChange={(event) => setCompletionThresholdPercent(Number(event.target.value))} required step="any" type="number" value={completionThresholdPercent}/>
 					</label>
 				) : null}
 			</div>
-			{method === "points" ? (
-				<fieldset className={styles.sectionChoices} disabled={isGradingFinalized}>
+			{sectionOptionList.length ? (
+				<fieldset className={styles.sectionChoices}>
 					<legend>{t("sectionsToGrade")}</legend>
-					{sectionOptionList.length ? sectionOptionList.map((section) => {
+					{method === "completion_threshold" && <p>{t("completionSelectionHelp")}</p>}
+					{(method === "points" ? pointSectionList : sectionOptionList).map((section) => {
 						const isSelected = sectionIndexList.includes(section.sectionIndex);
 						return (
 							<label key={section.sectionIndex}>
@@ -278,11 +343,11 @@ function GradingRuleEditor({
 								<span>{section.label}</span>
 							</label>
 						);
-					}) : <p>{t("sectionsUnavailable")}</p>}
+					})}
 				</fieldset>
 			) : null}
 			<div className={styles.gradingEditorActions}>
-				<button disabled={isLoading || isGradingFinalized || (method === "points" && sectionIndexList.length === 0)} type="submit">
+				<button disabled={isLoading || (method === "points" && sectionIndexList.length === 0)} type="submit">
 					{isLoading ? <RefreshCw className={styles.spin} aria-hidden="true"/> : saved ? <Check aria-hidden="true"/> : <Save aria-hidden="true"/>}
 					{isLoading ? t("savingGradingRule") : saved ? t("gradingRuleSaved") : t("publishGradingRule")}
 				</button>

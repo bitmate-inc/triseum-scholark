@@ -40,13 +40,33 @@ export function calculateSectionGameGrade(
 		result.gradingProgress = 'incompatible';
 		return result;
 	}
-	if (config.method === SectionGameGradingMethod.POINTS && hasOverlappingSectionSelection(config.sectionIndexList)) {
+	if (hasOverlappingSectionSelection(config.sectionIndexList)) {
 		result.gradingProgress = 'incompatible';
 		return result;
 	}
 
 	if (config.method === SectionGameGradingMethod.COMPLETION_THRESHOLD) {
-		return calculateCompletionThresholdGrade(progressContent, config, result);
+		if (config.sectionIndexList.length === 0) {
+			return calculateCompletionThresholdGrade(progressContent, config, result);
+		}
+		const wonCount = config.sectionIndexList.filter((index) => progressSectionByIndex.get(index)?.completed === true).length;
+		const completionPercent = wonCount / config.sectionIndexList.length * 100;
+		const threshold = config.completionThresholdPercent;
+		if (threshold === undefined) {
+			return { ...result, gradingProgress: 'incompatible' };
+		}
+		const complete = completionPercent >= threshold;
+		return {
+			...result,
+			activityProgress: complete ? 'completed' : 'in_progress',
+			gradingProgress: complete ? 'fully_graded' : 'pending',
+			scoreGiven: complete ? config.scoreMaximum : null,
+			percentage: complete ? 100 : null,
+			sectionResultList: selectedSectionDefinitionList.map(({ sectionIndex, label }) => {
+				const won = progressSectionByIndex.get(sectionIndex)?.completed === true;
+				return { sectionIndex, label, points: Number(won), pointsPossible: 1, percentage: won ? 100 : 0 };
+			}),
+		};
 	}
 
 	const sectionResultList: GameGradeSectionResult[] = [];

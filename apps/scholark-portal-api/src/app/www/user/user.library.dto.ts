@@ -8,10 +8,11 @@ import {
 	type GameGradeSectionResult,
 } from '../../core/feature/education/model/game.grade.result.entity';
 import type { GameProgressSection, GameProgressSummary } from '../../core/feature/game/model/game.progress.snapshot.entity';
-import type {
-	GameProgressMetricDefinition,
-	GameProgressSectionDefinition,
-	GameProgressStructure,
+import {
+	type GameProgressMetricDefinition,
+	type GameProgressSectionDefinition,
+	type GameProgressStructure,
+	POWER_SCORE_METRIC_KEY,
 } from '../../core/feature/game/model/game.progress.structure';
 
 class UserLibraryProgressSummaryResponseDto implements GameProgressSummary {
@@ -144,8 +145,6 @@ class UserLibraryGradeResultContentResponseDto implements GameGradeResultContent
 
 class UserLibraryGradeResultResponseDto {
 
-	@ApiProperty({ minimum: 1 })
-	ruleRevision!: number;
 
 	@ApiProperty({ type: UserLibraryGradeResultContentResponseDto })
 	content!: UserLibraryGradeResultContentResponseDto;
@@ -187,6 +186,19 @@ class UserLibraryVersionResponseDto {
 
 }
 
+class UserLibraryInstitutionResponseDto {
+
+	@ApiProperty()
+	id!: string;
+
+	@ApiProperty()
+	name!: string;
+
+	@ApiProperty()
+	slug!: string;
+
+}
+
 class UserLibrarySectionResponseDto {
 
 	@ApiProperty()
@@ -197,6 +209,9 @@ class UserLibrarySectionResponseDto {
 
 	@ApiProperty()
 	slug!: string;
+
+	@ApiProperty({ type: UserLibraryInstitutionResponseDto })
+	institution!: UserLibraryInstitutionResponseDto;
 
 }
 
@@ -269,6 +284,11 @@ export class UserLibraryResponseDto {
 						id: sectionGameListing.section.id!,
 						name: sectionGameListing.section.name,
 						slug: sectionGameListing.section.slug,
+						institution: {
+							id: sectionGameListing.section.institution.id!,
+							name: sectionGameListing.section.institution.name,
+							slug: sectionGameListing.section.institution.slug,
+						},
 					} : undefined,
 					sectionGameListingId: sectionGameListing?.id,
 					customizationId: license.customization?.id,
@@ -281,7 +301,13 @@ export class UserLibraryResponseDto {
 					},
 					gameVersion: {
 						id: license.gameVersion.id!,
-						progressStructure: summaryOnly ? undefined : license.gameVersion.progressStructure,
+						progressStructure: summaryOnly || !license.gameVersion.progressStructure ? undefined : {
+							...license.gameVersion.progressStructure,
+							sectionList: license.gameVersion.progressStructure.sectionList.map((section) => ({
+								...section,
+								metricList: section.metricList.filter((metric) => metric.key !== POWER_SCORE_METRIC_KEY),
+							})),
+						},
 						publisherVersion: license.gameVersion.publisherVersion,
 						supportedUntil: license.gameVersion.supportedUntil ?? undefined,
 						runUrl: license.gameVersion.runUrl,
@@ -294,14 +320,21 @@ export class UserLibraryResponseDto {
 					status: license.isActive(now) ? 'active' : license.startAt > now ? 'scheduled' : 'expired',
 					acquisitionMechanism: acquisition?.mechanism ?? 'unknown',
 					progress: progressSnapshot ? {
-						...(summaryOnly ? { summary: { completionPercent: progressSnapshot.content.summary?.completionPercent } } : progressSnapshot.content),
+						...(summaryOnly ? { summary: { completionPercent: progressSnapshot.content.summary?.completionPercent } } : {
+							...progressSnapshot.content,
+							sectionList: progressSnapshot.content.sectionList?.map((section) => ({
+								...section,
+								metrics: section.metrics && Object.fromEntries(
+									Object.entries(section.metrics).filter(([key]) => key !== POWER_SCORE_METRIC_KEY),
+								),
+							})),
+						}),
 						schemaVersion: progressSnapshot.schemaVersion,
 						updatedAt: progressSnapshot.updatedAt!,
 					} : undefined,
 					gradeResult: gradeResult ? {
 						content: gradeResult.content,
 						createdAt: gradeResult.createdAt!,
-						ruleRevision: gradeResult.gradingRule.revision,
 					} : undefined,
 				};
 			}),

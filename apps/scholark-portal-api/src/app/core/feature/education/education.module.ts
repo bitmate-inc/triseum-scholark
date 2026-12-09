@@ -10,7 +10,7 @@ import { CalculateGameLicenseGradeCommand } from './command/calculate.game.licen
 import { CreateInstructorInvitationCommand } from './command/create.instructor.invitation.command';
 import { CreateSectionGameGradingRuleCommand } from './command/create.section.game.grading.rule.command';
 import { CreateSectionInviteCommand } from './command/create.section.invite.command';
-import { RecalculateSectionGameGradesCommand } from './command/recalculate.section.game.grades.command';
+import { FreezeDueSectionGradesCommand } from './command/freeze.due.section.grades.command';
 import { AcquisitionCode } from './model/acquisition.code.entity';
 import { AcquisitionCodeRedemption } from './model/acquisition.code.redemption.entity';
 import { Course } from './model/course.entity';
@@ -28,6 +28,7 @@ import {
 	GetInstructorSectionListQuery,
 	GetInstructorSectionQuery,
 } from './query/get.instructor.portal.query';
+import { GetInstructorPowerScoreQuery } from './query/get.instructor.power.score.query';
 import { AcquisitionCodeRepository } from './repository/acquisition.code.repository';
 import { CourseRepository } from './repository/course.repository';
 import { GameGradeResultRepository } from './repository/game.grade.result.repository';
@@ -52,7 +53,7 @@ import { AcquisitionCodeIssuer } from './service/acquisition.code.issuer';
 		CreateSectionInviteCommand,
 		AcquisitionCodeIssuer,
 		CalculateGameLicenseGradeCommand,
-		RecalculateSectionGameGradesCommand,
+		FreezeDueSectionGradesCommand,
 		SectionGameListingRepository,
 		AcquisitionCodeRepository,
 		SectionRepository,
@@ -62,6 +63,7 @@ import { AcquisitionCodeIssuer } from './service/acquisition.code.issuer';
 		InstructorUserRepository,
 		GetInstructorSectionListQuery,
 		GetInstructorSectionQuery,
+		GetInstructorPowerScoreQuery,
 		GetInstructorProfileQuery,
 		GetInstructorInvitationQuery,
 		CreateInstructorInvitationCommand,
@@ -95,7 +97,7 @@ import { AcquisitionCodeIssuer } from './service/acquisition.code.issuer';
 		CreateSectionInviteCommand,
 		AcquisitionCodeIssuer,
 		CalculateGameLicenseGradeCommand,
-		RecalculateSectionGameGradesCommand,
+		FreezeDueSectionGradesCommand,
 		SectionGameListingRepository,
 		AcquisitionCodeRepository,
 		SectionRepository,
@@ -105,6 +107,7 @@ import { AcquisitionCodeIssuer } from './service/acquisition.code.issuer';
 		InstructorUserRepository,
 		GetInstructorSectionListQuery,
 		GetInstructorSectionQuery,
+		GetInstructorPowerScoreQuery,
 		GetInstructorProfileQuery,
 		GetInstructorInvitationQuery,
 		CreateInstructorInvitationCommand,

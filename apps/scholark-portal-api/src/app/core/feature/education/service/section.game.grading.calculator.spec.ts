@@ -102,6 +102,31 @@ describe(calculateSectionGameGrade.name, () => {
 		expect(result).toMatchObject({ scoreGiven: 100, gradingProgress: 'fully_graded' });
 	});
 
+	it('grades only selected level wins independently of whole-game completion and power scores', () => {
+		const config = {
+			completionThresholdPercent: 50,
+			method: SectionGameGradingMethod.COMPLETION_THRESHOLD,
+			progressSchemaVersion: 1,
+			schemaVersion: 1,
+			scoreMaximum: 10,
+			sectionIndexList: ['0', '1'],
+		};
+		const progress = {
+			sectionList: [{ sectionIndex: '0', completed: false, metrics: { powerScore: 2000 }, completionPercent: 100 }],
+			summary: { completed: true, completionPercent: 100 },
+		};
+		expect(calculateSectionGameGrade(1, progressStructure, progress, config)).toMatchObject({
+			scoreGiven: null, gradingProgress: 'pending', activityProgress: 'in_progress',
+		});
+		expect(calculateSectionGameGrade(1, progressStructure, {
+			sectionList: [{ sectionIndex: '1', completed: true }],
+			summary: { completed: false, completionPercent: 25 },
+		}, config)).toMatchObject({
+			scoreGiven: 10, gradingProgress: 'fully_graded', activityProgress: 'completed',
+			sectionResultList: [{ points: 0 }, { points: 1 }],
+		});
+	});
+
 	it('rejects a rule for a different source progress schema', () => {
 		const result = calculateSectionGameGrade(2, progressStructure, { summary: { completed: true } }, {
 			method: SectionGameGradingMethod.POINTS,

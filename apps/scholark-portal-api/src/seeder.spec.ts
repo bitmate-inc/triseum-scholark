@@ -60,19 +60,25 @@ describe('Triseum seed profiles', () => {
 		expect(triseumSectionSeedData.gameProgressSnapshotSeedList).toMatchObject([
 			{
 				gameLicenseSeedId: '00000000-0000-4000-8000-000000000905',
-				schemaVersion: 1,
+				schemaVersion: 2,
 				content: {
 					sectionList: expect.arrayContaining([
-						expect.objectContaining({ sectionIndex: '0', metrics: { points: 24, turns: 21 } }),
+						expect.objectContaining({ sectionIndex: '0', completed: true, metrics: { powerScore: 2_400, turns: 21 } }),
 					]),
-					summary: { completionPercent: 62 },
+					summary: { completionPercent: 25 },
 				},
 			},
 		]);
 		expect(triseumSectionSeedData.sectionGameGradingRuleSeedList).toMatchObject([
 			{
 				sectionGameListingSeedId: triseumSectionSeedData.sectionGameListingSeedList[0].id,
-				config: { scoreMaximum: 100, sectionIndexList: ['0', '1', '2', '3'] },
+				config: {
+					method: 'completion_threshold',
+					completionThresholdPercent: 100,
+					progressSchemaVersion: 2,
+					scoreMaximum: 100,
+					sectionIndexList: ['0', '1', '2', '3'],
+				},
 			},
 		]);
 	});

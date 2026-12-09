@@ -2669,7 +2669,6 @@ export type InstructorGradeResultContentResponseDto = {
 	sectionResultList: InstructorGradeSectionResultResponseDto[];
 };
 export type InstructorGradeResultResponseDto = {
-	ruleRevision: number;
 	content: InstructorGradeResultContentResponseDto;
 	createdAt: string;
 };
@@ -2694,7 +2693,6 @@ export type CreateInstructorSectionGameGradingRuleRequestDto = {
 };
 export type InstructorSectionGameGradingRuleResponseDto = {
 	id: string;
-	revision: number;
 	config: CreateInstructorSectionGameGradingRuleRequestDto;
 	createdAt: string;
 };
@@ -2715,9 +2713,13 @@ export type InstructorProgressStructureResponseDto = {
 export type InstructorSectionGameListingResponseDto = {
 	id: string;
 	gameTitle: string;
+	canCreateInvite: boolean;
 	isGradingFinalized: boolean;
+	isGradeCalculationPending: boolean;
 	publisherVersion: string;
+	supportedUntil?: string;
 	studentList: InstructorStudentResponseDto[];
+	totalStudentCount: number;
 	gradingRule?: InstructorSectionGameGradingRuleResponseDto;
 	progressStructure?: InstructorProgressStructureResponseDto;
 };
@@ -2837,7 +2839,6 @@ export type UserLibraryGradeResultContentResponseDto = {
 	sectionResultList: UserLibraryGradeSectionResultResponseDto[];
 };
 export type UserLibraryGradeResultResponseDto = {
-	ruleRevision: number;
 	content: UserLibraryGradeResultContentResponseDto;
 	createdAt: string;
 };

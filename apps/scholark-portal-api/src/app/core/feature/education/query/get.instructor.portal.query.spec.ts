@@ -2,28 +2,17 @@ import { EntityManager } from '@mikro-orm/postgresql';
 
 import { GameLicense } from '../../game/model/game.license.entity';
 import { GameProgressSnapshot } from '../../game/model/game.progress.snapshot.entity';
-import { GameGradeResult } from '../model/game.grade.result.entity';
 import { InstructorUser } from '../model/instructor.user.entity';
 import { Section } from '../model/section.entity';
 import { SectionGameGradingRule } from '../model/section.game.grading.rule.entity';
 import { SectionGameListing } from '../model/section.game.listing.entity';
-import { getGameProgressSnapshotHash } from '../service/game.progress.snapshot.hash';
 import { GetInstructorSectionQuery } from './get.instructor.portal.query';
 
 describe('GetInstructorSectionQuery', () => {
 	const find = jest.fn();
 	const findOne = jest.fn();
 	const execute = jest.fn();
-	const gradeQuery = {
-		select: jest.fn().mockReturnThis(),
-		distinctOn: jest.fn().mockReturnThis(),
-		where: jest.fn().mockReturnThis(),
-		andWhere: jest.fn().mockReturnThis(),
-		orderBy: jest.fn().mockReturnThis(),
-		getResultList: jest.fn(),
-	};
-	const createQueryBuilder = jest.fn().mockReturnValue(gradeQuery);
-	const entityManager = { execute, find, findOne, createQueryBuilder, populate: jest.fn() } as unknown as EntityManager;
+	const entityManager = { execute, find, findOne } as unknown as EntityManager;
 	const query = new GetInstructorSectionQuery(entityManager);
 
 	beforeEach(() => {
@@ -36,21 +25,13 @@ describe('GetInstructorSectionQuery', () => {
 		const section = { id: 'section-1' };
 		const listingList = [{ id: 'listing-1' }];
 		const licenseList = [{ id: 'license-1' }];
-		const gradingRuleList = [{ sectionGameListing: { id: 'listing-1' }, revision: 1 }];
+		const gradingRuleList = [{ sectionGameListing: { id: 'listing-1' } }];
 		const progressContent = { summary: { completionPercent: 85 } };
 		const progressSnapshotList = [{
 			content: progressContent,
 			gameLicense: { id: 'license-1' },
 			schemaVersion: 1,
 		}];
-		const gradeResultList = [
-			{ gameLicense: { id: 'license-1' }, gradingRule: gradingRuleList[0], sourceProgressHash: 'stale-hash' },
-			{
-				gameLicense: { id: 'license-1' },
-				gradingRule: gradingRuleList[0],
-				sourceProgressHash: getGameProgressSnapshotHash(1, progressContent),
-			},
-		];
 		findOne
 			.mockResolvedValueOnce(instructorUser)
 			.mockResolvedValueOnce(section);
@@ -59,7 +40,6 @@ describe('GetInstructorSectionQuery', () => {
 			.mockResolvedValueOnce(licenseList)
 			.mockResolvedValueOnce(gradingRuleList)
 			.mockResolvedValueOnce(progressSnapshotList);
-		gradeQuery.getResultList.mockResolvedValueOnce([gradeResultList[1]]);
 
 		execute.mockResolvedValueOnce([{ id: 'license-1', listing_id: 'listing-1', total: 1 }]);
 		const result = await query.execute('user-1', 'section-1', { listingId: 'listing-1', studentId: 'student-1' });
@@ -79,31 +59,26 @@ describe('GetInstructorSectionQuery', () => {
 		expect(find).toHaveBeenNthCalledWith(
 			1,
 			SectionGameListing,
-			{ section: 'section-1' },
+			{ section: 'section-1', id: 'listing-1' },
 			expect.objectContaining({ populate: ['gameVersion.game.publisher'] }),
 		);
 		expect(find).toHaveBeenNthCalledWith(
 			2,
 			GameLicense,
 			{ id: { $in: ['license-1'] } },
-			expect.objectContaining({ populate: ['user', 'sectionGameListing'] }),
+			expect.objectContaining({ populate: ['user', 'sectionGameListing', 'gameVersion'] }),
 		);
 		expect(find).toHaveBeenNthCalledWith(
 			3,
 			SectionGameGradingRule,
 			{ sectionGameListing: { id: { $in: ['listing-1'] } } },
-			expect.objectContaining({ orderBy: { revision: 'DESC' } }),
 		);
 		expect(find).toHaveBeenNthCalledWith(
 			4,
 			GameProgressSnapshot,
 			{ gameLicense: { $in: licenseList } },
+			{ exclude: ['cutoffSnapshot'] },
 		);
-		expect(createQueryBuilder).toHaveBeenCalledWith(GameGradeResult, 'grade');
-		expect(gradeQuery.where).toHaveBeenCalledWith({
-			gameLicense: { $in: licenseList },
-			gradingRule: { $in: gradingRuleList },
-		});
 		expect(result).toEqual({
 			section,
 			sectionGameListingList: listingList,
@@ -112,7 +87,7 @@ describe('GetInstructorSectionQuery', () => {
 			gameLicenseList: licenseList,
 			progressSnapshotList,
 			gradingRuleList,
-			gradeResultList: [gradeResultList[1]],
+			gradeResultList: [],
 		});
 	});
 

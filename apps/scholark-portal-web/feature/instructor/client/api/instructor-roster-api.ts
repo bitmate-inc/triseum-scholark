@@ -1,13 +1,19 @@
 import { api } from "../../../api/client/api/api-base";
 import type { InstructorSectionResponseDto } from "../../../api/client/api/generated-api";
 
-type InstructorRosterResponse = Omit<InstructorSectionResponseDto, "sectionGameListingList"> & {
-	sectionGameListingList: (InstructorSectionResponseDto["sectionGameListingList"][number] & { totalStudentCount: number; supportedUntil?: string; canCreateInvite?: boolean })[];
-};
-
 const rosterApi = api.injectEndpoints({
 	endpoints: (build) => ({
-		getInstructorRoster: build.query<InstructorRosterResponse, {
+		getInstructorPowerScoreLeaderboard: build.query<
+			{ rank: number; firstName: string | null; lastName: string | null; powerScore: number }[],
+			{ sectionId: string; listingId: string; sectionIndex: string }
+		>({
+			query: ({ sectionId, listingId, sectionIndex }) => ({
+				url: `/api/v1/instructor/me/sections/${sectionId}/game-listings/${listingId}/power-score-leaderboard`,
+				params: { sectionIndex },
+			}),
+		}),
+
+		getInstructorRoster: build.query<InstructorSectionResponseDto, {
 			sectionId: string;
 			listingId: string;
 			studentId?: string;
@@ -20,4 +26,4 @@ const rosterApi = api.injectEndpoints({
 	}),
 });
 
-export const { useGetInstructorRosterQuery, useLazyGetInstructorRosterQuery } = rosterApi;
+export const { useGetInstructorPowerScoreLeaderboardQuery, useGetInstructorRosterQuery, useLazyGetInstructorRosterQuery } = rosterApi;

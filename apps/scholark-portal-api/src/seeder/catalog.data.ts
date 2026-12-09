@@ -161,7 +161,6 @@ export interface SectionGameGradingRuleSeed {
 	id: string;
 	sectionGameListingSeedId: string;
 	createdByEmail: string;
-	revision: number;
 	config: SectionGameGradingRuleConfig;
 }
 
@@ -419,6 +418,18 @@ export const mecenasProgressStructure: GameProgressStructure = {
 	],
 };
 
+const mecenasLevelProgressStructure: GameProgressStructure = {
+	schemaVersion: 2,
+	sectionList: [
+		...mecenasProgressStructure.sectionList.map(({ sectionIndex, label }) => ({
+			sectionIndex,
+			label,
+			metricList: [{ key: 'powerScore', label: 'Power score' }, { key: 'turns', label: 'Turns' }],
+		})),
+		{ sectionIndex: '4', label: 'Tutorial', metricList: [{ key: 'powerScore', label: 'Power score' }, { key: 'turns', label: 'Turns' }] },
+	],
+};
+
 const singleScoreProgressStructure: GameProgressStructure = {
 	schemaVersion: 1,
 	sectionList: [
@@ -470,7 +481,7 @@ export const gameVersionSeedList: GameVersionSeed[] = gameSeedList.flatMap((game
 	id: '00000000-0000-4000-8000-000000000314',
 	publishedAt: new Date('2026-09-27T00:00:00.000Z'),
 	publisherVersion: '2.0',
-	progressStructure: mecenasProgressStructure,
+	progressStructure: mecenasLevelProgressStructure,
 	runUrl: 'http://arte-web.triseum.com/2.0.5/',
 });
 
@@ -880,7 +891,6 @@ export const sectionGameGradingRuleSeedList: SectionGameGradingRuleSeed[] = [
 		},
 		createdByEmail: 'user2@scholark.com',
 		id: '00000000-0000-4000-8000-000000000353',
-		revision: 1,
 	},
 ];
 

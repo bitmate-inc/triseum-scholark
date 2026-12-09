@@ -25,6 +25,7 @@ export type UserLibraryItem = {
 	courseType: string;
 	customizationId?: string;
 	section?: {
+		institution?: { id: string; name: string; slug: string };
 		id: string;
 		name: string;
 		slug: string;
@@ -48,7 +49,6 @@ export type UserLibraryItem = {
 		}>;
 	};
 	gradeResult?: {
-		ruleRevision: number;
 		createdAt: string;
 		content: {
 			scoreGiven: number | null;

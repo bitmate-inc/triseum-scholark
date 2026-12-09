@@ -34,7 +34,7 @@ export default async function StudentInstitutionSectionPage({ params }: StudentI
 
 	return (
 		<main className={styles.finderPage}>
-			<Link className={styles.backLink} href="/student/sections">{t("institutionsHeading")}</Link>
+			<Link className={styles.backLink} href="/student/sections?search=institutions">{t("findAnotherInstitution")}</Link>
 			<header className={styles.finderHeading}>
 				<p className={styles.kicker}>{t("activeLearningSpaces")}</p>
 				<h1>{institution.name}</h1>

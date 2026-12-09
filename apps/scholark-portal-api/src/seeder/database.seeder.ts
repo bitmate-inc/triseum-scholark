@@ -4,15 +4,12 @@ import { Seeder } from '@mikro-orm/seeder';
 import { AcquisitionCode } from '../app/core/feature/education/model/acquisition.code.entity';
 import { digestAcquisitionCode, getAcquisitionCodeSuffix } from '../app/core/feature/education/model/acquisition.code.util';
 import { Course } from '../app/core/feature/education/model/course.entity';
-import { GameGradeResult } from '../app/core/feature/education/model/game.grade.result.entity';
 import { Institution } from '../app/core/feature/education/model/institution.entity';
 import { Instructor } from '../app/core/feature/education/model/instructor.entity';
 import { InstructorUser } from '../app/core/feature/education/model/instructor.user.entity';
 import { Section } from '../app/core/feature/education/model/section.entity';
 import { SectionGameGradingRule } from '../app/core/feature/education/model/section.game.grading.rule.entity';
 import { SectionGameListing , SectionGameListingDesignatedPayor } from '../app/core/feature/education/model/section.game.listing.entity';
-import { getGameProgressSnapshotHash } from '../app/core/feature/education/service/game.progress.snapshot.hash';
-import { calculateSectionGameGrade } from '../app/core/feature/education/service/section.game.grading.calculator';
 import { GameAcquisition, GameAcquisitionMechanism } from '../app/core/feature/game/model/game.acquisition.entity';
 import {
 	GameAcquisitionEvent,
@@ -676,7 +673,6 @@ export class DatabaseSeeder extends Seeder {
 
 				let gradingRule = await transactionalEm.findOne(SectionGameGradingRule, {
 					sectionGameListing,
-					revision: gradingRuleSeed.revision,
 				});
 				if (!gradingRule) {
 					gradingRule = transactionalEm.create(SectionGameGradingRule, {
@@ -684,61 +680,12 @@ export class DatabaseSeeder extends Seeder {
 						createdBy,
 						config: gradingRuleSeed.config,
 						id: gradingRuleSeed.id,
-						revision: gradingRuleSeed.revision,
 					});
 				} else {
 					transactionalEm.assign(gradingRule, {
 						config: gradingRuleSeed.config,
 						createdBy,
 					});
-				}
-				await transactionalEm.flush();
-			}
-
-			for (const progressSnapshotSeed of gameProgressSnapshotSeedList) {
-				const gameLicense = await transactionalEm.findOne(
-					GameLicense,
-					{ id: progressSnapshotSeed.gameLicenseSeedId },
-					{ populate: ['sectionGameListing', 'gameVersion'] },
-				);
-				const progressSnapshot = gameLicense
-					? await transactionalEm.findOne(GameProgressSnapshot, { gameLicense })
-					: undefined;
-				const gradingRule = gameLicense?.sectionGameListing
-					? await transactionalEm.findOne(
-						SectionGameGradingRule,
-						{ sectionGameListing: gameLicense.sectionGameListing },
-						{ orderBy: { revision: 'DESC' } },
-					)
-					: undefined;
-				if (!gameLicense || !progressSnapshot || !gradingRule) {
-					throw new Error(`Missing grading inputs for progress snapshot: ${progressSnapshotSeed.id}`);
-				}
-
-				const sourceProgressHash = getGameProgressSnapshotHash(progressSnapshot.schemaVersion, progressSnapshot.content);
-				const resultData = {
-					content: calculateSectionGameGrade(
-						progressSnapshot.schemaVersion,
-						gameLicense.gameVersion.progressStructure,
-						progressSnapshot.content,
-						gradingRule.config,
-					),
-					gameLicense,
-					gradingRule,
-					progressSnapshot,
-					sourceProgressContent: progressSnapshot.content,
-					sourceProgressHash,
-					sourceProgressUpdatedAt: progressSnapshot.updatedAt!,
-				};
-				let gradeResult = await transactionalEm.findOne(GameGradeResult, {
-					gameLicense,
-					gradingRule,
-					sourceProgressHash,
-				});
-				if (!gradeResult) {
-					gradeResult = transactionalEm.create(GameGradeResult, resultData);
-				} else {
-					transactionalEm.assign(gradeResult, resultData);
 				}
 				await transactionalEm.flush();
 			}

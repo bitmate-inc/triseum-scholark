@@ -195,4 +195,34 @@ Rules support two methods:
 
 - **Completion threshold:** Compare `completionPercent` with the configured threshold. Once the activity is considered complete, award `scoreMaximum` if the threshold is met, otherwise award zero; `percentage` is the awarded score divided by the maximum score. If completion is not reported and the threshold has not been reached, the activity remains in progress and the grade is pending.
 
-Grade results retain the source progress hash, content, and timestamp. While a section listing is active, the instructor view uses a grade matching the current progress snapshot. At listing expiry, progress updated after the listing end is excluded and the result is frozen to eligible progress at or before expiry. The latest grading-rule revision created by the listing end is the effective rule; grading rules cannot be changed after expiry.
+Grades are calculated and stored by a background job after the listing cutoff. The job uses the last eligible progress snapshot. The first progress save after cutoff preserves the earlier snapshot, so later gameplay remains separate from grading. Instructors may change the listing's grading option at any time. A change after cutoff queues recalculation from the same cutoff progress and replaces the stored scores.
+
+## ARTe: Mecenas engine integration
+
+Mecenas 2.0 uses progress schema 2. Section indexes `0` through `3` identify Levels 1 through 4 and `4` identifies the tutorial. The engine starts with the tutorial and Level 1 playable, unlocks the following level on a win, and initializes it from the preceding win's metrics and tags or an engine-defined default save. The instructor can include the tutorial in an assignment by selecting it.
+
+Send `PUT /api/v1/game/progress` after a win, with `schemaVersion: 2` and a section entry such as `{"sectionIndex":"0","completed":true,"completionPercent":100,"metrics":{"powerScore":2400,"turns":21}}`. The engine computes the power score using the formula shipped with that game version. Only a won section may submit a power score. The portal accumulates reported wins across saves within a license and retains the best winning score per level. The instructor leaderboard ranks the best scores for the selected level within its class game listing and game version, with equal scores sharing a rank. The engine supplies any whole-game summary.
+
+A completion-threshold rule with a level selection computes completion as won levels divided by selected levels. Meeting the threshold earns full credit. Below-threshold work remains pending until the listing deadline, when it earns zero based on progress accepted by the deadline. With an empty selection the rule continues to use the whole-game summary. Points grading remains available for games with bounded assessment metrics.
+
+For remote saves, the game owns the versioned JSON stored by `GET` and `PUT /api/v1/game/state`. Store up to three save files in that document. Each file has a stable ID, last-played time, completed-level states, Codex state, and at most one quick-save. A quick-save includes the current turn, metric values, tags, shown messages, and the remaining message queue in its original sorted order. Pass the server's last `savedAt` as `expectedSavedAt` when writing state, or pass `null` when creating a save document. On HTTP 409, reload the current document and reconcile changes before retrying. The state payload limit is 1 MiB.
+
+Send gameplay telemetry to `POST /api/v1/game/events` with `eventId`, `eventType`, `schemaVersion`, `occurredAt`, and `payload`. Reuse the same event ID on retries. Include `saveFileId` for save-specific activity and `levelAttemptId` and `sectionIndex` for level-specific activity. Event payload fields for the new engine integration are listed below.
+
+| Event types | Payload fields in addition to the applicable identifiers |
+| --- | --- |
+| `session.start`, `session.leave`, `session.resume` | `sessionId` |
+| `level.start` | — |
+| `level.complete` | `outcome` (win or loss), `loseCondition` on loss, including time expiry |
+| `turn.start` | `turnNumber` |
+| `turn.end` | `turnNumber`, `metrics`, `tags` |
+| `message.shown`, `message.intel_revealed` | `messageId` |
+| `message.response`, `message.art_choice` | `messageId` and `responseId` or `artworkId`, respectively |
+| `market.buy`, `market.sell` | `metricKey`, `quantity` |
+| `codex.open`, `codex.close` | — |
+
+The game publishes state, telemetry, and progress through their respective endpoints. The portal grades and ranks the submitted progress snapshot. Enable schema 2 on a deployed build in coordination with the engine's schema 2 progress reporting.
+
+### Publishing a grading rule
+
+Each listing has one grading option. Saving changes updates that option in place.

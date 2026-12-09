@@ -53,6 +53,18 @@ export class GameProgressSnapshot {
 	@Property({ type: 'integer', default: 0 })
 	revisionNumber: number & Opt = 0;
 
+	@Property({ type: 'boolean', default: false })
+	powerScoreIndexed?: boolean;
+
+	@Property({ type: 'json', nullable: true })
+	cutoffSnapshot?: {
+		content: GameProgressSnapshotContent;
+		schemaVersion: number;
+		updatedAt: string;
+		revisionId: string;
+		revisionNumber: number;
+	};
+
 	@Property({ onCreate: () => new Date(), onUpdate: () => new Date() })
 	updatedAt?: Date;
 

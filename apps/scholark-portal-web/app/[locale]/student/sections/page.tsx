@@ -4,6 +4,7 @@ import { getTranslations } from "next-intl/server";
 
 import styles from "../../../../asset/style/student.module.css";
 import { AcademicSearch } from "../../../../feature/catalog/client/component/academic-search";
+import { RecentInstitutionFinder } from "../../../../feature/student/client/component/recent-institution-finder";
 import { isLocale } from "../../../../i18n/routing";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
@@ -13,11 +14,12 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 	return { title: t("sectionLibraryTitle"), description: t("sectionLibraryDescription") };
 }
 
-export default async function StudentSectionFinderPage() {
+export default async function StudentSectionFinderPage({ searchParams }: { searchParams: Promise<{ search?: string }> }) {
+	const showInstitutionSearch = (await searchParams).search === "institutions";
 	const t = await getTranslations("academicPages");
 
-	return (
-		<main className={styles.finderPage}>
+	const search = (
+		<>
 			<header className={styles.finderHeading}>
 				<p className={styles.kicker}>{t("institutionsKicker")}</p>
 				<h1>{t("institutionsHeading")}</h1>
@@ -34,6 +36,8 @@ export default async function StudentSectionFinderPage() {
 					searchOnly
 				/>
 			</section>
-		</main>
+		</>
 	);
+
+	return <main className={styles.finderPage}>{showInstitutionSearch ? search : <RecentInstitutionFinder>{search}</RecentInstitutionFinder>}</main>;
 }

@@ -26,12 +26,14 @@ import {
 	GetInstructorSectionListQuery,
 	GetInstructorSectionQuery,
 } from '../../core/feature/education/query/get.instructor.portal.query';
+import { GetInstructorPowerScoreQuery } from '../../core/feature/education/query/get.instructor.power.score.query';
 import { AuthSession } from '../../core/infrastructure/auth/auth.decorator';
 import type { AuthSessionData } from '../../core/infrastructure/auth/model/auth.session.model';
 import { SessionAuthGuard } from '../auth/session.auth.guard';
 import { InstructorAuthGuard } from './instructor.auth.guard';
 import {
 	CreateInstructorSectionGameGradingRuleRequestDto,
+	InstructorPowerScoreEntryResponseDto,
 	InstructorProfileResponseDto,
 	InstructorSectionGameGradingRuleResponseDto,
 	InstructorSectionInviteResponseDto,
@@ -50,6 +52,7 @@ export class InstructorController {
 		private readonly getInstructorProfileQuery: GetInstructorProfileQuery,
 		private readonly getInstructorSectionListQuery: GetInstructorSectionListQuery,
 		private readonly getInstructorSectionQuery: GetInstructorSectionQuery,
+		private readonly getInstructorPowerScoreQuery: GetInstructorPowerScoreQuery,
 		private readonly createSectionGameGradingRuleCommand: CreateSectionGameGradingRuleCommand,
 		private readonly createSectionInviteCommand: CreateSectionInviteCommand,
 	) {}
@@ -89,6 +92,24 @@ export class InstructorController {
 		}
 
 		return InstructorSectionResponseDto.fromQueryResult(result);
+	}
+
+	@Get('sections/:sectionId/game-listings/:listingId/power-score-leaderboard')
+	@ApiOkResponse({ type: [InstructorPowerScoreEntryResponseDto] })
+	@Header('Cache-Control', 'no-store')
+	async getPowerScoreLeaderboard(
+		@AuthSession() session: AuthSessionData,
+		@Param('sectionId', ParseUUIDPipe) sectionId: string,
+		@Param('listingId', ParseUUIDPipe) listingId: string,
+		@Query('sectionIndex') sectionIndex: string,
+	): Promise<InstructorPowerScoreEntryResponseDto[]> {
+		const leaderboard = await this.getInstructorPowerScoreQuery.execute(
+			session.user.id, sectionId, listingId, sectionIndex,
+		);
+		if (!leaderboard) {
+			throw new NotFoundException();
+		}
+		return leaderboard;
 	}
 
 	@Post('sections/:sectionId/game-listings/:sectionGameListingId/invite')

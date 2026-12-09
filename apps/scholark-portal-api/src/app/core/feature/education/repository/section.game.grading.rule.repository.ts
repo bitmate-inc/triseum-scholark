@@ -16,11 +16,8 @@ export class SectionGameGradingRuleRepository extends MikroOrmEntityRepository<S
 		super(SectionGameGradingRule, repository, transactionContext);
 	}
 
-	async findLatest(sectionGameListing: string, cutoff?: Date): Promise<SectionGameGradingRule | undefined> {
-		return (await this.repository.findOne(
-			{ sectionGameListing, ...(cutoff && { createdAt: { $lte: cutoff } }) },
-			{ orderBy: { revision: 'DESC' } },
-		)) ?? undefined;
+	async findForListing(sectionGameListing: string): Promise<SectionGameGradingRule | undefined> {
+		return (await this.repository.findOne({ sectionGameListing })) ?? undefined;
 	}
 
 }

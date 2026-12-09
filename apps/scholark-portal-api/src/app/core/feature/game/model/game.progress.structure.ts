@@ -1,3 +1,5 @@
+export const POWER_SCORE_METRIC_KEY = 'powerScore';
+
 export type GameProgressMetricDefinition = {
 	key: string;
 	label: string;
@@ -52,6 +54,9 @@ export function validateGameProgressStructure(structure: GameProgressStructure):
 			}
 			if (metricKeySet.has(metric.key)) {
 				return `Section ${section.sectionIndex} has duplicate metric key ${metric.key}.`;
+			}
+			if (metric.key === POWER_SCORE_METRIC_KEY && metric.pointsPossible !== undefined) {
+				return 'Power score is reserved for the leaderboard.';
 			}
 			if (metric.pointsPossible !== undefined
 				&& (!Number.isFinite(metric.pointsPossible) || metric.pointsPossible <= 0)) {
