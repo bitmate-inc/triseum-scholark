@@ -10,6 +10,7 @@ import { Currency } from '../../../shared/commerce/model/currency';
 import { SectionGameListing, SectionGameListingDesignatedPayor } from '../../education/model/section.game.listing.entity';
 import { SectionGameListingRepository } from '../../education/repository/section.game.listing.repository';
 import { SectionRepository } from '../../education/repository/section.repository';
+import { isGameVersionSupported } from '../../game/model/game.version.entity';
 import { listingWindowsOverlap } from '../../game/model/listing.window.util';
 import { GameCustomizationRepository } from '../../game/repository/game.customization.repository';
 import { GameVersionRepository } from '../../game/repository/game.version.repository';
@@ -56,6 +57,10 @@ export class CreateAdminSectionGameListingCommand {
 			const gameVersion = await this.gameVersionRepository.findOneBy({ id: data.gameVersionId });
 			if (!gameVersion) {
 				throw new NotFoundException('Game version not found.');
+			}
+			if (!isGameVersionSupported(gameVersion) || !isGameVersionSupported(gameVersion, data.startAt)
+				|| (data.publishedAt && !isGameVersionSupported(gameVersion, data.publishedAt))) {
+				throw new BadRequestException('Game version support must cover the assignment start.');
 			}
 			const customization = data.customizationId
 				? await this.gameCustomizationRepository.findOneBy({ id: data.customizationId })

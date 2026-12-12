@@ -16,6 +16,9 @@ export class AcquisitionCode {
 	@Property({ unique: true })
 	codeDigest!: string;
 
+	@Property({ nullable: true, type: 'text', hidden: true })
+	encryptedCode?: string;
+
 	@Property({ length: 4 })
 	codeSuffix!: string;
 

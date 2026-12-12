@@ -25,6 +25,8 @@ export type GameGradeSectionResult = {
 
 export type GameGradeResultContent = {
 	scoreGiven: number | null;
+	letterGrade?: string;
+	passFail?: 'pass' | 'fail';
 	scoreMaximum: number;
 	percentage: number | null;
 	activityProgress: GameGradeActivityProgress;

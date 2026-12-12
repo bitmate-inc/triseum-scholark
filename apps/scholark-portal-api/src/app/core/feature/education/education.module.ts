@@ -28,7 +28,6 @@ import {
 	GetInstructorSectionListQuery,
 	GetInstructorSectionQuery,
 } from './query/get.instructor.portal.query';
-import { GetInstructorPowerScoreQuery } from './query/get.instructor.power.score.query';
 import { AcquisitionCodeRepository } from './repository/acquisition.code.repository';
 import { CourseRepository } from './repository/course.repository';
 import { GameGradeResultRepository } from './repository/game.grade.result.repository';
@@ -63,7 +62,6 @@ import { AcquisitionCodeIssuer } from './service/acquisition.code.issuer';
 		InstructorUserRepository,
 		GetInstructorSectionListQuery,
 		GetInstructorSectionQuery,
-		GetInstructorPowerScoreQuery,
 		GetInstructorProfileQuery,
 		GetInstructorInvitationQuery,
 		CreateInstructorInvitationCommand,
@@ -107,7 +105,6 @@ import { AcquisitionCodeIssuer } from './service/acquisition.code.issuer';
 		InstructorUserRepository,
 		GetInstructorSectionListQuery,
 		GetInstructorSectionQuery,
-		GetInstructorPowerScoreQuery,
 		GetInstructorProfileQuery,
 		GetInstructorInvitationQuery,
 		CreateInstructorInvitationCommand,

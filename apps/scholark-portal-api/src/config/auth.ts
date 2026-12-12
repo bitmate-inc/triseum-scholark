@@ -4,6 +4,7 @@ import Joi from 'joi';
 import { parseBoolean, parseNumber } from '../lib/config/parse-env';
 
 export const envSchema = {
+	ACQUISITION_CODE_ENCRYPTION_SECRET: Joi.string().min(32).optional(),
 	AUTH_COOKIE_SAME_SITE: Joi.string()
 		.valid('lax', 'none', 'strict')
 		.default('strict'),

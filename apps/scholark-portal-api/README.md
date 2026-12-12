@@ -27,7 +27,7 @@ src/lib/                        Adapted, app-local reusable primitives
 
 Each SectionGameListing has one grading option. LMS file export remains format-specific work; the pilot LMS format and stable external student identifier must be selected before an export adapter is added.
 
-Instructors save grading options with `POST /api/v1/instructor/me/sections/{sectionId}/game-listings/{sectionGameListingId}/grading-rules`. The API displays grades only after they are stored by the cutoff job. Editing the option after cutoff queues a replacement calculation using the same cutoff progress.
+Instructors save grading options with `POST /api/v1/instructor/me/sections/{sectionId}/game-listings/{sectionGameListingId}/grading-rules`. The API displays live grades before the listing cutoff and final grades after the cutoff job stores them. Editing the option after cutoff queues a replacement calculation using the same cutoff progress.
 
 The instructor section endpoint returns up to 50 roster rows per game listing and includes the total matching student count. Use `listingId`, `offset`, `search`, and `progress` to browse a listing. Supply `listingId` and `studentId` together to fetch that student's full progress and grade breakdown.
 
@@ -77,6 +77,7 @@ Configuration files under `src/config` are loaded automatically. Each file must 
 | `REDIS_URL` | Yes | - | Redis connection URL for browser-session storage |
 | `AUTH_SESSION_SECRET` | Yes | - | Secret used to sign browser-session cookies |
 | `AUTH_JWT_SECRET` | Yes | - | Secret used by the available JWT auth transport |
+| `ACQUISITION_CODE_ENCRYPTION_SECRET` | No | `AUTH_JWT_SECRET` | Stable secret of at least 32 characters used to encrypt newly issued codes for authorized display |
 | `AUTH_COOKIE_SECURE` | No | `false` | Send the browser-session cookie only over HTTPS |
 | `AUTH_COOKIE_SAME_SITE` | No | `strict` | Browser-session cookie policy: `strict`, `lax`, or `none` |
 | `AUTH_SESSION_REDIS_PREFIX` | No | `scholark:session:` | Redis key prefix used for browser sessions |
@@ -91,6 +92,8 @@ Configuration files under `src/config` are loaded automatically. Each file must 
 | `GAME_PROXY_COOKIE_NAME` | No | `scholark_game` | HttpOnly cookie name for game sessions |
 | `GAME_PROXY_TICKET_TTL_SECONDS` | No | `60` | Maximum one-time launch ticket lifetime (10-120 seconds) |
 | `GAME_PROXY_SESSION_TTL_SECONDS` | No | `3600` | Maximum game session lifetime, bounded by license expiry |
+
+Apply the database schema update before deploying the acquisition-code and pricing changes. Set a stable acquisition-code encryption secret before issuing new codes so JWT key rotation does not affect code display. Codes issued before this change can still be redeemed with their original value, and the portals display their saved suffix.
 
 The game origin serves the one-time ticket exchange and versioned runtime API at `/api/v1/game/launch/exchange`, `/api/v1/game/config`, `/api/v1/game/events`, `/api/v1/game/state`, and `/api/v1/game/progress`, as well as proxied game content under `/api/v1/game/content/`. Each Game Version defines its section hierarchy, labels, and metric definitions in its admin-managed `progressStructure`. Games report only the configured `sectionIndex` and metric values; ScholArk resolves labels and possible points from the licensed Game Version. `PUT /api/v1/game/progress` replaces the progress snapshot for the authenticated license. Completion percentages are stored as supplied and are not converted using a global threshold. Resume state remains separate at `/api/v1/game/state`. The proxy resolves its upstream from the licensed Game Version's admin-managed `runUrl`; publisher-domain verification and protection from internal-network destinations remain open security design work. HTTP upstreams are disabled by default; enabling them permits unencrypted API-to-game traffic and should be limited to legacy development/test builds.
 

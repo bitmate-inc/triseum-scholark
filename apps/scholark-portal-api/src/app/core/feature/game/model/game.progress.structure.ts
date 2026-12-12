@@ -12,7 +12,19 @@ export type GameProgressSectionDefinition = {
 	metricList: GameProgressMetricDefinition[];
 };
 
+export type GameProgressEventMapping = {
+	eventType: string;
+	eventSchemaVersion: number;
+	sectionIndex: string;
+	sectionPath?: string;
+	matchPath?: string;
+	matchValue?: string;
+	complete?: boolean;
+	metrics?: { key: string; path: string; aggregate: 'latest' | 'maximum' }[];
+};
+
 export type GameProgressStructure = {
+	eventMappings?: GameProgressEventMapping[];
 	schemaVersion: number;
 	sectionList: GameProgressSectionDefinition[];
 };
@@ -56,7 +68,7 @@ export function validateGameProgressStructure(structure: GameProgressStructure):
 				return `Section ${section.sectionIndex} has duplicate metric key ${metric.key}.`;
 			}
 			if (metric.key === POWER_SCORE_METRIC_KEY && metric.pointsPossible !== undefined) {
-				return 'Power score is reserved for the leaderboard.';
+				return 'The legacy power score metric does not have a fixed points maximum.';
 			}
 			if (metric.pointsPossible !== undefined
 				&& (!Number.isFinite(metric.pointsPossible) || metric.pointsPossible <= 0)) {
@@ -72,6 +84,26 @@ export function validateGameProgressStructure(structure: GameProgressStructure):
 		const parentSectionIndex = getParentSectionIndex(section.sectionIndex);
 		if (parentSectionIndex && !sectionByIndex.has(parentSectionIndex)) {
 			return `Section ${section.sectionIndex} is missing parent ${parentSectionIndex}.`;
+		}
+	}
+
+	if (structure.eventMappings != null && !Array.isArray(structure.eventMappings)) {
+		return 'Progress event mappings must be an array.';
+	}
+	for (const mapping of structure.eventMappings ?? []) {
+		if (!mapping || typeof mapping.eventType !== 'string' || typeof mapping.sectionIndex !== 'string'
+			|| (mapping.metrics != null && !Array.isArray(mapping.metrics))) {
+			return 'Progress event mappings must define a valid event and section.';
+		}
+		const section = sectionByIndex.get(mapping.sectionIndex);
+		if (!section || !mapping.eventType.trim() || !Number.isInteger(mapping.eventSchemaVersion)
+			|| mapping.eventSchemaVersion < 1 || (mapping.matchPath == null) !== (mapping.matchValue == null)
+			|| (!mapping.complete && !mapping.metrics?.length)
+			|| mapping.metrics?.some((metric) => !metric || typeof metric.path !== 'string'
+				|| !/^[\w-]+(?:\.[\w-]+)*$/.test(metric.path) || !['latest', 'maximum'].includes(metric.aggregate)
+				|| !section.metricList.some((target) => target.key === metric.key))
+			|| new Set(mapping.metrics?.map(({ key }) => key)).size !== (mapping.metrics?.length ?? 0)) {
+			return 'Progress event mappings must identify an event, a configured section, and valid metric or completion targets.';
 		}
 	}
 

@@ -478,7 +478,7 @@ function GameDetails({ game }: { game: AdminGameProfile }) {
 									} else {
 										setEditingVersionId(selectedVersion.id);
 									}
-								}} size="sm" type="button" variant="outline">{isEditingSelectedVersion ? <X size={13}/> : <Pencil size={13}/>} {isEditingSelectedVersion ? 'Cancel edit' : isPublished(selectedVersion.publishedAt) ? 'Edit support date' : 'Edit version'}</Button>
+								}} size="sm" type="button" variant="outline">{isEditingSelectedVersion ? <X size={13}/> : <Pencil size={13}/>} {isEditingSelectedVersion ? 'Cancel edit' : isPublished(selectedVersion.publishedAt) ? 'Edit support and mappings' : 'Edit version'}</Button>
 							</div>
 						</div>
 						<div className="game-version-workflow-actions">
@@ -494,12 +494,12 @@ function GameDetails({ game }: { game: AdminGameProfile }) {
 							<div><span>Runtime</span><a href={selectedVersion.runUrl} rel="noreferrer" target="_blank">Open runtime <ExternalLink size={13}/></a></div>
 						</div>
 						{selectedVersion.description && <p className="game-version-description">{selectedVersion.description}</p>}
-						{isPublished(selectedVersion.publishedAt) && <p className="game-version-readonly-note" role="note">Edit the support date here. To change the runtime or progress configuration, create a replacement version.</p>}
+						{isPublished(selectedVersion.publishedAt) && <p className="game-version-readonly-note" role="note">Edit the support date or event mappings here. A replacement version can change the runtime or progress structure.</p>}
 						{isEditingSelectedVersion && <GameVersionForm
 							onCancel={() => setEditingVersionId(undefined)}
 							onSubmit={async (input) => {
 								const updates = isPublished(selectedVersion.publishedAt)
-									? { supportedUntil: input.supportedUntil }
+									? { supportedUntil: input.supportedUntil, eventMappings: input.progressStructure?.eventMappings }
 									: input;
 								setCurrentGame(await updateAdminGameVersion(currentGame.id, selectedVersion.id, updates));
 								setEditingVersionId(undefined);
@@ -792,6 +792,7 @@ function GameVersionForm({
 	const [runUrl, setRunUrl] = useState(initial?.runUrl ?? '');
 	const [publishedAt, setPublishedAt] = useState(toDateTimeInput(version?.publishedAt));
 	const [isProgressStructureEnabled, setProgressStructureEnabled] = useState(Boolean(initial?.progressStructure));
+	const [eventMappings, setEventMappings] = useState(() => initial?.progressStructure?.eventMappings ? JSON.stringify(initial.progressStructure.eventMappings, null, 2) : "");
 	const [progressSchemaVersion, setProgressSchemaVersion] = useState(initial?.progressStructure?.schemaVersion ?? 1);
 	const [progressSectionList, setProgressSectionList] = useState(() =>
 		buildProgressSectionDraftList(initial?.progressStructure?.sectionList ?? []),
@@ -802,12 +803,17 @@ function GameVersionForm({
 	async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
 		event.preventDefault();
 		setError(undefined);
-		const progressStructure = isProgressStructureEnabled
+		const progressStructure = isSupportOnly && initial?.progressStructure ? { ...initial.progressStructure } : isProgressStructureEnabled
 			? flattenProgressSectionDraftList(progressSectionList, progressSchemaVersion)
 			: version ? null : undefined;
 
 		setSaving(true);
 		try {
+			if (progressStructure) {
+				const mappings: unknown = eventMappings.trim() ? JSON.parse(eventMappings) : [];
+				if (!Array.isArray(mappings)) throw new Error('Progress event mappings must be a JSON array.');
+				progressStructure.eventMappings = mappings;
+			}
 			await onSubmit({
 				description: description.trim() || undefined,
 				publishedAt: publishedAt ? new Date(publishedAt).toISOString() : version ? null : undefined,
@@ -891,6 +897,10 @@ function GameVersionForm({
 						<Button disabled={!publishedAt} onClick={() => setPublishedAt('')} size="sm" type="button" variant="outline">Clear date</Button>
 					</div>
 				</>}
+				{isProgressStructureEnabled && <label>Event-to-progress mappings (JSON)
+					<textarea rows={8} value={eventMappings} onChange={(event) => setEventMappings(event.target.value)} placeholder={'[{"eventType":"level.complete","eventSchemaVersion":1,"sectionIndex":"0","sectionPath":"sectionIndex","matchPath":"outcome","matchValue":"win","complete":true,"metrics":[{"key":"score","path":"metrics.score","aggregate":"maximum"}]}]'}/>
+					<span>Map events to a section by index. Use sectionPath to match a section index in the payload. Add matchPath and matchValue for a condition such as outcome = win. Metric paths read numeric values from the payload.</span>
+				</label>}
 			</div>
 			{error && <div className="institution-form-error" role="alert"><AlertCircle size={16}/>{error}</div>}
 			<div className="institution-form-actions">
@@ -991,6 +1001,7 @@ function GameAvailability({
 	const [publicForm, setPublicForm] = useState<{
 		version: AdminGameVersionProfile;
 		listing?: AdminGamePublicListingProfile;
+		priceOnly?: boolean;
 		replacement?: AdminGamePublicListingProfile;
 	} | undefined>(() => {
 		const version = game.versionList.find(({ id }) => id === initialVersionId);
@@ -1069,6 +1080,7 @@ function GameAvailability({
 					<div>{listing.priceGroupList.map(({ languageList, price }) => `${languageList.join(', ')}: ${formatPrice(price)}`).join(' · ') || 'No language pricing'}</div>
 					<div className="game-workflow-actions">
 						{!isPublished(listing.publishedAt) ? <Button onClick={() => setPublicForm({ version, listing })} size="sm" type="button" variant="outline">Edit listing</Button> : <>
+							<Button onClick={() => setPublicForm({ version, listing, priceOnly: true })} size="sm" type="button" variant="outline">Edit prices</Button>
 							{state !== 'closed' && <Button onClick={() => setPublicForm({ version, listing })} size="sm" type="button" variant="outline">Close listing</Button>}
 							<Button onClick={() => setPublicForm({ version, replacement: listing })} size="sm" type="button" variant="outline">Create replacement</Button>
 						</>}
@@ -1087,6 +1099,7 @@ function GameAvailability({
 				onCancel={() => setPublicForm(undefined)}
 				onSaved={(updatedGame, message) => { onGameSaved(updatedGame); setPublicForm(undefined); setNotice(message); }}
 				publicListing={publicForm.listing}
+				priceOnly={publicForm.priceOnly}
 				replacement={publicForm.replacement}
 				version={publicForm.version}
 				versionOptions={game.versionList}
@@ -1101,6 +1114,7 @@ function GameListingForm({
 	onCancel,
 	onSaved,
 	publicListing,
+	priceOnly = false,
 	replacement,
 	version: initialVersion,
 	versionOptions,
@@ -1110,6 +1124,7 @@ function GameListingForm({
 	onCancel: () => void;
 	onSaved: (game: AdminGameProfile, message: string) => void;
 	publicListing?: AdminGamePublicListingProfile;
+	priceOnly?: boolean;
 	replacement?: AdminGamePublicListingProfile;
 	version: AdminGameVersionProfile;
 	versionOptions: AdminGameVersionProfile[];
@@ -1123,17 +1138,18 @@ function GameListingForm({
 	const [priceGroupFormList, setPriceGroupFormList] = useState(() => terms
 		? terms.priceGroupList.map((priceGroup) => ({
 			key: priceGroup.id,
+			currency: priceGroup.price.currency,
 			languages: priceGroup.languageList.join(', '),
 			price: (priceGroup.price.minorUnitAmount / 100).toFixed(2),
 		}))
-		: [{ key: crypto.randomUUID(), languages: 'en', price: '' }]);
+		: [{ key: crypto.randomUUID(), currency: 'USD', languages: 'en', price: '' }]);
 	const [available, setAvailable] = useState(terms?.available ?? true);
 	const [startAt, setStartAt] = useState(toDateTimeInput(existingListing?.startAt ?? new Date(Math.ceil(Math.max(Date.now(), replacement?.endAt ? Date.parse(replacement.endAt) : 0) / 60_000) * 60_000).toISOString()));
 	const [endAt, setEndAt] = useState(toDateTimeInput(existingListing?.endAt));
 	const [publishedAt, setPublishedAt] = useState(toDateTimeInput(existingListing?.publishedAt));
 	const [error, setError] = useState<string>();
 	const [isSaving, setSaving] = useState(false);
-	const isClosingPublishedListing = Boolean(existingListing && isPublished(existingListing.publishedAt));
+	const isClosingPublishedListing = !priceOnly && Boolean(existingListing && isPublished(existingListing.publishedAt));
 
 	useEffect(() => {
 		const dialog = dialogRef.current;
@@ -1190,7 +1206,7 @@ function GameListingForm({
 
 		const priceGroupList = priceGroupFormList.map((priceGroup) => ({
 			languageList: priceGroup.languages.split(',').map((language) => language.trim()).filter(Boolean),
-			price: { currency: 'USD', minorUnitAmount: Math.round(Number(priceGroup.price) * 100) },
+			price: { currency: priceGroup.currency, minorUnitAmount: Math.round(Number(priceGroup.price) * 100) },
 		}));
 		if (priceGroupList.some((priceGroup) => priceGroup.languageList.length === 0)) {
 			setError('Each price group needs at least one language.');
@@ -1199,6 +1215,17 @@ function GameListingForm({
 		const normalizedLanguageList = priceGroupList.flatMap((priceGroup) => priceGroup.languageList.map((language) => language.toLowerCase()));
 		if (new Set(normalizedLanguageList).size !== normalizedLanguageList.length) {
 			setError('A language can only appear in one price group.');
+			return;
+		}
+		if (priceOnly && publicListing) {
+			setSaving(true);
+			try {
+				onSaved(await updateAdminPublicGameListing(gameId, publicListing.id, { priceGroupList }), 'Public listing prices updated.');
+			} catch (error) {
+				setError(error instanceof Error ? error.message : 'Prices could not be saved.');
+			} finally {
+				setSaving(false);
+			}
 			return;
 		}
 		const message = !publishedAt ? 'Public listing draft saved.' : Date.parse(publishedAt) > Date.now()
@@ -1270,14 +1297,15 @@ function GameListingForm({
 							{priceGroupFormList.map((priceGroup, index) => <div className="game-listing-price-group" key={priceGroup.key}>
 								<div className="game-listing-price-group-heading">
 									<strong>Price group {index + 1}</strong>
-									{priceGroupFormList.length > 1 && <Button aria-label={`Remove price group ${index + 1}`} onClick={() => setPriceGroupFormList((current) => current.filter((_, itemIndex) => itemIndex !== index))} size="icon" type="button" variant="outline"><X aria-hidden="true"/></Button>}
+									{!priceOnly && priceGroupFormList.length > 1 && <Button aria-label={`Remove price group ${index + 1}`} onClick={() => setPriceGroupFormList((current) => current.filter((_, itemIndex) => itemIndex !== index))} size="icon" type="button" variant="outline"><X aria-hidden="true"/></Button>}
 								</div>
-								<label>Languages<input autoComplete="off" onChange={(event) => setPriceGroupFormList((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, languages: event.target.value } : item))} placeholder="en, en-CA, fr" required value={priceGroup.languages}/><span>Comma-separated language tags, for example en or fr-CA.</span></label>
-								<label>Price per learner (USD)<input min="0" onChange={(event) => setPriceGroupFormList((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, price: event.target.value } : item))} required step="0.01" type="number" value={priceGroup.price}/></label>
+								<label>Languages<input readOnly={priceOnly} autoComplete="off" onChange={(event) => setPriceGroupFormList((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, languages: event.target.value } : item))} placeholder="en, en-CA, fr" required value={priceGroup.languages}/><span>Comma-separated language tags, for example en or fr-CA.</span></label>
+								<label>Price per learner ({priceGroup.currency})<input min="0" onChange={(event) => setPriceGroupFormList((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, price: event.target.value } : item))} required step="0.01" type="number" value={priceGroup.price}/></label>
 							</div>)}
-							<Button onClick={() => setPriceGroupFormList((current) => [...current, { key: crypto.randomUUID(), languages: '', price: '' }])} size="sm" type="button" variant="outline"><Plus size={14}/> Add price group</Button>
+							{!priceOnly && <Button onClick={() => setPriceGroupFormList((current) => [...current, { key: crypto.randomUUID(), currency: 'USD', languages: '', price: '' }])} size="sm" type="button" variant="outline"><Plus size={14}/> Add price group</Button>}
 						</div>
-						<div className="institution-form-fields">
+						{priceOnly && <p className="game-empty-note">Price edits apply to future checkouts. Review price changes when ScholArk is connected to a billing or booking system.</p>}
+						{!priceOnly && <><div className="institution-form-fields">
 							<label className="game-featured-toggle"><input checked={available} onChange={(event) => setAvailable(event.target.checked)} type="checkbox"/><span>Available to acquire</span></label>
 							<label>Starts<input onChange={(event) => setStartAt(event.target.value)} required type="datetime-local" value={startAt}/></label>
 							<label>Ends<input min={startAt} onChange={(event) => setEndAt(event.target.value)} type="datetime-local" value={endAt}/><span>Leave blank for no end date.</span></label>
@@ -1287,12 +1315,12 @@ function GameListingForm({
 							<Button onClick={() => setPublishedAt(toDateTimeInput(new Date().toISOString()))} size="sm" type="button" variant="outline">Set to now</Button>
 							<Button onClick={() => setPublishedAt(tomorrowAtNine())} size="sm" type="button" variant="outline">Tomorrow, 9:00 AM</Button>
 							<Button disabled={!publishedAt} onClick={() => setPublishedAt('')} size="sm" type="button" variant="outline">Clear</Button>
-						</div>
+						</div></>}
 					</>}
 					{error && <div className="institution-form-error" role="alert"><AlertCircle size={16}/>{error}</div>}
 					<div className="institution-form-actions">
 						<Button disabled={isSaving} onClick={onCancel} size="sm" type="button" variant="outline"><X size={14}/> Cancel</Button>
-						<Button disabled={isSaving || Boolean(replacementNeedsClosing)} size="sm" type="submit"><Check size={14}/>{isSaving ? 'Saving...' : isClosingPublishedListing ? 'Review closure' : publishedAt ? 'Review publication' : existingListing ? 'Save draft' : 'Create draft'}</Button>
+						<Button disabled={isSaving || Boolean(replacementNeedsClosing)} size="sm" type="submit"><Check size={14}/>{isSaving ? 'Saving...' : priceOnly ? 'Save prices' : isClosingPublishedListing ? 'Review closure' : publishedAt ? 'Review publication' : existingListing ? 'Save draft' : 'Create draft'}</Button>
 					</div>
 				</form>
 			</div>

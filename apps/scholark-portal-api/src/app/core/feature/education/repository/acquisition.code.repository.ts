@@ -22,6 +22,7 @@ export class AcquisitionCodeRepository extends MikroOrmEntityRepository<Acquisit
 	create(data: {
 		codeDigest: string;
 		codeSuffix: string;
+		encryptedCode?: string;
 		sectionGameListing: SectionGameListing;
 		expiresAt: Date;
 	}): AcquisitionCode {

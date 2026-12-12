@@ -164,3 +164,28 @@ describe(calculateSectionGameGrade.name, () => {
 		expect(result.gradingProgress).toBe('incompatible');
 	});
 });
+
+it('awards configured completion points and applies independent point ranges to a partial result', () => {
+	const result = calculateSectionGameGrade(1, {
+		schemaVersion: 1,
+		sectionList: [
+			{ sectionIndex: '0', label: 'First level', metricList: [] },
+			{ sectionIndex: '1', label: 'Second level', metricList: [] },
+		],
+	}, {
+		sectionList: [{ sectionIndex: '0', completed: true }],
+	}, {
+		schemaVersion: 1,
+		progressSchemaVersion: 1,
+		method: SectionGameGradingMethod.COMPLETION_POINTS,
+		sectionIndexList: ['0', '1'],
+		levelPoints: { '0': 25, '1': 75 },
+		scoreMaximum: 100,
+		letterGradeRanges: [{ minimum: 0, maximum: 25, value: 'F' }],
+		passFailRanges: [{ minimum: 25, maximum: 100, value: 'pass' }],
+	});
+	expect(result).toMatchObject({
+		scoreGiven: 25, percentage: 25, gradingProgress: 'pending', letterGrade: 'F', passFail: 'pass',
+		sectionResultList: [{ points: 25, pointsPossible: 25 }, { points: 0, pointsPossible: 75 }],
+	});
+});

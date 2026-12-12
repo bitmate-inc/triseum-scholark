@@ -2,6 +2,8 @@ import {
 	Body,
 	Controller,
 	Get,
+	Header,
+	HttpCode,
 	NotFoundException,
 	Param,
 	ParseUUIDPipe,
@@ -21,12 +23,21 @@ import {
 	ApiOperation,
 	ApiTags,
 } from '@nestjs/swagger';
+import {
+	ArrayMaxSize,
+	ArrayNotEmpty,
+	ArrayUnique,
+	IsArray,
+	IsISO8601,
+	IsUUID
+} from 'class-validator';
 
 import { CreateAdminCourseCommand } from '../../core/feature/admin/command/create.admin.course.command';
 import { CreateAdminInstitutionCommand } from '../../core/feature/admin/command/create.admin.institution.command';
 import { CreateAdminInstructorCommand } from '../../core/feature/admin/command/create.admin.instructor.command';
 import { CreateAdminSectionCommand } from '../../core/feature/admin/command/create.admin.section.command';
 import { CreateAdminSectionGameListingCommand } from '../../core/feature/admin/command/create.admin.section.game.listing.command';
+import { ExtendAdminSectionGameLicensesCommand } from '../../core/feature/admin/command/extend.admin.section.game.licenses.command';
 import { UpdateAdminCourseCommand } from '../../core/feature/admin/command/update.admin.course.command';
 import { UpdateAdminInstitutionCommand } from '../../core/feature/admin/command/update.admin.institution.command';
 import { UpdateAdminInstructorCommand } from '../../core/feature/admin/command/update.admin.instructor.command';
@@ -71,6 +82,20 @@ import {
 } from './admin.section-game-listing.dto';
 import { CreateAdminSectionGameListingRequestDto, UpdateAdminSectionGameListingRequestDto } from './admin.section-game-listing.mutation.dto';
 
+class ExtendSectionGameLicensesRequestDto {
+
+	@IsArray()
+	@ArrayNotEmpty()
+	@ArrayMaxSize(100)
+	@ArrayUnique()
+	@IsUUID('all', { each: true })
+	licenseIds!: string[];
+
+	@IsISO8601({ strict: true })
+	endAt!: string;
+
+}
+
 @ApiTags('Admin')
 @ApiCookieAuth()
 @ApiForbiddenResponse({ description: 'An administrator account is required' })
@@ -79,6 +104,7 @@ import { CreateAdminSectionGameListingRequestDto, UpdateAdminSectionGameListingR
 export class AdminEducationController {
 
 	constructor(
+		private readonly extendSectionGameLicensesCommand: ExtendAdminSectionGameLicensesCommand,
 		private readonly createAdminSectionCommand: CreateAdminSectionCommand,
 		private readonly createAdminSectionGameListingCommand: CreateAdminSectionGameListingCommand,
 		private readonly createAdminCourseCommand: CreateAdminCourseCommand,
@@ -259,6 +285,7 @@ export class AdminEducationController {
 	}
 
 	@Get('section-game-listings/:id')
+	@Header('Cache-Control', 'no-store')
 	@ApiOperation({ operationId: 'admin_getSectionGameListingById', summary: 'Get a section game listing for portal administration' })
 	@ApiOkResponse({ type: GetAdminSectionGameListingDetailResponseDto })
 	@ApiNotFoundResponse({ description: 'Section game listing not found' })
@@ -270,14 +297,26 @@ export class AdminEducationController {
 			throw new NotFoundException('Section game listing not found');
 		}
 
-		const userList = await this.getAdminSectionGameListingQuery.getUserList(id);
-		return GetAdminSectionGameListingDetailResponseDto.fromDetail(result.sectionGameListing, userList);
+		const [userList, acquisitionCodeList] = await Promise.all([
+			this.getAdminSectionGameListingQuery.getUserList(id),
+			this.getAdminSectionGameListingQuery.getAcquisitionCodes(id),
+		]);
+		return { ...GetAdminSectionGameListingResponseDto.fromEntity(result.sectionGameListing), userList, acquisitionCodeList };
+	}
+
+	@Patch('section-game-listings/:id/licenses')
+	@HttpCode(204)
+	async extendSectionGameLicenses(
+		@Param('id', ParseUUIDPipe) id: string,
+		@Body() body: ExtendSectionGameLicensesRequestDto,
+	): Promise<void> {
+		await this.extendSectionGameLicensesCommand.execute(id, body.licenseIds, new Date(body.endAt));
 	}
 
 	@Patch('section-game-listings/:id')
-	@ApiOperation({ operationId: 'admin_updateSectionGameListing', summary: 'Update an unpublished section game listing' })
+	@ApiOperation({ operationId: 'admin_updateSectionGameListing', summary: 'Update a draft section listing or the prices of a published listing' })
 	@ApiOkResponse({ type: GetAdminSectionGameListingResponseDto })
-	@ApiConflictResponse({ description: 'Published listings are immutable; create a replacement instead' })
+	@ApiConflictResponse({ description: 'Published listing terms other than pricing require a replacement' })
 	@ApiNotFoundResponse({ description: 'Section game listing or selected association not found' })
 	async updateSectionGameListing(
 		@Param('id', ParseUUIDPipe) id: string,

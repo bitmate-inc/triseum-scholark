@@ -52,6 +52,13 @@ export class SectionGameListing {
 	@Embedded(() => Money, { nullable: true, prefix: 'additional_license_price_' })
 	additionalLicensePrice?: Money | null;
 
+	@Property({ nullable: true, type: 'json', hidden: true })
+	institutionPriceHistory?: {
+		effectiveUntil: string;
+		includedMinorUnits: number;
+		additionalMinorUnits: number;
+	}[];
+
 	@Property({ nullable: true, type: 'integer' })
 	includedLicenseQuantity?: number | null;
 

@@ -25,9 +25,9 @@ export function SectionInvite({ sectionId, listingId }: { sectionId: string; lis
 		setCopyStatus(undefined);
 		try {
 			const invite = await createInvite({ sectionId, listingId }).unwrap();
-			const pathname = getPathname({ locale, href: `/section-game-listing/${listingId}/invite` });
+			const pathname = getPathname({ locale, href: `/section/listing/${listingId}/acquire` });
 			const url = new URL(pathname, window.location.origin);
-			url.hash = new URLSearchParams({ code: invite.code }).toString();
+			url.searchParams.set("code", invite.code);
 			setLink({ url: url.href, expiresAt: invite.expiresAt });
 		} catch {
 			// The mutation exposes the request error in the panel.

@@ -105,6 +105,30 @@ function validateGradingRuleConfig(config: SectionGameGradingRuleConfig): void {
 	if (config.method === SectionGameGradingMethod.POINTS && config.sectionIndexList.length === 0) {
 		throw new BadRequestException('Points grading requires at least one section.');
 	}
+	if (config.method === SectionGameGradingMethod.COMPLETION_POINTS) {
+		const entries = Object.entries(config.levelPoints ?? {});
+		if (entries.length === 0 || entries.length !== config.sectionIndexList.length
+			|| entries.some(([index, points]) => !config.sectionIndexList.includes(index) || !Number.isFinite(points) || points <= 0)
+			|| Math.abs(entries.reduce((sum, [, points]) => sum + points, 0) - config.scoreMaximum) > 1e-8) {
+			throw new BadRequestException('Enter positive points for each selected level. The total must equal the score maximum.');
+		}
+	}
+	for (const ranges of [config.letterGradeRanges, config.passFailRanges]) {
+		if (!ranges) continue;
+		if (ranges.some((range) => !range || typeof range !== 'object')) {
+			throw new BadRequestException('Enter a valid minimum, maximum, and value for each range.');
+		}
+		const sorted = [...ranges].sort((a, b) => a.minimum - b.minimum);
+		if (sorted.some((range, index) => !range || !Number.isFinite(range.minimum) || !Number.isFinite(range.maximum)
+			|| range.minimum < 0 || range.maximum > config.scoreMaximum || range.minimum > range.maximum
+			|| (index > 0 && sorted[index - 1]!.maximum >= range.minimum))) {
+			throw new BadRequestException('Grade point ranges must be within the score maximum and cannot overlap.');
+		}
+	}
+	if (config.letterGradeRanges?.some(({ value }) => typeof value !== 'string' || !value.trim() || value.length > 12)
+		|| config.passFailRanges?.some(({ value }) => value !== 'pass' && value !== 'fail')) {
+		throw new BadRequestException('Enter a letter grade or pass/fail for each range.');
+	}
 	if (config.method === SectionGameGradingMethod.COMPLETION_THRESHOLD
 		&& (config.completionThresholdPercent === undefined
 			|| !Number.isFinite(config.completionThresholdPercent)

@@ -104,6 +104,9 @@ export class SectionGameListingResponseDto {
 	@ApiProperty({ format: 'uuid' })
 	gameVersionId!: string;
 
+	@ApiPropertyOptional({ format: 'date' })
+	supportedUntil?: string;
+
 	@ApiPropertyOptional({ type: MoneyDto })
 	price?: MoneyDto;
 
@@ -150,6 +153,7 @@ export class SectionGameListingResponseDto {
 			game: GameResponseDto.fromEntity(sectionGameListing.gameVersion.game),
 			designatedPayor: sectionGameListing.designatedPayor,
 			gameVersionId: sectionGameListing.gameVersion.id!,
+			supportedUntil: sectionGameListing.gameVersion.supportedUntil ?? undefined,
 			id: sectionGameListing.id!,
 			endAt: sectionGameListing.endAt,
 			includedLicenseQuantity: sectionGameListing.includedLicenseQuantity ?? undefined,

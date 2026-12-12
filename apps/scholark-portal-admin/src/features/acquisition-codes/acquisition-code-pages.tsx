@@ -233,6 +233,7 @@ export function AcquisitionCodeListPage() {
 					<label>Number of codes<input max={500} min={1} onChange={(event) => setQuantity(event.target.value)} required type="number" value={quantity}/></label>
 					<label>Valid through<input min={toDateInput(new Date())} onChange={(event) => setExpiresAt(event.target.value)} required type="date" value={expiresAt}/></label>
 				</div>
+				<p className="game-empty-note">The listing menu shows institution-paid assignments only.</p>
 				{(institutionError || sectionError) && <p role="alert">{institutionError || sectionError}</p>}
 				{batchSection && optionError && <div className="institution-form-error" role="alert"><AlertCircle size={16}/>{optionError}</div>}
 				{batchSection && !isLoadingOptions && !optionError && sectionGameListingList.length === 0 && <p className="game-empty-note">Create an institution-funded section game assignment before generating codes.</p>}

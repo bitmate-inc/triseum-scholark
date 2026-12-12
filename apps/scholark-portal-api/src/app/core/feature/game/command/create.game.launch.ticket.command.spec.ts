@@ -11,6 +11,7 @@ function createCommand(ticketTtlSeconds: number, licenseTtlSeconds: number) {
 		endAt: new Date(currentTime.getTime() + licenseTtlSeconds * 1000),
 		gameVersion: {
 			id: '00000000-0000-4000-8000-000000000003',
+			supportedUntil: undefined as string | undefined,
 			isPublished: () => true,
 		},
 		id: licenseId,
@@ -47,6 +48,19 @@ describe(CreateGameLaunchTicketCommand.name, () => {
 			expect.objectContaining({ purpose: 'game_launch', licenseId, sub: userId }),
 			expect.objectContaining({ expiresIn: 90 }),
 		);
+	});
+
+	it('keeps the license end date and rejects launches after the inclusive UTC support date', async () => {
+		const { command, jwtService, license } = createCommand(90, 3600);
+		const endAt = license.endAt;
+		license.gameVersion.supportedUntil = '2026-09-27';
+		const data = CreateGameLaunchTicketCommandData.create({ licenseId, userId });
+
+		expect((await command.execute(data)).validForSeconds).toBe(90);
+		jest.setSystemTime(new Date('2026-09-28T00:00:00.000Z'));
+		expect((await command.execute(data)).validationResult?.errorMessage).toContain('unavailable for launch');
+		expect(jwtService.signAsync).toHaveBeenCalledTimes(1);
+		expect(license.endAt).toBe(endAt);
 	});
 
 	it('caps ticket validity at the license expiry', async () => {

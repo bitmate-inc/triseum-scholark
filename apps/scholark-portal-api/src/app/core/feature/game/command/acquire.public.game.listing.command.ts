@@ -12,6 +12,7 @@ import { GameAcquisition, GameAcquisitionMechanism } from '../model/game.acquisi
 import { Game } from '../model/game.entity';
 import { GameLicense } from '../model/game.license.entity';
 import { GamePaymentAttempt } from '../model/game.payment.attempt.entity';
+import { isGameVersionSupported } from '../model/game.version.entity';
 import { GameAcquisitionRepository } from '../repository/game.acquisition.repository';
 import { GameLicenseRepository } from '../repository/game.license.repository';
 import { GameVersionRepository } from '../repository/game.version.repository';
@@ -91,6 +92,7 @@ export class AcquirePublicListingCommand {
 			|| paymentAttempt.user.id !== data.userId
 			|| !publicListing.canBeAcquired(paymentAttemptCreatedAt, listingEndAt)
 			|| !publicListing.gameVersion.isPublished(paymentAttemptCreatedAt)
+			|| !isGameVersionSupported(publicListing.gameVersion)
 			|| !publicListing.gameVersion.game.isPublished(paymentAttemptCreatedAt)) {
 			return AcquirePublicListingCommandResult.publicListingNotFoundFail();
 		}

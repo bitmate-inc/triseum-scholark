@@ -13,6 +13,7 @@ import {
 } from '../../core/feature/admin/query/get.admin.acquisition.code.list.query';
 import { AcquisitionCode } from '../../core/feature/education/model/acquisition.code.entity';
 import { AcquisitionCodeRedemption } from '../../core/feature/education/model/acquisition.code.redemption.entity';
+import { decryptAcquisitionCode } from '../../core/feature/education/model/acquisition.code.util';
 import { GameAcquisitionEvent } from '../../core/feature/game/model/game.acquisition.event.entity';
 import { AdminAcquisitionEventResponseDto } from './admin.billing.dto';
 
@@ -142,7 +143,7 @@ export class AdminAcquisitionCodeListItemResponseDto {
 		const now = new Date();
 		const status = code.revokedAt ? 'revoked' : code.expiresAt <= now ? 'expired' : 'active';
 		return {
-			code: `******-******-**${code.codeSuffix}`,
+			code: decryptAcquisitionCode(code.encryptedCode) ?? `Legacy code ending in ${code.codeSuffix}`,
 			sectionId: sectionGameListing?.section.id,
 			sectionGameListingId: sectionGameListing?.id,
 			sectionName: sectionGameListing?.section.name,

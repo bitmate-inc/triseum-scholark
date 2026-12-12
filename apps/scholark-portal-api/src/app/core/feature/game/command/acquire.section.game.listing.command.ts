@@ -13,6 +13,7 @@ import { UserEntityRepository } from '../../user/repository/user.entity.reposito
 import { GameAcquisition, GameAcquisitionMechanism } from '../model/game.acquisition.entity';
 import { GameLicense } from '../model/game.license.entity';
 import { GamePaymentAttempt } from '../model/game.payment.attempt.entity';
+import { isGameVersionSupported } from '../model/game.version.entity';
 import { GameAcquisitionRepository } from '../repository/game.acquisition.repository';
 import { GameLicenseRepository } from '../repository/game.license.repository';
 
@@ -94,6 +95,7 @@ export class AcquireSectionGameListingCommand {
 
 		if (!sectionGameListing || !paymentAttemptCreatedAt
 			|| !sectionGameListing.canBeAcquired(paymentAttemptCreatedAt)
+			|| !isGameVersionSupported(sectionGameListing.gameVersion)
 			|| paymentAttempt.sectionGameListing?.id !== sectionGameListing.id
 			|| paymentAttempt.user.id !== data.userId
 			|| paymentAttempt.language !== sectionGameListing.language

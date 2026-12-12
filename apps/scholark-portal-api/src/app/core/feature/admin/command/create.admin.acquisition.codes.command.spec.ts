@@ -1,5 +1,9 @@
 import { MikroOrmUnitOfWork } from '../../../../../lib/database/mikro.orm.unit.of.work';
-import { digestAcquisitionCode, getAcquisitionCodeSuffix } from '../../education/model/acquisition.code.util';
+import {
+	decryptAcquisitionCode,
+	digestAcquisitionCode,
+	getAcquisitionCodeSuffix
+} from '../../education/model/acquisition.code.util';
 import { SectionGameListingDesignatedPayor } from '../../education/model/section.game.listing.entity';
 import { AcquisitionCodeRepository } from '../../education/repository/acquisition.code.repository';
 import { SectionGameListingRepository } from '../../education/repository/section.game.listing.repository';
@@ -10,7 +14,12 @@ import { UserEntityRepository } from '../../user/repository/user.entity.reposito
 import { CreateAdminAcquisitionCodesCommand } from './create.admin.acquisition.codes.command';
 
 describe(CreateAdminAcquisitionCodesCommand.name, () => {
-	it('reveals generated codes once, persists only digests, and records the issuing Admin', async () => {
+	afterEach(() => jest.restoreAllMocks());
+
+	it('persists encrypted codes and digests, and records the issuing Admin', async () => {
+		jest.replaceProperty(process, 'env', {
+			...process.env, ACQUISITION_CODE_ENCRYPTION_SECRET: 'test-acquisition-code-encryption-secret',
+		});
 		const sectionGameListing = {
 			designatedPayor: SectionGameListingDesignatedPayor.INSTITUTION,
 			id: '00000000-0000-4000-8000-000000000001',
@@ -52,6 +61,8 @@ describe(CreateAdminAcquisitionCodesCommand.name, () => {
 				codeSuffix: getAcquisitionCodeSuffix(codeList[index]),
 			});
 			expect(persistedCode).not.toHaveProperty('code');
+			expect(persistedCode.encryptedCode).not.toContain(codeList[index]);
+			expect(decryptAcquisitionCode(persistedCode.encryptedCode)).toBe(codeList[index]);
 		}
 		const eventList = acquisitionEventRepository.saveBatch.mock.calls[0][0];
 		expect(eventList).toHaveLength(2);

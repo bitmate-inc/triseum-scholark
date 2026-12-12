@@ -8,7 +8,11 @@ import {
 	Play,
 	RefreshCw
 } from "lucide-react";
-import { useLocale, useTranslations } from "next-intl";
+import {
+	useLocale,
+	useNow,
+	useTranslations
+} from "next-intl";
 import { useState } from "react";
 
 import styles from "../../../../asset/style/student.module.css";
@@ -36,7 +40,10 @@ function getProgressPercentage(item: UserLibraryItem): number | undefined {
 function StudentGameRow({ item }: { item: UserLibraryItem }) {
 	const locale = useLocale();
 	const t = useTranslations("library");
+	const gradingStatus = useTranslations("instructor.gradingStatus");
 	const progress = getProgressPercentage(item);
+	const now = useNow();
+	const canPlay = item.status === "active" && (!item.gameVersion.supportedUntil || item.gameVersion.supportedUntil >= now.toISOString().slice(0, 10));
 	const status = item.status === "active" ? t("sectionAcquired") : item.status === "scheduled" ? t("scheduled") : t("sectionExpired");
 	const section = item.section;
 	if (!section) return null;
@@ -68,16 +75,16 @@ function StudentGameRow({ item }: { item: UserLibraryItem }) {
 					>
 						<span style={{ width: `${progress}%` }}/>
 					</div>}
-					{item.gradeResult ? <p className={styles.gradeSummary}>{t("grade")}: {item.gradeResult.content.scoreGiven == null
+					{item.gradeResult ? <p className={styles.gradeSummary} data-final={item.gradeResult.isFinal}><strong>{t(item.gradeResult.isFinal ? "finalGrade" : "liveGrade")}</strong> · {item.gradeResult.content.scoreGiven == null
 						? t("gradeUnavailable")
-						: `${formatNumber(item.gradeResult.content.scoreGiven, locale)} / ${formatNumber(item.gradeResult.content.scoreMaximum, locale)}`}</p> : null}
+						: `${formatNumber(item.gradeResult.content.scoreGiven, locale)} / ${formatNumber(item.gradeResult.content.scoreMaximum, locale)}`}{item.gradeResult.content.letterGrade && ` · ${item.gradeResult.content.letterGrade}`}{item.gradeResult.content.passFail && ` · ${t(item.gradeResult.content.passFail)}`} · {gradingStatus(item.gradeResult.content.gradingProgress)}</p> : null}
 				</div>
 				<dl className={styles.licenseMeta}>
 					<div><dt><CalendarDays aria-hidden="true"/>{item.status === "scheduled" ? t("accessStarts") : t("accessEnds")}</dt><dd>{formatDate(item.status === "scheduled" ? item.startAt : item.endAt, locale)}</dd></div>
 					<div><dt>{t("licenseStatus")}</dt><dd className={item.status === "active" ? styles.activeStatus : styles.inactiveStatus}>{status}</dd></div>
 				</dl>
 				<div className={styles.gameAction}>
-					{item.status === "active" ? <Link className={styles.runLink} href={`/library/${item.id}/run`}><Play aria-hidden="true"/>{progress !== undefined && progress > 0 ? t("resumeGame") : t("runGame")}</Link> : <Link className={styles.viewSectionLink} href={`/section/${section.slug}`}>{t("viewSection")}<ArrowRight aria-hidden="true"/></Link>}
+					{canPlay ? <Link className={styles.runLink} href={`/library/${item.id}/run`}><Play aria-hidden="true"/>{progress !== undefined && progress > 0 ? t("resumeGame") : t("runGame")}</Link> : <Link className={styles.viewSectionLink} href={`/section/${section.slug}`}>{t("viewSection")}<ArrowRight aria-hidden="true"/></Link>}
 				</div>
 			</article>
 		</li>
@@ -95,7 +102,7 @@ function StudentLibrary({ preferenceKey }: { preferenceKey: string }) {
 	const pageT = useTranslations("libraryPage");
 	const accountT = useTranslations("account");
 	const academicT = useTranslations("academicPages");
-	const { data, error, isLoading, refetch } = useGetUserLibraryQuery(undefined, { refetchOnMountOrArgChange: true });
+	const { data, error, isLoading, refetch } = useGetUserLibraryQuery(undefined, { refetchOnMountOrArgChange: true, pollingInterval: 30000 });
 	const [preference, setPreference] = useState(() => {
 		try {
 			return window.localStorage.getItem(preferenceKey);

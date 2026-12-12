@@ -129,6 +129,27 @@ function createContext(purchaseType: 'public' | 'section', sessionOverrides: Par
 }
 
 describe(CreateGameCheckoutCommand.name, () => {
+	it.each(['public', 'section'] as const)('uses the original price when retrying a %s payment attempt after a listing edit', async (purchaseType) => {
+		const context = createContext(purchaseType);
+		context.attempt.stripeCheckoutSessionId = '';
+		context.publicListing.priceGroupList.getItems()[0]!.price.minorUnitAmount = 3000;
+
+		if (purchaseType === 'public') {
+			await context.command.createGameCheckout(CreateGameCheckoutCommandData.create({
+				language: 'en', publicListingId: context.publicListing.id, userId: context.user.id,
+			}));
+		} else {
+			await context.command.createSectionGameListingCheckout(CreateSectionGameListingCheckoutCommandData.create({
+				sectionGameListingId: context.sectionGameListing.id, userId: context.user.id,
+			}));
+		}
+
+		expect(context.stripe.checkout.sessions.create).toHaveBeenCalledWith(
+			expect.objectContaining({ line_items: [expect.objectContaining({ price_data: expect.objectContaining({ unit_amount: 1200 }) })] }),
+			expect.anything(),
+		);
+	});
+
 	it.each(['public', 'section'] as const)('reuses the existing open %s Checkout Session', async (purchaseType) => {
 		const context = createContext(purchaseType);
 		const result = purchaseType === 'public'

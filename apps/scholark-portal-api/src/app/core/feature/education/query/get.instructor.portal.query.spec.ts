@@ -2,6 +2,7 @@ import { EntityManager } from '@mikro-orm/postgresql';
 
 import { GameLicense } from '../../game/model/game.license.entity';
 import { GameProgressSnapshot } from '../../game/model/game.progress.snapshot.entity';
+import { GameGradeResult } from '../model/game.grade.result.entity';
 import { InstructorUser } from '../model/instructor.user.entity';
 import { Section } from '../model/section.entity';
 import { SectionGameGradingRule } from '../model/section.game.grading.rule.entity';
@@ -89,6 +90,41 @@ describe('GetInstructorSectionQuery', () => {
 			gradingRuleList,
 			gradeResultList: [],
 		});
+	});
+
+	it.each([false, true])('returns the correct detail grade when the listing has expired: %s', async (expired) => {
+		const progressStructure = { schemaVersion: 1, sectionList: [] };
+		const listing = { id: 'listing-1', endAt: new Date(Date.now() + (expired ? -60_000 : 60_000)) };
+		const license = { id: 'license-1', sectionGameListing: listing, gameVersion: { progressStructure } };
+		const snapshot = { gameLicense: license, schemaVersion: 1, content: { summary: { completionPercent: 85 } } };
+		const rule = {
+			sectionGameListing: listing,
+			config: {
+				method: 'completion_threshold', progressSchemaVersion: 1, sectionIndexList: [], scoreMaximum: 10, completionThresholdPercent: 80,
+			},
+		};
+		const frozen = { gameLicense: license, gradingRule: rule, content: { scoreGiven: 0 } };
+
+		findOne.mockResolvedValueOnce({ instructor: { id: 'instructor-1' } }).mockResolvedValueOnce({ id: 'section-1' });
+		find.mockResolvedValueOnce([listing]).mockResolvedValueOnce([license]).mockResolvedValueOnce([rule]).mockResolvedValueOnce([snapshot]);
+		execute.mockResolvedValueOnce([{ id: license.id, listing_id: listing.id, total: 1 }]);
+		if (expired) {
+			find.mockResolvedValueOnce([frozen]);
+		}
+
+		const result = await query.execute('user-1', 'section-1', { listingId: listing.id, studentId: 'student-1' });
+
+		if (expired) {
+			expect(result?.gradeResultList).toEqual([frozen]);
+			expect(find).toHaveBeenLastCalledWith(GameGradeResult, expect.objectContaining({ frozen: true }), expect.anything());
+		} else {
+			expect(result?.gradeResultList).toEqual([expect.objectContaining({
+				gameLicense: license,
+				gradingRule: rule,
+				content: expect.objectContaining({ scoreGiven: 10, scoreMaximum: 10 }),
+			})]);
+			expect(find).toHaveBeenCalledTimes(4);
+		}
 	});
 
 	it('does not query student licenses when the section has no game listings', async () => {

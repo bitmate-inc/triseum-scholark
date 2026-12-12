@@ -5,7 +5,7 @@ import { GameProgressSnapshot } from '../../game/model/game.progress.snapshot.en
 import { SectionGameGradingMethod, type SectionGameGradingRule } from '../model/section.game.grading.rule.entity';
 import { GameGradeResultRepository } from '../repository/game.grade.result.repository';
 import { getGameProgressSnapshotHash } from '../service/game.progress.snapshot.hash';
-import { calculateSectionGameGrade } from '../service/section.game.grading.calculator';
+import { applyGradePointRanges, calculateSectionGameGrade } from '../service/section.game.grading.calculator';
 
 @Injectable()
 export class CalculateGameLicenseGradeCommand {
@@ -35,7 +35,10 @@ export class CalculateGameLicenseGradeCommand {
 			const legacyContent = legacy?.progressSnapshot && calculateSectionGameGrade(
 				rule.config.progressSchemaVersion, license.gameVersion.progressStructure, legacy.sourceProgressContent, rule.config,
 			);
-			const content = grade?.content ?? legacyContent;
+			const completionPoints = rule.config.method === SectionGameGradingMethod.COMPLETION_POINTS;
+			const content = grade?.content ?? legacyContent ?? (completionPoints
+				? calculateSectionGameGrade(rule.config.progressSchemaVersion, license.gameVersion.progressStructure, {}, rule.config)
+				: undefined);
 			if (!content && !finalizeIncomplete) {
 				return [];
 			}
@@ -50,14 +53,15 @@ export class CalculateGameLicenseGradeCommand {
 				sourceProgressContent: snapshot?.content ?? legacy?.sourceProgressContent ?? {},
 				sourceProgressHash: grade?.sourceProgressHash ?? legacy?.sourceProgressHash ?? getGameProgressSnapshotHash(rule.config.progressSchemaVersion, {}),
 				createdAt: cutoff,
-				content: finalizeIncomplete && (!content || content.gradingProgress === 'pending') ? {
+				content: finalizeIncomplete && (!content || content.gradingProgress === 'pending') ? applyGradePointRanges({
 					activityProgress: content?.activityProgress ?? 'unknown',
 					gradingProgress: 'fully_graded' as const,
 					scoreGiven: 0,
 					scoreMaximum: rule.config.scoreMaximum,
 					percentage: 0,
 					sectionResultList: content?.sectionResultList ?? [],
-				} : content!,
+				}, rule.config) : completionPoints && content?.gradingProgress === 'pending'
+					? { ...content, gradingProgress: 'fully_graded' as const } : content!,
 			}];
 		});
 		const gradedIds = new Set(resultList.map(({ gameLicense }) => gameLicense.id));

@@ -10,6 +10,7 @@ import type { RedisClientType } from '@redis/client';
 import authConfig from '../../../config/auth';
 import gameProxyConfig from '../../../config/game-proxy';
 import { GameLicense } from '../../core/feature/game/model/game.license.entity';
+import { isGameVersionSupported } from '../../core/feature/game/model/game.version.entity';
 import { GameLicenseRepository } from '../../core/feature/game/repository/game.license.repository';
 import { RedisClient } from '../../core/infrastructure/redis/redis.module';
 
@@ -36,7 +37,7 @@ type GameLaunchTicketClaims = {
 };
 
 export type GameContentLicense = Pick<GameLicense, 'id' | 'isActive'> & {
-	gameVersion: Pick<GameLicense['gameVersion'], 'id' | 'isPublished' | 'runUrl'>;
+	gameVersion: Pick<GameLicense['gameVersion'], 'id' | 'isPublished' | 'runUrl' | 'supportedUntil'>;
 };
 
 @Injectable()
@@ -168,7 +169,8 @@ export class GameLaunchSessionService {
 				&& license.id === claims.licenseId
 				&& license.isActive()
 				&& license.gameVersion.id === claims.gameVersionId
-				&& license.gameVersion.isPublished(),
+				&& license.gameVersion.isPublished()
+				&& isGameVersionSupported(license.gameVersion),
 		);
 	}
 

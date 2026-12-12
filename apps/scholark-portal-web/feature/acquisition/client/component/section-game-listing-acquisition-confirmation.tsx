@@ -13,7 +13,12 @@ import {
 	MonitorPlay,
 } from "lucide-react";
 import Image from "next/image";
-import { useFormatter, useLocale, useNow, useTranslations } from "next-intl";
+import {
+	useFormatter,
+	useLocale,
+	useNow,
+	useTranslations
+} from "next-intl";
 import { useEffect } from "react";
 
 import styles from "../../../../asset/style/acquisition.module.css";
@@ -24,14 +29,17 @@ import type { SectionGameListing } from "../../../catalog/shared/model/education
 import { formatListingPrice } from "../../../catalog/shared/model/game";
 import { useGetUserLibraryQuery } from "../../../library/client/api/library-api";
 import { useAcquireSectionGameListingMutation } from "../api/acquisition-api";
+import { SectionGameListingCodeRedemption } from "./section-game-listing-code-redemption";
 
-export function SectionGameListingAcquisitionConfirmation({ sectionGameListing }: { sectionGameListing: SectionGameListing }) {
+export function SectionGameListingAcquisitionConfirmation({ sectionGameListing, initialCode }: { sectionGameListing: SectionGameListing; initialCode?: string }) {
 	const locale = useLocale();
 	const format = useFormatter();
 	const now = useNow();
 	const t = useTranslations("acquisition");
+	const catalog = useTranslations("catalog");
 	const router = useRouter();
-	const returnPath = `/section-game-listing/${sectionGameListing.id}/acquire`;
+	const supportEnded = Boolean(sectionGameListing.supportedUntil && sectionGameListing.supportedUntil < now.toISOString().slice(0, 10));
+	const returnPath = `/section/listing/${sectionGameListing.id}/acquire${initialCode ? `?code=${encodeURIComponent(initialCode)}` : ""}`;
 	const session = useAuthGetSessionQuery();
 	const library = useGetUserLibraryQuery(undefined, { skip: !session.data });
 	const [acquire, acquisition] = useAcquireSectionGameListingMutation();
@@ -44,10 +52,10 @@ export function SectionGameListingAcquisitionConfirmation({ sectionGameListing }
 	const sessionUnavailable = session.isError && (!("status" in session.error) || session.error.status !== 401);
 
 	useEffect(() => {
-		if (!session.isLoading && !sessionUnavailable && (!session.data || session.isError)) {
+		if (!supportEnded && !session.isLoading && !sessionUnavailable && (!session.data || session.isError)) {
 			router.replace(`/auth/login?backTo=${encodeURIComponent(returnPath)}`);
 		}
-	}, [returnPath, router, session.data, session.isError, session.isLoading, sessionUnavailable]);
+	}, [returnPath, router, session.data, session.isError, session.isLoading, sessionUnavailable, supportEnded]);
 
 	async function confirm() {
 		if (activeLicense || scheduledLicense) {
@@ -58,6 +66,14 @@ export function SectionGameListingAcquisitionConfirmation({ sectionGameListing }
 		if ("data" in response && response.data) {
 			window.location.assign(response.data.checkoutUrl);
 		}
+	}
+
+	if (supportEnded) {
+		return <main className={styles.page}>
+			<h1>{sectionGameListing.game.title}</h1>
+			<p>{catalog("gameVersionSupportEnded")}</p>
+			<Link className={buttonVariants({ variant: "outline" })} href={`/section/${sectionGameListing.section.slug}`}>{t("returnToSection")}</Link>
+		</main>;
 	}
 
 	if (sessionUnavailable) {
@@ -81,6 +97,14 @@ export function SectionGameListingAcquisitionConfirmation({ sectionGameListing }
 				</div>
 			</main>
 		);
+	}
+
+	if (!library.error && sectionGameListing.designatedPayor === "institution") {
+		return <main className={styles.page}>
+			<p className={styles.kicker}>{sectionGameListing.section.name}</p>
+			<h1>{sectionGameListing.game.title}</h1>
+			<SectionGameListingCodeRedemption sectionGameListingId={sectionGameListing.id} initialCode={initialCode}/>
+		</main>;
 	}
 
 	if (library.error || sectionGameListing.designatedPayor !== "student" || !sectionGameListing.price) {

@@ -260,16 +260,47 @@ export class AdminSectionRosterResponseDto {
 
 }
 
+class AdminSectionGameListingLicenseResponseDto extends AdminSectionGameListingUserResponseDto {
+
+	@ApiProperty({ format: 'uuid' })
+	licenseId!: string;
+
+	@ApiProperty({ format: 'date-time' })
+	licenseStartAt!: Date;
+
+	@ApiProperty({ format: 'date-time' })
+	licenseEndAt!: Date;
+
+}
+
+class AdminSectionGameListingCodeResponseDto {
+
+	@ApiProperty()
+	id!: string;
+
+	@ApiPropertyOptional()
+	code?: string;
+
+	@ApiProperty()
+	codeSuffix!: string;
+
+	@ApiProperty({ format: 'date-time' })
+	expiresAt!: Date;
+
+	@ApiPropertyOptional({ format: 'date-time' })
+	revokedAt?: Date;
+
+	@ApiProperty()
+	usedCount!: number;
+
+}
+
 export class GetAdminSectionGameListingDetailResponseDto extends GetAdminSectionGameListingResponseDto {
 
-	@ApiProperty({ type: [AdminSectionGameListingUserResponseDto] })
-	userList!: AdminSectionGameListingUserResponseDto[];
+	@ApiProperty({ type: [AdminSectionGameListingLicenseResponseDto] })
+	userList!: AdminSectionGameListingLicenseResponseDto[];
 
-	static fromDetail(sectionGameListing: SectionGameListing, userList: Pick<User, 'id' | 'email' | 'firstName' | 'lastName'>[]): GetAdminSectionGameListingDetailResponseDto {
-		return {
-			...GetAdminSectionGameListingResponseDto.fromEntity(sectionGameListing),
-			userList: userList.map(AdminSectionGameListingUserResponseDto.fromUser),
-		};
-	}
+	@ApiProperty({ type: [AdminSectionGameListingCodeResponseDto] })
+	acquisitionCodeList!: AdminSectionGameListingCodeResponseDto[];
 
 }

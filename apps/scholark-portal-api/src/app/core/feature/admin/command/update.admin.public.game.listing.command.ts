@@ -46,6 +46,22 @@ export class UpdateAdminPublicGameListingCommand {
 			}
 
 			const isPublished = listing.isPublished();
+			if (isPublished && data.priceGroupList !== undefined && Object.entries(data).every(([key, value]) => value === undefined || key === 'priceGroupList')) {
+				const inputs = normalizePublicGameListingPriceGroupInputList(data.priceGroupList);
+				const groups = listing.priceGroupList.getItems();
+				const languageKey = (languages: string[]) => [...languages].map((language) => language.toLowerCase()).sort().join(',');
+				const byLanguages = new Map(groups.map((group) => [
+					languageKey(group.languageList.getItems().map(({ language }) => language)), group,
+				]));
+				if (inputs.length !== groups.length || inputs.some(({ languageList }) => !byLanguages.has(languageKey(languageList)))) {
+					throw new ConflictException('Published price edits must keep the existing language groups.');
+				}
+				for (const { languageList, price } of inputs) {
+					byLanguages.get(languageKey(languageList))!.price = price;
+				}
+				await this.publicGameListingRepository.save(listing);
+				return listing;
+			}
 			if (isPublished) {
 				if (!(data.endAt instanceof Date)
 					|| data.available !== undefined

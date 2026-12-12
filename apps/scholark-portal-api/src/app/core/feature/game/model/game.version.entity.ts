@@ -9,6 +9,13 @@ import {
 import { Game } from './game.entity';
 import type { GameProgressStructure } from './game.progress.structure';
 
+export function isGameVersionSupported(
+	version: { supportedUntil?: string | null },
+	referenceDate = new Date(),
+): boolean {
+	return !version.supportedUntil || version.supportedUntil >= referenceDate.toISOString().slice(0, 10);
+}
+
 @Entity({ tableName: 'game_version' })
 @Unique({ properties: ['game', 'publisherVersion'] })
 export class GameVersion {

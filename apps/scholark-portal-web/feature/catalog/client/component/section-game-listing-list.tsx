@@ -101,7 +101,7 @@ export function SectionGameListingList({ sectionGameListingList }: { sectionGame
 								</Button>
 							) : null}
 							{!activeLicense && !scheduledLicense && licenseStateReady && !institutionFunded ? (
-								<Link className={buttonVariants({ size: "sm" })} href={`/section-game-listing/${sectionGameListing.id}/acquire`}>
+								<Link className={buttonVariants({ size: "sm" })} href={`/section/listing/${sectionGameListing.id}/acquire`}>
 									<MonitorPlay data-icon="inline-start"/>{t("acquire")}
 								</Link>
 							) : null}

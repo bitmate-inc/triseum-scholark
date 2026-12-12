@@ -51,7 +51,7 @@ describe(GetUserLibraryQuery.name, () => {
 		}, { exclude: ['cutoffSnapshot'] });
 	});
 
-	it('returns no grade before the cutoff', async () => {
+	it('calculates a live grade before the cutoff', async () => {
 		const sectionGameListing = {
 			id: 'listing', endAt: new Date('2100-01-01'), gameVersion: {
 				progressStructure: { schemaVersion: 1, sectionList: [] },
@@ -72,7 +72,8 @@ describe(GetUserLibraryQuery.name, () => {
 			return [];
 		});
 		const [result] = await new GetUserLibraryQuery({ find } as never).execute('user');
-		expect(result.gradeResult).toBeUndefined();
+		expect(result.gradeResult?.id).toBeUndefined();
+		expect(result.gradeResult?.content.scoreGiven).toBe(10);
 		expect(find.mock.calls.some(([entity]) => entity === GameGradeResult)).toBe(false);
 	});
 });

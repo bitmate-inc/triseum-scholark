@@ -47,7 +47,7 @@ export function GeneratedAcquisitionCodes({ codeList }: { codeList: string[] }) 
 	);
 }
 
-export function GenerateListingAcquisitionCode({ sectionGameListingId }: { sectionGameListingId: string }) {
+export function GenerateListingAcquisitionCode({ sectionGameListingId, onGenerated }: { sectionGameListingId: string; onGenerated?: () => Promise<void> }) {
 	const [expiresAt, setExpiresAt] = useState(getDefaultExpiryDate);
 	const [isSaving, setSaving] = useState(false);
 	const [error, setError] = useState<string>();
@@ -65,6 +65,7 @@ export function GenerateListingAcquisitionCode({ sectionGameListingId }: { secti
 				expiresAt: new Date(`${expiresAt}T23:59:59.999`).toISOString(),
 			});
 			setCode(result.codeList[0]);
+			await onGenerated?.();
 		} catch (requestError) {
 			setError(requestError instanceof Error ? requestError.message : 'The acquisition code could not be created.');
 		} finally {

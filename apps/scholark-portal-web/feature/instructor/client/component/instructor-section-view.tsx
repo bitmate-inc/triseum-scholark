@@ -5,7 +5,7 @@ import {
 	ArrowLeft,
 	Check,
 	RefreshCw,
-	Save
+	Save,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import {
@@ -15,15 +15,17 @@ import {
 } from "react";
 
 import styles from "../../../../asset/style/instructor.module.css";
-import { Link } from "../../../../i18n/navigation";
-import {
-	type CreateInstructorSectionGameGradingRuleRequestDto,
-	type InstructorSectionGameListingResponseDto,
-	useInstructorCreateSectionGameGradingRuleMutation,
-} from "../../../api/client/api/generated-api";
+import { getPathname,Link } from "../../../../i18n/navigation";
 import { GameVersionSupportBadge } from "../../../catalog/client/component/game-version-support-badge";
 import { useDebouncedValue } from "../../../catalog/client/hook/use-debounced-value";
-import { useGetInstructorPowerScoreLeaderboardQuery, useGetInstructorRosterQuery } from "../api/instructor-roster-api";
+import {
+	type InstructorGradingConfig,
+	type InstructorRosterListing,
+	useGetInstructorAcquisitionLinksQuery,
+	useGetInstructorProgressStatisticsQuery,
+	useGetInstructorRosterQuery,
+	useSaveInstructorGradingRuleMutation,
+} from "../api/instructor-roster-api";
 import { LmsExportSelect } from "./lms-export-select";
 import { SectionInvite } from "./section-invite";
 import { StudentDetailsDialog } from "./student-details-dialog";
@@ -31,6 +33,7 @@ import { StudentDetailsDialog } from "./student-details-dialog";
 export function InstructorSectionView({ sectionId, gameListingId, groupedView }: { sectionId: string; gameListingId: string; groupedView: boolean }) {
 	const locale = useLocale();
 	const t = useTranslations("instructor");
+	const library = useTranslations("library");
 	const [studentQuery, setStudentQuery] = useState("");
 	const [progressFilter, setProgressFilter] = useState("all");
 	const search = useDebouncedValue(studentQuery.trim(), 300);
@@ -82,6 +85,8 @@ export function InstructorSectionView({ sectionId, gameListingId, groupedView }:
 				{selectedGameList.length > 0 && <LmsExportSelect key={gameListingId}/>}
 			</header>
 
+			{selectedGameList.length > 0 && <AcquisitionLinks key={gameListingId} sectionId={sectionId} listingId={gameListingId}/>}
+			{selectedGameList.length > 0 && <ProgressStatistics sectionId={sectionId} listingId={gameListingId}/>}
 			{selectedGameList[0]?.canCreateInvite && <SectionInvite key={gameListingId} sectionId={sectionId} listingId={gameListingId}/>}
 
 			{selectedGameList.some((listing) => listing.totalStudentCount > 0) || studentQuery || progressFilter !== "all" ? (
@@ -113,8 +118,6 @@ export function InstructorSectionView({ sectionId, gameListingId, groupedView }:
 							<GradingRuleEditor sectionId={section.id} listing={listing} onSaved={() => refetch()}/>
 						</details>
 
-						<PowerScoreLeaderboard key={listing.id} listing={listing} sectionId={sectionId}/>
-
 						{studentList.length ? (
 							<div className={styles.tableWrap}>
 								<table className={`${styles.table} ${styles.studentTable}`}>
@@ -131,7 +134,8 @@ export function InstructorSectionView({ sectionId, gameListingId, groupedView }:
 											const fullName = [student.firstName, student.lastName].filter(Boolean).join(" ");
 											const studentName = fullName || t("student");
 											const progress = student.progress?.summary?.completionPercent;
-											const gradeResult = student.gradeResult?.content;
+											const grade = student.gradeResult;
+											const gradeResult = grade?.content;
 											return (
 												<tr key={`${student.id}-${student.startAt}`}>
 													<th scope="row">
@@ -164,6 +168,9 @@ export function InstructorSectionView({ sectionId, gameListingId, groupedView }:
 																<strong>{gradeResult.scoreGiven == null
 																	? t("gradeUnavailable")
 																	: `${formatNumber(gradeResult.scoreGiven, locale)} / ${formatNumber(gradeResult.scoreMaximum, locale)}`}</strong>
+																<span className={styles.gradeStatus} data-final={grade.isFinal === true}>{library(grade.isFinal ? "finalGrade" : "liveGrade")}</span>
+																{gradeResult.letterGrade && <span>{gradeResult.letterGrade}</span>}
+																{gradeResult.passFail && <span>{library(gradeResult.passFail)}</span>}
 																<span>{t(`gradingStatus.${gradeResult.gradingProgress}`)}</span>
 															</div>
 														) : <span className={styles.progressUnavailable}>{listing.gradingRule ? t("gradePending") : t("gradingRuleMissing")}</span>}
@@ -195,53 +202,73 @@ export function InstructorSectionView({ sectionId, gameListingId, groupedView }:
 	);
 }
 
+function ProgressStatistics({ sectionId, listingId }: { sectionId: string; listingId: string }) {
+	const t = useTranslations("instructor");
+	const { data, isError } = useGetInstructorProgressStatisticsQuery({ sectionId, listingId }, { pollingInterval: 30000 });
+	return <details className={styles.gradingDisclosure}>
+		<summary><strong>{t("classProgress")}</strong></summary>
+		{isError && <p role="alert">{t("sectionLoadFailed")}</p>}
+		{data && <>
+			<p>{t("studentsReporting", { count: data.reportingCount, total: data.studentCount })}</p>
+			{!!data.studentCount && <ul>{data.levels.map((level) => <li key={level.sectionIndex}>
+				<strong>{level.label}</strong>{" "}
+				<meter aria-label={level.label} min={0} max={data.studentCount} value={level.completedCount}/>
+				{" "}{t("studentsCompleted", { count: level.completedCount, total: data.studentCount })}
+			</li>)}</ul>}
+		</>}
+	</details>;
+}
+
+function AcquisitionLinks({ sectionId, listingId }: { sectionId: string; listingId: string }) {
+	const t = useTranslations("instructor");
+	const locale = useLocale();
+	const { data, isError } = useGetInstructorAcquisitionLinksQuery({ sectionId, listingId }, { refetchOnMountOrArgChange: true, pollingInterval: 30000 });
+	const [copyStatus, setCopyStatus] = useState<"copied" | "copyFailed">();
+	const path = `/section/listing/${listingId}/acquire`;
+
+	async function copy(code?: string) {
+		const pathname = getPathname({ locale, href: path });
+		const url = new URL(pathname, window.location.origin);
+		if (code) url.searchParams.set("code", code);
+		try {
+			await navigator.clipboard.writeText(url.href);
+			setCopyStatus("copied");
+		} catch {
+			setCopyStatus("copyFailed");
+		}
+	}
+
+	return <section className={styles.gameSection}>
+		<h2>{t("acquisitionLinks")}</h2>
+		{isError && <p role="alert">{t("sectionLoadFailed")}</p>}
+		{data?.designatedPayor === "student" && <button className={styles.retryButton} type="button" onClick={() => void copy()}>{t("copyAcquisitionLink")}</button>}
+		{data?.designatedPayor === "institution" && <>
+			{data.codeList.length ? <ul>{data.codeList.map((entry) => <li key={entry.id}>
+				<code>{entry.code ?? t("legacyCode", { suffix: entry.codeSuffix })}</code>
+				{" · "}{t("codeUses", { count: entry.usedCount })}{" "}
+				{entry.code && <button className={styles.retryButton} type="button" onClick={() => void copy(entry.code)}>{t("copyAcquisitionLink")}</button>}
+			</li>)}</ul> : <p>{t("noAcquisitionCodes")}</p>}
+			<button className={styles.retryButton} type="button" onClick={() => void copy()}>{t("copyCodeEntryLink")}</button>
+		</>}
+		{copyStatus && <p role="status">{t(copyStatus)}</p>}
+	</section>;
+}
+
 function formatNumber(value: number, locale: string): string {
 	return new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(value);
 }
 
-function PowerScoreLeaderboard({ listing, sectionId }: { listing: InstructorSectionGameListingResponseDto; sectionId: string }) {
-	const t = useTranslations("instructor");
-	const locale = useLocale();
-	const levelList = listing.progressStructure?.sectionList.filter((level) =>
-		level.metricList.some((metric) => metric.key === "powerScore" && metric.pointsPossible === undefined),
-	) ?? [];
-	const [open, setOpen] = useState(false);
-	const [selectedIndex, setSelectedIndex] = useState("");
-	const sectionIndex = selectedIndex || levelList[0]?.sectionIndex || "";
-	const { currentData, isError, isFetching, refetch } = useGetInstructorPowerScoreLeaderboardQuery(
-		{ sectionId, listingId: listing.id, sectionIndex },
-		{ skip: !open || !sectionIndex, refetchOnMountOrArgChange: true },
-	);
-	if (!levelList.length) {
-		return null;
-	}
+type PointRange = { minimum: number; maximum: number; value: string };
+function formatRanges(ranges?: PointRange[]): string {
+	return ranges?.map(({ minimum, maximum, value }) => `${minimum}, ${maximum}, ${value}`).join("\n") ?? "";
+}
 
-	return (
-		<details className={styles.gradingDisclosure} onToggle={(event) => setOpen(event.currentTarget.open)}>
-			<summary><strong>{t("powerScoreLeaderboard")}</strong></summary>
-			<label>{t("leaderboardLevel")}
-				<select value={sectionIndex} onChange={(event) => setSelectedIndex(event.target.value)}>
-					{levelList.map((level) => <option key={level.sectionIndex} value={level.sectionIndex}>{level.label}</option>)}
-				</select>
-			</label>
-			{isFetching ? <p role="status">{t("leaderboardLoading")}</p> : null}
-			{isError ? <button type="button" onClick={() => refetch()}>{t("tryAgain")}</button> : null}
-			{currentData?.length ? (
-				<div className={styles.tableWrap}>
-					<table className={styles.table}>
-						<thead><tr><th scope="col">{t("leaderboardRank")}</th><th scope="col">{t("student")}</th><th scope="col">{t("powerScore")}</th></tr></thead>
-						<tbody>{currentData.map((entry, index) => (
-							<tr key={index}>
-								<td>{entry.rank}</td>
-								<td>{[entry.firstName, entry.lastName].filter(Boolean).join(" ") || t("student")}</td>
-								<td>{formatNumber(entry.powerScore, locale)}</td>
-							</tr>
-						))}</tbody>
-					</table>
-				</div>
-			) : currentData && <p>{t("leaderboardEmpty")}</p>}
-		</details>
-	);
+function parseRanges(text: string): PointRange[] {
+	return text.split("\n").filter((line) => line.trim()).map((line) => {
+		const [minimum, maximum, value, extra] = line.split(",").map((part) => part.trim());
+		if (!minimum || !maximum || !value || extra !== undefined) throw new Error("Invalid point range");
+		return { minimum: Number(minimum), maximum: Number(maximum), value };
+	});
 }
 
 function GradingRuleEditor({
@@ -250,23 +277,28 @@ function GradingRuleEditor({
 	onSaved,
 }: {
 	sectionId: string;
-	listing: InstructorSectionGameListingResponseDto;
+	listing: InstructorRosterListing;
 	onSaved: () => void;
 }) {
 	const t = useTranslations("instructor");
-	const currentConfig = listing.gradingRule?.config;
+	const currentConfig: InstructorGradingConfig | undefined = listing.gradingRule?.config;
 	const progressSchemaVersion = listing.progressStructure?.schemaVersion ?? currentConfig?.progressSchemaVersion ?? 1;
 	const sectionOptionList = listing.progressStructure?.sectionList ?? [];
 	const pointSectionList = sectionOptionList.filter((section) => section.metricList.some((metric) => metric.pointsPossible !== undefined));
-	const [method, setMethod] = useState<CreateInstructorSectionGameGradingRuleRequestDto["method"]>(
+	const [method, setMethod] = useState<InstructorGradingConfig["method"]>(
 		currentConfig?.method ?? (pointSectionList.length ? "points" : "completion_threshold"),
 	);
 	const [sectionIndexList, setSectionIndexList] = useState<string[]>(currentConfig?.sectionIndexList ?? []);
 	const [scoreMaximum, setScoreMaximum] = useState(currentConfig?.scoreMaximum ?? 100);
 	const [completionThresholdPercent, setCompletionThresholdPercent] = useState(currentConfig?.completionThresholdPercent ?? 100);
+	const [levelPoints, setLevelPoints] = useState(currentConfig?.levelPoints ?? {});
+	const [letters, setLetters] = useState(formatRanges(currentConfig?.letterGradeRanges));
+	const [outcomes, setOutcomes] = useState(formatRanges(currentConfig?.passFailRanges));
+	const selectedPoints = Object.fromEntries(sectionIndexList.map((index) => [index, levelPoints[index] ?? 1]));
+	const totalPoints = Object.values(selectedPoints).reduce((sum, points) => sum + points, 0);
 	const [saved, setSaved] = useState(false);
 	const [saveFailed, setSaveFailed] = useState(false);
-	const [createRule, { isLoading }] = useInstructorCreateSectionGameGradingRuleMutation();
+	const [createRule, { isLoading }] = useSaveInstructorGradingRuleMutation();
 	const hasSectionSelectionConflict = (sectionIndex: string) => sectionIndexList.some((selectedSectionIndex) =>
 		selectedSectionIndex !== sectionIndex
 		&& (sectionIndex.startsWith(`${selectedSectionIndex}.`) || selectedSectionIndex.startsWith(`${sectionIndex}.`)),
@@ -277,17 +309,25 @@ function GradingRuleEditor({
 		setSaved(false);
 		setSaveFailed(false);
 		try {
+			const passFailRanges = parseRanges(outcomes).map<{ minimum: number; maximum: number; value: "pass" | "fail" }>(({ minimum, maximum, value }) => {
+				if (value !== "pass" && value !== "fail") throw new Error("Invalid pass/fail value");
+				return { minimum, maximum, value };
+			});
+			const config: InstructorGradingConfig = {
+				completionThresholdPercent: method === "completion_threshold" ? completionThresholdPercent : undefined,
+				method,
+				progressSchemaVersion,
+				schemaVersion: 1,
+				scoreMaximum: method === "completion_points" ? totalPoints : scoreMaximum,
+				sectionIndexList,
+				levelPoints: method === "completion_points" ? selectedPoints : undefined,
+				letterGradeRanges: parseRanges(letters),
+				passFailRanges,
+			};
 			await createRule({
 				sectionId,
-				sectionGameListingId: listing.id,
-				createInstructorSectionGameGradingRuleRequestDto: {
-					completionThresholdPercent: method === "completion_threshold" ? completionThresholdPercent : undefined,
-					method,
-					progressSchemaVersion,
-					schemaVersion: 1,
-					scoreMaximum,
-					sectionIndexList,
-				},
+				listingId: listing.id,
+				config,
 			}).unwrap();
 			setSaved(true);
 			onSaved();
@@ -305,18 +345,19 @@ function GradingRuleEditor({
 			<div className={styles.gradingFields}>
 				<label>{t("gradingMethod")}
 					<select onChange={(event) => {
-						const nextMethod = event.target.value as CreateInstructorSectionGameGradingRuleRequestDto["method"];
+						const nextMethod = event.target.value as InstructorGradingConfig["method"];
 						setMethod(nextMethod);
 						if (nextMethod === "points") {
 							setSectionIndexList(sectionIndexList.filter((index) => pointSectionList.some((section) => section.sectionIndex === index)));
 						}
 					}} value={method}>
 						<option disabled={!pointSectionList.length} value="points">{t("pointsToPercentage")}</option>
+						<option value="completion_points">{t("completionPoints")}</option>
 						<option value="completion_threshold">{t("completionThreshold")}</option>
 					</select>
 				</label>
 				<label>{t("scoreMaximum")}
-					<input min="0.01" onChange={(event) => setScoreMaximum(Number(event.target.value))} required step="any" type="number" value={scoreMaximum}/>
+					<input min="0.01" onChange={(event) => setScoreMaximum(Number(event.target.value))} readOnly={method === "completion_points"} required step="any" type="number" value={method === "completion_points" ? totalPoints : scoreMaximum}/>
 				</label>
 				{method === "completion_threshold" ? (
 					<label>{t("completionThresholdPercent")}
@@ -331,7 +372,7 @@ function GradingRuleEditor({
 					{(method === "points" ? pointSectionList : sectionOptionList).map((section) => {
 						const isSelected = sectionIndexList.includes(section.sectionIndex);
 						return (
-							<label key={section.sectionIndex}>
+							<div key={section.sectionIndex}><label>
 								<input
 									checked={isSelected}
 									disabled={!isSelected && hasSectionSelectionConflict(section.sectionIndex)}
@@ -342,12 +383,19 @@ function GradingRuleEditor({
 								/>
 								<span>{section.label}</span>
 							</label>
+							{method === "completion_points" && isSelected && <label>{t("levelPoints")}<input type="number" min="0.01" step="any" required value={selectedPoints[section.sectionIndex]} onChange={(event) => setLevelPoints({ ...levelPoints, [section.sectionIndex]: Number(event.target.value) })}/></label>}
+							</div>
 						);
 					})}
 				</fieldset>
 			) : null}
+			<div className={styles.gradingFields}>
+				<label>{t("letterRanges")}<textarea value={letters} onChange={(event) => setLetters(event.target.value)} placeholder="90, 100, A"/></label>
+				<label>{t("passFailRanges")}<textarea value={outcomes} onChange={(event) => setOutcomes(event.target.value)} placeholder="70, 100, pass"/></label>
+				<p>{t("rangeHelp")}</p>
+			</div>
 			<div className={styles.gradingEditorActions}>
-				<button disabled={isLoading || (method === "points" && sectionIndexList.length === 0)} type="submit">
+				<button disabled={isLoading || (method !== "completion_threshold" && sectionIndexList.length === 0)} type="submit">
 					{isLoading ? <RefreshCw className={styles.spin} aria-hidden="true"/> : saved ? <Check aria-hidden="true"/> : <Save aria-hidden="true"/>}
 					{isLoading ? t("savingGradingRule") : saved ? t("gradingRuleSaved") : t("publishGradingRule")}
 				</button>

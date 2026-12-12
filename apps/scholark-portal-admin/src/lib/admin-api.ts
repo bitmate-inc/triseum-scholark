@@ -153,9 +153,16 @@ export interface SectionGameListingUser {
 	lastName?: string;
 }
 
+export interface SectionGameListingLicense extends SectionGameListingUser {
+	licenseId: string;
+	licenseStartAt: string;
+	licenseEndAt: string;
+}
+
 export interface SectionGameListingDetail {
 	sectionGameListing: SectionGameListing;
-	userList: SectionGameListingUser[];
+	userList: SectionGameListingLicense[];
+	acquisitionCodeList: { id: string; code?: string; codeSuffix: string; expiresAt: string; revokedAt?: string; usedCount: number }[];
 }
 
 export interface SectionGameListingListResponse {
@@ -322,6 +329,16 @@ export interface AdminGameProgressSectionDefinition {
 }
 
 export interface AdminGameProgressStructure {
+	eventMappings?: {
+		eventType: string;
+		eventSchemaVersion: number;
+		sectionIndex: string;
+		sectionPath?: string;
+		matchPath?: string;
+		matchValue?: string;
+		complete?: boolean;
+		metrics?: { key: string; path: string; aggregate: 'latest' | 'maximum' }[];
+	}[];
 	schemaVersion: number;
 	sectionList: AdminGameProgressSectionDefinition[];
 }
@@ -401,6 +418,7 @@ export interface CreateAdminGameVersionInput {
 export type UpdateAdminGameVersionInput = Partial<Omit<CreateAdminGameVersionInput, 'publishedAt' | 'progressStructure' | 'supportedUntil'>> & {
 	publishedAt?: string | null;
 	progressStructure?: AdminGameProgressStructure | null;
+	eventMappings?: AdminGameProgressStructure["eventMappings"];
 	supportedUntil?: string | null;
 };
 
@@ -894,6 +912,15 @@ export async function createAdminSectionGameListing(input: CreateAdminSectionGam
 	return await saveAdminRecord<CreateAdminSectionGameListingInput, SectionGameListing>(
 		'/admin/section-game-listings', 'POST', input, 'sectionGameListing', 'Section game listing could not be saved.',
 	);
+}
+
+export async function extendAdminSectionGameLicenses(id: string, licenseIds: string[], endAt: string): Promise<void> {
+	const response = await adminFetch(`${apiBaseUrl}/admin/section-game-listings/${encodeURIComponent(id)}/licenses`, {
+		method: 'PATCH',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ licenseIds, endAt }),
+	});
+	if (!response.ok) throw await getAdminSupportRequestError(response, 'Licenses could not be extended.');
 }
 
 export async function updateAdminSectionGameListing(id: string, input: UpdateAdminSectionGameListingInput): Promise<SectionGameListing> {

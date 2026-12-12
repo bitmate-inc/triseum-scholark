@@ -26,7 +26,13 @@ export function createAcquisitionRevenueCte(publisherScopeCte?: string): string 
 		SELECT license.game_version_id, ranked.section_game_listing_id, ranked.created_at,
 			COALESCE(listing.additional_license_price_currency, ranked.price_currency, 'USD'),
 			0, CASE WHEN listing.designated_payor = 'institution' AND ranked.license_number > listing.included_license_quantity
-				THEN COALESCE(listing.additional_license_price_minor_unit_amount, 0) ELSE 0 END,
+				THEN COALESCE(
+					(SELECT (price->>'additionalMinorUnits')::bigint
+					 FROM jsonb_array_elements(listing.institution_price_history) AS price
+					 WHERE ranked.created_at < (price->>'effectiveUntil')::timestamptz
+					 ORDER BY price->>'effectiveUntil' LIMIT 1),
+					listing.additional_license_price_minor_unit_amount, 0
+				) ELSE 0 END,
 			0, 1
 		FROM ranked_institution_acquisition AS ranked
 		INNER JOIN game_license AS license ON license.id = ranked.license_id
@@ -35,7 +41,14 @@ export function createAcquisitionRevenueCte(publisherScopeCte?: string): string 
 		UNION ALL
 
 		SELECT listing.game_version_id, listing.id, GREATEST(listing.start_at, listing.published_at),
-			listing.included_license_price_currency, 0, listing.included_license_price_minor_unit_amount, 0, 0
+			listing.included_license_price_currency, 0,
+			COALESCE(
+				(SELECT (price->>'includedMinorUnits')::bigint
+				 FROM jsonb_array_elements(listing.institution_price_history) AS price
+				 WHERE GREATEST(listing.start_at, listing.published_at) < (price->>'effectiveUntil')::timestamptz
+				 ORDER BY price->>'effectiveUntil' LIMIT 1),
+				listing.included_license_price_minor_unit_amount
+			), 0, 0
 		FROM section_game_listing AS listing
 		WHERE listing.designated_payor = 'institution'
 			AND listing.published_at IS NOT NULL

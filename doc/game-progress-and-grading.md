@@ -182,7 +182,7 @@ GameGradeResult ── one GameProgressSnapshot
 
 ## Grade calculation
 
-Rules support two methods:
+Rules support three methods:
 
 - **Points:** For every selected section, sum the submitted values of metrics that define `pointsPossible`. Combine the selected sections, then calculate:
 
@@ -193,15 +193,17 @@ Rules support two methods:
 
   The result is `fully_graded` when the activity is complete and `pending` while it is still in progress. Missing required progress data leaves the grade `not_ready`. Incompatible schema/rule combinations are marked `incompatible`; points rules must select at least one section, and cannot select a parent section and one of its descendants together.
 
+- **Points for completed levels:** Assign a point value to each selected level. A completed level earns its configured points. At the cutoff, the grade retains all points earned from eligible progress.
+
 - **Completion threshold:** Compare `completionPercent` with the configured threshold. Once the activity is considered complete, award `scoreMaximum` if the threshold is met, otherwise award zero; `percentage` is the awarded score divided by the maximum score. If completion is not reported and the threshold has not been reached, the activity remains in progress and the grade is pending.
 
-Grades are calculated and stored by a background job after the listing cutoff. The job uses the last eligible progress snapshot. The first progress save after cutoff preserves the earlier snapshot, so later gameplay remains separate from grading. Instructors may change the listing's grading option at any time. A change after cutoff queues recalculation from the same cutoff progress and replaces the stored scores.
+Optional inclusive score ranges map awarded points to a letter grade or pass/fail independently. The student and instructor portals display a live grade before the cutoff. Grades are calculated and stored by a background job after the listing cutoff. The job uses the last eligible progress snapshot. The first progress save after cutoff preserves the earlier snapshot, so later gameplay remains separate from grading. Instructors may change the listing's grading option at any time. A change after cutoff queues recalculation from the same cutoff progress and replaces the stored scores.
 
 ## ARTe: Mecenas engine integration
 
 Mecenas 2.0 uses progress schema 2. Section indexes `0` through `3` identify Levels 1 through 4 and `4` identifies the tutorial. The engine starts with the tutorial and Level 1 playable, unlocks the following level on a win, and initializes it from the preceding win's metrics and tags or an engine-defined default save. The instructor can include the tutorial in an assignment by selecting it.
 
-Send `PUT /api/v1/game/progress` after a win, with `schemaVersion: 2` and a section entry such as `{"sectionIndex":"0","completed":true,"completionPercent":100,"metrics":{"powerScore":2400,"turns":21}}`. The engine computes the power score using the formula shipped with that game version. Only a won section may submit a power score. The portal accumulates reported wins across saves within a license and retains the best winning score per level. The instructor leaderboard ranks the best scores for the selected level within its class game listing and game version, with equal scores sharing a rank. The engine supplies any whole-game summary.
+Send `PUT /api/v1/game/progress` after a win, with `schemaVersion: 2` and a section entry such as `{"sectionIndex":"0","completed":true,"completionPercent":100,"metrics":{"powerScore":2400,"turns":21}}`. The engine computes the power score using the formula shipped with that game version. Only a won section may submit a power score. The portal accumulates reported wins across saves within a license and retains the best winning score per level. The engine supplies any whole-game summary.
 
 A completion-threshold rule with a level selection computes completion as won levels divided by selected levels. Meeting the threshold earns full credit. Below-threshold work remains pending until the listing deadline, when it earns zero based on progress accepted by the deadline. With an empty selection the rule continues to use the whole-game summary. Points grading remains available for games with bounded assessment metrics.
 
@@ -221,7 +223,28 @@ Send gameplay telemetry to `POST /api/v1/game/events` with `eventId`, `eventType
 | `market.buy`, `market.sell` | `metricKey`, `quantity` |
 | `codex.open`, `codex.close` | — |
 
-The game publishes state, telemetry, and progress through their respective endpoints. The portal grades and ranks the submitted progress snapshot. Enable schema 2 on a deployed build in coordination with the engine's schema 2 progress reporting.
+The game publishes state, telemetry, and progress through their respective endpoints. The portal grades the submitted progress snapshot. Enable schema 2 on a deployed build in coordination with the engine's schema 2 progress reporting.
+
+### Mapping gameplay events to progress
+
+In Admin, use the game version’s event-to-progress mappings to select an event type and event schema version, a configured progress section, and the fields to read from the payload. This example marks Level 1 complete on a win and keeps its highest reported score.
+
+```json
+[
+  {
+    "eventType": "level.complete",
+    "eventSchemaVersion": 1,
+    "sectionIndex": "0",
+    "sectionPath": "sectionIndex",
+    "matchPath": "outcome",
+    "matchValue": "win",
+    "complete": true,
+    "metrics": [{ "key": "score", "path": "metrics.score", "aggregate": "maximum" }]
+  }
+]
+```
+
+The target metric must exist in the progress structure. Use `latest` to replace a value on each accepted event. Event retries reuse the same event ID. The existing Mecenas snapshot behavior remains available for versions without mappings.
 
 ### Publishing a grading rule
 

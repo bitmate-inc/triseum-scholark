@@ -1,15 +1,17 @@
 import { EntityManager, MikroORM } from '@mikro-orm/postgresql';
 
+import { ExtendAdminSectionGameLicensesCommand } from '../src/app/core/feature/admin/command/extend.admin.section.game.licenses.command';
 import { CalculateGameLicenseGradeCommand } from '../src/app/core/feature/education/command/calculate.game.license.grade.command';
 import { GameGradeResult } from '../src/app/core/feature/education/model/game.grade.result.entity';
 import { SectionGameGradingRule } from '../src/app/core/feature/education/model/section.game.grading.rule.entity';
 import { findEffectiveGradeResults } from '../src/app/core/feature/education/query/find.effective.grade.results';
 import { GetInstructorSectionQuery } from '../src/app/core/feature/education/query/get.instructor.portal.query';
-import { GetInstructorPowerScoreQuery } from '../src/app/core/feature/education/query/get.instructor.power.score.query';
+import { getListingAcquisitionCodes } from '../src/app/core/feature/education/query/get.listing.acquisition.codes';
 import { GameGradeResultRepository } from '../src/app/core/feature/education/repository/game.grade.result.repository';
 import { SectionGameGradingRuleRepository } from '../src/app/core/feature/education/repository/section.game.grading.rule.repository';
 import { GameLicense } from '../src/app/core/feature/game/model/game.license.entity';
 import { GameProgressSnapshot } from '../src/app/core/feature/game/model/game.progress.snapshot.entity';
+import { acquisitionRevenueCte } from '../src/app/core/feature/game/query/acquisition.revenue.sql';
 import { GameProgressSnapshotRepository } from '../src/app/core/feature/game/repository/game.progress.snapshot.repository';
 import { GetPublisherRevenueReportQuery } from '../src/app/core/feature/publisher/query/get.publisher.revenue.report.query';
 import { MikroOrmTransactionContext } from '../src/lib/database/mikro.orm.transaction.context';
@@ -140,16 +142,51 @@ describe('Frozen grade history (e2e)', () => {
 				expect(secondPage?.gameLicenseList).toHaveLength(1);
 				expect(firstPage?.gameLicenseList.map(({ id }) => id)).not.toContain(secondPage?.gameLicenseList[0].id);
 
-				const fresh = await progressRepository.replace({
-					gameLicense: license, schemaVersion: 1, updatedAt: new Date('2029-12-31T00:00:00Z'),
+				await progressRepository.replace({
+					gameLicense: license, schemaVersion: 1, updatedAt: new Date('2030-01-03T00:00:00Z'),
 					content: { sectionList: [{ sectionIndex: '1', completed: true, metrics: { powerScore: 37 } }] },
 				});
+				expect(await rosterQuery.getProgressStatistics(license.user.id!, listing.section.id!, listing.id!)).toEqual({
+					studentCount: 52,
+					reportingCount: 1,
+					levels: [{ sectionIndex: '1', label: 'Level 1', completedCount: 1 }],
+				});
+				const [{ code_id }] = await em.execute<{ code_id: string }[]>(`
+					WITH code AS (
+						INSERT INTO acquisition_code (section_game_listing_id, code_digest, code_suffix, expires_at, created_at)
+						VALUES (?, gen_random_uuid(), 'ABCD', '2100-01-01', now()) RETURNING id
+					)
+					INSERT INTO acquisition_code_redemption (acquisition_code_id, redeemed_by_id, redeemed_at)
+					SELECT id, ?, now() FROM code RETURNING acquisition_code_id AS code_id
+				`, [listing.id, license.user.id]);
+				expect(await getListingAcquisitionCodes(em, listing.id!)).toEqual([
+					expect.objectContaining({ id: code_id, codeSuffix: 'ABCD', usedCount: 1 }),
+				]);
 
-				const leaderboard = new GetInstructorPowerScoreQuery(em);
-				const queryLeaderboard = () => leaderboard.execute(license.user.id!, listing.section.id!, listing.id!, '1');
-				expect(await queryLeaderboard()).toEqual([expect.objectContaining({ rank: 1, powerScore: 37 })]);
-				await progressRepository.replacePowerScores(fresh, new Set(['1']));
-				expect(await queryLeaderboard()).toEqual([expect.objectContaining({ rank: 1, powerScore: 37 })]);
+				await em.execute(`
+					UPDATE section_game_listing SET designated_payor = 'institution', included_license_quantity = 0,
+						included_license_price_currency = 'USD', included_license_price_minor_unit_amount = 0,
+						additional_license_price_currency = 'USD', additional_license_price_minor_unit_amount = 200,
+						institution_price_history = '[{"effectiveUntil":"2029-12-30T00:00:00Z","includedMinorUnits":0,"additionalMinorUnits":100}]'
+					WHERE id = ?
+				`, [listing.id]);
+				await em.execute(`
+					INSERT INTO game_acquisition (user_id, license_id, section_game_listing_id, mechanism,
+						price_minor_unit_amount, price_currency, created_at)
+					SELECT license.user_id, license.id, license.section_game_listing_id, 'institution_funded', 0, 'USD', date
+					FROM unnest(ARRAY[?::uuid, ?::uuid], ARRAY['2029-12-29'::date, '2029-12-31'::date]) AS acquisitions(id, date)
+					JOIN game_license AS license ON license.id = acquisitions.id
+				`, [firstPage!.gameLicenseList[0]!.id, firstPage!.gameLicenseList[1]!.id]);
+				expect(await em.execute(`
+					${acquisitionRevenueCte}
+					SELECT institution_amount::int AS amount FROM acquisition_revenue
+					WHERE section_game_listing_id = ? AND institution_license_count = 1 ORDER BY created_at
+				`, [listing.id])).toEqual([{ amount: 100 }, { amount: 200 }]);
+
+				const endAt = new Date('2032-01-01T00:00:00Z');
+				await new ExtendAdminSectionGameLicensesCommand(em).execute(listing.id!, [license.id!], endAt);
+				await em.refresh(license);
+				expect(license.endAt).toEqual(endAt);
 
 				throw rollback;
 			})).rejects.toBe(rollback);

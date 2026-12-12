@@ -12,6 +12,7 @@ import { Section } from '../../education/model/section.entity';
 import { SectionGameListing, SectionGameListingDesignatedPayor } from '../../education/model/section.game.listing.entity';
 import { SectionGameListingRepository } from '../../education/repository/section.game.listing.repository';
 import { SectionRepository } from '../../education/repository/section.repository';
+import { isGameVersionSupported } from '../../game/model/game.version.entity';
 import { listingWindowsOverlap } from '../../game/model/listing.window.util';
 import { GameCustomizationRepository } from '../../game/repository/game.customization.repository';
 import { GameVersionRepository } from '../../game/repository/game.version.repository';
@@ -51,6 +52,7 @@ export class UpdateAdminSectionGameListingCommand {
 		if (Object.keys(data).length === 0) {
 			throw new BadRequestException('At least one section game listing field must be provided.');
 		}
+		const fields = Object.keys(data).filter((key) => data[key as keyof UpdateAdminSectionGameListingCommandData] !== undefined);
 		return this.unitOfWork.transactional(async () => {
 			const sectionGameListing = await this.sectionGameListingRepository.findOneBy({ id }, {
 				lockMode: LockMode.PESSIMISTIC_WRITE,
@@ -58,6 +60,41 @@ export class UpdateAdminSectionGameListingCommand {
 			});
 			if (!sectionGameListing) {
 				throw new NotFoundException('Section game listing not found.');
+			}
+			if (sectionGameListing.isPublished() && data.price && fields.length === 1
+				&& sectionGameListing.designatedPayor === SectionGameListingDesignatedPayor.STUDENT) {
+				sectionGameListing.price = data.price;
+				await this.sectionGameListingRepository.save(sectionGameListing);
+				return sectionGameListing;
+			}
+			if (sectionGameListing.isPublished() && sectionGameListing.designatedPayor === SectionGameListingDesignatedPayor.INSTITUTION
+				&& fields.length > 0 && fields.every((key) => key === 'includedLicensePrice' || key === 'additionalLicensePrice')) {
+				const previousIncluded = sectionGameListing.includedLicensePrice;
+				const previousAdditional = sectionGameListing.additionalLicensePrice;
+				const includedLicensePrice = data.includedLicensePrice === undefined ? previousIncluded : data.includedLicensePrice;
+				const additionalLicensePrice = data.additionalLicensePrice === undefined ? previousAdditional : data.additionalLicensePrice;
+				validateSectionGameListingPricing({
+					designatedPayor: sectionGameListing.designatedPayor,
+					includedLicenseQuantity: sectionGameListing.includedLicenseQuantity,
+					includedLicensePrice, additionalLicensePrice,
+				});
+				if (!previousIncluded || !previousAdditional
+					|| includedLicensePrice!.currency !== previousIncluded.currency
+					|| additionalLicensePrice!.currency !== previousAdditional.currency) {
+					throw new ConflictException('Published institution pricing must keep the original currency.');
+				}
+				if (includedLicensePrice!.minorUnitAmount !== previousIncluded.minorUnitAmount
+					|| additionalLicensePrice!.minorUnitAmount !== previousAdditional.minorUnitAmount) {
+					sectionGameListing.institutionPriceHistory = [...sectionGameListing.institutionPriceHistory ?? [], {
+						effectiveUntil: new Date().toISOString(),
+						includedMinorUnits: previousIncluded.minorUnitAmount,
+						additionalMinorUnits: previousAdditional.minorUnitAmount,
+					}];
+					sectionGameListing.includedLicensePrice = includedLicensePrice;
+					sectionGameListing.additionalLicensePrice = additionalLicensePrice;
+					await this.sectionGameListingRepository.save(sectionGameListing);
+				}
+				return sectionGameListing;
 			}
 			if (sectionGameListing.isPublished()) {
 				throw new ConflictException('Published section game listings are immutable. Create a replacement instead.');
@@ -81,6 +118,10 @@ export class UpdateAdminSectionGameListingCommand {
 				: sectionGameListing.gameVersion;
 			if (!gameVersion) {
 				throw new NotFoundException('Game version not found.');
+			}
+			if ((data.gameVersionId || data.startAt || data.publishedAt) && (!isGameVersionSupported(gameVersion) || !isGameVersionSupported(gameVersion, data.startAt ?? sectionGameListing.startAt)
+				|| (data.publishedAt && !isGameVersionSupported(gameVersion, data.publishedAt)))) {
+				throw new BadRequestException('Game version support must cover the assignment start.');
 			}
 			const customization = Object.prototype.hasOwnProperty.call(data, 'customizationId')
 				? data.customizationId

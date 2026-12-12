@@ -5,7 +5,7 @@ import {
 	NotFoundException,
 } from '@nestjs/common';
 
-import type { GameProgressStructure } from '../../game/model/game.progress.structure';
+import type { GameProgressEventMapping, GameProgressStructure } from '../../game/model/game.progress.structure';
 import { validateGameProgressStructure } from '../../game/model/game.progress.structure';
 import { GameVersion } from '../../game/model/game.version.entity';
 import { GameVersionRepository } from '../../game/repository/game.version.repository';
@@ -16,6 +16,7 @@ export interface UpdateAdminGameVersionCommandData {
 	publisherVersion?: string;
 	supportedUntil?: string | null;
 	progressStructure?: GameProgressStructure | null;
+	eventMappings?: GameProgressEventMapping[];
 	runUrl?: string;
 }
 
@@ -36,12 +37,18 @@ export class UpdateAdminGameVersionCommand {
 		if (!version) {
 			throw new NotFoundException('Game version not found for this game.');
 		}
-		if (version.isPublished() && fieldList.some((field) => field !== 'supportedUntil')) {
-			throw new ConflictException('Only the support end date can be updated on published game versions.');
+		if (version.isPublished() && fieldList.some((field) => field !== 'supportedUntil' && field !== 'eventMappings')) {
+			throw new ConflictException('Only the support end date and event mappings can be updated on published game versions.');
 		}
-		const structureValidationError = data.progressStructure
-			? validateGameProgressStructure(data.progressStructure)
-			: undefined;
+		let progressStructure = data.progressStructure;
+		if (data.eventMappings !== undefined) {
+			const currentStructure = progressStructure === undefined ? version.progressStructure : progressStructure;
+			if (!currentStructure) {
+				throw new BadRequestException('Configure a progress structure before adding event mappings.');
+			}
+			progressStructure = { ...currentStructure, eventMappings: data.eventMappings };
+		}
+		const structureValidationError = progressStructure ? validateGameProgressStructure(progressStructure) : undefined;
 		if (structureValidationError) {
 			throw new BadRequestException(structureValidationError);
 		}
@@ -59,8 +66,8 @@ export class UpdateAdminGameVersionCommand {
 		if (data.runUrl !== undefined) {
 			version.runUrl = data.runUrl.trim();
 		}
-		if (data.progressStructure !== undefined) {
-			version.progressStructure = data.progressStructure ?? undefined;
+		if (progressStructure !== undefined) {
+			version.progressStructure = progressStructure ?? undefined;
 		}
 		if (data.publishedAt !== undefined) {
 			version.publishedAt = data.publishedAt ?? undefined;

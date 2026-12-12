@@ -11,6 +11,7 @@ import { SectionGameListing } from './section.game.listing.entity';
 
 export enum SectionGameGradingMethod {
 	POINTS = 'points',
+	COMPLETION_POINTS = 'completion_points',
 	COMPLETION_THRESHOLD = 'completion_threshold',
 }
 
@@ -21,7 +22,12 @@ export type SectionGameGradingRuleConfig = {
 	sectionIndexList: string[];
 	scoreMaximum: number;
 	completionThresholdPercent?: number;
+	levelPoints?: Record<string, number>;
+	letterGradeRanges?: GradePointRange<string>[];
+	passFailRanges?: GradePointRange<'pass' | 'fail'>[];
 };
+
+export type GradePointRange<T> = { minimum: number; maximum: number; value: T };
 
 @Entity({ tableName: 'section_game_grading_rule' })
 @Unique({ properties: ['sectionGameListing'] })

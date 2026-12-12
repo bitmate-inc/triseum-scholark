@@ -3,7 +3,9 @@ import { Type } from 'class-transformer';
 import {
 	ArrayMaxSize,
 	IsArray,
+	IsBoolean,
 	IsDateString,
+	IsIn,
 	IsInt,
 	IsNotEmpty,
 	IsNumber,
@@ -18,6 +20,7 @@ import {
 } from 'class-validator';
 
 import type {
+	GameProgressEventMapping,
 	GameProgressMetricDefinition,
 	GameProgressSectionDefinition,
 	GameProgressStructure,
@@ -67,7 +70,88 @@ class AdminGameProgressSectionDefinitionDto implements GameProgressSectionDefini
 
 }
 
+class AdminProgressEventMetricDto {
+
+	@ApiProperty()
+	@IsString()
+	@IsNotEmpty()
+	@MaxLength(120)
+	key!: string;
+
+	@ApiProperty()
+	@IsString()
+	@Matches(/^[\w-]+(?:\.[\w-]+)*$/)
+	@MaxLength(200)
+	path!: string;
+
+	@ApiProperty({ enum: ['latest', 'maximum'] })
+	@IsIn(['latest', 'maximum'])
+	aggregate!: 'latest' | 'maximum';
+
+}
+
+class AdminProgressEventMappingDto implements GameProgressEventMapping {
+
+	@ApiProperty()
+	@IsString()
+	@IsNotEmpty()
+	@MaxLength(200)
+	eventType!: string;
+
+	@ApiProperty()
+	@IsInt()
+	@Min(1)
+	eventSchemaVersion!: number;
+
+	@ApiProperty()
+	@IsString()
+	@MaxLength(200)
+	sectionIndex!: string;
+
+	@ApiPropertyOptional()
+	@IsOptional()
+	@IsString()
+	@Matches(/^[\w-]+(?:\.[\w-]+)*$/)
+	@MaxLength(200)
+	matchPath?: string;
+
+	@ApiPropertyOptional()
+	@IsOptional()
+	@IsString()
+	@Matches(/^[\w-]+(?:\.[\w-]+)*$/)
+	@MaxLength(200)
+	sectionPath?: string;
+
+	@ApiPropertyOptional()
+	@IsOptional()
+	@IsString()
+	@MaxLength(200)
+	matchValue?: string;
+
+	@ApiPropertyOptional()
+	@IsOptional()
+	@IsBoolean()
+	complete?: boolean;
+
+	@ApiPropertyOptional({ type: [AdminProgressEventMetricDto] })
+	@IsOptional()
+	@IsArray()
+	@ArrayMaxSize(100)
+	@ValidateNested({ each: true })
+	@Type(() => AdminProgressEventMetricDto)
+	metrics?: AdminProgressEventMetricDto[];
+
+}
+
 export class AdminGameProgressStructureDto implements GameProgressStructure {
+
+	@ApiPropertyOptional({ type: [AdminProgressEventMappingDto] })
+	@IsOptional()
+	@IsArray()
+	@ArrayMaxSize(1000)
+	@ValidateNested({ each: true })
+	@Type(() => AdminProgressEventMappingDto)
+	eventMappings?: AdminProgressEventMappingDto[];
 
 	@ApiProperty({ minimum: 1 })
 	@IsInt()
@@ -121,6 +205,14 @@ export class CreateAdminGameVersionRequestDto {
 }
 
 export class UpdateAdminGameVersionRequestDto {
+
+	@ApiPropertyOptional({ type: [AdminProgressEventMappingDto] })
+	@IsOptional()
+	@IsArray()
+	@ArrayMaxSize(1000)
+	@ValidateNested({ each: true })
+	@Type(() => AdminProgressEventMappingDto)
+	eventMappings?: AdminProgressEventMappingDto[];
 
 	@ApiPropertyOptional({ maxLength: 120 })
 	@IsOptional()

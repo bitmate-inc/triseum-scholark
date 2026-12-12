@@ -13,6 +13,25 @@ export function calculateSectionGameGrade(
 	progressContent: GameProgressSnapshotContent,
 	config: SectionGameGradingRuleConfig,
 ): GameGradeResultContent {
+	return applyGradePointRanges(calculateGrade(progressSchemaVersion, progressStructure, progressContent, config), config);
+}
+
+export function applyGradePointRanges(result: GameGradeResultContent, config: SectionGameGradingRuleConfig): GameGradeResultContent {
+	const score = result.scoreGiven;
+	if (score == null) return result;
+	const match = <T>(ranges: { minimum: number; maximum: number; value: T }[] | undefined) =>
+		ranges?.find(({ minimum, maximum }) => minimum <= score && score <= maximum)?.value;
+	const letterGrade = match(config.letterGradeRanges);
+	const passFail = match(config.passFailRanges);
+	return { ...result, ...(letterGrade && { letterGrade }), ...(passFail && { passFail }) };
+}
+
+function calculateGrade(
+	progressSchemaVersion: number,
+	progressStructure: GameProgressStructure | undefined,
+	progressContent: GameProgressSnapshotContent,
+	config: SectionGameGradingRuleConfig,
+): GameGradeResultContent {
 	const progressSectionList = progressContent.sectionList ?? [];
 	const sectionDefinitionList = progressStructure?.sectionList ?? [];
 	const selectedSectionDefinitionList = sectionDefinitionList.filter((section) =>
@@ -66,6 +85,21 @@ export function calculateSectionGameGrade(
 				const won = progressSectionByIndex.get(sectionIndex)?.completed === true;
 				return { sectionIndex, label, points: Number(won), pointsPossible: 1, percentage: won ? 100 : 0 };
 			}),
+		};
+	}
+
+	if (config.method === SectionGameGradingMethod.COMPLETION_POINTS) {
+		const sectionResultList = selectedSectionDefinitionList.map(({ sectionIndex, label }) => {
+			const pointsPossible = config.levelPoints?.[sectionIndex] ?? 0;
+			const completed = progressSectionByIndex.get(sectionIndex)?.completed === true;
+			return { sectionIndex, label, pointsPossible, points: completed ? pointsPossible : 0, percentage: completed ? 100 : 0 };
+		});
+		const scoreGiven = sectionResultList.reduce((total, section) => total + section.points, 0);
+		const completed = sectionResultList.every((section) => section.percentage === 100);
+		return {
+			...result, sectionResultList, scoreGiven, percentage: scoreGiven / config.scoreMaximum * 100,
+			activityProgress: completed ? 'completed' : 'in_progress',
+			gradingProgress: completed ? 'fully_graded' : 'pending',
 		};
 	}
 

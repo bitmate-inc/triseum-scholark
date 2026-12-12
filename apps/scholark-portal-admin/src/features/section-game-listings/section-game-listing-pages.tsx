@@ -33,6 +33,7 @@ import {
 	type AdminGameVersionOption,
 	createAdminSectionGameListing,
 	type CreateAdminSectionGameListingInput,
+	extendAdminSectionGameLicenses,
 	getAllAdminGameVersions,
 	getAllSections,
 	getSectionGameListing,
@@ -409,7 +410,7 @@ export function SectionGameListingForm({
 					setCustomizationId('');
 				}} required value={gameVersionId}>
 					<option disabled value="">Select a game version</option>
-					{gameVersionList.map((version) => <option key={version.id} value={version.id}>{version.gameTitle} · Version {version.publisherVersion}{gameVersionSupportSuffix(version)}</option>)}
+					{gameVersionList.filter((version) => !gameVersionSupportSuffix(version) || version.id === existingListing?.gameVersionId).map((version) => <option key={version.id} value={version.id}>{version.gameTitle} · Version {version.publisherVersion}{gameVersionSupportSuffix(version)}</option>)}
 				</select></label>
 				<label>Game customization<select disabled={isLoading || !selectedGameVersion} onChange={(event) => setCustomizationId(event.target.value)} value={customizationId}>
 					<option value="">Use default game configuration</option>
@@ -552,13 +553,42 @@ export function SectionGameListingDetailPage() {
 	);
 }
 
-function SectionGameListingDetails({ sectionGameListing: initialSectionGameListing, userList }: SectionGameListingDetail) {
+function SectionGameListingDetails({ sectionGameListing: initialSectionGameListing, userList: initialUsers, acquisitionCodeList: initialCodes }: SectionGameListingDetail) {
 	const [sectionGameListing, setSectionGameListing] = useState(initialSectionGameListing);
+	const [userList, setUsers] = useState(initialUsers);
+	const [codeList, setCodes] = useState(initialCodes);
+	const [selected, setSelected] = useState<string[]>([]);
+	const [newEndAt, setNewEndAt] = useState('');
+	const [isExtending, setExtending] = useState(false);
+	const [extensionError, setExtensionError] = useState('');
+	const [userSearch, setUserSearch] = useState('');
+	const shownUsers = userList.filter((user) => [user.firstName, user.lastName, user.email].join(' ').toLowerCase().includes(userSearch.trim().toLowerCase()));
+
+	async function extend(event: FormEvent<HTMLFormElement>) {
+		event.preventDefault();
+		setExtending(true);
+		setExtensionError('');
+		try {
+			const endAt = new Date(newEndAt).toISOString();
+			await extendAdminSectionGameLicenses(sectionGameListing.id, selected, endAt);
+			setUsers(userList.map((user) => selected.includes(user.licenseId) ? { ...user, licenseEndAt: endAt } : user));
+			setSelected([]);
+			setNewEndAt('');
+			setNotice('Selected licenses extended.');
+		} catch (error) {
+			setExtensionError(error instanceof Error ? error.message : 'Licenses could not be extended.');
+		} finally {
+			setExtending(false);
+		}
+	}
 	const state = listingState(sectionGameListing);
 	const isPublished = Boolean(sectionGameListing.publishedAt && new Date(sectionGameListing.publishedAt).getTime() <= Date.now());
 	const navigate = useNavigate();
 	const { state: navigationState } = useLocation();
 	const [isEditing, setEditing] = useState(false);
+	const [editingPrice, setEditingPrice] = useState(false);
+	const [priceError, setPriceError] = useState('');
+	const [isSavingPrice, setSavingPrice] = useState(false);
 	const [notice, setNotice] = useState('');
 	const [params] = useSearchParams();
 	const [isReplacementOpen, setReplacementOpen] = useState(isPublished && params.get('action') === 'replace');
@@ -577,6 +607,40 @@ function SectionGameListingDetails({ sectionGameListing: initialSectionGameListi
 					: <Button className="refresh-button" onClick={() => setEditing(!isEditing)} size="sm" type="button" variant={isEditing ? 'default' : 'outline'}>{isEditing ? <X size={14}/> : <Check size={14}/>} {isEditing ? 'Cancel edit' : 'Edit listing'}</Button>}
 			</div>
 			{notice && <p role="status">{notice}</p>}
+			{isPublished && <section className="detail-section">
+				<Button onClick={() => setEditingPrice(!editingPrice)} size="sm" type="button" variant="outline">{editingPrice ? 'Cancel price edit' : 'Edit price'}</Button>
+				{editingPrice && <form className="institution-form" onSubmit={async (event) => {
+					event.preventDefault();
+					const form = new FormData(event.currentTarget);
+					const amount = (name: string) => Math.round(Number(form.get(name)) * 100);
+					setPriceError('');
+					setSavingPrice(true);
+					try {
+						setSectionGameListing(await updateAdminSectionGameListing(sectionGameListing.id, {
+							...(sectionGameListing.designatedPayor === 'student'
+								? { price: { currency: sectionGameListing.price?.currency ?? 'USD', minorUnitAmount: amount('price') } }
+								: {
+									includedLicensePrice: { currency: sectionGameListing.includedLicensePrice?.currency ?? 'USD', minorUnitAmount: amount('includedPrice') },
+									additionalLicensePrice: { currency: sectionGameListing.additionalLicensePrice?.currency ?? 'USD', minorUnitAmount: amount('additionalPrice') },
+								}),
+						}));
+						setEditingPrice(false);
+						setNotice('Listing prices updated.');
+					} catch (error) {
+						setPriceError(error instanceof Error ? error.message : 'Price could not be saved.');
+					} finally {
+						setSavingPrice(false);
+					}
+				}}>
+					{sectionGameListing.designatedPayor === 'student' ? <label>Price ({sectionGameListing.price?.currency ?? 'USD'})<input name="price" type="number" step="0.01" min="0" required defaultValue={(sectionGameListing.price?.minorUnitAmount ?? 0) / 100}/></label> : <>
+						<label>Package price ({sectionGameListing.includedLicensePrice?.currency ?? 'USD'})<input name="includedPrice" type="number" step="0.01" min="0" required defaultValue={(sectionGameListing.includedLicensePrice?.minorUnitAmount ?? 0) / 100}/></label>
+						<label>Additional license price ({sectionGameListing.additionalLicensePrice?.currency ?? 'USD'})<input name="additionalPrice" type="number" step="0.01" min="0" required defaultValue={(sectionGameListing.additionalLicensePrice?.minorUnitAmount ?? 0) / 100}/></label>
+					</>}
+					<p className="game-empty-note">Price edits apply to future charges. Review price changes when ScholArk is connected to a billing or booking system.</p>
+					{priceError && <p role="alert">{priceError}</p>}
+					<Button disabled={isSavingPrice} size="sm" type="submit">Save price</Button>
+				</form>}
+			</section>}
 			{isEditing && <SectionGameListingForm
 				existingListing={sectionGameListing}
 				initialSectionId={sectionGameListing.sectionId}
@@ -632,23 +696,39 @@ function SectionGameListingDetails({ sectionGameListing: initialSectionGameListi
 					<div><dt>Course type</dt><dd>{sectionGameListing.courseType.replaceAll('-', ' ')}</dd></div>
 				</dl>
 			</div>
-			{sectionGameListing.designatedPayor === 'institution' && <section className="detail-section" aria-labelledby="section-game-acquisition-code-title">
-				<h2 id="section-game-acquisition-code-title" tabIndex={-1}>Acquisition code</h2>
-				<GenerateListingAcquisitionCode sectionGameListingId={sectionGameListing.id}/>
-			</section>}
+			<section className="detail-section" aria-labelledby="section-game-acquisition-code-title">
+				<h2 id="section-game-acquisition-code-title" tabIndex={-1}>Acquisition codes</h2>
+				<p className="game-empty-note">Single-code generation is available for institution-paid listings.</p>
+				{sectionGameListing.designatedPayor === 'institution' && <GenerateListingAcquisitionCode sectionGameListingId={sectionGameListing.id} onGenerated={async () => {
+					const detail = await getSectionGameListing(sectionGameListing.id);
+					setCodes(detail.acquisitionCodeList);
+				}}/>}
+				{codeList.length ? <ul className="related-record-list">{codeList.map((code) => <li key={code.id}>
+					<Link to={`/acquisition-codes/${code.id}`}>{code.code ?? `Legacy code ending in ${code.codeSuffix}`}</Link>
+					<small>{code.usedCount} redeemed · {code.revokedAt ? 'Revoked' : `Expires ${formatDate(code.expiresAt)}`}</small>
+				</li>)}</ul> : <p>No codes assigned.</p>}
+			</section>
 			<section className="detail-section" aria-labelledby="section-game-users-title">
 				<h2 id="section-game-users-title" tabIndex={-1}>Users ({userList.length})</h2>
-				{userList.length === 0
-					? <p className="section-related-empty">No users have acquired this section game.</p>
-					: <ul className="related-record-list">
-						{userList.map((user) => {
-							const name = [user.firstName, user.lastName].filter(Boolean).join(' ');
-							return <li key={user.id}>
-								<span>{name || user.email}</span>
-								{name && <small title={user.email}>{user.email}</small>}
-							</li>;
-						})}
-					</ul>}
+				{userList.length ? <form className="institution-form" onSubmit={extend}>
+					<div className="institution-form-fields">
+						<label>Search users<input type="search" value={userSearch} onChange={(event) => setUserSearch(event.target.value)}/></label>
+						<label>New license end<input type="datetime-local" value={newEndAt} required onChange={(event) => setNewEndAt(event.target.value)}/></label>
+					</div>
+					<div className="section-game-user-table">
+						<table>
+							<thead><tr><th scope="col">Select</th><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Starts</th><th scope="col">Ends</th></tr></thead>
+							<tbody>{shownUsers.map((user) => <tr key={user.licenseId}>
+								<td><input aria-label={`Select ${user.email}`} type="checkbox" checked={selected.includes(user.licenseId)} disabled={isExtending} onChange={(event) => setSelected(event.target.checked ? [...selected, user.licenseId] : selected.filter((id) => id !== user.licenseId))}/></td>
+								<td>{[user.firstName, user.lastName].filter(Boolean).join(' ') || '—'}</td>
+								<td>{user.email}</td><td>{formatDate(user.licenseStartAt)}</td><td>{formatDate(user.licenseEndAt)}</td>
+							</tr>)}</tbody>
+						</table>
+						{!shownUsers.length && <p>No matching users.</p>}
+					</div>
+					{extensionError && <p role="alert">{extensionError}</p>}
+					<Button disabled={!selected.length || selected.length > 100 || isExtending} size="sm" type="submit">{isExtending ? 'Extending…' : `Extend selected licenses (${selected.length})`}</Button>
+				</form> : <p className="section-related-empty">No users have acquired this section game.</p>}
 			</section>
 		</>
 	);

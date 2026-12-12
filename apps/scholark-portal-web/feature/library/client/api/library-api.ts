@@ -49,9 +49,12 @@ export type UserLibraryItem = {
 		}>;
 	};
 	gradeResult?: {
+		isFinal: boolean;
 		createdAt: string;
 		content: {
 			scoreGiven: number | null;
+			letterGrade?: string;
+			passFail?: "pass" | "fail";
 			scoreMaximum: number;
 			percentage: number | null;
 			activityProgress: "unknown" | "in_progress" | "completed";

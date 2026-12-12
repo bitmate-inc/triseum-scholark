@@ -3,16 +3,18 @@ import { Injectable } from '@nestjs/common';
 
 import { GameLicense } from '../../game/model/game.license.entity';
 import { GameProgressSnapshot } from '../../game/model/game.progress.snapshot.entity';
-import { getProgressSnapshotSummaries } from '../../game/query/get.progress.snapshot.summaries.query';
 import { Instructor } from '../model/instructor.entity';
 import { InstructorUser } from '../model/instructor.user.entity';
 import { Section } from '../model/section.entity';
 import { SectionGameGradingRule } from '../model/section.game.grading.rule.entity';
 import { SectionGameListing } from '../model/section.game.listing.entity';
+import { calculateSectionGameGrade } from '../service/section.game.grading.calculator';
 import { type EffectiveGradeResult, findEffectiveGradeResults } from './find.effective.grade.results';
+import { getInstructorGameProgressStatistics } from './get.instructor.game.progress.statistics';
 import { getInstructorRosterPage } from './get.instructor.roster.page.query';
 import { getInstructorSectionMetadata } from './get.instructor.section.metadata.query';
 import { getInstructorStudentLicense } from './get.instructor.student.license.query';
+import { getListingAcquisitionCodes } from './get.listing.acquisition.codes';
 
 export interface InstructorRosterOptions {
 	listingId?: string;
@@ -92,6 +94,23 @@ export class GetInstructorSectionListQuery {
 @Injectable()
 export class GetInstructorSectionQuery {
 
+	async getProgressStatistics(userId: string, sectionId: string, listingId: string) {
+		const metadata = await getInstructorSectionMetadata(this.entityManager, userId, sectionId, { listingId });
+		const listing = metadata?.sectionGameListingList[0];
+		return listing ? getInstructorGameProgressStatistics(this.entityManager, listing) : undefined;
+	}
+
+	async getAcquisitionLinks(userId: string, sectionId: string, listingId: string) {
+		const metadata = await getInstructorSectionMetadata(this.entityManager, userId, sectionId, { listingId });
+		const listing = metadata?.sectionGameListingList[0];
+		if (!listing) return undefined;
+		return {
+			designatedPayor: listing.designatedPayor,
+			codeList: listing.designatedPayor === 'institution'
+				? await getListingAcquisitionCodes(this.entityManager, listingId, true) : [],
+		};
+	}
+
 	constructor(private readonly entityManager: EntityManager) {}
 
 	async execute(userId: string, sectionId: string, options: InstructorRosterOptions = {}): Promise<GetInstructorSectionResult | undefined> {
@@ -127,12 +146,26 @@ export class GetInstructorSectionQuery {
 			);
 		const progressSnapshotList = gameLicenseList.length === 0
 			? []
-			: options.studentId
-				? await this.entityManager.find(GameProgressSnapshot, { gameLicense: { $in: gameLicenseList } }, { exclude: ['cutoffSnapshot'] })
-				: await getProgressSnapshotSummaries(this.entityManager, gameLicenseList);
+			: await this.entityManager.find(GameProgressSnapshot, { gameLicense: { $in: gameLicenseList } }, { exclude: ['cutoffSnapshot'] });
 		const gradeResultList = await findEffectiveGradeResults(
 			this.entityManager, gameLicenseList, gradingRuleList, now,
 		);
+		const snapshotByLicenseId = new Map(progressSnapshotList.map((snapshot) => [snapshot.gameLicense?.id, snapshot]));
+		for (const license of gameLicenseList) {
+			const snapshot = snapshotByLicenseId.get(license.id);
+			const listing = license.sectionGameListing;
+			const rule = gradingRuleList.find((item) => item.sectionGameListing.id === listing?.id);
+			if (snapshot && listing && listing.endAt > now && !listing.gradesFrozenAt && rule) {
+				gradeResultList.push({
+					gameLicense: license,
+					gradingRule: rule,
+					createdAt: now,
+					content: calculateSectionGameGrade(
+						snapshot.schemaVersion, license.gameVersion.progressStructure, snapshot.content, rule.config,
+					),
+				});
+			}
+		}
 
 		return {
 			section,

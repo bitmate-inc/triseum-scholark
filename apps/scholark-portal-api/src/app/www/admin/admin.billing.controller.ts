@@ -2,6 +2,7 @@ import {
 	Body,
 	Controller,
 	Get,
+	Header,
 	NotFoundException,
 	Param,
 	ParseUUIDPipe,
@@ -135,6 +136,7 @@ export class AdminBillingController {
 	}
 
 	@Get('billing/acquisition-codes')
+	@Header('Cache-Control', 'no-store')
 	@ApiOperation({ operationId: 'admin_getAcquisitionCodeList', summary: 'List institution acquisition codes and their redeemers for portal administration' })
 	@ApiOkResponse({ type: GetAdminAcquisitionCodeListResponseDto })
 	async getAcquisitionCodeList(
@@ -148,6 +150,7 @@ export class AdminBillingController {
 	}
 
 	@Get('acquisition-codes/:id')
+	@Header('Cache-Control', 'no-store')
 	@ApiOperation({ operationId: 'admin_getAcquisitionCode', summary: 'Get an institution acquisition code and its redeemers for portal administration' })
 	@ApiOkResponse({ type: AdminAcquisitionCodeListItemResponseDto })
 	@ApiNotFoundResponse({ description: 'Acquisition code not found' })

@@ -25,6 +25,7 @@ import {
 	GameAcquisitionEventType
 } from '../model/game.acquisition.event.entity';
 import { GameLicense } from '../model/game.license.entity';
+import { isGameVersionSupported } from '../model/game.version.entity';
 import { GameAcquisitionEventRepository } from '../repository/game.acquisition.event.repository';
 import { GameAcquisitionRepository } from '../repository/game.acquisition.repository';
 import { GameLicenseRepository } from '../repository/game.license.repository';
@@ -97,7 +98,7 @@ export class RedeemAcquisitionCodeCommand {
 		const user = await this.userRepository.findOneBy({ id: data.userId });
 		const acquisitionCode = await this.acquisitionCodeRepository.findForRedemption(digestAcquisitionCode(data.code));
 
-		if (!sectionGameListing || !user || !sectionGameListing.canBeAcquired()
+		if (!sectionGameListing || !user || !sectionGameListing.canBeAcquired() || !isGameVersionSupported(sectionGameListing.gameVersion)
 			|| (sectionGameListing.customization && !sectionGameListing.customization.isPublished())) {
 			return RedeemAcquisitionCodeCommandResult.unavailableFail();
 		}

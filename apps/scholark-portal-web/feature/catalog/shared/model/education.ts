@@ -59,6 +59,7 @@ export type SectionGameListing = {
 	game: Game;
 	designatedPayor: "student" | "institution";
 	gameVersionId: string;
+	supportedUntil?: string;
 	language: string;
 	courseType: string;
 	customizationId?: string;

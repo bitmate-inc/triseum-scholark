@@ -279,7 +279,7 @@ export class AdminCatalogController {
 	}
 
 	@Patch('games/:id/public-listings/:listingId')
-	@ApiOperation({ operationId: 'admin_updatePublicGameListing', summary: 'Update an unpublished public listing or close a published listing' })
+	@ApiOperation({ operationId: 'admin_updatePublicGameListing', summary: 'Update a draft public listing, edit prices, or close a published listing' })
 	@ApiOkResponse({ type: GetAdminGameResponseDto })
 	@ApiNotFoundResponse({ description: 'Public listing not found for this game' })
 	async updatePublicGameListing(

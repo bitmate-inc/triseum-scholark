@@ -66,7 +66,7 @@ export class GameLicenseRepository extends MikroOrmEntityRepository<GameLicense>
 		return (await this.repository.findOne(
 			{ id, user: userId },
 			{
-				fields: ['id', 'startAt', 'endAt', 'gameVersion.id', 'gameVersion.publishedAt', 'gameVersion.runUrl'],
+				fields: ['id', 'startAt', 'endAt', 'gameVersion.id', 'gameVersion.publishedAt', 'gameVersion.runUrl', 'gameVersion.supportedUntil'],
 				populate: ['gameVersion'],
 			},
 		)) ?? undefined;

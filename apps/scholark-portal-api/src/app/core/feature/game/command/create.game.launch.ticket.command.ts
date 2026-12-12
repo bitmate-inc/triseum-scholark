@@ -11,6 +11,7 @@ import { StaticFactory } from '../../../../../lib/factory/static.factory';
 import { ValidationResult } from '../../../../../lib/validator/model/validation.result';
 import { Validator } from '../../../infrastructure/validation/validator/validator';
 import { GameLicense } from '../model/game.license.entity';
+import { isGameVersionSupported } from '../model/game.version.entity';
 import { GameLicenseRepository } from '../repository/game.license.repository';
 
 export class CreateGameLaunchTicketCommandData extends StaticFactory {
@@ -58,7 +59,7 @@ export class CreateGameLaunchTicketCommand {
 		}
 
 		const license = await this.gameLicenseRepository.findOwnedById(data.userId, data.licenseId);
-		if (!license || !license.isActive() || !license.gameVersion.isPublished()) {
+		if (!license || !license.isActive() || !license.gameVersion.isPublished() || !isGameVersionSupported(license.gameVersion)) {
 			return CreateGameLaunchTicketCommandResult.unavailableFail();
 		}
 

@@ -4,9 +4,12 @@ import { X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useId, useRef } from "react";
 
-import styles from "../../../../asset/style/library.module.css";
-import type { InstructorSectionGameListingResponseDto, InstructorStudentResponseDto } from "../../../api/client/api/generated-api";
-import { useLazyGetInstructorRosterQuery } from "../api/instructor-roster-api";
+import styles from "../../../../asset/style/instructor.module.css";
+import {
+	type InstructorRosterListing,
+	type InstructorRosterStudent,
+	useLazyGetInstructorRosterQuery
+} from "../api/instructor-roster-api";
 
 function formatNumber(value: number, locale: string): string {
 	return new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(value);
@@ -14,8 +17,8 @@ function formatNumber(value: number, locale: string): string {
 
 export function StudentDetailsDialog({ listing, sectionId, student, studentName }: {
 	sectionId: string;
-	listing: InstructorSectionGameListingResponseDto;
-	student: InstructorStudentResponseDto;
+	listing: InstructorRosterListing;
+	student: InstructorRosterStudent;
 	studentName: string;
 }) {
 	const locale = useLocale();
@@ -24,12 +27,14 @@ export function StudentDetailsDialog({ listing, sectionId, student, studentName 
 	const dialogRef = useRef<HTMLDialogElement>(null);
 	const titleId = useId();
 	const [loadDetails, details] = useLazyGetInstructorRosterQuery();
-	const fullStudent = details.currentData?.sectionGameListingList.find(({ id }) => id === listing.id)?.studentList[0];
+	const fullListing = details.currentData?.sectionGameListingList.find(({ id }) => id === listing.id);
+	const fullStudent = fullListing?.studentList.find(({ id }) => id === student.id);
 	const progress = fullStudent?.progress ?? student.progress;
 	const completion = progress?.summary?.completionPercent;
 	const summaryMetricList = Object.entries(progress?.summary?.metrics ?? {});
 	const sectionList = progress?.sectionList ?? [];
-	const grade = fullStudent?.gradeResult ?? student.gradeResult;
+	const grade = fullStudent ? fullStudent.gradeResult : student.gradeResult;
+	const gradingRule = fullListing ? fullListing.gradingRule : listing.gradingRule;
 	const valueText = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? formatNumber(value, locale) : t("progressUnavailable");
 
 	return (
@@ -77,15 +82,15 @@ export function StudentDetailsDialog({ listing, sectionId, student, studentName 
 						) : null}
 					</section>
 					<section className={styles.gradeSection}>
-						<div className={styles.progressHeading}><h3>{t("grade")}</h3><strong>{grade?.content.scoreGiven == null ? t("gradeUnavailable") : `${formatNumber(grade.content.scoreGiven, locale)} / ${formatNumber(grade.content.scoreMaximum, locale)}`}</strong></div>
+						<div className={styles.progressHeading}><h3>{grade ? library(grade.isFinal ? "finalGrade" : "liveGrade") : t("grade")}</h3><strong>{grade?.content.scoreGiven == null ? t("gradeUnavailable") : `${formatNumber(grade.content.scoreGiven, locale)} / ${formatNumber(grade.content.scoreMaximum, locale)}`}</strong></div>
 						{grade ? (
 							<>
-								<div className={styles.gradeMeta}><span>{t(`gradingStatus.${grade.content.gradingProgress}`)}</span></div>
-								{grade.content.sectionResultList.length ? <div className={styles.progressDetails}><h4>{library("gradeDetails")}</h4><ul>{grade.content.sectionResultList.map((section) => <li key={section.sectionIndex}><strong>{section.label}</strong><span>{listing.gradingRule?.config.method === "completion_threshold"
+								<div className={styles.gradeMeta}>{grade.content.letterGrade && <span>{grade.content.letterGrade}</span>}{grade.content.passFail && <span>{library(grade.content.passFail)}</span>}<span>{t(`gradingStatus.${grade.content.gradingProgress}`)}</span></div>
+								{grade.content.sectionResultList.length ? <div className={styles.progressDetails}><h4>{library("gradeDetails")}</h4><ul>{grade.content.sectionResultList.map((section) => <li key={section.sectionIndex}><strong>{section.label}</strong><span>{gradingRule?.config.method === "completion_threshold"
 									? t(section.percentage === 100 ? "levelWon" : "levelNotWon")
 									: library("gradeSectionValue", { points: formatNumber(section.points, locale), pointsPossible: formatNumber(section.pointsPossible, locale), percentage: formatNumber(section.percentage, locale) })}</span></li>)}</ul></div> : null}
 							</>
-						) : <p>{listing.gradingRule ? t("gradePending") : t("gradingRuleMissing")}</p>}
+						) : <p>{details.isFetching ? t("loadingStudentDetails") : details.isError ? t("gradeUnavailable") : fullListing?.isGradeCalculationPending ? t("gradingCalculating") : gradingRule ? t("gradePending") : t("gradingRuleMissing")}</p>}
 					</section>
 				</div>
 			</dialog>

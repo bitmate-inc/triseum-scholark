@@ -146,7 +146,6 @@ describe(GameInteractionService.name, () => {
 			id: 'license-id',
 		};
 		const progressRepository = {
-			replacePowerScores: jest.fn(),
 			findOneBy: jest.fn().mockResolvedValue({ schemaVersion: 2, content: { sectionList: [level] } }),
 			replace: jest.fn(async (data: unknown) => data),
 		};
@@ -174,6 +173,61 @@ describe(GameInteractionService.name, () => {
 			schemaVersion: 2,
 			sectionList: [{ ...level, completed: false }],
 		})).rejects.toThrow('Power score requires a won level.');
+	});
+
+	it('maps only matching events to progress, preserves mapped scores, and ignores retries', async () => {
+		const license = {
+			id: 'license-id',
+			gameVersion: {
+				progressStructure: {
+					schemaVersion: 3,
+					sectionList: [{ sectionIndex: '0', label: 'Level 1', metricList: [{ key: 'points', pointsPossible: 100 }] }],
+					eventMappings: [{
+						eventType: 'level.complete', eventSchemaVersion: 1, sectionIndex: '0', sectionPath: 'sectionIndex',
+						matchPath: 'outcome', matchValue: 'win', complete: true,
+						metrics: [{ key: 'points', path: 'metrics.score', aggregate: 'maximum' }],
+					}],
+				},
+			},
+		};
+		let storedProgress: unknown;
+		const progressRepository = {
+			findOneBy: jest.fn(async () => storedProgress),
+			replace: jest.fn(async (data: unknown) => { storedProgress = data; }),
+		};
+		const recorded = new Set<string>();
+		const eventRepository = {
+			findOneBy: jest.fn(async ({ eventId }: { eventId: string }) => recorded.has(eventId) ? { eventId } : undefined),
+			record: jest.fn(async ({ eventId }: { eventId: string }) => { recorded.add(eventId); }),
+		};
+		const service = new GameInteractionService(
+			eventRepository as never,
+			{} as never,
+			{ authorizeGameSession: jest.fn().mockResolvedValue(license) } as never,
+			new SaveGameProgressCommand(
+				progressRepository as never,
+				{ transactional: async (work: () => Promise<unknown>) => work() } as never,
+				{} as never,
+				{ findOneBy: jest.fn().mockResolvedValue({ isActive: () => true }) } as never,
+			),
+			{} as never,
+		);
+		const submit = (eventId: string, sectionIndex: string, score: number) => service.recordEvent(undefined, {
+			eventId, eventType: 'level.complete', schemaVersion: 1, occurredAt: '2026-01-02T03:04:05.000Z',
+			payload: { sectionIndex, outcome: 'win', metrics: { score } },
+		});
+
+		await submit('unmapped', '1', 99);
+		await submit('mapped', '0', 80);
+		await submit('mapped', '0', 95);
+		await submit('lower-score', '0', 60);
+		expect(progressRepository.replace).toHaveBeenCalledTimes(1);
+		expect(eventRepository.record).toHaveBeenCalledTimes(3);
+
+		await service.saveProgress(undefined, { schemaVersion: 3, sectionList: [] });
+		expect(progressRepository.replace).toHaveBeenLastCalledWith(expect.objectContaining({
+			schemaVersion: 3, content: { sectionList: [{ sectionIndex: '0', completed: true, completionPercent: 100, metrics: { points: 80 } }] },
+		}));
 	});
 
 	it('rejects stale save writes under the license lock', async () => {

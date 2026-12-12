@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import createMiddleware from "next-intl/middleware";
 
 import { API_BASE_URL } from "./feature/api/shared/config/api.config";
+import { getSafeSectionReturnPath } from "./feature/auth/shared/section-return-path";
 import { routing } from "./i18n/routing";
 
 const intlMiddleware = createMiddleware(routing);
@@ -41,9 +42,19 @@ function redirectToPath(request: NextRequest, localePrefix: string, pathname: st
 	return NextResponse.redirect(url);
 }
 
+const legacyAcquisitionRoute = /^\/section-game-listing\/([0-9a-f-]{36})\/acquire(\/success)?\/?$/i;
+const legacyRedemptionRoute = /^\/redeem\/([0-9a-f-]{36})\/?$/i;
+
 export default async function proxy(request: NextRequest) {
 	const { localePrefix, pathname } = getLocalePath(request.nextUrl.pathname);
 	if (pathname === "/" || pathname === "/auth" || pathname.startsWith("/auth/")) return intlMiddleware(request);
+
+	const legacyAcquisition = legacyAcquisitionRoute.exec(pathname) ?? legacyRedemptionRoute.exec(pathname);
+	if (legacyAcquisition) {
+		const url = request.nextUrl.clone();
+		url.pathname = `${localePrefix}/section/listing/${legacyAcquisition[1]}/acquire${legacyAcquisition[2] ?? ""}`;
+		return NextResponse.redirect(url, { headers: { "Referrer-Policy": "no-referrer" } });
+	}
 
 	const cookie = request.headers.get("cookie");
 	let session: SessionResponse | undefined;
@@ -60,7 +71,8 @@ export default async function proxy(request: NextRequest) {
 
 	const retiredRouteDestination = getRetiredRouteDestination(pathname);
 	if (!session) {
-		return redirectToPath(request, localePrefix, "/auth/login", retiredRouteDestination ?? pathname);
+		const acquisitionPath = getSafeSectionReturnPath(`${pathname}${request.nextUrl.search}`);
+		return redirectToPath(request, localePrefix, "/auth/login", retiredRouteDestination ?? acquisitionPath ?? pathname);
 	}
 
 	if (retiredRouteDestination) return redirectToPath(request, localePrefix, retiredRouteDestination);

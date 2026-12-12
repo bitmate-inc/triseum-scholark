@@ -27,6 +27,7 @@ import { SectionGameListingDesignatedPayor } from '../../education/model/section
 import { SectionGameListingRepository } from '../../education/repository/section.game.listing.repository';
 import { UserEntityRepository } from '../../user/repository/user.entity.repository';
 import { GamePaymentAttempt, GamePaymentAttemptStatus } from '../model/game.payment.attempt.entity';
+import { isGameVersionSupported } from '../model/game.version.entity';
 import { normalizeLanguageTag } from '../model/public.game.listing.price.group.util';
 import { GameLicenseRepository } from '../repository/game.license.repository';
 import { GamePaymentAttemptRepository } from '../repository/game.payment.attempt.repository';
@@ -105,6 +106,7 @@ export class CreateGameCheckoutCommand {
 
 		if (!publicListing || !publicListing.canBeAcquired()
 			|| !publicListing.gameVersion.isPublished()
+			|| !isGameVersionSupported(publicListing.gameVersion)
 			|| !publicListing.gameVersion.game.isPublished()) {
 			return CreateGameCheckoutCommandResult.unavailableFail();
 		}
@@ -180,7 +182,7 @@ export class CreateGameCheckoutCommand {
 			this.userRepository.findOneBy({ id: data.userId }),
 		]);
 
-		if (!sectionGameListing || !sectionGameListing.canBeAcquired()) {
+		if (!sectionGameListing || !sectionGameListing.canBeAcquired() || !isGameVersionSupported(sectionGameListing.gameVersion)) {
 			return CreateGameCheckoutCommandResult.unavailableFail();
 		}
 
@@ -208,10 +210,10 @@ export class CreateGameCheckoutCommand {
 		return this.withCheckoutCreationLock(`scholark:checkout:${user.id}:section:${sectionGameListing.id}`, async () => {
 			const sessionData = {
 				attemptType: 'section' as const,
-				cancelUrl: `${this.config.portalUrl}/section-game-listing/${sectionGameListing.id}/acquire`,
+				cancelUrl: `${this.config.portalUrl}/section/listing/${sectionGameListing.id}/acquire`,
 				publicListing: { gameTitle: sectionGameListing.gameVersion.game.title, id: sectionGameListing.id, price },
 				sectionGameListingId: sectionGameListing.id!,
-				successUrl: `${this.config.portalUrl}/section-game-listing/${sectionGameListing.id}/acquire/success?checkout_session_id={CHECKOUT_SESSION_ID}`,
+				successUrl: `${this.config.portalUrl}/section/listing/${sectionGameListing.id}/acquire/success?checkout_session_id={CHECKOUT_SESSION_ID}`,
 				userId: user.id!,
 			};
 			const pendingAttempt = await this.paymentAttemptRepository.findPendingByUserAndSectionGameListing(user.id!, sectionGameListing.id!);
@@ -318,7 +320,11 @@ export class CreateGameCheckoutCommand {
 	): Promise<CreateGameCheckoutCommandResult> {
 		let session: Stripe.Checkout.Session;
 		try {
-			session = await this.createSession({ ...sessionData, attemptId: attempt.id! });
+			session = await this.createSession({
+				...sessionData,
+				attemptId: attempt.id!,
+				publicListing: { ...sessionData.publicListing, price: attempt.price },
+			});
 		} catch (error) {
 			const statusCode = (error as { statusCode?: unknown }).statusCode;
 			if (typeof statusCode === 'number' && statusCode >= 400 && statusCode < 500 && statusCode !== 429) {

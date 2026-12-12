@@ -3,10 +3,10 @@ import { Injectable } from '@nestjs/common';
 
 import { SectionGameGradingRule } from '../../education/model/section.game.grading.rule.entity';
 import { type EffectiveGradeResult, findEffectiveGradeResults } from '../../education/query/find.effective.grade.results';
+import { calculateSectionGameGrade } from '../../education/service/section.game.grading.calculator';
 import { GameAcquisition } from '../../game/model/game.acquisition.entity';
 import { GameLicense } from '../../game/model/game.license.entity';
 import { GameProgressSnapshot } from '../../game/model/game.progress.snapshot.entity';
-import { getProgressSnapshotSummaries } from '../../game/query/get.progress.snapshot.summaries.query';
 
 export type UserLibraryItem = {
 	license: GameLicense;
@@ -20,7 +20,7 @@ export class GetUserLibraryQuery {
 
 	constructor(private readonly entityManager: EntityManager) {}
 
-	async execute(userId: string, sectionOnly = false, summaryOnly = false): Promise<UserLibraryItem[]> {
+	async execute(userId: string, sectionOnly = false): Promise<UserLibraryItem[]> {
 		const licenseList = await this.entityManager.find(
 			GameLicense,
 			{ user: userId, ...(sectionOnly ? { sectionGameListing: { $ne: null } } : {}) },
@@ -46,9 +46,7 @@ export class GetUserLibraryQuery {
 			this.entityManager.find(GameAcquisition, {
 				license: { $in: licenseList },
 			}),
-			summaryOnly
-				? getProgressSnapshotSummaries(this.entityManager, licenseList)
-				: this.entityManager.find(GameProgressSnapshot, { gameLicense: { $in: licenseList } }, { exclude: ['cutoffSnapshot'] }),
+			this.entityManager.find(GameProgressSnapshot, { gameLicense: { $in: licenseList } }, { exclude: ['cutoffSnapshot'] }),
 			sectionGameListingIdList.length === 0
 				? Promise.resolve([])
 				: this.entityManager.find(
@@ -64,6 +62,24 @@ export class GetUserLibraryQuery {
 			this.entityManager, licenseList, gradingRuleList, now,
 		);
 		const currentGradeResultByLicenseId = new Map(gradeResultList.map((grade) => [grade.gameLicense.id!, grade]));
+
+		const ruleByListingId = new Map(gradingRuleList.map((rule) => [rule.sectionGameListing.id, rule]));
+		for (const license of licenseList) {
+			const listing = license.sectionGameListing;
+			const snapshot = progressSnapshotByLicenseId.get(license.id);
+			const rule = ruleByListingId.get(listing?.id);
+			if (!listing || listing.endAt <= now || listing.gradesFrozenAt || !rule || !snapshot) {
+				continue;
+			}
+			currentGradeResultByLicenseId.set(license.id!, {
+				gameLicense: license,
+				gradingRule: rule,
+				createdAt: snapshot.updatedAt,
+				content: calculateSectionGameGrade(
+					snapshot.schemaVersion, license.gameVersion.progressStructure, snapshot.content, rule.config,
+				),
+			});
+		}
 
 		return licenseList
 			.sort((firstLicense, secondLicense) => {

@@ -7,7 +7,11 @@ import {
 	type GameGradeResultContent,
 	type GameGradeSectionResult,
 } from '../../core/feature/education/model/game.grade.result.entity';
-import type { GameProgressSection, GameProgressSummary } from '../../core/feature/game/model/game.progress.snapshot.entity';
+import type {
+	GameProgressSection,
+	GameProgressSnapshot,
+	GameProgressSummary
+} from '../../core/feature/game/model/game.progress.snapshot.entity';
 import {
 	type GameProgressMetricDefinition,
 	type GameProgressSectionDefinition,
@@ -126,6 +130,12 @@ class UserLibraryGradeResultContentResponseDto implements GameGradeResultContent
 	@ApiProperty({ type: Number, nullable: true })
 	scoreGiven!: number | null;
 
+	@ApiPropertyOptional()
+	letterGrade?: string;
+
+	@ApiPropertyOptional({ enum: ['pass', 'fail'] })
+	passFail?: 'pass' | 'fail';
+
 	@ApiProperty({ type: Number })
 	scoreMaximum!: number;
 
@@ -144,6 +154,9 @@ class UserLibraryGradeResultContentResponseDto implements GameGradeResultContent
 }
 
 class UserLibraryGradeResultResponseDto {
+
+	@ApiProperty()
+	isFinal!: boolean;
 
 
 	@ApiProperty({ type: UserLibraryGradeResultContentResponseDto })
@@ -320,7 +333,7 @@ export class UserLibraryResponseDto {
 					status: license.isActive(now) ? 'active' : license.startAt > now ? 'scheduled' : 'expired',
 					acquisitionMechanism: acquisition?.mechanism ?? 'unknown',
 					progress: progressSnapshot ? {
-						...(summaryOnly ? { summary: { completionPercent: progressSnapshot.content.summary?.completionPercent } } : {
+						...(summaryOnly ? { summary: { completionPercent: getCompletionPercent(progressSnapshot, license.gameVersion.progressStructure) } } : {
 							...progressSnapshot.content,
 							sectionList: progressSnapshot.content.sectionList?.map((section) => ({
 								...section,
@@ -334,6 +347,7 @@ export class UserLibraryResponseDto {
 					} : undefined,
 					gradeResult: gradeResult ? {
 						content: gradeResult.content,
+						isFinal: Boolean(gradeResult.id),
 						createdAt: gradeResult.createdAt!,
 					} : undefined,
 				};
@@ -341,4 +355,14 @@ export class UserLibraryResponseDto {
 		};
 	}
 
+}
+
+
+function getCompletionPercent(snapshot: GameProgressSnapshot, structure: GameProgressStructure | undefined): number | undefined | null {
+	const completion = snapshot.content.summary?.completionPercent ?? (snapshot.content.summary?.completed === true ? 100 : undefined);
+	if (completion != null || snapshot.schemaVersion !== structure?.schemaVersion) return completion;
+	const topLevel = structure.sectionList.filter(({ sectionIndex }) => !sectionIndex.includes('.'));
+	if (!topLevel.length || !snapshot.content.sectionList?.length) return completion;
+	const completed = new Set(snapshot.content.sectionList.filter((section) => section.completed).map(({ sectionIndex }) => sectionIndex));
+	return topLevel.filter(({ sectionIndex }) => completed.has(sectionIndex)).length / topLevel.length * 100;
 }

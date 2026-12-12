@@ -10,6 +10,7 @@ import {
 	normalizeCatalogSearchQuery,
 } from '../../catalog/query/catalog.search';
 import { SectionGameListing } from '../../education/model/section.game.listing.entity';
+import { getListingAcquisitionCodes } from '../../education/query/get.listing.acquisition.codes';
 import { GameLicense } from '../../game/model/game.license.entity';
 import type { User } from '../../user/model/user.entity';
 import { type AdminListingState, adminListingStateFilter } from './admin.listing.state';
@@ -105,8 +106,23 @@ export class GetAdminSectionGameListingQuery {
 		return { sectionGameListing: (await queryBuilder.getSingleResult()) ?? undefined };
 	}
 
-	getUserList(sectionGameListingId: string): Promise<Pick<User, 'id' | 'email' | 'firstName' | 'lastName'>[]> {
-		return this.findLicenseUsers({ id: sectionGameListingId });
+	getAcquisitionCodes(listingId: string) {
+		return getListingAcquisitionCodes(this.entityManager, listingId);
+	}
+
+	async getUserList(listingId: string) {
+		const licenses = await this.entityManager.find(GameLicense, { sectionGameListing: listingId }, {
+			populate: ['user'], orderBy: { user: { email: 'ASC' }, endAt: 'DESC' },
+		});
+		return licenses.map((license) => ({
+			id: license.user.id!,
+			email: license.user.email,
+			firstName: license.user.firstName,
+			lastName: license.user.lastName,
+			licenseId: license.id!,
+			licenseStartAt: license.startAt,
+			licenseEndAt: license.endAt,
+		}));
 	}
 
 	getSectionUserList(sectionId: string): Promise<Pick<User, 'id' | 'email' | 'firstName' | 'lastName'>[]> {

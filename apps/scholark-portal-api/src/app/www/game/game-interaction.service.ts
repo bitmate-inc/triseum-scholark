@@ -56,6 +56,15 @@ export class GameInteractionService {
 		const license = await this.gameLaunchSessionService.authorizeGameSession(cookieHeader);
 		assertJsonSize(eventData.payload, 256 * 1024, 'Game event payload is too large');
 
+		const event = {
+			...eventData,
+			occurredAt: new Date(eventData.occurredAt),
+		};
+		if (license.gameVersion.progressStructure?.eventMappings?.length) {
+			await this.saveGameProgressCommand.recordMappedEvent(license, event, this.eventRepository);
+			return { accepted: true, eventId: eventData.eventId };
+		}
+
 		await this.eventRepository.record({
 			eventId: eventData.eventId,
 			eventType: eventData.eventType,

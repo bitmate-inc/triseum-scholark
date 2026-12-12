@@ -8,6 +8,7 @@ import {
 	IsIn,
 	IsInt,
 	IsNumber,
+	IsObject,
 	IsOptional,
 	IsString,
 	IsUUID,
@@ -15,6 +16,7 @@ import {
 	Max,
 	MaxLength,
 	Min,
+	ValidateNested,
 } from 'class-validator';
 
 import type { Course } from '../../core/feature/education/model/course.entity';
@@ -42,23 +44,52 @@ import type {
 	GameProgressStructure,
 } from '../../core/feature/game/model/game.progress.structure';
 
-export class InstructorPowerScoreEntryResponseDto {
-
-	@ApiProperty({ minimum: 1 })
-	rank!: number;
-
-	@ApiProperty({ type: String, nullable: true })
-	firstName!: string | null;
-
-	@ApiProperty({ type: String, nullable: true })
-	lastName!: string | null;
+class GradePointRangeDto {
 
 	@ApiProperty()
-	powerScore!: number;
+	@IsNumber()
+	minimum!: number;
+
+	@ApiProperty()
+	@IsNumber()
+	maximum!: number;
+
+	@ApiProperty()
+	@IsString()
+	value!: string;
+
+}
+
+class PassFailPointRangeDto extends GradePointRangeDto {
+
+	@ApiProperty({ enum: ['pass', 'fail'] })
+	@IsIn(['pass', 'fail'])
+	declare value: 'pass' | 'fail';
 
 }
 
 export class CreateInstructorSectionGameGradingRuleRequestDto {
+
+	@ApiPropertyOptional({ type: Object })
+	@IsOptional()
+	@IsObject()
+	levelPoints?: Record<string, number>;
+
+	@ApiPropertyOptional({ type: [GradePointRangeDto] })
+	@IsOptional()
+	@IsArray()
+	@ArrayMaxSize(50)
+	@ValidateNested({ each: true })
+	@Type(() => GradePointRangeDto)
+	letterGradeRanges?: GradePointRangeDto[];
+
+	@ApiPropertyOptional({ type: [PassFailPointRangeDto] })
+	@IsOptional()
+	@IsArray()
+	@ArrayMaxSize(50)
+	@ValidateNested({ each: true })
+	@Type(() => PassFailPointRangeDto)
+	passFailRanges?: PassFailPointRangeDto[];
 
 	@ApiProperty({ minimum: 1 })
 	@IsInt()
@@ -230,6 +261,12 @@ class InstructorGradeResultContentResponseDto implements GameGradeResultContent 
 	@ApiProperty({ type: Number, nullable: true })
 	scoreGiven!: number | null;
 
+	@ApiPropertyOptional()
+	letterGrade?: string;
+
+	@ApiPropertyOptional({ enum: ['pass', 'fail'] })
+	passFail?: 'pass' | 'fail';
+
 	@ApiProperty({ type: Number })
 	scoreMaximum!: number;
 
@@ -248,6 +285,9 @@ class InstructorGradeResultContentResponseDto implements GameGradeResultContent 
 }
 
 class InstructorGradeResultResponseDto {
+
+	@ApiProperty()
+	isFinal!: boolean;
 
 
 	@ApiProperty({ type: InstructorGradeResultContentResponseDto })
@@ -444,6 +484,7 @@ class InstructorStudentResponseDto {
 			} : undefined,
 			gradeResult: gradeResult ? {
 				content: gradeResult.content,
+				isFinal: Boolean(gradeResult.id),
 				createdAt: gradeResult.createdAt!,
 			} : undefined,
 			startAt: license.startAt,

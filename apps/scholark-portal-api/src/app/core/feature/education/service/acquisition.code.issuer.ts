@@ -10,7 +10,11 @@ import {
 } from '../../game/model/game.acquisition.event.entity';
 import { GameAcquisitionEventRepository } from '../../game/repository/game.acquisition.event.repository';
 import type { User } from '../../user/model/user.entity';
-import { digestAcquisitionCode, getAcquisitionCodeSuffix } from '../model/acquisition.code.util';
+import {
+	digestAcquisitionCode,
+	encryptAcquisitionCode,
+	getAcquisitionCodeSuffix
+} from '../model/acquisition.code.util';
 import { SectionGameListing, SectionGameListingDesignatedPayor } from '../model/section.game.listing.entity';
 import { AcquisitionCodeRepository } from '../repository/acquisition.code.repository';
 
@@ -51,6 +55,7 @@ export class AcquisitionCodeIssuer {
 		const codeList = Array.from({ length: quantity }, () => this.generateCode());
 		const acquisitionCodeList = codeList.map((code) => this.acquisitionCodeRepository.create({
 			codeDigest: digestAcquisitionCode(code),
+			encryptedCode: encryptAcquisitionCode(code),
 			codeSuffix: getAcquisitionCodeSuffix(code),
 			expiresAt,
 			sectionGameListing,
