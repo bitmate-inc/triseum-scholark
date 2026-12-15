@@ -1,4 +1,5 @@
 import { Button } from '@repo/ui/button';
+import { Modal } from '@repo/ui/modal';
 import {
 	AlertCircle,
 	ArrowLeft,
@@ -13,10 +14,8 @@ import {
 	Power,
 	RefreshCw,
 	Search,
-	X,
 } from 'lucide-react';
 import {
-	type ChangeEvent,
 	type FormEvent,
 	type KeyboardEvent,
 	useEffect,
@@ -209,8 +208,8 @@ export function SectionListPage() {
 					<p className="page-description">Review section records, institutional links, and portal status.</p>
 				</div>
 				<div className="institution-heading-actions">
-					<Button className="refresh-button" onClick={() => setCreateOpen(!isCreateOpen)} size="sm" type="button" variant={isCreateOpen ? 'outline' : 'default'}>
-						{isCreateOpen ? <X size={15}/> : <Plus size={15}/>} {isCreateOpen ? 'Cancel' : 'Add section'}
+					<Button className="refresh-button" onClick={() => setCreateOpen(true)} size="sm" type="button">
+						<Plus size={15}/> Add section
 					</Button>
 					<Button className="refresh-button" onClick={() => setReloadKey(reloadKey + 1)} size="sm" type="button" variant="outline">
 						<RefreshCw size={15}/> Refresh
@@ -684,6 +683,43 @@ function SectionGameListingTab({ section }: { section: Section }) {
 	);
 }
 
+function SectionOptionList({ label, options, selection, onChange, unavailable }: {
+	label: string;
+	options: { id: string; label: string; detail?: string }[];
+	selection: string[];
+	onChange: (selection: string[]) => void;
+	unavailable?: string;
+}) {
+	const [query, setQuery] = useState('');
+	const search = query.trim().toLowerCase();
+	const visibleOptions = options.filter(({ label, detail }) => `${label} ${detail ?? ''}`.toLowerCase().includes(search));
+
+	return (
+		<fieldset className="section-option-field">
+			<legend>{label}</legend>
+			{unavailable ? <p className="section-option-empty">{unavailable}</p> : <>
+				<div className="section-option-toolbar">
+					{options.length > 6 && <input aria-label={`Search ${label.toLowerCase()}`} type="search" placeholder="Search…" value={query} onChange={(event) => {
+						event.stopPropagation();
+						setQuery(event.target.value);
+					}}/>}
+					<span>{selection.length} selected</span>
+				</div>
+				{visibleOptions.length ? <ul className="section-option-list">
+					{visibleOptions.map((option) => <li key={option.id}>
+						<label>
+							<input type="checkbox" checked={selection.includes(option.id)} onChange={(event) => onChange(
+								event.target.checked ? [...selection, option.id] : selection.filter((id) => id !== option.id),
+							)}/>
+							<span>{option.label}{option.detail && <small>{option.detail}</small>}</span>
+						</label>
+					</li>)}
+				</ul> : <p className="section-option-empty">No matches found.</p>}
+			</>}
+		</fieldset>
+	);
+}
+
 function SectionForm({
 	section,
 	initialInstitutionId,
@@ -718,6 +754,7 @@ function SectionForm({
 	const [isLoadingReferences, setLoadingReferences] = useState(true);
 	const [isLoadingCourses, setLoadingCourses] = useState(false);
 	const [isSaving, setSaving] = useState(false);
+	const [dirty, setDirty] = useState(false);
 
 	useEffect(() => {
 		const controller = new AbortController();
@@ -778,10 +815,6 @@ function SectionForm({
 		? courses
 		: courses.filter((course) => course.status === 'active');
 
-	function selectedIds(event: ChangeEvent<HTMLSelectElement>): string[] {
-		return Array.from(event.target.selectedOptions, (option) => option.value);
-	}
-
 	async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
 		event.preventDefault();
 		setError(undefined);
@@ -810,46 +843,75 @@ function SectionForm({
 		}
 	}
 
+	const courseUnavailable = !institutionId ? 'Select an institution to see its courses.'
+		: isLoadingCourses || isLoadingReferences ? 'Loading courses…'
+		: availableCourses.length === 0 ? 'This institution needs a course before you can save the section.' : undefined;
+
 	return (
-		<form className="institution-form" onSubmit={handleSubmit}>
-			<div className="institution-form-fields">
-				<label>Name<input autoComplete="off" maxLength={160} onChange={(event) => {
-					const value = event.target.value;
-					setName(value);
-					if (!slugEdited) {
-						setSlug(value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''));
-					}
-				}} required value={name}/></label>
-				<label>Section code<input maxLength={100} onChange={(event) => setCode(event.target.value)} required value={code}/></label>
-				<label>Language<input autoComplete="off" maxLength={35} onChange={(event) => setLanguage(event.target.value)} required value={language}/></label>
-				<label>Slug<input aria-label="Section slug" maxLength={160} onChange={(event) => {
-					setSlugEdited(true);
-					setSlug(event.target.value.toLowerCase().trim().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, ''));
-				}} pattern="[a-z0-9]+(-[a-z0-9]+)*" required value={slug}/></label>
-				<label>Institution<select aria-label="Institution" onChange={(event) => {
-					setInstitutionId(event.target.value);
-					setCourseIdList([]);
-				}} required value={institutionId}>
-					<option disabled value="">Select an institution</option>
-					{availableInstitutions.map((institution) => <option key={institution.id} value={institution.id}>{institution.name}{institution.status === 'inactive' ? ' (inactive)' : ''}</option>)}
-				</select></label>
-				<label>Courses<select aria-label="Courses" disabled={isLoadingCourses || !institutionId} multiple onChange={(event) => setCourseIdList(selectedIds(event))} required size={4} value={courseIdList}>
-					{availableCourses.map((course) => <option key={course.id} value={course.id}>{course.name} ({course.code})</option>)}
-				</select><span>{institutionId && !isLoadingCourses && availableCourses.length === 0 ? 'Create a course at this institution before saving the section.' : 'Select at least one course.'}</span></label>
-				<label>Instructors<select aria-label="Instructors" disabled={isLoadingReferences} multiple onChange={(event) => setInstructorIdList(selectedIds(event))} size={4} value={instructorIdList}>
-					{instructors.map((instructor) => <option key={instructor.id} value={instructor.id}>{instructor.name}</option>)}
-				</select></label>
-				<label>Taxonomy terms<select aria-label="Taxonomy terms" disabled={isLoadingReferences} multiple onChange={(event) => setTaxonomyTermIdList(selectedIds(event))} size={4} value={taxonomyTermIdList}>
-					{taxonomyTerms.map((term) => <option key={term.id} value={term.id}>{term.label} ({term.type})</option>)}
-				</select></label>
-				<label>Summary<input maxLength={500} onChange={(event) => setSummary(event.target.value)} value={summary}/></label>
-				<label className="institution-form-description">Description<textarea maxLength={10000} onChange={(event) => setDescription(event.target.value)} rows={3} value={description}/></label>
-			</div>
-			{error && <div className="institution-form-error" role="alert"><AlertCircle size={16}/>{error}</div>}
-			<div className="institution-form-actions">
-				<Button disabled={isSaving} onClick={onCancel} size="sm" type="button" variant="outline"><X size={14}/> Cancel</Button>
-				<Button disabled={isSaving || isLoadingReferences || isLoadingCourses || !institutionId || courseIdList.length === 0} size="sm" type="submit"><Check size={14}/>{isSaving ? 'Saving...' : submitLabel}</Button>
-			</div>
-		</form>
+		<Modal title={section ? 'Edit section' : 'Create section'} description={section?.name} closeLabel="Close section editor"
+			className="section-editor-modal" busy={isSaving} onClose={onCancel}
+			discard={dirty ? { message: 'Discard your unsaved section changes?', keepLabel: 'Keep editing', discardLabel: 'Discard changes' } : undefined}>
+			<form className="section-editor" onSubmit={handleSubmit} onChange={() => setDirty(true)}>
+				<fieldset className="section-editor-group" disabled={isSaving}>
+					<legend>Section details</legend>
+					<div className="institution-form-fields">
+						<label>Name<input autoComplete="off" maxLength={160} onChange={(event) => {
+							const value = event.target.value;
+							setName(value);
+							if (!slugEdited) {
+								setSlug(value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''));
+							}
+						}} required value={name}/></label>
+						<label>Section code<input maxLength={100} onChange={(event) => setCode(event.target.value)} required value={code}/></label>
+						<label>Slug<input aria-label="Section slug" maxLength={160} onChange={(event) => {
+							setSlugEdited(true);
+							setSlug(event.target.value.toLowerCase().trim().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, ''));
+						}} pattern="[a-z0-9]+(-[a-z0-9]+)*" required value={slug}/></label>
+						<label>Language<input autoComplete="off" maxLength={35} onChange={(event) => setLanguage(event.target.value)} required value={language}/></label>
+					</div>
+				</fieldset>
+
+				<fieldset className="section-editor-group" disabled={isSaving}>
+					<legend>Institution and courses</legend>
+					<div className="institution-form-fields">
+						<label className="institution-form-description">Institution<select onChange={(event) => {
+							setLoadingCourses(true);
+							setInstitutionId(event.target.value);
+							setCourseIdList([]);
+						}} disabled={isLoadingReferences} required value={institutionId}>
+							<option disabled value="">{isLoadingReferences ? 'Loading institutions…' : 'Select an institution'}</option>
+							{availableInstitutions.map((institution) => <option key={institution.id} value={institution.id}>{institution.name}{institution.status === 'inactive' ? ' (inactive)' : ''}</option>)}
+						</select></label>
+					</div>
+					<SectionOptionList key={institutionId} label="Courses" options={availableCourses.map((course) => ({ id: course.id, label: course.name, detail: course.code }))}
+						selection={courseIdList} onChange={setCourseIdList} unavailable={courseUnavailable}/>
+					{!courseUnavailable && <p className="section-editor-help">Select at least one course.</p>}
+				</fieldset>
+
+				<fieldset className="section-editor-group" disabled={isSaving}>
+					<legend>Instructors and taxonomy</legend>
+					<div className="section-option-columns">
+						<SectionOptionList label="Instructors" options={instructors.map((instructor) => ({ id: instructor.id, label: instructor.name }))}
+							selection={instructorIdList} onChange={setInstructorIdList}
+							unavailable={isLoadingReferences ? 'Loading instructors…' : instructors.length === 0 ? 'No instructors available.' : undefined}/>
+						<SectionOptionList label="Taxonomy terms" options={taxonomyTerms.map((term) => ({ id: term.id, label: term.label, detail: term.type }))}
+							selection={taxonomyTermIdList} onChange={setTaxonomyTermIdList}
+							unavailable={isLoadingReferences ? 'Loading taxonomy terms…' : taxonomyTerms.length === 0 ? 'No taxonomy terms available.' : undefined}/>
+					</div>
+				</fieldset>
+
+				<fieldset className="section-editor-group" disabled={isSaving}>
+					<legend>Catalog content</legend>
+					<div className="institution-form-fields">
+						<label className="institution-form-description">Summary<input maxLength={500} onChange={(event) => setSummary(event.target.value)} value={summary}/></label>
+						<label className="institution-form-description">Description<textarea maxLength={10000} onChange={(event) => setDescription(event.target.value)} rows={3} value={description}/></label>
+					</div>
+				</fieldset>
+				<div className="section-editor-footer">
+					{error && <div className="institution-form-error" role="alert"><AlertCircle size={16}/>{error}</div>}
+					<Button disabled={isSaving || isLoadingReferences || isLoadingCourses || !institutionId || courseIdList.length === 0} size="sm" type="submit"><Check size={14}/>{isSaving ? 'Saving…' : submitLabel}</Button>
+				</div>
+			</form>
+		</Modal>
 	);
 }

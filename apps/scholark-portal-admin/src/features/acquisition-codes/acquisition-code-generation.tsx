@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 
+import { DateField } from '../../components/date-field';
 import { createAdminAcquisitionCodes } from '../../lib/admin-api';
 
 export function toDateInput(date: Date): string {
@@ -75,14 +76,12 @@ export function GenerateListingAcquisitionCode({ sectionGameListingId, onGenerat
 
 	return (
 		<>
-			<form className="institution-form acquisition-code-form" onSubmit={generate}>
-				<div className="institution-form-fields">
-					<label>Valid through<input min={toDateInput(new Date())} onChange={(event) => setExpiresAt(event.target.value)} required type="date" value={expiresAt}/></label>
+			<form className="compact-edit-form section-listing-code-generator" onSubmit={generate}>
+				<div className="section-listing-code-controls">
+					<DateField compact label="Valid through" value={expiresAt} onChange={setExpiresAt} type="date" min={toDateInput(new Date())} required endDate/>
+					<Button disabled={isSaving} size="sm" type="submit"><TicketCheck size={14}/>{isSaving ? 'Generating…' : 'Generate one code'}</Button>
 				</div>
 				{error && <div className="institution-form-error" role="alert"><AlertCircle size={16}/>{error}</div>}
-				<div className="institution-form-actions">
-					<Button disabled={isSaving} size="sm" type="submit"><TicketCheck size={14}/>{isSaving ? 'Generating...' : 'Generate one code'}</Button>
-				</div>
 			</form>
 			{code && <GeneratedAcquisitionCodes codeList={[code]} key={code}/>}
 		</>

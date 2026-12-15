@@ -18,6 +18,7 @@ import {
 } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
+import { DateField } from '../../components/date-field';
 import { FragmentLink } from '../../components/fragment-link';
 import {
 	type AdminAcquisitionReport,
@@ -351,8 +352,8 @@ export function AcquisitionReportPage() {
 			</div>
 			<div className="acquisition-report-toolbar">
 				<form className="acquisition-report-date-filter" onSubmit={applyDateRange}>
-					<label><span>From</span><input aria-label="Report start date" onChange={(event) => setDraftFrom(event.target.value)} type="date" value={draftFrom}/></label>
-					<label><span>To</span><input aria-label="Report end date" onChange={(event) => setDraftTo(event.target.value)} type="date" value={draftTo}/></label>
+					<DateField label="From" ariaLabel="Report start date" value={draftFrom} onChange={setDraftFrom} type="date"/>
+					<DateField label="To" ariaLabel="Report end date" value={draftTo} onChange={setDraftTo} type="date" min={draftFrom} endDate/>
 					<Button disabled={isLoading} size="sm" type="submit" variant="outline">Apply dates</Button>
 				</form>
 				<p className="acquisition-report-definition">Showing {from || 'earliest records'} to {to || 'latest records'}. </p>

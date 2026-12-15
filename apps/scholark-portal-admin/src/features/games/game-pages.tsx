@@ -31,6 +31,7 @@ import {
 	useSearchParams
 } from 'react-router-dom';
 
+import { DateField } from '../../components/date-field';
 import {
 	type AdminGame,
 	type AdminGameListResponse,
@@ -883,7 +884,7 @@ function GameVersionForm({
 			</div>
 			{template && <p className="game-empty-note">Runtime and progress settings were copied from version {template.publisherVersion}. Enter a new version number and review the settings before publishing.</p>}
 			<div className="institution-form-fields game-version-form-fields">
-				<label>Supported through (UTC)<input onChange={(event) => setSupportedUntil(event.target.value)} type="date" value={supportedUntil}/><span>Leave blank if there is no scheduled support end date.</span></label>
+				<DateField label="Supported through (UTC)" value={supportedUntil} onChange={setSupportedUntil} type="date" timeZone="utc" endDate clearable help="Leave blank if there is no scheduled support end date."/>
 					<label>Publisher version<input autoComplete="off" maxLength={120} onChange={(event) => setPublisherVersion(event.target.value)} required value={publisherVersion}/></label>
 					<label>Runtime URL<input autoComplete="url" onChange={(event) => setRunUrl(event.target.value)} placeholder="https://games.example.edu/runtime" required type="url" value={runUrl}/><span>Use the HTTPS URL that serves this game version.</span></label>
 					<label className="institution-form-description">Description<textarea maxLength={10000} onChange={(event) => setDescription(event.target.value)} rows={2} value={description}/></label>
@@ -936,11 +937,8 @@ function GameVersionForm({
 							</div>
 						)}
 					</div>
-					<label>Publication date<input onChange={(event) => setPublishedAt(event.target.value)} type="datetime-local" value={publishedAt}/><span>Leave blank to save as a draft.</span></label>
-					<div className="game-version-date-shortcuts institution-form-description">
-						<Button onClick={() => setPublishedAt(toDateTimeInput(new Date().toISOString()))} size="sm" type="button" variant="outline">Set publication to now</Button>
-						<Button disabled={!publishedAt} onClick={() => setPublishedAt('')} size="sm" type="button" variant="outline">Clear date</Button>
-					</div>
+					<DateField label="Publication date" value={publishedAt} onChange={setPublishedAt} clearable help="Leave blank to save as a draft."/>
+
 				{isProgressStructureEnabled && <EventMappingFields mappings={eventMappings} onChange={setEventMappings} targets={mappingTargets}/>}
 			</div>
 			{error && <div className="institution-form-error" role="alert"><AlertCircle size={16}/>{error}</div>}
@@ -1263,7 +1261,7 @@ function GameListingForm({
 			onClose={() => review ? returnToEdit() : onCancel()}
 			discard={dirty && !review ? { message: 'Discard your unsaved listing changes?', keepLabel: 'Keep editing', discardLabel: 'Discard changes' } : undefined}>
 			<div className="listing-editor-fields" hidden={Boolean(review)} onChange={() => setDirty(true)} onClick={(event) => {
-				if (event.target instanceof Element && event.target.closest('.game-listing-price-group-list button, .game-listing-date-shortcuts button')) setDirty(true);
+				if (event.target instanceof Element && event.target.closest('.game-listing-price-group-list button, .admin-date-shortcuts button')) setDirty(true);
 			}}>
 				<div className="game-listing-version-reference">
 					<label>Game version<select value={versionId} onChange={(event) => setVersionId(event.target.value)}>
@@ -1289,15 +1287,11 @@ function GameListingForm({
 					{existingListing && <p className="game-empty-note">Review price changes when ScholArk is connected to a billing or booking system.</p>}
 					<div className="institution-form-fields">
 						<label className="game-featured-toggle"><input checked={available} onChange={(event) => setAvailable(event.target.checked)} type="checkbox"/><span>Available to acquire</span></label>
-						<label>Starts<input onChange={(event) => setStartAt(event.target.value)} required type="datetime-local" value={startAt}/></label>
-						<label>Ends<input min={startAt} onChange={(event) => setEndAt(event.target.value)} type="datetime-local" value={endAt}/><span>Leave blank for no end date.</span></label>
+						<DateField label="Starts" value={startAt} onChange={setStartAt} required/>
+						<DateField label="Ends" value={endAt} onChange={setEndAt} min={startAt} strictlyAfterMin endDate clearable help="Leave blank for no end date."/>
 					</div>
-					<label className="game-listing-publication-field">Publication date<input onChange={(event) => setPublishedAt(event.target.value)} type="datetime-local" value={publishedAt}/><span>Leave blank for a draft. Dates use your local time.</span></label>
-					<div aria-label="Publication date shortcuts" className="game-listing-date-shortcuts">
-						<Button onClick={() => setPublishedAt(toDateTimeInput(new Date().toISOString()))} size="sm" type="button" variant="outline">Set to now</Button>
-						<Button onClick={() => setPublishedAt(tomorrowAtNine())} size="sm" type="button" variant="outline">Tomorrow, 9:00 AM</Button>
-						<Button disabled={!publishedAt} onClick={() => setPublishedAt('')} size="sm" type="button" variant="outline">Clear</Button>
-					</div>
+					<DateField className="game-listing-publication-field" label="Publication date" value={publishedAt} onChange={setPublishedAt} clearable tomorrowMorning help="Leave blank for a draft. Dates use your local time."/>
+
 					{error && <div className="institution-form-error" role="alert"><AlertCircle size={16}/>{error}</div>}
 					<div className="institution-form-actions">
 						<Button ref={submitRef} disabled={isSaving} size="sm" type="submit"><Check size={14}/>{isSaving ? 'Saving...' : existingListing ? 'Review changes' : publishedAt ? 'Review publication' : 'Create draft'}</Button>
@@ -1318,12 +1312,6 @@ function GameListingForm({
 	);
 }
 
-function tomorrowAtNine(): string {
-	const date = new Date();
-	date.setDate(date.getDate() + 1);
-	date.setHours(9, 0, 0, 0);
-	return toDateTimeInput(date.toISOString());
-}
 
 function toSavedDate(value: string, original?: string): string {
 	return original && toDateTimeInput(original) === value ? original : new Date(value).toISOString();
@@ -1433,7 +1421,7 @@ function GameForm({
 				<label>Summary<input maxLength={500} onChange={(event) => setSummary(event.target.value)} value={summary}/></label>
 				<label className="institution-form-description">Description<textarea maxLength={10000} onChange={(event) => setDescription(event.target.value)} rows={3} value={description}/></label>
 				<label className="game-featured-toggle"><input checked={featured} onChange={(event) => setFeatured(event.target.checked)} type="checkbox"/><span>Featured game</span></label>
-				<label>Publish at<input onChange={(event) => setPublishedAt(event.target.value)} type="datetime-local" value={publishedAt}/></label>
+				<DateField label="Publish at" value={publishedAt} onChange={setPublishedAt} clearable/>
 			</div>
 			{error && <div className="institution-form-error" role="alert"><AlertCircle size={16}/>{error}</div>}
 			<div className="institution-form-actions">

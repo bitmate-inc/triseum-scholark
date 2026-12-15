@@ -16,6 +16,7 @@ import {
 import { Link, useParams } from 'react-router-dom';
 
 import { ActionConfirmation } from '../../components/action-confirmation';
+import { DateField } from '../../components/date-field';
 import { FragmentLink } from '../../components/fragment-link';
 import {
 	type AdminAcquisitionCode,
@@ -231,7 +232,7 @@ export function AcquisitionCodeListPage() {
 						{sectionGameListingList.map((sectionGameListing) => <option key={sectionGameListing.id} value={sectionGameListing.id}>{sectionGameListing.institution.name} · {sectionGameListing.sectionName} · {sectionGameListing.gameTitle} · Version {sectionGameListing.publisherVersion}{gameVersionSupportSuffix(sectionGameListing)} · {sectionGameListing.language}</option>)}
 					</select></label>
 					<label>Number of codes<input max={500} min={1} onChange={(event) => setQuantity(event.target.value)} required type="number" value={quantity}/></label>
-					<label>Valid through<input min={toDateInput(new Date())} onChange={(event) => setExpiresAt(event.target.value)} required type="date" value={expiresAt}/></label>
+					<DateField label="Valid through" value={expiresAt} onChange={setExpiresAt} type="date" min={toDateInput(new Date())} required endDate/>
 				</div>
 				<p className="game-empty-note">The listing menu shows institution-paid assignments only.</p>
 				{(institutionError || sectionError) && <p role="alert">{institutionError || sectionError}</p>}
