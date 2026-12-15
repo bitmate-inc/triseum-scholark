@@ -1,4 +1,5 @@
 import { Button, buttonVariants } from '@repo/ui/button';
+import { Modal } from '@repo/ui/modal';
 import {
 	AlertCircle,
 	ArrowLeft,
@@ -24,6 +25,7 @@ import {
 	type KeyboardEvent,
 	type ReactNode,
 	useEffect,
+	useRef,
 	useState
 } from 'react';
 import {
@@ -160,6 +162,7 @@ export function InstitutionListPage() {
 	const [isLoading, setLoading] = useState(true);
 	const [selectedInstitution, setSelectedInstitution] = useState<Institution>();
 	const [selectedInstitutionError, setSelectedInstitutionError] = useState<string>();
+	const previewRef = useRef<HTMLElement>(null);
 	const [isSelectedInstitutionLoading, setSelectedInstitutionLoading] = useState(false);
 
 	useEffect(() => {
@@ -234,6 +237,21 @@ export function InstitutionListPage() {
 			}
 			return next;
 		});
+		requestAnimationFrame(() => {
+			const preview = previewRef.current;
+			if (preview && preview.getBoundingClientRect().top >= window.innerHeight) {
+				preview.scrollIntoView({ block: 'start' });
+				preview.focus({ preventScroll: true });
+			}
+		});
+	}
+
+	function clearFilters() {
+		setSearchParams((current) => {
+			const next = new URLSearchParams(current);
+			for (const key of ['q', 'status', 'offset', 'selectedId']) next.delete(key);
+			return next;
+		});
 	}
 
 	return (
@@ -242,24 +260,19 @@ export function InstitutionListPage() {
 				<div>
 					<p className="eyebrow">Education</p>
 					<h1 id="page-title">Institutions</h1>
-					<p className="page-description">Review institution records and their portal status.</p>
 				</div>
 				<div className="institution-heading-actions">
-					<Button className="refresh-button" onClick={() => setCreateOpen(!isCreateOpen)} size="sm" type="button" variant={isCreateOpen ? 'outline' : 'default'}>
-						{isCreateOpen ? <X size={15}/> : <Plus size={15}/>} {isCreateOpen ? 'Cancel' : 'Add institution'}
-					</Button>
-					<Button className="refresh-button" onClick={() => setReloadKey(reloadKey + 1)} size="sm" type="button" variant="outline">
-						<RefreshCw size={15}/> Refresh
-					</Button>
+					<Button aria-label="Refresh institutions" disabled={isLoading} onClick={() => setReloadKey((current) => current + 1)} size="icon" type="button" variant="outline"><RefreshCw size={15}/></Button>
+					<Button onClick={() => setCreateOpen(true)} size="sm" type="button"><Plus size={15}/> Add institution</Button>
 				</div>
 			</div>
-			{isCreateOpen && (
+			{isCreateOpen && <Modal title="Create institution" className="institution-editor-modal" closeLabel="Close institution editor" onClose={() => setCreateOpen(false)}>
 				<InstitutionForm
 					onCancel={() => setCreateOpen(false)}
 					onSubmit={async (input) => {
 						const institution = await createInstitution(input);
 						setCreateOpen(false);
-						setReloadKey(reloadKey + 1);
+						setReloadKey((current) => current + 1);
 						setSearchParams((current) => {
 							const next = new URLSearchParams(current);
 							next.set('q', institution.name);
@@ -272,81 +285,69 @@ export function InstitutionListPage() {
 					}}
 					submitLabel="Create institution"
 				/>
-			)}
-			<div className="table-toolbar">
-				<label className="search-field">
-					<Search aria-hidden="true" size={17}/>
-					<input aria-label="Search institutions" onChange={(event) => {
-						setSearch(event.target.value);
-					}} placeholder="Search institutions" value={search}/>
-				</label>
-				<label className="status-filter">
-					<span>Status</span>
-					<select aria-label="Filter by status" onChange={(event) => {
-						setStatusFilter(event.target.value);
-					}} value={statusFilter}>
-						<option value="">All statuses</option>
-						<option value="active">Active</option>
-						<option value="inactive">Inactive</option>
-					</select>
-				</label>
-			</div>
-			<div className="table-frame">
-				<div className="institution-table-header">
-					<span>Institution</span><span>Slug</span><span>Status</span><span/>
+			</Modal>}
+			<div className="institution-directory">
+				<div className="institution-directory-layout">
+					<div className="institution-directory-list">
+						<div className="institution-directory-filters">
+							<label className="search-field">
+								<Search aria-hidden="true" size={17}/>
+								<input aria-label="Search institutions" onChange={(event) => setSearch(event.target.value)} placeholder="Search by name or slug" type="search" value={search}/>
+							</label>
+							<div className="institution-directory-filter-actions">
+								<label className="status-filter">Status<select onChange={(event) => setStatusFilter(event.target.value)} value={statusFilter}>
+									<option value="">All statuses</option>
+									{educationStatusOptions.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+								</select></label>
+								{(search || statusFilter) && <Button onClick={clearFilters} size="sm" type="button" variant="ghost">Clear filters</Button>}
+							</div>
+						</div>
+						<div className="table-frame">
+							{error && <div className="inline-error" role="alert">
+								<AlertCircle aria-hidden="true" size={17}/><span>{error}</span>
+								<Button onClick={() => setReloadKey((current) => current + 1)} size="sm" type="button" variant="outline">Try again</Button>
+							</div>}
+							{isLoading && <div aria-label="Loading institutions" className="table-loading" role="status"><span/><span/><span/><span/></div>}
+							{!isLoading && !error && result?.institutionList.length === 0 && <div className="empty-state">
+								<div className="empty-mark"><Building2 aria-hidden="true" size={20}/></div>
+								<strong>{search || statusFilter ? 'No matching institutions' : 'No institutions yet'}</strong>
+								<p>{search || statusFilter ? 'Try another search or clear the filters.' : 'Add an institution to start organizing courses and sections.'}</p>
+							</div>}
+							{!isLoading && !error && result && result.institutionList.length > 0 && <ul aria-label="Institutions" className="institution-directory-rows">
+								{result.institutionList.map((institution) => <InstitutionRow
+									institution={institution}
+									isSelected={selectedInstitutionId === institution.id}
+									key={institution.id}
+									onSelect={() => selectInstitution(institution.id)}
+								/>)}
+							</ul>}
+						</div>
+						{(totalItemCount > 0 || offset > 0) && <div className="table-pagination">
+							<span>{firstItem > lastItem ? 'No institutions on this page' : 'Showing ' + firstItem + '–' + lastItem + ' of ' + totalItemCount}</span>
+							<div>
+								<Button aria-label="Previous page" disabled={offset === 0 || isLoading} onClick={() => setOffset(Math.max(0, offset - pageSize))} size="icon" variant="outline"><ChevronLeft size={16}/></Button>
+								<Button aria-label="Next page" disabled={offset + pageSize >= totalItemCount || isLoading} onClick={() => setOffset(offset + pageSize)} size="icon" variant="outline"><ChevronRight size={16}/></Button>
+							</div>
+						</div>}
+					</div>
+					{selectedInstitutionId && <section aria-label="Selected institution" className="institution-selected-detail institution-directory-preview" id="institution-preview" ref={previewRef} tabIndex={-1}>
+						{isSelectedInstitutionLoading && <div className="detail-loading" role="status">Loading institution details...</div>}
+						{selectedInstitutionError && <div className="detail-error" role="alert"><AlertCircle size={18}/>{selectedInstitutionError}</div>}
+						{selectedInstitution && <InstitutionDetails
+							institution={selectedInstitution}
+							key={selectedInstitution.id}
+							onInstitutionUpdate={(updatedInstitution) => {
+								setSelectedInstitution(updatedInstitution);
+								setResult((current) => current ? {
+									...current,
+									institutionList: current.institutionList.map((item) => item.id === updatedInstitution.id ? updatedInstitution : item),
+								} : current);
+							}}
+							embedded
+						/>}
+					</section>}
 				</div>
-				{error && (
-					<div className="inline-error" role="alert">
-						<AlertCircle size={17}/><span>{error}</span>
-						<Button onClick={() => setReloadKey(reloadKey + 1)} size="sm" variant="outline">Try again</Button>
-					</div>
-				)}
-				{isLoading && <div aria-label="Loading institutions" className="table-loading" role="status"><span/><span/><span/><span/></div>}
-				{!isLoading && !error && result?.institutionList.length === 0 && (
-					<div className="empty-state">
-						<div className="empty-mark"><Building2 size={20}/></div>
-						<strong>No institutions found</strong>
-						<p>Try a different search or status filter.</p>
-					</div>
-				)}
-				{!isLoading && !error && result && result.institutionList.length > 0 && (
-					<div className="institution-rows">
-						{result.institutionList.map((institution) => <InstitutionRow
-							institution={institution}
-							isSelected={selectedInstitutionId === institution.id}
-							key={institution.id}
-							onSelect={() => selectInstitution(institution.id)}
-						/>)}
-					</div>
-				)}
 			</div>
-			<div className="table-pagination">
-				<span>{totalItemCount === 0 ? 'No institutions' : `Showing ${firstItem}–${lastItem} of ${totalItemCount}`}</span>
-				<div>
-					<Button aria-label="Previous page" disabled={offset === 0 || isLoading} onClick={() => {
-						setOffset(Math.max(0, offset - pageSize));
-					}} size="icon" variant="outline"><ChevronLeft size={16}/></Button>
-					<Button aria-label="Next page" disabled={offset + pageSize >= totalItemCount || isLoading} onClick={() => {
-						setOffset(offset + pageSize);
-					}} size="icon" variant="outline"><ChevronRight size={16}/></Button>
-				</div>
-			</div>
-			{selectedInstitutionId && <section aria-label="Selected institution" className="institution-selected-detail">
-				{isSelectedInstitutionLoading && <div className="detail-loading" role="status">Loading institution details...</div>}
-				{selectedInstitutionError && <div className="detail-error" role="alert"><AlertCircle size={18}/>{selectedInstitutionError}</div>}
-				{selectedInstitution && <InstitutionDetails
-					institution={selectedInstitution}
-					key={selectedInstitution.id}
-					onInstitutionUpdate={(updatedInstitution) => {
-						setSelectedInstitution(updatedInstitution);
-						setResult((current) => current ? {
-							...current,
-							institutionList: current.institutionList.map((item) => item.id === updatedInstitution.id ? updatedInstitution : item),
-						} : current);
-					}}
-					embedded
-				/>}
-			</section>}
 		</section>
 	);
 }
@@ -367,15 +368,20 @@ function InstitutionRow({
 	fromHere.educationBack.path = `/institutions?${returnParams}`;
 	const tab = institutionTabFrom(params.get('tab'));
 	return (
-		<div className={`institution-row institution-master-row${isSelected ? ' is-selected' : ''}`}>
-			<div className="institution-name-cell">
-				<div className="institution-row-mark"><Building2 size={17}/></div>
-				<div><button aria-pressed={isSelected} className="institution-select-button" onClick={onSelect} type="button">{institution.name}</button><span>{institution.websiteUrl ?? institution.summary ?? 'Institution record'}</span></div>
-			</div>
-			<span className="institution-slug">{institution.slug}</span>
-			<span className={`status-badge status-${institution.status}`}>{institution.status}</span>
-			<Link aria-label={`Open ${institution.name}`} className="row-open" state={fromHere} to={`/institutions/${institution.id}?tab=${tab}`}><ExternalLink size={15}/></Link>
-		</div>
+		<li className="institution-directory-row" data-selected={isSelected}>
+			<button aria-controls="institution-preview" aria-pressed={isSelected} className="institution-directory-select" onClick={onSelect} type="button">
+				<span className="institution-row-mark"><Building2 aria-hidden="true" size={17}/></span>
+				<span className="institution-directory-identity">
+					<strong>{institution.name}</strong>
+					<span className="institution-directory-meta">
+						<span>{institution.slug}</span>
+						<span className={'status-badge status-' + institution.status}>{institution.status}</span>
+					</span>
+				</span>
+			</button>
+			<Link aria-label={'Open full details for ' + institution.name} title="Open full details" className="institution-directory-open"
+				state={fromHere} to={'/institutions/' + institution.id + '?tab=' + tab}><ExternalLink aria-hidden="true" size={15}/></Link>
+		</li>
 	);
 }
 
@@ -480,37 +486,41 @@ function InstitutionDetails({
 		}
 	}
 
+	const editForm = isEditing && <InstitutionForm
+		institution={institution}
+		onCancel={() => setEditing(false)}
+		onSubmit={async (input) => {
+			onInstitutionUpdate(await updateInstitution(institution.id, input));
+			setEditing(false);
+		}}
+		submitLabel="Save changes"
+	/>;
+
 	return (
 		<>
 			<div className={`detail-heading institution-detail-heading${embedded ? ' is-embedded' : ''}`}>
-				<div className="detail-mark"><Building2 size={22}/></div>
+				<div className="detail-mark"><Building2 aria-hidden="true" size={22}/></div>
 				<div>
-					<p className="eyebrow">{embedded ? 'Selected institution' : 'Education / Institutions'}</p>
-					{embedded ? <h2 id={`institution-detail-heading-${institution.id}`}>{institution.name}</h2> : <h1 id="page-title">{institution.name}</h1>}
-					<p className="page-description">{institution.slug}</p>
+					{embedded ? <div className="institution-preview-title">
+						<h2 id={`institution-detail-heading-${institution.id}`}>{institution.name}</h2>
+						<span className={`status-badge status-${institution.status}`}>{institution.status}</span>
+					</div> : <>
+						<p className="eyebrow">Education / Institutions</p>
+						<h1 id="page-title">{institution.name}</h1>
+						<p className="page-description">{institution.slug}</p>
+					</>}
 				</div>
 				<div className="institution-detail-actions">
-					<span className={`status-badge status-${institution.status}`}>{institution.status}</span>
-					{!isEditing && (
-						<>
-							<Button className="refresh-button" onClick={() => setEditing(true)} size="sm" type="button" variant="outline"><Pencil size={14}/> Edit</Button>
-							<Button className="refresh-button" disabled={isUpdatingStatus} onClick={() => updateStatus(institution.status === 'active' ? 'inactive' : 'active')} size="sm" type="button" variant="outline"><Power size={14}/>{institution.status === 'active' ? 'Deactivate' : 'Activate'}</Button>
-						</>
-					)}
+					{!embedded && <span className={`status-badge status-${institution.status}`}>{institution.status}</span>}
+					{!isEditing && <>
+						<Button className={embedded ? undefined : 'refresh-button'} onClick={() => setEditing(true)} size="sm" type="button" variant="outline"><Pencil size={14}/> Edit</Button>
+						<Button className={embedded ? undefined : 'refresh-button'} disabled={isUpdatingStatus} onClick={() => updateStatus(institution.status === 'active' ? 'inactive' : 'active')} size="sm" type="button" variant={embedded ? 'ghost' : 'outline'}><Power size={14}/>{institution.status === 'active' ? 'Deactivate' : 'Activate'}</Button>
+					</>}
 				</div>
 			</div>
 			{statusError && <div className="detail-error" role="alert"><AlertCircle size={17}/>{statusError}</div>}
-			{isEditing && (
-				<InstitutionForm
-					institution={institution}
-					onCancel={() => setEditing(false)}
-					onSubmit={async (input) => {
-						onInstitutionUpdate(await updateInstitution(institution.id, input));
-						setEditing(false);
-					}}
-					submitLabel="Save changes"
-				/>
-			)}
+			{embedded && editForm ? <Modal title="Edit institution" description={institution.name} className="institution-editor-modal"
+				closeLabel="Close institution editor" onClose={() => setEditing(false)}>{editForm}</Modal> : editForm}
 			<div aria-label={`${institution.name} sections`} className="institution-detail-tabs" role="tablist">
 				{institutionTabList.map(({ id, label }) => <button
 					aria-controls="institution-detail-tabpanel"
@@ -525,7 +535,20 @@ function InstitutionDetails({
 				>{label}</button>)}
 			</div>
 			<div aria-labelledby={`institution-tab-${activeTab}`} className="institution-detail-tabpanel" id="institution-detail-tabpanel" role="tabpanel" tabIndex={0}>
-				{activeTab === 'overview' && <div className="institution-profile-panel">
+				{activeTab === 'overview' && embedded && <div className="institution-preview-overview">
+					{institution.summary && <p className="institution-preview-summary">{institution.summary}</p>}
+					<dl className="institution-preview-facts">
+						<div><dt>Slug</dt><dd>{institution.slug}</dd></div>
+						<div><dt>Website</dt><dd>{institution.websiteUrl ? <a href={institution.websiteUrl} rel="noreferrer" target="_blank">
+							{institution.websiteUrl}<ExternalLink aria-hidden="true" size={13}/>
+						</a> : 'Not provided'}</dd></div>
+					</dl>
+					{institution.description && <section className="institution-preview-description">
+						<h3>Description</h3>
+						<p>{institution.description}</p>
+					</section>}
+				</div>}
+				{activeTab === 'overview' && !embedded && <div className="institution-profile-panel">
 					<h2>Institution profile</h2>
 					{institution.status === 'active' && <div aria-label="Institution setup" className="education-setup-actions" role="group">
 						<Button onClick={() => selectTab('courses')} size="sm" type="button" variant="outline"><BookOpen size={15}/> Set up courses</Button>

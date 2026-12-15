@@ -94,7 +94,7 @@ const navigation = [
 			{ label: 'Institutions', path: '/institutions', icon: Building2 },
 			{ label: 'Courses', path: '/courses', icon: BookOpen },
 			{ label: 'Sections', path: '/sections', icon: GraduationCap },
-			{ label: 'Section assignments', path: '/section-game-listings', icon: Gamepad2 },
+			{ label: 'Section games', path: '/section-game-listings', icon: Gamepad2 },
 			{ label: 'Instructors', path: '/instructors', icon: Users },
 			{ label: 'Acquisition codes', path: '/acquisition-codes', icon: TicketCheck },
 		],
@@ -122,7 +122,7 @@ const pageDescriptions: Record<string, { title: string; detail: string }> = {
 	'/': { title: 'Administration overview', detail: 'Operational tools for the ScholArk portal.' },
 	'/institutions': { title: 'Institutions', detail: 'Review institution records and their portal status.' },
 	'/sections': { title: 'Sections', detail: 'Manage section records across institutions.' },
-	'/section-game-listings': { title: 'Section assignments', detail: 'Review game assignments made available to sections.' },
+	'/section-game-listings': { title: 'Section games', detail: 'Manage games assigned to sections.' },
 	'/courses': { title: 'Courses', detail: 'Manage course records and institutional associations.' },
 	'/instructors': { title: 'Instructors', detail: 'Review instructor accounts and institutional access.' },
 	'/acquisition-codes': { title: 'Acquisition codes', detail: 'Generate institution-funded access codes and review their redemptions.' },
@@ -140,8 +140,8 @@ const attentionQueues = [
 	{ label: 'Urgent support tickets', path: '/support?queue=urgent', count: (signal: AbortSignal) => getAdminSupportTicketList({ urgency: 'high', queue: 'urgent', limit: 1, offset: 0 }, signal).then(({ total }) => total) },
 	{ label: 'Public listing drafts', path: '/game-listings?state=draft', count: (signal: AbortSignal) => getAdminGameListingList('public', '', 0, signal, 'draft', 1).then(({ totalItemCount }) => totalItemCount) },
 	{ label: 'Expiring public listings', path: '/game-listings?state=expiring', count: (signal: AbortSignal) => getAdminGameListingList('public', '', 0, signal, 'expiring', 1).then(({ totalItemCount }) => totalItemCount) },
-	{ label: 'Section assignment drafts', path: '/section-game-listings?state=draft', count: (signal: AbortSignal) => getSectionGameListingList('', 0, '', '', signal, 1, undefined, 'draft').then(({ totalItemCount }) => totalItemCount) },
-	{ label: 'Expiring section assignments', path: '/section-game-listings?state=expiring', count: (signal: AbortSignal) => getSectionGameListingList('', 0, '', '', signal, 1, undefined, 'expiring').then(({ totalItemCount }) => totalItemCount) },
+	{ label: 'Draft section games', path: '/section-game-listings?state=draft', count: (signal: AbortSignal) => getSectionGameListingList('', 0, '', '', signal, 1, undefined, 'draft').then(({ totalItemCount }) => totalItemCount) },
+	{ label: 'Expiring section games', path: '/section-game-listings?state=expiring', count: (signal: AbortSignal) => getSectionGameListingList('', 0, '', '', signal, 1, undefined, 'expiring').then(({ totalItemCount }) => totalItemCount) },
 ];
 
 function AdminDashboard() {

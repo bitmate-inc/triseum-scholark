@@ -1,4 +1,5 @@
 import { Button, buttonVariants } from '@repo/ui/button';
+import { Modal } from '@repo/ui/modal';
 import {
 	AlertCircle,
 	ArrowLeft,
@@ -21,6 +22,7 @@ import {
 } from 'react';
 import {
 	Link,
+	useLocation,
 	useNavigate,
 	useParams,
 	useSearchParams
@@ -48,7 +50,8 @@ import { useDebouncedSearch } from '../../lib/use-debounced-search';
 const pageSize = 10;
 
 export function CourseListPage() {
-	const [searchParams] = useSearchParams();
+	const [searchParams, setSearchParams] = useSearchParams();
+	const { state: navigationState } = useLocation();
 	const navigate = useNavigate();
 	const { back, fromHere } = useEducationNavigation();
 	const institutionId = searchParams.get('institutionId') ?? '';
@@ -91,72 +94,77 @@ export function CourseListPage() {
 	const firstItem = totalItemCount === 0 ? 0 : offset + 1;
 	const lastItem = Math.min(offset + pageSize, totalItemCount);
 
+	const hasFilters = Boolean(search || statusFilter || institutionId);
+	function clearFilters() {
+		setSearchParams((current) => {
+			const next = new URLSearchParams(current);
+			for (const key of ['q', 'status', 'institutionId', 'offset']) next.delete(key);
+			return next;
+		}, { state: navigationState });
+	}
+
+	function closeCreate() {
+		if (back && searchParams.get('create') === '1') navigate(back.path, { replace: true, state: back.state });
+		else setCreateOpen(false);
+	}
+
 	return (
-		<section className="page-content" aria-labelledby="page-title">
+		<section className="page-content assignment-list-page" aria-labelledby="page-title">
 			{back && <Link className="back-link" state={back.state} to={back.path}><ArrowLeft size={15}/> Back</Link>}
 			<div className="page-heading">
 				<div>
 					<p className="eyebrow">Education</p>
 					<h1 id="page-title">Courses</h1>
-					<p className="page-description">Review course records and their institutional associations.</p>
 				</div>
 				<div className="institution-heading-actions">
-					<Button className="refresh-button" onClick={() => setCreateOpen(!isCreateOpen)} size="sm" type="button" variant={isCreateOpen ? 'outline' : 'default'}>
-						{isCreateOpen ? <X size={15}/> : <Plus size={15}/>} {isCreateOpen ? 'Cancel' : 'Add course'}
-					</Button>
-					<Button className="refresh-button" onClick={() => setReloadKey(reloadKey + 1)} size="sm" type="button" variant="outline">
-						<RefreshCw size={15}/> Refresh
-					</Button>
+					<Button aria-label="Refresh courses" disabled={isLoading} onClick={() => setReloadKey((current) => current + 1)} size="icon" type="button" variant="outline"><RefreshCw size={15}/></Button>
+					<Button onClick={() => setCreateOpen(true)} size="sm" type="button"><Plus size={15}/> Add course</Button>
 				</div>
 			</div>
-			{isCreateOpen && (
-				<CourseForm
-					initialInstitutionId={institutionId || undefined}
-					onCancel={() => back && searchParams.get('create') === '1'
-						? navigate(back.path, { replace: true, state: back.state })
-						: setCreateOpen(false)}
-					onSubmit={async (input) => {
-						const course = await createCourse(input);
-						navigate(`/courses/${course.id}`, { replace: true, state: back ? { educationBack: back } : fromHere });
-					}}
-					submitLabel="Create course"
-				/>
-			)}
-			{institutionId && <p className="filter-context">Filtered by institution <Link to={`/institutions/${institutionId}`}>view institution <ExternalLink size={13}/></Link></p>}
-			<div className="table-toolbar">
-				<label className="search-field">
-					<Search aria-hidden="true" size={17}/>
-					<input aria-label="Search courses" onChange={(event) => {
-						setSearch(event.target.value);
-					}} placeholder="Search courses" value={search}/>
-				</label>
-				<label className="status-filter">
-					<span>Status</span>
-					<select aria-label="Filter by status" onChange={(event) => {
-						setStatusFilter(event.target.value);
-					}} value={statusFilter}>
+			{isCreateOpen && <CourseForm
+				initialInstitutionId={institutionId || undefined}
+				onCancel={closeCreate}
+				onSubmit={async (input) => {
+					const course = await createCourse(input);
+					navigate('/courses/' + course.id, { replace: true, state: back ? { educationBack: back } : fromHere });
+				}}
+				submitLabel="Create course"
+			/>}
+			<div className="assignment-list-filters">
+				<div className="assignment-list-filter-controls">
+					<label className="search-field">
+						<Search aria-hidden="true" size={17}/>
+						<input aria-label="Search courses" onChange={(event) => setSearch(event.target.value)} placeholder="Search by course name or code" type="search" value={search}/>
+					</label>
+					<label className="status-filter">Status<select onChange={(event) => setStatusFilter(event.target.value)} value={statusFilter}>
 						<option value="">All statuses</option>
 						<option value="active">Active</option>
 						<option value="inactive">Inactive</option>
-					</select>
-				</label>
-			</div>
-			<div className="table-frame">
-				<div className="institution-table-header section-table-header">
-					<span>Course</span><span>Institution</span><span>Status</span><span/>
+					</select></label>
+					{hasFilters && <Button onClick={clearFilters} size="sm" type="button" variant="ghost">Clear filters</Button>}
 				</div>
-				{error && <div className="inline-error" role="alert"><AlertCircle size={17}/><span>{error}</span><Button onClick={() => setReloadKey(reloadKey + 1)} size="sm" variant="outline">Try again</Button></div>}
-				{isLoading && <div aria-label="Loading courses" className="table-loading" role="status"><span/><span/><span/><span/></div>}
-				{!isLoading && !error && result?.courseList.length === 0 && <div className="empty-state"><div className="empty-mark"><BookOpen size={20}/></div><strong>No courses found</strong><p>Try a different search or status filter.</p></div>}
-				{!isLoading && !error && result && result.courseList.length > 0 && <div className="institution-rows">{result.courseList.map((course) => <CourseRow course={course} key={course.id}/>)}</div>}
+				{institutionId && <div className="assignment-list-scope"><Link to={'/institutions/' + institutionId}>Filtered institution <ExternalLink aria-hidden="true" size={13}/></Link></div>}
 			</div>
-			<div className="table-pagination">
-				<span>{totalItemCount === 0 ? 'No courses' : `Showing ${firstItem}–${lastItem} of ${totalItemCount}`}</span>
+			<div className="table-frame course-list-frame">
+				{error && <div className="inline-error" role="alert"><AlertCircle size={17}/><span>{error}</span><Button onClick={() => setReloadKey((current) => current + 1)} size="sm" type="button" variant="outline">Try again</Button></div>}
+				{isLoading && <div aria-label="Loading courses" className="table-loading" role="status"><span/><span/><span/><span/></div>}
+				{!isLoading && !error && result?.courseList.length === 0 && <div className="empty-state">
+					<div className="empty-mark"><BookOpen aria-hidden="true" size={20}/></div>
+					<strong>{hasFilters ? 'No matching courses' : 'No courses yet'}</strong>
+					<p>{hasFilters ? 'Try another search or clear the filters.' : 'Add a course to start organizing sections.'}</p>
+				</div>}
+				{!isLoading && !error && result && result.courseList.length > 0 && <>
+					<div aria-hidden="true" className="assignment-list-columns course-list-columns"><span>Course</span><span>Institution</span><span>Type</span><span>Status</span></div>
+					<ul aria-label="Courses" className="assignment-list">{result.courseList.map((course) => <CourseRow course={course} key={course.id}/>)}</ul>
+				</>}
+			</div>
+			{(totalItemCount > 0 || offset > 0) && <div className="table-pagination">
+				<span>{firstItem > lastItem ? 'No courses on this page' : 'Showing ' + firstItem + '–' + lastItem + ' of ' + totalItemCount}</span>
 				<div>
 					<Button aria-label="Previous page" disabled={offset === 0 || isLoading} onClick={() => setOffset(Math.max(0, offset - pageSize))} size="icon" variant="outline"><ChevronLeft size={16}/></Button>
 					<Button aria-label="Next page" disabled={offset + pageSize >= totalItemCount || isLoading} onClick={() => setOffset(offset + pageSize)} size="icon" variant="outline"><ChevronRight size={16}/></Button>
 				</div>
-			</div>
+			</div>}
 		</section>
 	);
 }
@@ -164,15 +172,15 @@ export function CourseListPage() {
 function CourseRow({ course }: { course: Course }) {
 	const { fromHere } = useEducationNavigation();
 	return (
-		<div className="institution-row section-row">
-			<div className="institution-name-cell">
-				<div className="institution-row-mark"><BookOpen size={17}/></div>
-				<div><Link state={fromHere} to={`/courses/${course.id}`}>{course.name}</Link><span>{course.code} · {course.slug}</span></div>
+		<li className="assignment-list-row course-list-row">
+			<div>
+				<Link className="course-list-name" state={fromHere} to={'/courses/' + course.id}>{course.name}</Link>
+				<small>{course.code}</small>
 			</div>
-			<Link className="section-institution-link" to={`/institutions/${course.institution.id}`}>{course.institution.name}</Link>
-			<span className={`status-badge status-${course.status}`}>{course.status}</span>
-			<Link aria-label={`Open ${course.name}`} className="row-open" state={fromHere} to={`/courses/${course.id}`}><ExternalLink size={15}/></Link>
-		</div>
+			<div><Link to={'/institutions/' + course.institution.id + '?tab=courses'}>{course.institution.name}</Link></div>
+			<div><strong className="course-list-type">{course.courseType === 'game-based' ? 'Game-based' : 'Standard'}</strong></div>
+			<div><span className={'status-badge status-' + course.status}>{course.status}</span></div>
+		</li>
 	);
 }
 
@@ -235,50 +243,42 @@ function CourseDetails({
 
 	return (
 		<>
-			<div className="detail-heading">
-				<div className="detail-mark"><BookOpen size={22}/></div>
+			<header className="detail-heading section-listing-detail-heading">
+				<div className="detail-mark"><BookOpen aria-hidden="true" size={22}/></div>
 				<div>
-					<nav aria-label="Course breadcrumb" className="education-breadcrumb">
-						<Link to={`/institutions/${course.institution.id}?tab=courses`}>{course.institution.name}</Link>
-						<span aria-current="page">{course.name}</span>
-					</nav>
-					<h1 id="page-title">{course.name}</h1>
-					<p className="page-description">{course.code} · {course.slug}</p>
+					<p className="section-listing-detail-scope"><Link to={'/institutions/' + course.institution.id + '?tab=courses'}>{course.institution.name}</Link></p>
+					<h1 id="page-title">{course.name} <span className="course-code-label">{course.code}</span></h1>
 				</div>
-				<div className="institution-detail-actions">
-					<span className={`status-badge status-${course.status}`}>{course.status}</span>
-					{!isEditing && (
-						<>
-							<Button className="refresh-button" onClick={() => setEditing(true)} size="sm" type="button" variant="outline"><Pencil size={14}/> Edit</Button>
-							<Button className="refresh-button" disabled={isUpdatingStatus} onClick={() => updateStatus(course.status === 'active' ? 'inactive' : 'active')} size="sm" type="button" variant="outline"><Power size={14}/>{course.status === 'active' ? 'Deactivate' : 'Activate'}</Button>
-						</>
-					)}
+				<div className="section-listing-detail-actions">
+					<span className={'status-badge status-' + course.status}>{course.status}</span>
+					<Button onClick={() => setEditing(true)} size="sm" type="button" variant="outline"><Pencil size={14}/> Edit course</Button>
+					<Button disabled={isUpdatingStatus} onClick={() => updateStatus(course.status === 'active' ? 'inactive' : 'active')} size="sm" type="button" variant="ghost">
+						<Power size={14}/>{course.status === 'active' ? 'Deactivate' : 'Activate'}
+					</Button>
 				</div>
-			</div>
+			</header>
 			{statusError && <div className="detail-error" role="alert"><AlertCircle size={17}/>{statusError}</div>}
-			{isEditing && (
-				<CourseForm
-					course={course}
-					onCancel={() => setEditing(false)}
-					onSubmit={async (input) => {
-						onCourseUpdate(await updateCourse(course.id, input));
-						setEditing(false);
-					}}
-					submitLabel="Save changes"
-				/>
-			)}
-			<div className="detail-section">
-				<h2>Course profile</h2>
-				<dl className="detail-grid">
-					<div><dt>Institution</dt><dd><Link to={`/institutions/${course.institution.id}`}>{course.institution.name}<ExternalLink size={13}/></Link></dd></div>
+			{isEditing && <CourseForm
+				course={course}
+				onCancel={() => setEditing(false)}
+				onSubmit={async (input) => {
+					onCourseUpdate(await updateCourse(course.id, input));
+					setEditing(false);
+				}}
+				submitLabel="Save changes"
+			/>}
+			<section className="detail-section section-listing-panel course-overview" aria-labelledby="course-profile-heading">
+				<h2 id="course-profile-heading">Course profile</h2>
+				{course.summary && <p className="course-summary">{course.summary}</p>}
+				<dl className="section-listing-facts">
 					<div><dt>Course type</dt><dd>{course.courseType === 'game-based' ? 'Game-based' : 'Standard'}</dd></div>
-					<div><dt>Status</dt><dd>{course.status}</dd></div>
-					<div><dt>Course code</dt><dd>{course.code}</dd></div>
 					<div><dt>Slug</dt><dd>{course.slug}</dd></div>
-					<div><dt>Summary</dt><dd>{course.summary || 'No summary provided.'}</dd></div>
-					<div><dt>Description</dt><dd>{course.description || 'No description provided.'}</dd></div>
 				</dl>
-			</div>
+				{course.description && <div className="course-description">
+					<h3>Description</h3>
+					<p>{course.description}</p>
+				</div>}
+			</section>
 			<CourseSections key={course.id} course={course}/>
 		</>
 	);
@@ -307,17 +307,20 @@ function CourseSections({ course }: { course: Course }) {
 	}, [attempt, course.id, institutionId, offset]);
 
 	const params = new URLSearchParams({ institutionId, courseId: course.id, create: '1' });
-	return <section className="detail-section" aria-labelledby="course-sections-title">
-		<div className="institution-related-heading">
-			<h2 id="course-sections-title">Linked sections</h2>
-			{course.status === 'active' && <Link className={buttonVariants({ size: 'sm' })} state={fromHere} to={`/sections?${params}`}><Plus size={15}/> Create section</Link>}
+	return <section className="detail-section section-listing-panel" aria-labelledby="course-sections-title">
+		<div className="admin-panel-heading">
+			<h2 id="course-sections-title">Linked sections {result && <span className="section-listing-count">{result.totalItemCount}</span>}</h2>
+			{course.status === 'active' && <Link className={buttonVariants({ size: 'sm' })} state={fromHere} to={'/sections?' + params}><Plus size={15}/> Create section</Link>}
 		</div>
 		{error && <div className="inline-error" role="alert">{error}<Button onClick={() => setAttempt((current) => current + 1)} size="sm" type="button" variant="outline">Try again</Button></div>}
-		{!result && !error && <p role="status">Loading linked sections…</p>}
-		{result?.sectionList.length === 0 && <p className="section-related-empty">No sections are linked to this course.</p>}
-		{Boolean(result?.sectionList.length) && <ul className="related-record-list">{result?.sectionList.map((section) => <li key={section.id}>
-			<Link state={fromHere} to={`/sections/${section.id}?courseId=${encodeURIComponent(course.id)}`}>{section.name}</Link>
-			<small>{section.code} · {section.status}</small>
+		{!result && !error && <p className="section-listing-empty" role="status">Loading linked sections…</p>}
+		{result?.sectionList.length === 0 && <p className="section-listing-empty">No sections are linked to this course.</p>}
+		{Boolean(result?.sectionList.length) && <ul className="course-linked-sections">{result?.sectionList.map((section) => <li key={section.id}>
+			<div>
+				<Link state={fromHere} to={'/sections/' + section.id + '?courseId=' + encodeURIComponent(course.id)}>{section.name}</Link>
+				<small>{section.code} · {section.language}</small>
+			</div>
+			<span className={'status-badge status-' + section.status}>{section.status}</span>
 		</li>)}</ul>}
 		{result && (offset > 0 || result.totalItemCount > pageSize) && <div className="table-pagination">
 			<span>Showing {result.sectionList.length ? offset + 1 : 0}–{offset + result.sectionList.length} of {result.totalItemCount}</span>
@@ -398,36 +401,39 @@ function CourseForm({
 	}
 
 	return (
-		<form className="institution-form" onSubmit={handleSubmit}>
-			<div className="institution-form-fields">
-				<label>Course type<select onChange={(event) => setCourseType(event.target.value === 'game-based' ? 'game-based' : 'standard')} value={courseType}>
-					<option value="standard">Standard</option>
-					<option value="game-based">Game-based</option>
-				</select></label>
-				<label>Name<input autoComplete="off" maxLength={160} onChange={(event) => {
-					const value = event.target.value;
-					setName(value);
-					if (!slugEdited) {
-						setSlug(value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''));
-					}
-				}} required value={name}/></label>
-				<label>Course code<input maxLength={100} onChange={(event) => setCode(event.target.value)} required value={code}/></label>
-				<label>Slug<input aria-label="Course slug" maxLength={160} onChange={(event) => {
-					setSlugEdited(true);
-					setSlug(event.target.value.toLowerCase().trim().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, ''));
-				}} pattern="[a-z0-9]+(-[a-z0-9]+)*" required value={slug}/></label>
-				<label>Institution<select onChange={(event) => setInstitutionId(event.target.value)} required value={institutionId}>
-					<option disabled value="">Select an institution</option>
-					{availableInstitutions.map((institution) => <option key={institution.id} value={institution.id}>{institution.name}{institution.status === 'inactive' ? ' (inactive)' : ''}</option>)}
-				</select></label>
-				<label>Summary<input maxLength={500} onChange={(event) => setSummary(event.target.value)} value={summary}/></label>
-				<label className="institution-form-description">Description<textarea maxLength={10000} onChange={(event) => setDescription(event.target.value)} rows={3} value={description}/></label>
-			</div>
-			{error && <div className="institution-form-error" role="alert"><AlertCircle size={16}/>{error}</div>}
-			<div className="institution-form-actions">
-				<Button disabled={isSaving} onClick={onCancel} size="sm" type="button" variant="outline"><X size={14}/> Cancel</Button>
-				<Button disabled={isSaving || !institutionId} size="sm" type="submit"><Check size={14}/>{isSaving ? 'Saving...' : submitLabel}</Button>
-			</div>
-		</form>
+		<Modal title={course ? 'Edit course' : 'Create course'} description={course?.name} className="course-editor-modal"
+			closeLabel="Close course editor" onClose={onCancel} busy={isSaving}>
+			<form className="institution-form" onSubmit={handleSubmit}>
+				<div className="institution-form-fields">
+					<label>Course type<select onChange={(event) => setCourseType(event.target.value === 'game-based' ? 'game-based' : 'standard')} value={courseType}>
+						<option value="standard">Standard</option>
+						<option value="game-based">Game-based</option>
+					</select></label>
+					<label>Name<input autoComplete="off" maxLength={160} onChange={(event) => {
+						const value = event.target.value;
+						setName(value);
+						if (!slugEdited) {
+							setSlug(value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''));
+						}
+					}} required value={name}/></label>
+					<label>Course code<input maxLength={100} onChange={(event) => setCode(event.target.value)} required value={code}/></label>
+					<label>Slug<input aria-label="Course slug" maxLength={160} onChange={(event) => {
+						setSlugEdited(true);
+						setSlug(event.target.value.toLowerCase().trim().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, ''));
+					}} pattern="[a-z0-9]+(-[a-z0-9]+)*" required value={slug}/></label>
+					<label>Institution<select onChange={(event) => setInstitutionId(event.target.value)} required value={institutionId}>
+						<option disabled value="">Select an institution</option>
+						{availableInstitutions.map((institution) => <option key={institution.id} value={institution.id}>{institution.name}{institution.status === 'inactive' ? ' (inactive)' : ''}</option>)}
+					</select></label>
+					<label>Summary<input maxLength={500} onChange={(event) => setSummary(event.target.value)} value={summary}/></label>
+					<label className="institution-form-description">Description<textarea maxLength={10000} onChange={(event) => setDescription(event.target.value)} rows={3} value={description}/></label>
+				</div>
+				{error && <div className="institution-form-error" role="alert"><AlertCircle size={16}/>{error}</div>}
+				<div className="institution-form-actions">
+					<Button disabled={isSaving} onClick={onCancel} size="sm" type="button" variant="outline"><X size={14}/> Cancel</Button>
+					<Button disabled={isSaving || !institutionId} size="sm" type="submit"><Check size={14}/>{isSaving ? 'Saving...' : submitLabel}</Button>
+				</div>
+			</form>
+		</Modal>
 	);
 }

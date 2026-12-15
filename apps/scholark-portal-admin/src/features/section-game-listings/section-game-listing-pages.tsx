@@ -172,14 +172,14 @@ export function SectionGameListingListPage() {
 			<div className="page-heading">
 				<div>
 					<p className="eyebrow">Education</p>
-					<h1 id="page-title">Section assignments</h1>
+					<h1 id="page-title">Section games</h1>
 				</div>
 				<div className="institution-heading-actions">
-					<Button aria-label="Refresh assignments" disabled={isLoading} onClick={() => setReloadKey((current) => current + 1)} size="icon" type="button" variant="outline"><RefreshCw size={15}/></Button>
-					<Button onClick={() => setCreateOpen(true)} size="sm" type="button"><Plus size={14}/> Add assignment</Button>
+					<Button aria-label="Refresh section games" disabled={isLoading} onClick={() => setReloadKey((current) => current + 1)} size="icon" type="button" variant="outline"><RefreshCw size={15}/></Button>
+					<Button onClick={() => setCreateOpen(true)} size="sm" type="button"><Plus size={14}/> Add section game</Button>
 				</div>
 			</div>
-			{isCreateOpen && <Modal title="Create section assignment" className="section-listing-modal" closeLabel="Close assignment editor" onClose={() => setCreateOpen(false)}>
+			{isCreateOpen && <Modal title="Add section game" className="section-listing-modal" closeLabel="Close section game editor" onClose={() => setCreateOpen(false)}>
 				<SectionGameListingForm
 					initialSectionId={sectionId}
 					initialGameVersionId=""
@@ -196,7 +196,7 @@ export function SectionGameListingListPage() {
 				<div className="assignment-list-filter-controls">
 					<label className="search-field">
 						<Search aria-hidden="true" size={17}/>
-						<input aria-label="Search assignments" onChange={(event) => update({ q: event.target.value, offset: '' }, true)}
+						<input aria-label="Search section games" onChange={(event) => update({ q: event.target.value, offset: '' }, true)}
 							placeholder="Search by game, section, or section code" type="search" value={search}/>
 					</label>
 					<label className="status-filter">Status<select onChange={(event) => update({ state: event.target.value, offset: '' })} value={listingFilter}>
@@ -211,21 +211,21 @@ export function SectionGameListingListPage() {
 			</div>
 			<div className="table-frame">
 				{error && <div className="inline-error" role="alert"><AlertCircle size={17}/><span>{error}</span><Button onClick={() => setReloadKey((current) => current + 1)} size="sm" variant="outline">Try again</Button></div>}
-				{isLoading && <div aria-label="Loading assignments" className="table-loading" role="status"><span/><span/><span/><span/></div>}
+				{isLoading && <div aria-label="Loading section games" className="table-loading" role="status"><span/><span/><span/><span/></div>}
 				{!isLoading && !error && result?.sectionGameListingList.length === 0 && <div className="empty-state">
 					<div className="empty-mark"><Gamepad2 aria-hidden="true" size={20}/></div>
-					<strong>{hasFilters ? 'No matching assignments' : 'No section assignments'}</strong>
-					<p>{hasFilters ? 'Try another search or clear the filters.' : 'Add an assignment to make a game available to a section.'}</p>
+					<strong>{hasFilters ? 'No matching section games' : 'No section games'}</strong>
+					<p>{hasFilters ? 'Try another search or clear the filters.' : 'Add a game to make it available to a section.'}</p>
 				</div>}
 				{!isLoading && !error && result && result.sectionGameListingList.length > 0 && <>
 					<div aria-hidden="true" className="assignment-list-columns"><span>Game</span><span>Section</span><span>Access</span><span>Availability</span></div>
-					<ul aria-label="Section assignments" className="assignment-list">
+					<ul aria-label="Section games" className="assignment-list">
 						{result.sectionGameListingList.map((listing) => <SectionGameListingRow sectionGameListing={listing} key={listing.id}/>)}
 					</ul>
 				</>}
 			</div>
 			{(totalItemCount > 0 || offset > 0) && <div className="table-pagination">
-				<span>{firstItem > lastItem ? 'No assignments on this page' : 'Showing ' + firstItem + '–' + lastItem + ' of ' + totalItemCount}</span>
+				<span>{firstItem > lastItem ? 'No section games on this page' : 'Showing ' + firstItem + '–' + lastItem + ' of ' + totalItemCount}</span>
 				<div>
 					<Button aria-label="Previous page" disabled={offset === 0 || isLoading} onClick={() => update({ offset: String(Math.max(0, offset - pageSize)) })} size="icon" variant="outline"><ChevronLeft size={16}/></Button>
 					<Button aria-label="Next page" disabled={offset + pageSize >= totalItemCount || isLoading} onClick={() => update({ offset: String(offset + pageSize) })} size="icon" variant="outline"><ChevronRight size={16}/></Button>
