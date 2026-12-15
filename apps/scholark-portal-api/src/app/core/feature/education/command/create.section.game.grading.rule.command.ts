@@ -66,10 +66,6 @@ export class CreateSectionGameGradingRuleCommand {
 				if (!section) {
 					throw new BadRequestException(`Unknown GameVersion section index: ${sectionIndex}.`);
 				}
-				if (config.method === SectionGameGradingMethod.POINTS
-					&& !section.metricList.some((metric) => metric.pointsPossible !== undefined)) {
-					throw new BadRequestException(`Section ${sectionIndex} has no gradeable point metric.`);
-				}
 			}
 
 			const rule = existingRule ?? this.ruleRepository.create({
@@ -102,16 +98,17 @@ function validateGradingRuleConfig(config: SectionGameGradingRuleConfig): void {
 	if (config.sectionIndexList.some((index) => config.sectionIndexList.some((parent) => index.startsWith(`${parent}.`)))) {
 		throw new BadRequestException('Select a section or its descendants individually.');
 	}
-	if (config.method === SectionGameGradingMethod.POINTS && config.sectionIndexList.length === 0) {
-		throw new BadRequestException('Points grading requires at least one section.');
+	if (config.method !== SectionGameGradingMethod.COMPLETION_POINTS || config.completionThresholdPercent !== undefined) {
+		throw new BadRequestException('Grading rules can only award points per completed level.');
 	}
-	if (config.method === SectionGameGradingMethod.COMPLETION_POINTS) {
-		const entries = Object.entries(config.levelPoints ?? {});
-		if (entries.length === 0 || entries.length !== config.sectionIndexList.length
-			|| entries.some(([index, points]) => !config.sectionIndexList.includes(index) || !Number.isFinite(points) || points <= 0)
-			|| Math.abs(entries.reduce((sum, [, points]) => sum + points, 0) - config.scoreMaximum) > 1e-8) {
-			throw new BadRequestException('Enter positive points for each selected level. The total must equal the score maximum.');
-		}
+	const entries = Object.entries(config.levelPoints ?? {});
+	if (entries.length === 0 || entries.length !== config.sectionIndexList.length
+		|| entries.some(([index, points]) => !config.sectionIndexList.includes(index) || !Number.isFinite(points) || points <= 0)
+		|| Math.abs(entries.reduce((sum, [, points]) => sum + points, 0) - config.scoreMaximum) > 1e-8) {
+		throw new BadRequestException('Enter positive points for each selected level. The total must equal the score maximum.');
+	}
+	if (Boolean(config.letterGradeRanges?.length) === Boolean(config.passFailRanges?.length)) {
+		throw new BadRequestException('Configure either letter-grade ranges or pass/fail ranges.');
 	}
 	for (const ranges of [config.letterGradeRanges, config.passFailRanges]) {
 		if (!ranges) continue;
@@ -128,12 +125,5 @@ function validateGradingRuleConfig(config: SectionGameGradingRuleConfig): void {
 	if (config.letterGradeRanges?.some(({ value }) => typeof value !== 'string' || !value.trim() || value.length > 12)
 		|| config.passFailRanges?.some(({ value }) => value !== 'pass' && value !== 'fail')) {
 		throw new BadRequestException('Enter a letter grade or pass/fail for each range.');
-	}
-	if (config.method === SectionGameGradingMethod.COMPLETION_THRESHOLD
-		&& (config.completionThresholdPercent === undefined
-			|| !Number.isFinite(config.completionThresholdPercent)
-			|| config.completionThresholdPercent < 0
-			|| config.completionThresholdPercent > 100)) {
-		throw new BadRequestException('Completion threshold must be between zero and one hundred.');
 	}
 }

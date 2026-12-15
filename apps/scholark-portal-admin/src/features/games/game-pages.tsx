@@ -1,4 +1,5 @@
 import { Button } from '@repo/ui/button';
+import { Modal } from '@repo/ui/modal';
 import {
 	AlertCircle,
 	ArrowLeft,
@@ -30,7 +31,6 @@ import {
 	useSearchParams
 } from 'react-router-dom';
 
-import { ActionConfirmation } from '../../components/action-confirmation';
 import {
 	type AdminGame,
 	type AdminGameListResponse,
@@ -55,11 +55,13 @@ import {
 	updateAdminPublicGameListing,
 	type UpdateAdminPublicGameListingInput,
 } from '../../lib/admin-api';
+import { ActionConfirmation } from '../../components/action-confirmation';
 import { useAdminNavigation } from '../../lib/admin-navigation';
 import { useEducationCreate } from '../../lib/education-navigation';
 import { gameVersionSupportSuffix } from '../../lib/game-version-support';
 import { useDebouncedSearch } from '../../lib/use-debounced-search';
 import { SectionGameListingForm, toCreateSectionGameListingInput } from '../section-game-listings/section-game-listing-pages';
+import { EventMappingFields, type MappingDraft } from './event-mapping-fields';
 
 const pageSize = 10;
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
@@ -478,7 +480,7 @@ function GameDetails({ game }: { game: AdminGameProfile }) {
 									} else {
 										setEditingVersionId(selectedVersion.id);
 									}
-								}} size="sm" type="button" variant="outline">{isEditingSelectedVersion ? <X size={13}/> : <Pencil size={13}/>} {isEditingSelectedVersion ? 'Cancel edit' : isPublished(selectedVersion.publishedAt) ? 'Edit support and mappings' : 'Edit version'}</Button>
+								}} size="sm" type="button" variant="outline">{isEditingSelectedVersion ? <X size={13}/> : <Pencil size={13}/>} {isEditingSelectedVersion ? 'Cancel edit' : 'Edit version'}</Button>
 							</div>
 						</div>
 						<div className="game-version-workflow-actions">
@@ -494,14 +496,10 @@ function GameDetails({ game }: { game: AdminGameProfile }) {
 							<div><span>Runtime</span><a href={selectedVersion.runUrl} rel="noreferrer" target="_blank">Open runtime <ExternalLink size={13}/></a></div>
 						</div>
 						{selectedVersion.description && <p className="game-version-description">{selectedVersion.description}</p>}
-						{isPublished(selectedVersion.publishedAt) && <p className="game-version-readonly-note" role="note">Edit the support date or event mappings here. A replacement version can change the runtime or progress structure.</p>}
 						{isEditingSelectedVersion && <GameVersionForm
 							onCancel={() => setEditingVersionId(undefined)}
 							onSubmit={async (input) => {
-								const updates = isPublished(selectedVersion.publishedAt)
-									? { supportedUntil: input.supportedUntil, eventMappings: input.progressStructure?.eventMappings }
-									: input;
-								setCurrentGame(await updateAdminGameVersion(currentGame.id, selectedVersion.id, updates));
+								setCurrentGame(await updateAdminGameVersion(currentGame.id, selectedVersion.id, { ...input, expectedRevision: selectedVersion.editRevision }));
 								setEditingVersionId(undefined);
 							}}
 							version={selectedVersion}
@@ -536,6 +534,7 @@ type ProgressMetricDraft = {
 
 type ProgressSectionDraft = {
 	id: string;
+	originalIndex?: string;
 	label: string;
 	metricList: ProgressMetricDraft[];
 	childList: ProgressSectionDraft[];
@@ -562,6 +561,7 @@ function createProgressSectionDraft(section?: ProgressSectionDefinition): Progre
 	return {
 		childList: [],
 		id: createProgressDraftId('section'),
+		originalIndex: section?.sectionIndex,
 		isExpanded: !section,
 		label: section?.label ?? '',
 		metricList: section?.metricList.map(createProgressMetricDraft) ?? [],
@@ -597,12 +597,14 @@ function buildProgressSectionDraftList(sectionList: ProgressSectionDefinition[])
 function flattenProgressSectionDraftList(
 	sectionList: ProgressSectionDraft[],
 	schemaVersion: number,
+	indexByDraftId?: Map<string, string>,
 ): AdminGameProgressStructure {
 	const flatSectionList: ProgressSectionDefinition[] = [];
 
 	function visitSectionList(currentSectionList: ProgressSectionDraft[], parentSectionIndex = ''): void {
 		currentSectionList.forEach((section, index) => {
 			const sectionIndex = parentSectionIndex ? `${parentSectionIndex}.${index}` : String(index);
+			indexByDraftId?.set(section.id, sectionIndex);
 			flatSectionList.push({
 				metricList: section.metricList.map((metric) => ({
 					key: metric.key.trim(),
@@ -785,43 +787,87 @@ function GameVersionForm({
 	version?: AdminGameVersionProfile;
 }) {
 	const initial = version ?? template;
-	const isSupportOnly = isPublished(version?.publishedAt);
 	const [supportedUntil, setSupportedUntil] = useState(initial?.supportedUntil ?? '');
 	const [publisherVersion, setPublisherVersion] = useState(version?.publisherVersion ?? '');
 	const [description, setDescription] = useState(initial?.description ?? '');
 	const [runUrl, setRunUrl] = useState(initial?.runUrl ?? '');
 	const [publishedAt, setPublishedAt] = useState(toDateTimeInput(version?.publishedAt));
 	const [isProgressStructureEnabled, setProgressStructureEnabled] = useState(Boolean(initial?.progressStructure));
-	const [eventMappings, setEventMappings] = useState(() => initial?.progressStructure?.eventMappings ? JSON.stringify(initial.progressStructure.eventMappings, null, 2) : "");
+
 	const [progressSchemaVersion, setProgressSchemaVersion] = useState(initial?.progressStructure?.schemaVersion ?? 1);
 	const [progressSectionList, setProgressSectionList] = useState(() =>
 		buildProgressSectionDraftList(initial?.progressStructure?.sectionList ?? []),
 	);
+	const indexByDraftId = new Map<string, string>();
+	const draftStructure = flattenProgressSectionDraftList(progressSectionList, progressSchemaVersion, indexByDraftId);
+	const [eventMappings, setEventMappings] = useState<MappingDraft[]>(() => {
+		const draftIdByOriginalIndex = new Map<string, string>();
+		function visit(sections: ProgressSectionDraft[]) {
+			for (const section of sections) {
+				if (section.originalIndex !== undefined) draftIdByOriginalIndex.set(section.originalIndex, section.id);
+				visit(section.childList);
+			}
+		}
+		visit(progressSectionList);
+		return (initial?.progressStructure?.eventMappings ?? []).map((mapping) => ({
+			...mapping, id: createProgressDraftId('mapping'), eventSchemaVersion: String(mapping.eventSchemaVersion),
+			sectionIndex: draftIdByOriginalIndex.get(mapping.sectionIndex) ?? mapping.sectionIndex,
+		}));
+	});
+	const mappingTargets = [...indexByDraftId].map(([id, index]) => {
+			const section = draftStructure.sectionList.find((item) => item.sectionIndex === index)!;
+			return { ...section, sectionIndex: id, label: `${section.label || 'Untitled level'} (${index})` };
+		});
 	const [error, setError] = useState<string>();
 	const [isSaving, setSaving] = useState(false);
+	const [review, setReview] = useState<AdminGameVersionFormInput>();
 
 	async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
 		event.preventDefault();
 		setError(undefined);
-		const progressStructure = isSupportOnly && initial?.progressStructure ? { ...initial.progressStructure } : isProgressStructureEnabled
-			? flattenProgressSectionDraftList(progressSectionList, progressSchemaVersion)
+		const progressStructure = isProgressStructureEnabled
+			? draftStructure
 			: version ? null : undefined;
 
-		setSaving(true);
 		try {
 			if (progressStructure) {
-				const mappings: unknown = eventMappings.trim() ? JSON.parse(eventMappings) : [];
-				if (!Array.isArray(mappings)) throw new Error('Progress event mappings must be a JSON array.');
-				progressStructure.eventMappings = mappings;
+				progressStructure.eventMappings = eventMappings.map(({ sectionIndex, eventSchemaVersion, eventType, sectionPath, matchPath, matchValue, metrics, complete }) => {
+					const target = mappingTargets.find((section) => section.sectionIndex === sectionIndex);
+					if (!target || metrics?.some(({ key }) => !target.metricList.some((metric) => metric.key === key))) {
+						throw new Error('Choose a valid level and metric for each event mapping.');
+					}
+					if ((!matchPath?.trim() && matchValue) || (!complete && !metrics?.length)) {
+						throw new Error('Each mapping needs a completion action or metric. An expected value needs a match field.');
+					}
+					return {
+						sectionIndex: indexByDraftId.get(sectionIndex)!,
+						eventSchemaVersion: Number(eventSchemaVersion), eventType: eventType.trim(), complete,
+						sectionPath: sectionPath?.trim() || undefined,
+						matchPath: matchPath?.trim() || undefined, matchValue: matchPath?.trim() ? matchValue ?? '' : undefined,
+						metrics: metrics?.map((metric) => ({ ...metric, path: metric.path.trim() })),
+					};
+				});
 			}
-			await onSubmit({
-				description: description.trim() || undefined,
-				publishedAt: publishedAt ? new Date(publishedAt).toISOString() : version ? null : undefined,
+			const input = {
+				description: description.trim(),
+				publishedAt: publishedAt ? toSavedDate(publishedAt, version?.publishedAt) : version ? null : undefined,
 				progressStructure,
 				publisherVersion: publisherVersion.trim(),
 				supportedUntil: supportedUntil || (version ? null : undefined),
 				runUrl: runUrl.trim(),
-			});
+			};
+			if (isPublished(version?.publishedAt) || publishedAt) setReview(input);
+			else await save(input);
+		} catch (requestError) {
+			setError(requestError instanceof Error ? requestError.message : 'Game version could not be saved.');
+		}
+	}
+
+	async function save(input: AdminGameVersionFormInput) {
+		setReview(undefined);
+		setSaving(true);
+		try {
+			await onSubmit(input);
 		} catch (requestError) {
 			setError(requestError instanceof Error ? requestError.message : 'Game version could not be saved.');
 		} finally {
@@ -832,13 +878,12 @@ function GameVersionForm({
 	return (
 		<form className="institution-form game-version-form" onSubmit={handleSubmit}>
 			<div className="game-version-form-intro">
-				<strong>{isSupportOnly ? 'Update the support date' : version ? 'Runtime version details' : 'Set up a runtime version'}</strong>
-				{!isSupportOnly && <p>Connect this publisher version to the hosted game runtime.</p>}
+				<strong>{version ? 'Runtime version details' : 'Set up a runtime version'}</strong>
+				<p>Connect this publisher version to the hosted game runtime.</p>
 			</div>
 			{template && <p className="game-empty-note">Runtime and progress settings were copied from version {template.publisherVersion}. Enter a new version number and review the settings before publishing.</p>}
 			<div className="institution-form-fields game-version-form-fields">
 				<label>Supported through (UTC)<input onChange={(event) => setSupportedUntil(event.target.value)} type="date" value={supportedUntil}/><span>Leave blank if there is no scheduled support end date.</span></label>
-				{!isSupportOnly && <>
 					<label>Publisher version<input autoComplete="off" maxLength={120} onChange={(event) => setPublisherVersion(event.target.value)} required value={publisherVersion}/></label>
 					<label>Runtime URL<input autoComplete="url" onChange={(event) => setRunUrl(event.target.value)} placeholder="https://games.example.edu/runtime" required type="url" value={runUrl}/><span>Use the HTTPS URL that serves this game version.</span></label>
 					<label className="institution-form-description">Description<textarea maxLength={10000} onChange={(event) => setDescription(event.target.value)} rows={2} value={description}/></label>
@@ -896,17 +941,18 @@ function GameVersionForm({
 						<Button onClick={() => setPublishedAt(toDateTimeInput(new Date().toISOString()))} size="sm" type="button" variant="outline">Set publication to now</Button>
 						<Button disabled={!publishedAt} onClick={() => setPublishedAt('')} size="sm" type="button" variant="outline">Clear date</Button>
 					</div>
-				</>}
-				{isProgressStructureEnabled && <label>Event-to-progress mappings (JSON)
-					<textarea rows={8} value={eventMappings} onChange={(event) => setEventMappings(event.target.value)} placeholder={'[{"eventType":"level.complete","eventSchemaVersion":1,"sectionIndex":"0","sectionPath":"sectionIndex","matchPath":"outcome","matchValue":"win","complete":true,"metrics":[{"key":"score","path":"metrics.score","aggregate":"maximum"}]}]'}/>
-					<span>Map events to a section by index. Use sectionPath to match a section index in the payload. Add matchPath and matchValue for a condition such as outcome = win. Metric paths read numeric values from the payload.</span>
-				</label>}
+				{isProgressStructureEnabled && <EventMappingFields mappings={eventMappings} onChange={setEventMappings} targets={mappingTargets}/>}
 			</div>
 			{error && <div className="institution-form-error" role="alert"><AlertCircle size={16}/>{error}</div>}
 			<div className="institution-form-actions">
 				<Button disabled={isSaving} onClick={onCancel} size="sm" type="button" variant="outline"><X size={14}/> Cancel</Button>
-				<Button disabled={isSaving} size="sm" type="submit"><Check size={14}/>{isSaving ? 'Saving...' : isSupportOnly ? 'Save support date' : publishedAt ? (Date.parse(publishedAt) > Date.now() ? 'Schedule version' : 'Publish version') : version ? 'Save draft' : 'Create draft'}</Button>
+				<Button disabled={isSaving} size="sm" type="submit"><Check size={14}/>{isSaving ? 'Saving...' : version ? 'Save version' : publishedAt ? (Date.parse(publishedAt) > Date.now() ? 'Schedule version' : 'Publish version') : 'Create draft'}</Button>
 			</div>
+			{review && <ActionConfirmation label="Save version" onCancel={() => setReview(undefined)} onConfirm={() => void save(review)}>
+				<p>{review.publishedAt ? `Publication: ${formatDateTime(review.publishedAt)}.` : 'Unpublishing this version stops new acquisitions.'}</p>
+				{review.runUrl !== version?.runUrl && <p>Runtime: {review.runUrl}</p>}
+				<p>Runtime and mapping changes apply to the next launch. Existing licenses keep their expiry dates. Incompatible progress changes require a new schema version.</p>
+			</ActionConfirmation>}
 		</form>
 	);
 }
@@ -1001,8 +1047,6 @@ function GameAvailability({
 	const [publicForm, setPublicForm] = useState<{
 		version: AdminGameVersionProfile;
 		listing?: AdminGamePublicListingProfile;
-		priceOnly?: boolean;
-		replacement?: AdminGamePublicListingProfile;
 	} | undefined>(() => {
 		const version = game.versionList.find(({ id }) => id === initialVersionId);
 		return location.state?.availabilityAction === 'public' && version ? { version } : undefined;
@@ -1079,11 +1123,7 @@ function GameAvailability({
 					<div><span className={`game-availability-state state-${state}`}>{availabilityLabel[state]}</span><small>{formatDateTime(listing.startAt)} – {formatDateTime(listing.endAt)}</small></div>
 					<div>{listing.priceGroupList.map(({ languageList, price }) => `${languageList.join(', ')}: ${formatPrice(price)}`).join(' · ') || 'No language pricing'}</div>
 					<div className="game-workflow-actions">
-						{!isPublished(listing.publishedAt) ? <Button onClick={() => setPublicForm({ version, listing })} size="sm" type="button" variant="outline">Edit listing</Button> : <>
-							<Button onClick={() => setPublicForm({ version, listing, priceOnly: true })} size="sm" type="button" variant="outline">Edit prices</Button>
-							{state !== 'closed' && <Button onClick={() => setPublicForm({ version, listing })} size="sm" type="button" variant="outline">Close listing</Button>}
-							<Button onClick={() => setPublicForm({ version, replacement: listing })} size="sm" type="button" variant="outline">Create replacement</Button>
-						</>}
+						<Button onClick={() => setPublicForm({ version, listing })} size="sm" type="button" variant="outline">Edit listing</Button>
 					</div>
 				</li>)}
 				{sectionRows.map(({ listing, state }) => <li key={listing.id}>
@@ -1099,8 +1139,6 @@ function GameAvailability({
 				onCancel={() => setPublicForm(undefined)}
 				onSaved={(updatedGame, message) => { onGameSaved(updatedGame); setPublicForm(undefined); setNotice(message); }}
 				publicListing={publicForm.listing}
-				priceOnly={publicForm.priceOnly}
-				replacement={publicForm.replacement}
 				version={publicForm.version}
 				versionOptions={game.versionList}
 			/>}
@@ -1114,8 +1152,6 @@ function GameListingForm({
 	onCancel,
 	onSaved,
 	publicListing,
-	priceOnly = false,
-	replacement,
 	version: initialVersion,
 	versionOptions,
 }: {
@@ -1124,17 +1160,14 @@ function GameListingForm({
 	onCancel: () => void;
 	onSaved: (game: AdminGameProfile, message: string) => void;
 	publicListing?: AdminGamePublicListingProfile;
-	priceOnly?: boolean;
-	replacement?: AdminGamePublicListingProfile;
 	version: AdminGameVersionProfile;
 	versionOptions: AdminGameVersionProfile[];
 }) {
 	const existingListing = publicListing;
 	const [versionId, setVersionId] = useState(initialVersion.id);
 	const version = versionOptions.find(({ id }) => id === versionId) ?? initialVersion;
-	const replacementNeedsClosing = replacement && version.id === initialVersion.id && !replacement.endAt;
-	const terms = existingListing ?? replacement;
-	const dialogRef = useRef<HTMLDialogElement>(null);
+	const terms = existingListing;
+	const [dirty, setDirty] = useState(false);
 	const [priceGroupFormList, setPriceGroupFormList] = useState(() => terms
 		? terms.priceGroupList.map((priceGroup) => ({
 			key: priceGroup.id,
@@ -1144,61 +1177,29 @@ function GameListingForm({
 		}))
 		: [{ key: crypto.randomUUID(), currency: 'USD', languages: 'en', price: '' }]);
 	const [available, setAvailable] = useState(terms?.available ?? true);
-	const [startAt, setStartAt] = useState(toDateTimeInput(existingListing?.startAt ?? new Date(Math.ceil(Math.max(Date.now(), replacement?.endAt ? Date.parse(replacement.endAt) : 0) / 60_000) * 60_000).toISOString()));
+	const [startAt, setStartAt] = useState(toDateTimeInput(existingListing?.startAt ?? new Date(Math.ceil(Date.now() / 60_000) * 60_000).toISOString()));
 	const [endAt, setEndAt] = useState(toDateTimeInput(existingListing?.endAt));
 	const [publishedAt, setPublishedAt] = useState(toDateTimeInput(existingListing?.publishedAt));
 	const [error, setError] = useState<string>();
 	const [isSaving, setSaving] = useState(false);
-	const isClosingPublishedListing = !priceOnly && Boolean(existingListing && isPublished(existingListing.publishedAt));
-
-	useEffect(() => {
-		const dialog = dialogRef.current;
-		if (!dialog) {
-			return;
-		}
-		dialog.showModal();
-		return () => {
-			if (dialog.open) {
-				dialog.close();
-			}
-		};
-	}, []);
 
 	const [review, setReview] = useState<(() => Promise<void>)>();
-	const reviewLabel = isClosingPublishedListing ? 'Close listing' : Date.parse(publishedAt) > Date.now() ? 'Schedule listing' : 'Publish listing';
+	const backToEditRef = useRef<HTMLButtonElement>(null);
+	const submitRef = useRef<HTMLButtonElement>(null);
+
+	useEffect(() => {
+		if (review) backToEditRef.current?.focus();
+	}, [review]);
+
+	function returnToEdit() {
+		setReview(undefined);
+		requestAnimationFrame(() => submitRef.current?.focus());
+	}
+	const reviewLabel = existingListing ? 'Save listing changes' : Date.parse(publishedAt) > Date.now() ? 'Schedule listing' : 'Publish listing';
 
 	async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
 		event.preventDefault();
 		setError(undefined);
-		if (replacementNeedsClosing) {
-			setError('Close the original listing or choose a different version to continue.');
-			return;
-		}
-		if (isClosingPublishedListing && existingListing) {
-			if (!endAt) {
-				setError('Choose an end date to close this listing.');
-				return;
-			}
-			const closingDate = new Date(endAt);
-			const listingStartDate = new Date(existingListing.startAt);
-			const currentEndDate = existingListing.endAt ? new Date(existingListing.endAt) : undefined;
-			if (closingDate <= listingStartDate || (currentEndDate && closingDate >= currentEndDate)) {
-				setError('The closing date must fall after the listing start and before its current end date.');
-				return;
-			}
-			setReview(() => async () => {
-				setReview(undefined);
-				setSaving(true);
-				try {
-					onSaved(await updateAdminPublicGameListing(gameId, existingListing.id, { endAt: new Date(endAt).toISOString() }), `Public listing closes on ${formatDateTime(new Date(endAt).toISOString())}.`);
-				} catch (requestError) {
-					setError(requestError instanceof Error ? requestError.message : 'Listing could not be closed.');
-				} finally {
-					setSaving(false);
-				}
-			});
-			return;
-		}
 		if (endAt && new Date(endAt) <= new Date(startAt)) {
 			setError('Listing end date must be after its start date.');
 			return;
@@ -1217,18 +1218,7 @@ function GameListingForm({
 			setError('A language can only appear in one price group.');
 			return;
 		}
-		if (priceOnly && publicListing) {
-			setSaving(true);
-			try {
-				onSaved(await updateAdminPublicGameListing(gameId, publicListing.id, { priceGroupList }), 'Public listing prices updated.');
-			} catch (error) {
-				setError(error instanceof Error ? error.message : 'Prices could not be saved.');
-			} finally {
-				setSaving(false);
-			}
-			return;
-		}
-		const message = !publishedAt ? 'Public listing draft saved.' : Date.parse(publishedAt) > Date.now()
+		const message = publicListing ? 'Public listing updated.' : !publishedAt ? 'Public listing draft saved.' : Date.parse(publishedAt) > Date.now()
 			? `Public listing scheduled for ${formatDateTime(new Date(publishedAt).toISOString())}.`
 			: 'Public listing published.';
 		const save = async () => {
@@ -1237,11 +1227,13 @@ function GameListingForm({
 			try {
 				if (publicListing) {
 					const input: UpdateAdminPublicGameListingInput = {
+						gameVersionId: version.id,
+						expectedRevision: publicListing.editRevision,
 						available,
-						endAt: endAt ? new Date(endAt).toISOString() : null,
+						endAt: endAt ? toSavedDate(endAt, publicListing.endAt) : null,
 						priceGroupList,
-						publishedAt: publishedAt ? new Date(publishedAt).toISOString() : null,
-						startAt: new Date(startAt).toISOString(),
+						publishedAt: publishedAt ? toSavedDate(publishedAt, publicListing.publishedAt) : null,
+						startAt: toSavedDate(startAt, publicListing.startAt),
 					};
 					onSaved(await updateAdminPublicGameListing(gameId, publicListing.id, input), message);
 				} else {
@@ -1261,77 +1253,68 @@ function GameListingForm({
 				setSaving(false);
 			}
 		};
-		if (publishedAt) setReview(() => save);
+		if (existingListing || publishedAt) setReview(() => save);
 		else await save();
 	}
 
 	return (
-		<dialog aria-labelledby="game-listing-dialog-title" className="game-listing-dialog" onCancel={(event) => {
-			if (event.target !== event.currentTarget) return;
-			event.preventDefault();
-			onCancel();
-		}} ref={dialogRef}>
-			<div className="game-listing-dialog-content">
-				<div className="game-listing-dialog-heading">
-					<div><p className="eyebrow">{isClosingPublishedListing ? 'Close listing' : existingListing ? 'Edit listing' : replacement ? 'Replacement listing' : 'New listing'}</p><h2 id="game-listing-dialog-title">Public listing</h2></div>
-					<Button aria-label="Close listing form" onClick={onCancel} size="icon" type="button" variant="outline"><X/></Button>
-				</div>
+		<Modal title={review ? reviewLabel : existingListing ? 'Edit public listing' : 'New public listing'}
+			closeLabel="Close listing editor" busy={isSaving}
+			onClose={() => review ? returnToEdit() : onCancel()}
+			discard={dirty && !review ? { message: 'Discard your unsaved listing changes?', keepLabel: 'Keep editing', discardLabel: 'Discard changes' } : undefined}>
+			<div className="listing-editor-fields" hidden={Boolean(review)} onChange={() => setDirty(true)} onClick={(event) => {
+				if (event.target instanceof Element && event.target.closest('.game-listing-price-group-list button, .game-listing-date-shortcuts button')) setDirty(true);
+			}}>
 				<div className="game-listing-version-reference">
-					<span>Game version</span>
-					{existingListing ? <strong>{gameTitle} · Version {version.publisherVersion}{gameVersionSupportSuffix(version)}</strong> : <label>Version<select value={versionId} onChange={(event) => setVersionId(event.target.value)}>
+					<label>Game version<select value={versionId} onChange={(event) => setVersionId(event.target.value)}>
 						{versionOptions.map((option) => <option key={option.id} value={option.id}>Version {option.publisherVersion}{gameVersionSupportSuffix(option)}</option>)}
-					</select></label>}
+					</select></label>
 				</div>
 				<form className="institution-form game-listing-form" onSubmit={handleSubmit}>
-					{replacement && <p className="game-empty-note">Pricing and languages were copied. Choose publication and availability dates for the replacement.</p>}
-					{replacementNeedsClosing && <p role="status">Close the original listing before replacing it on this version, or choose another version.</p>}
-					{isClosingPublishedListing ? <>
-						<p className="game-empty-note">Published terms are fixed. Choose an end date earlier than the listing’s current end date.</p>
-						<label className="game-listing-publication-field">End date<input max={existingListing?.endAt ? toDateTimeInput(existingListing.endAt) : undefined} min={existingListing?.startAt ? toDateTimeInput(existingListing.startAt) : undefined} onChange={(event) => setEndAt(event.target.value)} required type="datetime-local" value={endAt}/></label>
-					</> : <>
-						<div className="game-listing-form-intro">
-							<strong>Language pricing</strong>
-							<p>Group languages that share a price. Each language can belong to one group only.</p>
-						</div>
-						<div className="game-listing-price-group-list">
-							{priceGroupFormList.map((priceGroup, index) => <div className="game-listing-price-group" key={priceGroup.key}>
-								<div className="game-listing-price-group-heading">
-									<strong>Price group {index + 1}</strong>
-									{!priceOnly && priceGroupFormList.length > 1 && <Button aria-label={`Remove price group ${index + 1}`} onClick={() => setPriceGroupFormList((current) => current.filter((_, itemIndex) => itemIndex !== index))} size="icon" type="button" variant="outline"><X aria-hidden="true"/></Button>}
-								</div>
-								<label>Languages<input readOnly={priceOnly} autoComplete="off" onChange={(event) => setPriceGroupFormList((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, languages: event.target.value } : item))} placeholder="en, en-CA, fr" required value={priceGroup.languages}/><span>Comma-separated language tags, for example en or fr-CA.</span></label>
-								<label>Price per learner ({priceGroup.currency})<input min="0" onChange={(event) => setPriceGroupFormList((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, price: event.target.value } : item))} required step="0.01" type="number" value={priceGroup.price}/></label>
-							</div>)}
-							{!priceOnly && <Button onClick={() => setPriceGroupFormList((current) => [...current, { key: crypto.randomUUID(), currency: 'USD', languages: '', price: '' }])} size="sm" type="button" variant="outline"><Plus size={14}/> Add price group</Button>}
-						</div>
-						{priceOnly && <p className="game-empty-note">Price edits apply to future checkouts. Review price changes when ScholArk is connected to a billing or booking system.</p>}
-						{!priceOnly && <><div className="institution-form-fields">
-							<label className="game-featured-toggle"><input checked={available} onChange={(event) => setAvailable(event.target.checked)} type="checkbox"/><span>Available to acquire</span></label>
-							<label>Starts<input onChange={(event) => setStartAt(event.target.value)} required type="datetime-local" value={startAt}/></label>
-							<label>Ends<input min={startAt} onChange={(event) => setEndAt(event.target.value)} type="datetime-local" value={endAt}/><span>Leave blank for no end date.</span></label>
-						</div>
-						<label className="game-listing-publication-field">Publication date<input onChange={(event) => setPublishedAt(event.target.value)} type="datetime-local" value={publishedAt}/><span>Leave blank for a draft. Dates use your local time; published terms can only be closed early.</span></label>
-						<div aria-label="Publication date shortcuts" className="game-listing-date-shortcuts">
-							<Button onClick={() => setPublishedAt(toDateTimeInput(new Date().toISOString()))} size="sm" type="button" variant="outline">Set to now</Button>
-							<Button onClick={() => setPublishedAt(tomorrowAtNine())} size="sm" type="button" variant="outline">Tomorrow, 9:00 AM</Button>
-							<Button disabled={!publishedAt} onClick={() => setPublishedAt('')} size="sm" type="button" variant="outline">Clear</Button>
-						</div></>}
-					</>}
+					<div className="game-listing-form-intro">
+						<strong>Language pricing</strong>
+						<p>Group languages that share a price. Each language can belong to one group only.</p>
+					</div>
+					<div className="game-listing-price-group-list">
+						{priceGroupFormList.map((priceGroup, index) => <div className="game-listing-price-group" key={priceGroup.key}>
+							<div className="game-listing-price-group-heading">
+								<strong>Price group {index + 1}</strong>
+								{priceGroupFormList.length > 1 && <Button aria-label={`Remove price group ${index + 1}`} onClick={() => setPriceGroupFormList((current) => current.filter((_, itemIndex) => itemIndex !== index))} size="icon" type="button" variant="outline"><X aria-hidden="true"/></Button>}
+							</div>
+							<label>Languages<input autoComplete="off" onChange={(event) => setPriceGroupFormList((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, languages: event.target.value } : item))} placeholder="en, en-CA, fr" required value={priceGroup.languages}/><span>Comma-separated language tags, for example en or fr-CA.</span></label>
+							<label>Price per learner ({priceGroup.currency})<input min="0" onChange={(event) => setPriceGroupFormList((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, price: event.target.value } : item))} required step="0.01" type="number" value={priceGroup.price}/></label>
+						</div>)}
+						<Button onClick={() => setPriceGroupFormList((current) => [...current, { key: crypto.randomUUID(), currency: 'USD', languages: '', price: '' }])} size="sm" type="button" variant="outline"><Plus size={14}/> Add price group</Button>
+					</div>
+					{existingListing && <p className="game-empty-note">Review price changes when ScholArk is connected to a billing or booking system.</p>}
+					<div className="institution-form-fields">
+						<label className="game-featured-toggle"><input checked={available} onChange={(event) => setAvailable(event.target.checked)} type="checkbox"/><span>Available to acquire</span></label>
+						<label>Starts<input onChange={(event) => setStartAt(event.target.value)} required type="datetime-local" value={startAt}/></label>
+						<label>Ends<input min={startAt} onChange={(event) => setEndAt(event.target.value)} type="datetime-local" value={endAt}/><span>Leave blank for no end date.</span></label>
+					</div>
+					<label className="game-listing-publication-field">Publication date<input onChange={(event) => setPublishedAt(event.target.value)} type="datetime-local" value={publishedAt}/><span>Leave blank for a draft. Dates use your local time.</span></label>
+					<div aria-label="Publication date shortcuts" className="game-listing-date-shortcuts">
+						<Button onClick={() => setPublishedAt(toDateTimeInput(new Date().toISOString()))} size="sm" type="button" variant="outline">Set to now</Button>
+						<Button onClick={() => setPublishedAt(tomorrowAtNine())} size="sm" type="button" variant="outline">Tomorrow, 9:00 AM</Button>
+						<Button disabled={!publishedAt} onClick={() => setPublishedAt('')} size="sm" type="button" variant="outline">Clear</Button>
+					</div>
 					{error && <div className="institution-form-error" role="alert"><AlertCircle size={16}/>{error}</div>}
 					<div className="institution-form-actions">
-						<Button disabled={isSaving} onClick={onCancel} size="sm" type="button" variant="outline"><X size={14}/> Cancel</Button>
-						<Button disabled={isSaving || Boolean(replacementNeedsClosing)} size="sm" type="submit"><Check size={14}/>{isSaving ? 'Saving...' : priceOnly ? 'Save prices' : isClosingPublishedListing ? 'Review closure' : publishedAt ? 'Review publication' : existingListing ? 'Save draft' : 'Create draft'}</Button>
+						<Button ref={submitRef} disabled={isSaving} size="sm" type="submit"><Check size={14}/>{isSaving ? 'Saving...' : existingListing ? 'Review changes' : publishedAt ? 'Review publication' : 'Create draft'}</Button>
 					</div>
 				</form>
 			</div>
-			{review && <ActionConfirmation label={reviewLabel} onCancel={() => setReview(undefined)} onConfirm={() => void review()}>
+			{review && <section className="listing-review">
 				<p><strong>{gameTitle} · Version {version.publisherVersion}</strong></p>
-				{isClosingPublishedListing
-					? <p>New acquisitions will close on {formatDateTime(new Date(endAt).toISOString())}. Existing licenses keep their current terms.</p>
-					: <p>The public listing will be published on {formatDateTime(new Date(publishedAt).toISOString())}. {available ? `Purchasing opens no earlier than ${formatDateTime(new Date(startAt).toISOString())}${endAt ? ` and closes on ${formatDateTime(new Date(endAt).toISOString())}` : ''}.` : 'Purchasing stays disabled for this listing.'}</p>}
-			</ActionConfirmation>}
+				<p>{publishedAt ? `Publication: ${formatDateTime(new Date(publishedAt).toISOString())}.` : 'New purchases will be disabled.'} {publishedAt && available ? `Purchasing opens no earlier than ${formatDateTime(new Date(startAt).toISOString())}${endAt ? ` and closes on ${formatDateTime(new Date(endAt).toISOString())}` : ''}.` : ''}</p>
+				{existingListing && <p>Existing purchases and pending checkouts retain their original listing terms.</p>}
+				<div className="scholark-modal-actions">
+					<Button ref={backToEditRef} type="button" variant="outline" onClick={returnToEdit}>Back to edit</Button>
+					<Button type="button" onClick={() => void review()}>{reviewLabel}</Button>
+				</div>
+			</section>}
 
-		</dialog>
+		</Modal>
 	);
 }
 
@@ -1340,6 +1323,10 @@ function tomorrowAtNine(): string {
 	date.setDate(date.getDate() + 1);
 	date.setHours(9, 0, 0, 0);
 	return toDateTimeInput(date.toISOString());
+}
+
+function toSavedDate(value: string, original?: string): string {
+	return original && toDateTimeInput(original) === value ? original : new Date(value).toISOString();
 }
 
 function toDateTimeInput(value?: string): string {

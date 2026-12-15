@@ -99,6 +99,9 @@ export class AdminGamePublicListingPriceGroupResponseDto {
 
 export class AdminGamePublicListingResponseDto {
 
+	@ApiProperty()
+	editRevision!: number;
+
 	@ApiProperty({ format: 'uuid' })
 	id!: string;
 
@@ -119,6 +122,7 @@ export class AdminGamePublicListingResponseDto {
 
 	static fromEntity(listing: PublicGameListing): AdminGamePublicListingResponseDto {
 		return {
+			editRevision: listing.editRevision,
 			available: listing.isAvailable,
 			endAt: listing.endAt,
 			id: listing.id!,
@@ -156,6 +160,9 @@ export class AdminGameCustomizationResponseDto {
 }
 
 export class AdminGameVersionResponseDto {
+
+	@ApiProperty()
+	editRevision!: number;
 
 	@ApiProperty({ format: 'uuid' })
 	id!: string;
@@ -252,6 +259,7 @@ export class AdminGameResponseDto {
 				customizationList: (customizationsByVersionId.get(version.id!) ?? [])
 					.sort((first, second) => second.createdAt!.getTime() - first.createdAt!.getTime())
 					.map(AdminGameCustomizationResponseDto.fromEntity),
+				editRevision: version.editRevision,
 				description: version.description,
 				id: version.id!,
 				publishedAt: version.publishedAt,

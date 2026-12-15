@@ -5,6 +5,7 @@ import { type ReactNode, useEffect } from "react";
 
 import { usePathname, useRouter } from "../../../../i18n/navigation";
 import { useAuthGetSessionQuery } from "../../../api/client/api/generated-api";
+import { isSectionAcquisitionPath } from "../../../auth/shared/section-return-path";
 import { getPreferredPortal } from "../lib/portal-preference";
 
 function isAuthRoute(pathname: string): boolean {
@@ -18,7 +19,7 @@ export function PortalAccessGate({ children }: { children: ReactNode }) {
 	const t = useTranslations("navigation");
 	const isPending = session.isLoading || session.isUninitialized;
 	const isSignedOut = (session.isSuccess && !session.data) || (session.isError && "status" in session.error && session.error.status === 401);
-	const ownsSignIn = /^\/section-game-listing\/[^/]+\/invite$/.test(pathname);
+	const ownsSignIn = isSectionAcquisitionPath(pathname) || /^\/section-game-listing\/[^/]+\/invite$/.test(pathname);
 	const isHome = pathname === "/";
 	const isAuth = isAuthRoute(pathname);
 	const isUnauthorizedInstructor = (pathname === "/instructor" || pathname.startsWith("/instructor/")) && !session.data?.roles.includes("instructor");

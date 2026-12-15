@@ -1,4 +1,5 @@
 import { Button } from '@repo/ui/button';
+import { Modal } from '@repo/ui/modal';
 import {
 	AlertCircle,
 	ArrowLeft,
@@ -24,7 +25,6 @@ import {
 	useLocation,
 	useNavigate,
 	useParams,
-	useSearchParams
 } from 'react-router-dom';
 
 import { ActionConfirmation } from '../../components/action-confirmation';
@@ -371,18 +371,18 @@ export function SectionGameListingForm({
 					courseId: selectedCourse?.id,
 					customizationId: customizationId.trim() || (existingListing ? null : undefined),
 					designatedPayor,
-					endAt: new Date(endAt).toISOString(),
+					endAt: toSavedDate(endAt, existingListing?.endAt),
 					gameVersionId,
 					includedLicenseQuantity: isInstitutionPaid ? Number(includedLicenseQuantity) : existingListing ? null : undefined,
 					includedLicensePrice: isInstitutionPaid ? usdPrice(includedLicenseAmount) : existingListing ? null : undefined,
 					additionalLicensePrice: isInstitutionPaid ? usdPrice(additionalLicenseAmount) : existingListing ? null : undefined,
 					licenseDurationDays: licenseMode === 'days' ? Number(licenseDurationDays) : null,
-					licenseEndAt: licenseMode === 'fixed' ? new Date(licenseEndAt).toISOString() : null,
+					licenseEndAt: licenseMode === 'fixed' ? toSavedDate(licenseEndAt, existingListing?.licenseEndAt) : null,
 					price: designatedPayor === 'student'
 						? usdPrice(priceAmount)
 						: existingListing ? null : undefined,
-					publishedAt: publishedAt ? new Date(publishedAt).toISOString() : existingListing ? null : undefined,
-					startAt: new Date(startAt).toISOString(),
+					publishedAt: publishedAt ? toSavedDate(publishedAt, existingListing?.publishedAt) : existingListing ? null : undefined,
+					startAt: toSavedDate(startAt, existingListing?.startAt),
 				});
 			} catch (requestError) {
 				setError(requestError instanceof Error ? requestError.message : 'Listing could not be saved.');
@@ -390,7 +390,7 @@ export function SectionGameListingForm({
 				setSaving(false);
 			}
 		};
-		if (publishedAt) setReview(() => save);
+		if (existingListing || publishedAt) setReview(() => save);
 		else await save();
 	}
 
@@ -463,11 +463,12 @@ export function SectionGameListingForm({
 			{error && <div className="institution-form-error" role="alert"><AlertCircle size={16}/>{error}</div>}
 			<div className="institution-form-actions">
 				<Button disabled={isSaving} onClick={onCancel} size="sm" type="button" variant="outline"><X size={14}/> Cancel</Button>
-				<Button disabled={!selectedCourse || isLoading || isSaving || sectionList.length === 0 || gameVersionList.length === 0} size="sm" type="submit"><Check size={14}/>{isSaving ? 'Saving...' : publishedAt ? 'Review publication' : existingListing ? 'Save draft' : 'Create draft'}</Button>
+				<Button disabled={!selectedCourse || isLoading || isSaving || sectionList.length === 0 || gameVersionList.length === 0} size="sm" type="submit"><Check size={14}/>{isSaving ? 'Saving...' : existingListing ? 'Review changes' : publishedAt ? 'Review publication' : 'Create draft'}</Button>
 			</div>
-			{review && <ActionConfirmation label={publicationLabel} onCancel={() => setReview(undefined)} onConfirm={() => void review()}>
-				<p><strong>{selectedGameVersion?.gameTitle} · Version {selectedGameVersion?.publisherVersion}</strong> will be published for <strong>{selectedSection?.name}</strong> ({selectedCourse?.name}) on {formatDate(new Date(publishedAt).toISOString())}.</p>
-				<p>Availability runs from {formatDate(new Date(startAt).toISOString())} to {formatDate(new Date(endAt).toISOString())}. Published assignment terms are locked.</p>
+			{review && <ActionConfirmation label={existingListing ? 'Save listing changes' : publicationLabel} onCancel={() => setReview(undefined)} onConfirm={() => void review()}>
+				<p><strong>{selectedGameVersion?.gameTitle} · Version {selectedGameVersion?.publisherVersion}</strong> for <strong>{selectedSection?.name}</strong> ({selectedCourse?.name}). {publishedAt ? `Publication: ${formatDate(new Date(publishedAt).toISOString())}.` : 'New acquisitions will be disabled.'}</p>
+				<p>Availability runs from {formatDate(new Date(startAt).toISOString())} to {formatDate(new Date(endAt).toISOString())}.</p>
+				{existingListing && <p>Existing licenses, grades, and codes retain their original terms. Review pricing when ScholArk is connected to billing or booking.</p>}
 				<p>{isInstitutionPaid
 					? `Institution pays ${formatPrice(usdPrice(includedLicenseAmount))} for ${includedLicenseQuantity} licenses and ${formatPrice(usdPrice(additionalLicenseAmount))} per additional license.`
 					: `Students pay ${formatPrice(usdPrice(priceAmount))} each.`}</p>
@@ -483,6 +484,10 @@ function priceInputValue(price?: AdminGameListingPrice): string {
 
 function usdPrice(amount: string): AdminGameListingPrice {
 	return { currency: 'USD', minorUnitAmount: Math.round(Number(amount) * 100) };
+}
+
+function toSavedDate(value: string, original?: string): string {
+	return original && toLocalDateTimeInput(new Date(original)) === value ? original : new Date(value).toISOString();
 }
 
 function toLocalDateTimeInput(date: Date): string {
@@ -501,7 +506,7 @@ function SectionGameListingRow({ sectionGameListing }: { sectionGameListing: Sec
 			</div>
 			<Link className="listing-section" to={`/sections/${sectionGameListing.sectionId}`}>{sectionGameListing.sectionName}</Link>
 			<Link className="listing-institution" to={`/institutions/${sectionGameListing.institution.id}`}>{sectionGameListing.institution.name}</Link>
-			<span className={`listing-state state-${state}`}>{state}</span>
+			<span className={`listing-state state-${state}`}>{sectionGameListing.revisionOf ? 'Previous terms' : state}</span>
 			<Link aria-label={`Open ${sectionGameListing.gameTitle} listing`} className="row-open" state={fromHere} to={`/section-game-listings/${sectionGameListing.id}`}><ExternalLink size={15}/></Link>
 		</div>
 	);
@@ -553,15 +558,19 @@ export function SectionGameListingDetailPage() {
 	);
 }
 
+const discardEdits = { message: 'Discard your unsaved changes?', keepLabel: 'Keep editing', discardLabel: 'Discard changes' };
+
 function SectionGameListingDetails({ sectionGameListing: initialSectionGameListing, userList: initialUsers, acquisitionCodeList: initialCodes }: SectionGameListingDetail) {
 	const [sectionGameListing, setSectionGameListing] = useState(initialSectionGameListing);
 	const [userList, setUsers] = useState(initialUsers);
 	const [codeList, setCodes] = useState(initialCodes);
 	const [selected, setSelected] = useState<string[]>([]);
 	const [newEndAt, setNewEndAt] = useState('');
+	const [extensionOpen, setExtensionOpen] = useState(false);
 	const [isExtending, setExtending] = useState(false);
 	const [extensionError, setExtensionError] = useState('');
 	const [userSearch, setUserSearch] = useState('');
+	const userSearchRef = useRef<HTMLInputElement>(null);
 	const shownUsers = userList.filter((user) => [user.firstName, user.lastName, user.email].join(' ').toLowerCase().includes(userSearch.trim().toLowerCase()));
 
 	async function extend(event: FormEvent<HTMLFormElement>) {
@@ -574,7 +583,9 @@ function SectionGameListingDetails({ sectionGameListing: initialSectionGameListi
 			setUsers(userList.map((user) => selected.includes(user.licenseId) ? { ...user, licenseEndAt: endAt } : user));
 			setSelected([]);
 			setNewEndAt('');
+			setExtensionOpen(false);
 			setNotice('Selected licenses extended.');
+			requestAnimationFrame(() => userSearchRef.current?.focus());
 		} catch (error) {
 			setExtensionError(error instanceof Error ? error.message : 'Licenses could not be extended.');
 		} finally {
@@ -582,16 +593,8 @@ function SectionGameListingDetails({ sectionGameListing: initialSectionGameListi
 		}
 	}
 	const state = listingState(sectionGameListing);
-	const isPublished = Boolean(sectionGameListing.publishedAt && new Date(sectionGameListing.publishedAt).getTime() <= Date.now());
-	const navigate = useNavigate();
-	const { state: navigationState } = useLocation();
-	const [isEditing, setEditing] = useState(false);
-	const [editingPrice, setEditingPrice] = useState(false);
-	const [priceError, setPriceError] = useState('');
-	const [isSavingPrice, setSavingPrice] = useState(false);
+	const [isEditing, setEditing] = useState(() => !sectionGameListing.revisionOf && new URLSearchParams(window.location.search).get('action') === 'edit');
 	const [notice, setNotice] = useState('');
-	const [params] = useSearchParams();
-	const [isReplacementOpen, setReplacementOpen] = useState(isPublished && params.get('action') === 'replace');
 	return (
 		<>
 			<div className="detail-heading">
@@ -601,73 +604,30 @@ function SectionGameListingDetails({ sectionGameListing: initialSectionGameListi
 					<h1 id="page-title">{sectionGameListing.gameTitle}</h1>
 					<p className="page-description">{sectionGameListing.sectionName} · {sectionGameListing.institution.name}</p>
 				</div>
-				<span className={`listing-state state-${state}`}>{state}</span>
-				{isPublished
-					? <Button className="refresh-button" onClick={() => setReplacementOpen(!isReplacementOpen)} size="sm" type="button" variant={isReplacementOpen ? 'default' : 'outline'}>{isReplacementOpen ? <X size={14}/> : <Plus size={14}/>} {isReplacementOpen ? 'Cancel replacement' : 'Create replacement'}</Button>
-					: <Button className="refresh-button" onClick={() => setEditing(!isEditing)} size="sm" type="button" variant={isEditing ? 'default' : 'outline'}>{isEditing ? <X size={14}/> : <Check size={14}/>} {isEditing ? 'Cancel edit' : 'Edit listing'}</Button>}
+				<span className={`listing-state state-${state}`}>{sectionGameListing.revisionOf ? 'Previous terms' : state}</span>
+				{!sectionGameListing.revisionOf && <Button className="refresh-button" onClick={() => setEditing(true)} size="sm" type="button" variant="outline">Edit listing</Button>}
 			</div>
 			{notice && <p role="status">{notice}</p>}
-			{isPublished && <section className="detail-section">
-				<Button onClick={() => setEditingPrice(!editingPrice)} size="sm" type="button" variant="outline">{editingPrice ? 'Cancel price edit' : 'Edit price'}</Button>
-				{editingPrice && <form className="institution-form" onSubmit={async (event) => {
-					event.preventDefault();
-					const form = new FormData(event.currentTarget);
-					const amount = (name: string) => Math.round(Number(form.get(name)) * 100);
-					setPriceError('');
-					setSavingPrice(true);
-					try {
-						setSectionGameListing(await updateAdminSectionGameListing(sectionGameListing.id, {
-							...(sectionGameListing.designatedPayor === 'student'
-								? { price: { currency: sectionGameListing.price?.currency ?? 'USD', minorUnitAmount: amount('price') } }
-								: {
-									includedLicensePrice: { currency: sectionGameListing.includedLicensePrice?.currency ?? 'USD', minorUnitAmount: amount('includedPrice') },
-									additionalLicensePrice: { currency: sectionGameListing.additionalLicensePrice?.currency ?? 'USD', minorUnitAmount: amount('additionalPrice') },
-								}),
-						}));
-						setEditingPrice(false);
-						setNotice('Listing prices updated.');
-					} catch (error) {
-						setPriceError(error instanceof Error ? error.message : 'Price could not be saved.');
-					} finally {
-						setSavingPrice(false);
-					}
-				}}>
-					{sectionGameListing.designatedPayor === 'student' ? <label>Price ({sectionGameListing.price?.currency ?? 'USD'})<input name="price" type="number" step="0.01" min="0" required defaultValue={(sectionGameListing.price?.minorUnitAmount ?? 0) / 100}/></label> : <>
-						<label>Package price ({sectionGameListing.includedLicensePrice?.currency ?? 'USD'})<input name="includedPrice" type="number" step="0.01" min="0" required defaultValue={(sectionGameListing.includedLicensePrice?.minorUnitAmount ?? 0) / 100}/></label>
-						<label>Additional license price ({sectionGameListing.additionalLicensePrice?.currency ?? 'USD'})<input name="additionalPrice" type="number" step="0.01" min="0" required defaultValue={(sectionGameListing.additionalLicensePrice?.minorUnitAmount ?? 0) / 100}/></label>
-					</>}
-					<p className="game-empty-note">Price edits apply to future charges. Review price changes when ScholArk is connected to a billing or booking system.</p>
-					{priceError && <p role="alert">{priceError}</p>}
-					<Button disabled={isSavingPrice} size="sm" type="submit">Save price</Button>
-				</form>}
-			</section>}
-			{isEditing && <SectionGameListingForm
+			{isEditing && <Modal title="Edit section game listing" closeLabel="Close listing editor" onClose={() => setEditing(false)}><SectionGameListingForm
 				existingListing={sectionGameListing}
 				initialSectionId={sectionGameListing.sectionId}
 				initialGameVersionId={sectionGameListing.gameVersionId}
-				institutionId={sectionGameListing.institution.id}
+				institutionId=""
 				onCancel={() => setEditing(false)}
 				onSubmit={async (input) => {
-					const listing = await updateAdminSectionGameListing(sectionGameListing.id, input);
+					await updateAdminSectionGameListing(sectionGameListing.id, { ...input, expectedRevision: sectionGameListing.editRevision });
+					const detail = await getSectionGameListing(sectionGameListing.id);
+					const listing = detail.sectionGameListing;
 					setSectionGameListing(listing);
+					setUsers(detail.userList);
+					setCodes(detail.acquisitionCodeList);
+					setSelected([]);
 					setNotice(!listing.publishedAt ? 'Assignment draft saved.' : Date.parse(listing.publishedAt) > Date.now()
 						? `Assignment scheduled for ${formatDate(listing.publishedAt)}.`
 						: 'Assignment published.');
 					setEditing(false);
 				}}
-			/>}
-			{isReplacementOpen && <p className="game-empty-note">A published listing keeps its original terms. Review the copied settings and choose dates for the replacement.</p>}
-			{isReplacementOpen && <SectionGameListingForm
-				initialTerms={sectionGameListing}
-				initialSectionId={sectionGameListing.sectionId}
-				initialGameVersionId={sectionGameListing.gameVersionId}
-				institutionId={sectionGameListing.institution.id}
-				onCancel={() => setReplacementOpen(false)}
-				onSubmit={async (input) => {
-					const replacement = await createAdminSectionGameListing(toCreateSectionGameListingInput(input));
-					navigate(`/section-game-listings/${replacement.id}`, { state: navigationState });
-				}}
-			/>}
+			/></Modal>}
 			<div className="detail-section">
 				<h2>Listing profile</h2>
 				<dl className="detail-grid">
@@ -681,7 +641,9 @@ function SectionGameListingDetails({ sectionGameListing: initialSectionGameListi
 				</dl>
 			</div>
 			<div className="detail-section">
-				<h2>Listing terms</h2>
+				<div className="admin-panel-heading">
+					<h2>Listing terms</h2>
+				</div>
 				<dl className="detail-grid">
 					<div><dt>Designated payor</dt><dd>{sectionGameListing.designatedPayor}</dd></div>
 					{sectionGameListing.designatedPayor === 'institution' ? <>
@@ -699,7 +661,7 @@ function SectionGameListingDetails({ sectionGameListing: initialSectionGameListi
 			<section className="detail-section" aria-labelledby="section-game-acquisition-code-title">
 				<h2 id="section-game-acquisition-code-title" tabIndex={-1}>Acquisition codes</h2>
 				<p className="game-empty-note">Single-code generation is available for institution-paid listings.</p>
-				{sectionGameListing.designatedPayor === 'institution' && <GenerateListingAcquisitionCode sectionGameListingId={sectionGameListing.id} onGenerated={async () => {
+				{!sectionGameListing.revisionOf && sectionGameListing.designatedPayor === 'institution' && <GenerateListingAcquisitionCode sectionGameListingId={sectionGameListing.id} onGenerated={async () => {
 					const detail = await getSectionGameListing(sectionGameListing.id);
 					setCodes(detail.acquisitionCodeList);
 				}}/>}
@@ -709,12 +671,18 @@ function SectionGameListingDetails({ sectionGameListing: initialSectionGameListi
 				</li>)}</ul> : <p>No codes assigned.</p>}
 			</section>
 			<section className="detail-section" aria-labelledby="section-game-users-title">
-				<h2 id="section-game-users-title" tabIndex={-1}>Users ({userList.length})</h2>
-				{userList.length ? <form className="institution-form" onSubmit={extend}>
-					<div className="institution-form-fields">
-						<label>Search users<input type="search" value={userSearch} onChange={(event) => setUserSearch(event.target.value)}/></label>
-						<label>New license end<input type="datetime-local" value={newEndAt} required onChange={(event) => setNewEndAt(event.target.value)}/></label>
-					</div>
+				<div className="admin-panel-heading">
+					<h2 id="section-game-users-title" tabIndex={-1}>Licenses ({userList.length})</h2>
+					{userList.length > 0 && <Button disabled={!selected.length || selected.length > 100} onClick={(event) => {
+						event.currentTarget.focus();
+						setNewEndAt('');
+						setExtensionError('');
+						setExtensionOpen(true);
+					}} size="sm" type="button">{selected.length ? `Extend selected licenses (${selected.length})` : 'Extend licenses'}</Button>}
+				</div>
+				{userList.length ? <>
+					<label className="admin-list-search">Search users<input ref={userSearchRef} type="search" value={userSearch} onChange={(event) => setUserSearch(event.target.value)}/></label>
+					{selected.length > 100 && <p role="status">Select up to 100 licenses at a time.</p>}
 					<div className="section-game-user-table">
 						<table>
 							<thead><tr><th scope="col">Select</th><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Starts</th><th scope="col">Ends</th></tr></thead>
@@ -726,9 +694,15 @@ function SectionGameListingDetails({ sectionGameListing: initialSectionGameListi
 						</table>
 						{!shownUsers.length && <p>No matching users.</p>}
 					</div>
-					{extensionError && <p role="alert">{extensionError}</p>}
-					<Button disabled={!selected.length || selected.length > 100 || isExtending} size="sm" type="submit">{isExtending ? 'Extending…' : `Extend selected licenses (${selected.length})`}</Button>
-				</form> : <p className="section-related-empty">No users have acquired this section game.</p>}
+				</> : <p className="section-related-empty">No users have acquired this section game.</p>}
+				{extensionOpen && <Modal title="Extend selected licenses" description={`${selected.length} selected`} closeLabel="Close license editor"
+					className="admin-compact-modal" busy={isExtending} discard={newEndAt ? discardEdits : undefined} onClose={() => setExtensionOpen(false)}>
+					<form className="compact-edit-form" onSubmit={extend}>
+						<label>New license end<input type="datetime-local" value={newEndAt} required onChange={(event) => setNewEndAt(event.target.value)}/></label>
+						{extensionError && <p role="alert">{extensionError}</p>}
+						<div className="scholark-modal-actions"><Button disabled={isExtending} size="sm" type="submit">{isExtending ? 'Extending…' : 'Extend licenses'}</Button></div>
+					</form>
+				</Modal>}
 			</section>
 		</>
 	);

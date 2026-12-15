@@ -108,6 +108,7 @@ describe(RedeemAcquisitionCodeCommand.name, () => {
 			expect.objectContaining({ id: '00000000-0000-4000-8000-000000000004' }),
 			userId,
 			expect.any(Date),
+			expect.objectContaining({ id: userId }),
 		);
 		expect(dependencies.gameAcquisitionRepository.save).toHaveBeenCalledWith(
 			expect.objectContaining({ codeRedemption: redemption, mechanism: 'institution_funded' }),

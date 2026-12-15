@@ -16,7 +16,9 @@ import { PublicGameListingPriceGroupRepository } from '../../game/repository/pub
 import { PublicGameListingRepository } from '../../game/repository/public.game.listing.repository';
 
 export interface UpdateAdminPublicGameListingCommandData {
+	expectedRevision?: number;
 	available?: boolean;
+	gameVersionId?: string;
 	priceGroupList?: PublicGameListingPriceGroupInput[];
 	startAt?: Date;
 	endAt?: Date | null;
@@ -35,7 +37,7 @@ export class UpdateAdminPublicGameListingCommand {
 	) {}
 
 	async execute(gameId: string, listingId: string, data: UpdateAdminPublicGameListingCommandData): Promise<PublicGameListing> {
-		if (data.available === undefined && data.priceGroupList === undefined && data.startAt === undefined && data.endAt === undefined && data.publishedAt === undefined) {
+		if (Object.entries(data).every(([key, value]) => key === 'expectedRevision' || value === undefined)) {
 			throw new BadRequestException('At least one public listing field must be provided.');
 		}
 
@@ -44,35 +46,8 @@ export class UpdateAdminPublicGameListingCommand {
 			if (!listing) {
 				throw new NotFoundException('Public game listing not found for this game.');
 			}
-
-			const isPublished = listing.isPublished();
-			if (isPublished && data.priceGroupList !== undefined && Object.entries(data).every(([key, value]) => value === undefined || key === 'priceGroupList')) {
-				const inputs = normalizePublicGameListingPriceGroupInputList(data.priceGroupList);
-				const groups = listing.priceGroupList.getItems();
-				const languageKey = (languages: string[]) => [...languages].map((language) => language.toLowerCase()).sort().join(',');
-				const byLanguages = new Map(groups.map((group) => [
-					languageKey(group.languageList.getItems().map(({ language }) => language)), group,
-				]));
-				if (inputs.length !== groups.length || inputs.some(({ languageList }) => !byLanguages.has(languageKey(languageList)))) {
-					throw new ConflictException('Published price edits must keep the existing language groups.');
-				}
-				for (const { languageList, price } of inputs) {
-					byLanguages.get(languageKey(languageList))!.price = price;
-				}
-				await this.publicGameListingRepository.save(listing);
-				return listing;
-			}
-			if (isPublished) {
-				if (!(data.endAt instanceof Date)
-					|| data.available !== undefined
-					|| data.priceGroupList !== undefined
-					|| data.startAt !== undefined
-					|| data.publishedAt !== undefined) {
-					throw new ConflictException('Published game listing terms are immutable; only its end date can be set.');
-				}
-				if (data.endAt <= listing.startAt! || (listing.endAt && data.endAt >= listing.endAt)) {
-					throw new BadRequestException('Closing date must fall after listing start and before its current end date.');
-				}
+			if (data.expectedRevision !== undefined && data.expectedRevision !== listing.editRevision) {
+				throw new ConflictException('This record changed while you were editing. Reload it and try again.');
 			}
 
 			const startAt = data.startAt ?? listing.startAt!;
@@ -81,45 +56,52 @@ export class UpdateAdminPublicGameListingCommand {
 				throw new BadRequestException('Listing end date must be after its start date.');
 			}
 
-			await this.gameVersionRepository.findOneBy({ id: listing.gameVersion.id }, { lockMode: LockMode.PESSIMISTIC_WRITE });
-			const existingListingList = await this.publicGameListingRepository.findByGameVersion(listing.gameVersion.id!, listing.id);
+			const gameVersionId = data.gameVersionId ?? listing.gameVersion.id!;
+			const gameVersion = await this.gameVersionRepository.findOneBy({ id: gameVersionId, game: gameId }, { lockMode: LockMode.PESSIMISTIC_WRITE });
+			if (!gameVersion) {
+				throw new NotFoundException('Game version not found for this game.');
+			}
+			const existingListingList = await this.publicGameListingRepository.findByGameVersion(gameVersionId, listing.id);
 			if (existingListingList.some((otherListing) => listingWindowsOverlap(otherListing.startAt!, otherListing.endAt, startAt, endAt))) {
 				throw new ConflictException('Public game listing windows may not overlap for the same game version.');
 			}
 
-			if (data.available !== undefined) {
-				listing.isAvailable = data.available;
+			const currentGroups = listing.priceGroupList.getItems().map(({ price, languageList }) => ({
+				price, languageList: languageList.getItems().map(({ language }) => language),
+			}));
+			const priceGroups = data.priceGroupList
+				? normalizePublicGameListingPriceGroupInputList(data.priceGroupList) : currentGroups;
+			const priceGroupKeys = (groups: PublicGameListingPriceGroupInput[]) => groups.map(({ price, languageList }) =>
+				JSON.stringify([price.currency, price.minorUnitAmount, [...languageList].sort()]),
+			).sort().join('\n');
+			const replacingGroups = priceGroupKeys(priceGroups) !== priceGroupKeys(currentGroups);
+			const publication = data.publishedAt === undefined ? listing.publishedAt : data.publishedAt ?? undefined;
+			if (!replacingGroups && gameVersionId === listing.gameVersion.id
+				&& (data.available === undefined || data.available === listing.isAvailable)
+				&& startAt.getTime() === listing.startAt?.getTime()
+				&& endAt?.getTime() === listing.endAt?.getTime()
+				&& publication?.getTime() === listing.publishedAt?.getTime()) {
+				return listing;
 			}
-			if (!isPublished) {
-				if (data.startAt !== undefined) {
-					listing.startAt = data.startAt;
-				}
-				listing.endAt = endAt;
-				if (data.priceGroupList !== undefined) {
-					const priceGroupInputList = normalizePublicGameListingPriceGroupInputList(data.priceGroupList);
-					listing.priceGroupList.removeAll();
-					for (const priceGroupInput of priceGroupInputList) {
-						const priceGroup = this.priceGroupRepository.create({
-							price: priceGroupInput.price,
-							publicGameListing: listing,
-						});
-						for (const language of priceGroupInput.languageList) {
-							priceGroup.languageList.add(this.priceGroupLanguageRepository.create({
-								language,
-								priceGroup,
-								publicGameListing: listing,
-							}));
-						}
-						listing.priceGroupList.add(priceGroup);
+			const archived = await this.publicGameListingRepository.preserveAcquisitionTerms(listing, replacingGroups);
+			listing.gameVersion = gameVersion;
+			listing.isAvailable = data.available ?? listing.isAvailable;
+			listing.startAt = startAt;
+			listing.endAt = endAt;
+			if (data.publishedAt !== undefined) {
+				listing.publishedAt = data.publishedAt ?? undefined;
+			}
+			if (archived) {
+				for (const { price, languageList } of priceGroups) {
+					const priceGroup = this.priceGroupRepository.create({ price, publicGameListing: listing });
+					for (const language of languageList) {
+						priceGroup.languageList.add(this.priceGroupLanguageRepository.create({ language, priceGroup, publicGameListing: listing }));
 					}
+					listing.priceGroupList.add(priceGroup);
 				}
-				if (Object.prototype.hasOwnProperty.call(data, 'publishedAt')) {
-					listing.publishedAt = data.publishedAt ?? undefined;
-				}
-			} else {
-				listing.endAt = endAt;
 			}
 
+			listing.editRevision += 1;
 			await this.publicGameListingRepository.save(listing);
 			return listing;
 		});

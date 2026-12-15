@@ -1,11 +1,21 @@
 import { api } from "../../../api/client/api/api-base";
 
+import type { SectionGameListingResponse } from "../../../catalog/shared/model/education";
+
 const acquisitionApi = api.injectEndpoints({
 	endpoints: (build) => ({
 		acquireSectionGameListing: build.mutation<{ checkoutUrl: string; checkoutSessionId: string }, string>({
 			query: (sectionGameListingId) => ({
 				method: "POST",
 				url: `/api/v1/catalog/section-game-listing/${sectionGameListingId}/acquisition`,
+			}),
+		}),
+		getPreviousInvite: build.query<SectionGameListingResponse, { sectionGameListingId: string; code: string }>({
+			keepUnusedDataFor: 0,
+			query: ({ sectionGameListingId, code }) => ({
+				body: { code },
+				method: "POST",
+				url: `/api/v1/catalog/section-game-listing/${sectionGameListingId}/previous-invite`,
 			}),
 		}),
 		getCheckoutStatus: build.query<{ status: "pending" | "fulfilled" | "failed" }, string>({
@@ -23,4 +33,4 @@ const acquisitionApi = api.injectEndpoints({
 	}),
 });
 
-export const { useAcquireSectionGameListingMutation, useGetCheckoutStatusQuery, useRedeemAcquisitionCodeMutation } = acquisitionApi;
+export const { useAcquireSectionGameListingMutation, useGetCheckoutStatusQuery, useGetPreviousInviteQuery, useRedeemAcquisitionCodeMutation } = acquisitionApi;

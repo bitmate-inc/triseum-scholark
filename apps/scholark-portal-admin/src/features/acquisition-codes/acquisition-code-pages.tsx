@@ -108,7 +108,7 @@ export function AcquisitionCodeListPage() {
 		getAllAdminSectionGameListings(controller.signal, undefined, batchInstitution, batchSection)
 			.then((items) => {
 				if (controller.signal.aborted) return;
-				setSectionGameListingList(items.filter((listing) => listing.designatedPayor === 'institution'));
+				setSectionGameListingList(items.filter((listing) => listing.designatedPayor === 'institution' && !listing.revisionOf));
 			})
 			.catch((requestError: unknown) => {
 				if (controller.signal.aborted) return;

@@ -115,7 +115,7 @@ export class GetAdminGameQuery {
 		const publicGameListingList = gameVersionIds.length === 0
 			? []
 			: await this.publicGameListingRepository.find(
-				{ gameVersion: { $in: gameVersionIds } },
+				{ revisionOf: null, gameVersion: { $in: gameVersionIds } },
 				{ populate: ['priceGroupList.languageList'] },
 			);
 		const gameCustomizationList = gameVersionIds.length === 0

@@ -1,3 +1,4 @@
+import { Search } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -34,11 +35,15 @@ export default async function StudentInstitutionSectionPage({ params }: StudentI
 
 	return (
 		<main className={styles.finderPage}>
-			<Link className={styles.backLink} href="/student/sections?search=institutions">{t("findAnotherInstitution")}</Link>
-			<header className={styles.finderHeading}>
-				<p className={styles.kicker}>{t("activeLearningSpaces")}</p>
-				<h1>{institution.name}</h1>
-				<p>{institution.summary ?? t("institutionSectionsDescription")}</p>
+			<header className={`${styles.finderHeading} ${styles.institutionFinderHeading}`}>
+				<div>
+					<p className={styles.kicker}>{t("activeLearningSpaces")}</p>
+					<h1>{institution.name}</h1>
+					<p>{institution.summary ?? t("institutionSectionsDescription")}</p>
+				</div>
+				<Link className={styles.finderLink} href="/student/sections?search=institutions">
+					<Search aria-hidden="true"/>{t("findAnotherInstitution")}
+				</Link>
 			</header>
 			<section aria-labelledby="institution-section-search" className={styles.finderSection}>
 				<h2 id="institution-section-search">{t("searchSections")}</h2>

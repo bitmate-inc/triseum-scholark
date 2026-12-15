@@ -33,7 +33,9 @@ export class GetCatalogSectionGameListingListQueryResult extends GetListQueryRes
 
 }
 
-export class GetCatalogSectionGameListingQueryData extends GetOneQueryData {}
+export class GetCatalogSectionGameListingQueryData extends GetOneQueryData {
+	includePreviousInviteTerms?: boolean;
+}
 
 export class GetCatalogSectionGameListingQueryResult extends StaticFactory {
 
@@ -73,6 +75,7 @@ export class GetCatalogSectionGameListingListQuery {
 			$or: [{ licenseEndAt: null }, { licenseEndAt: { $gt: currentDate } }],
 			gameVersion: { publishedAt: { $lte: currentDate }, game: { publishedAt: { $lte: currentDate } } },
 			publishedAt: { $lte: currentDate },
+			revisionOf: null,
 			startAt: { $lte: currentDate },
 		});
 
@@ -133,10 +136,13 @@ export class GetCatalogSectionGameListingQuery {
 		const currentDate = new Date();
 		queryBuilder.where({
 			endAt: { $gt: currentDate },
-			gameVersion: { publishedAt: { $lte: currentDate }, game: { publishedAt: { $lte: currentDate } } },
 			id: data.filterBy.id,
 			publishedAt: { $lte: currentDate },
 			startAt: { $lte: currentDate },
+			...(data.includePreviousInviteTerms ? { revisionOf: { $ne: null } } : {
+				gameVersion: { publishedAt: { $lte: currentDate }, game: { publishedAt: { $lte: currentDate } } },
+				revisionOf: null,
+			}),
 		});
 
 		const sectionGameListing = await queryBuilder.getSingleResult();

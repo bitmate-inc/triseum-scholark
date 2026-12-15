@@ -19,6 +19,14 @@ describe(GetUserLibraryQuery.name, () => {
 		);
 	});
 
+	it('restricts a detailed lookup to a section license owned by the requesting student', async () => {
+		const em = { find: jest.fn().mockResolvedValue([]) };
+		await expect(new GetUserLibraryQuery(em as never).execute('student', true, 'other-license')).resolves.toEqual([]);
+		expect(em.find).toHaveBeenCalledWith(
+			GameLicense, { user: 'student', id: 'other-license', sectionGameListing: { $ne: null } }, expect.anything(),
+		);
+	});
+
 	it('returns progress snapshots matched to each license in one bulk query', async () => {
 		const license = {
 			createdAt: new Date('2026-01-01T00:00:00.000Z'),

@@ -28,7 +28,7 @@ describe(GameInteractionService.name, () => {
 		const eventRepository = { record: jest.fn() };
 		const stateRepository = { replace: jest.fn() };
 		const sessionService = { authorizeGameSession: jest.fn().mockResolvedValue(license) };
-		const progressRepository = { replace: jest.fn(async (data: unknown) => data) };
+		const progressRepository = { findOneBy: jest.fn(), replace: jest.fn(async (data: unknown) => data) };
 		const service = new GameInteractionService(
 			eventRepository as never,
 			stateRepository as never,
@@ -67,7 +67,7 @@ describe(GameInteractionService.name, () => {
 		const eventRepository = { record: jest.fn() };
 		const stateRepository = { replace: jest.fn() };
 		const sessionService = { authorizeGameSession: jest.fn().mockResolvedValue(license) };
-		const progressRepository = { replace: jest.fn(async (data: unknown) => data) };
+		const progressRepository = { findOneBy: jest.fn(), replace: jest.fn(async (data: unknown) => data) };
 		const service = new GameInteractionService(
 			eventRepository as never,
 			stateRepository as never,
@@ -96,7 +96,7 @@ describe(GameInteractionService.name, () => {
 		const eventRepository = { record: jest.fn() };
 		const stateRepository = { replace: jest.fn() };
 		const sessionService = { authorizeGameSession: jest.fn().mockResolvedValue(license) };
-		const progressRepository = { replace: jest.fn(async (data: unknown) => data) };
+		const progressRepository = { findOneBy: jest.fn(), replace: jest.fn(async (data: unknown) => data) };
 		const service = new GameInteractionService(
 			eventRepository as never,
 			stateRepository as never,
@@ -258,7 +258,7 @@ describe(GameInteractionService.name, () => {
 		const eventRepository = { record: jest.fn() };
 		const stateRepository = { replace: jest.fn() };
 		const sessionService = { authorizeGameSession: jest.fn().mockResolvedValue(license) };
-		const progressRepository = { replace: jest.fn(async (data: unknown) => data) };
+		const progressRepository = { findOneBy: jest.fn(), replace: jest.fn(async (data: unknown) => data) };
 		const service = new GameInteractionService(
 			eventRepository as never,
 			stateRepository as never,
@@ -294,7 +294,7 @@ describe(GameInteractionService.name, () => {
 		const eventRepository = { record: jest.fn() };
 		const stateRepository = { replace: jest.fn() };
 		const sessionService = { authorizeGameSession: jest.fn().mockResolvedValue(license) };
-		const progressRepository = { replace: jest.fn(async (data: unknown) => data) };
+		const progressRepository = { findOneBy: jest.fn(), replace: jest.fn(async (data: unknown) => data) };
 		const service = new GameInteractionService(
 			eventRepository as never,
 			stateRepository as never,

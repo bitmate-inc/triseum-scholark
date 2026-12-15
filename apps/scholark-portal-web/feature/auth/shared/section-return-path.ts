@@ -7,3 +7,7 @@ export function getSafeSectionReturnPath(value: unknown): string | undefined {
 
 	return sectionReturnPathPattern.test(value) ? value : undefined;
 }
+
+export function isSectionAcquisitionPath(pathname: string): boolean {
+	return /^\/section\/listing\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/acquire\/?$/i.test(pathname);
+}

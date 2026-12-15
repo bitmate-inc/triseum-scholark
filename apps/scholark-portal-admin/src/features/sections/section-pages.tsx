@@ -661,15 +661,14 @@ function SectionGameListingTab({ section }: { section: Section }) {
 				{!isLoading && !error && result && result.sectionGameListingList.length > 0 && <div className="institution-rows">{result.sectionGameListingList.map((listing) => {
 					const state = sectionGameListingState(listing);
 					const href = `/section-game-listings/${listing.id}`;
-					const isPublished = Boolean(listing.publishedAt && Date.parse(listing.publishedAt) <= Date.now());
 					const course = section.courseList.find(({ id }) => id === listing.courseId);
 					return <div className="education-assignment" key={listing.id}>
 						<div className="institution-name-cell"><div className="institution-row-mark"><Gamepad2 size={17}/></div><div><Link state={fromHere} to={href}>{listing.gameTitle}</Link><span>{listing.publisher.name} · Version {listing.publisherVersion}{gameVersionSupportSuffix(listing)} · {listing.language}{course && ` · ${course.name}`}</span></div></div>
-						<div className="education-assignment-terms"><span>{listing.designatedPayor === 'institution' ? 'Institution pays' : 'Student pays'}</span><span className={`listing-state state-${state}`}>{state}</span></div>
+						<div className="education-assignment-terms"><span>{listing.designatedPayor === 'institution' ? 'Institution pays' : 'Student pays'}</span><span className={`listing-state state-${state}`}>{listing.revisionOf ? 'Previous terms' : state}</span></div>
 						<div className="education-assignment-actions" aria-label={`Actions for ${listing.gameTitle}`} role="group">
 							<Link state={fromHere} to={`${href}#section-game-users-title`}>View users</Link>
-							{listing.designatedPayor === 'institution' && <Link state={fromHere} to={`${href}#section-game-acquisition-code-title`}>Generate code</Link>}
-							{isPublished && <Link state={fromHere} to={`${href}?action=replace`}>Create replacement</Link>}
+							{!listing.revisionOf && listing.designatedPayor === 'institution' && <Link state={fromHere} to={`${href}#section-game-acquisition-code-title`}>Generate code</Link>}
+							{!listing.revisionOf && <Link state={fromHere} to={`${href}?action=edit`}>Edit listing</Link>}
 						</div>
 					</div>;
 				})}</div>}

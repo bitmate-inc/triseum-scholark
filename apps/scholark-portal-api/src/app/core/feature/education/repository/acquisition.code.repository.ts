@@ -7,6 +7,7 @@ import { MikroOrmTransactionContext } from '../../../../../lib/database/mikro.or
 import { User } from '../../user/model/user.entity';
 import { AcquisitionCode } from '../model/acquisition.code.entity';
 import { AcquisitionCodeRedemption } from '../model/acquisition.code.redemption.entity';
+import { digestAcquisitionRecipient } from '../model/acquisition.code.util';
 import { SectionGameListing } from '../model/section.game.listing.entity';
 
 @Injectable()
@@ -23,6 +24,7 @@ export class AcquisitionCodeRepository extends MikroOrmEntityRepository<Acquisit
 		codeDigest: string;
 		codeSuffix: string;
 		encryptedCode?: string;
+		recipientEmailDigest?: string;
 		sectionGameListing: SectionGameListing;
 		expiresAt: Date;
 	}): AcquisitionCode {
@@ -40,20 +42,24 @@ export class AcquisitionCodeRepository extends MikroOrmEntityRepository<Acquisit
 		)) ?? undefined;
 	}
 
-	async claim(code: AcquisitionCode, userId: string, redeemedAt: Date): Promise<AcquisitionCodeRedemption | undefined> {
+	async claim(code: AcquisitionCode, userId: string, redeemedAt: Date, recipient?: Pick<User, 'email' | 'isActive'>): Promise<AcquisitionCodeRedemption | undefined> {
 		const entityManager = this.repository.getEntityManager();
 		const lockedCode = await this.repository.findOne(
 			{ id: code.id },
-			{ lockMode: LockMode.PESSIMISTIC_WRITE },
+			{ lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true },
 		);
-		if (!lockedCode || lockedCode.revokedAt) {
+		if (!lockedCode || lockedCode.revokedAt || lockedCode.expiresAt <= redeemedAt) {
 			return undefined;
 		}
 
+		if (lockedCode.recipientEmailDigest && (!recipient?.isActive()
+			|| digestAcquisitionRecipient(recipient.email) !== lockedCode.recipientEmailDigest)) {
+			return undefined;
+		}
 		const redemptionRepository = entityManager.getRepository(AcquisitionCodeRedemption);
 		const existingRedemption = await redemptionRepository.findOne({
 			acquisitionCode: lockedCode,
-			redeemedBy: userId,
+			...(lockedCode.recipientEmailDigest ? {} : { redeemedBy: userId }),
 		});
 		if (existingRedemption) {
 			return undefined;

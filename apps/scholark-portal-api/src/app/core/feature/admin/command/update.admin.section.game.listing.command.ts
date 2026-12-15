@@ -21,6 +21,7 @@ import { validateSectionGameListingLicenseTerms } from './validate.section.game.
 import { validateSectionGameListingPricing } from './validate.section.game.listing.pricing';
 
 export interface UpdateAdminSectionGameListingCommandData {
+	expectedRevision?: number;
 	sectionId?: string;
 	courseId?: string;
 	customizationId?: string | null;
@@ -49,57 +50,20 @@ export class UpdateAdminSectionGameListingCommand {
 	) {}
 
 	async execute(id: string, data: UpdateAdminSectionGameListingCommandData): Promise<SectionGameListing> {
-		if (Object.keys(data).length === 0) {
+		if (Object.entries(data).every(([key, value]) => key === 'expectedRevision' || value === undefined)) {
 			throw new BadRequestException('At least one section game listing field must be provided.');
 		}
-		const fields = Object.keys(data).filter((key) => data[key as keyof UpdateAdminSectionGameListingCommandData] !== undefined);
 		return this.unitOfWork.transactional(async () => {
 			const sectionGameListing = await this.sectionGameListingRepository.findOneBy({ id }, {
 				lockMode: LockMode.PESSIMISTIC_WRITE,
 				relations: { section: true, course: true, gameVersion: true, customization: true },
 			});
-			if (!sectionGameListing) {
+			if (!sectionGameListing || sectionGameListing.revisionOf) {
 				throw new NotFoundException('Section game listing not found.');
 			}
-			if (sectionGameListing.isPublished() && data.price && fields.length === 1
-				&& sectionGameListing.designatedPayor === SectionGameListingDesignatedPayor.STUDENT) {
-				sectionGameListing.price = data.price;
-				await this.sectionGameListingRepository.save(sectionGameListing);
-				return sectionGameListing;
+			if (data.expectedRevision !== undefined && data.expectedRevision !== sectionGameListing.editRevision) {
+				throw new ConflictException('This record changed while you were editing. Reload it and try again.');
 			}
-			if (sectionGameListing.isPublished() && sectionGameListing.designatedPayor === SectionGameListingDesignatedPayor.INSTITUTION
-				&& fields.length > 0 && fields.every((key) => key === 'includedLicensePrice' || key === 'additionalLicensePrice')) {
-				const previousIncluded = sectionGameListing.includedLicensePrice;
-				const previousAdditional = sectionGameListing.additionalLicensePrice;
-				const includedLicensePrice = data.includedLicensePrice === undefined ? previousIncluded : data.includedLicensePrice;
-				const additionalLicensePrice = data.additionalLicensePrice === undefined ? previousAdditional : data.additionalLicensePrice;
-				validateSectionGameListingPricing({
-					designatedPayor: sectionGameListing.designatedPayor,
-					includedLicenseQuantity: sectionGameListing.includedLicenseQuantity,
-					includedLicensePrice, additionalLicensePrice,
-				});
-				if (!previousIncluded || !previousAdditional
-					|| includedLicensePrice!.currency !== previousIncluded.currency
-					|| additionalLicensePrice!.currency !== previousAdditional.currency) {
-					throw new ConflictException('Published institution pricing must keep the original currency.');
-				}
-				if (includedLicensePrice!.minorUnitAmount !== previousIncluded.minorUnitAmount
-					|| additionalLicensePrice!.minorUnitAmount !== previousAdditional.minorUnitAmount) {
-					sectionGameListing.institutionPriceHistory = [...sectionGameListing.institutionPriceHistory ?? [], {
-						effectiveUntil: new Date().toISOString(),
-						includedMinorUnits: previousIncluded.minorUnitAmount,
-						additionalMinorUnits: previousAdditional.minorUnitAmount,
-					}];
-					sectionGameListing.includedLicensePrice = includedLicensePrice;
-					sectionGameListing.additionalLicensePrice = additionalLicensePrice;
-					await this.sectionGameListingRepository.save(sectionGameListing);
-				}
-				return sectionGameListing;
-			}
-			if (sectionGameListing.isPublished()) {
-				throw new ConflictException('Published section game listings are immutable. Create a replacement instead.');
-			}
-
 			const sectionIdList = [sectionGameListing.section.id!, data.sectionId ?? sectionGameListing.section.id!]
 				.filter((sectionId, index, list) => list.indexOf(sectionId) === index)
 				.sort();
@@ -119,8 +83,14 @@ export class UpdateAdminSectionGameListingCommand {
 			if (!gameVersion) {
 				throw new NotFoundException('Game version not found.');
 			}
-			if ((data.gameVersionId || data.startAt || data.publishedAt) && (!isGameVersionSupported(gameVersion) || !isGameVersionSupported(gameVersion, data.startAt ?? sectionGameListing.startAt)
-				|| (data.publishedAt && !isGameVersionSupported(gameVersion, data.publishedAt)))) {
+			const sectionChanged = section.id !== sectionGameListing.section.id;
+			const versionChanged = gameVersion.id !== sectionGameListing.gameVersion.id;
+			const startAt = data.startAt ?? sectionGameListing.startAt;
+			const startChanged = startAt.getTime() !== sectionGameListing.startAt.getTime();
+			const publishing = data.publishedAt && data.publishedAt.getTime() !== sectionGameListing.publishedAt?.getTime();
+			if ((sectionChanged || versionChanged || startChanged || publishing)
+				&& (!isGameVersionSupported(gameVersion) || !isGameVersionSupported(gameVersion, startAt)
+					|| (data.publishedAt && !isGameVersionSupported(gameVersion, data.publishedAt)))) {
 				throw new BadRequestException('Game version support must cover the assignment start.');
 			}
 			const customization = Object.prototype.hasOwnProperty.call(data, 'customizationId')
@@ -141,7 +111,6 @@ export class UpdateAdminSectionGameListingCommand {
 				throw new BadRequestException('Customization must be published before the listing.');
 			}
 
-			const startAt = data.startAt ?? sectionGameListing.startAt;
 			const licenseDurationDays = data.licenseDurationDays === undefined
 				? (data.licenseEndAt != null ? null : sectionGameListing.licenseDurationDays)
 				: data.licenseDurationDays;
@@ -169,22 +138,45 @@ export class UpdateAdminSectionGameListingCommand {
 			const additionalLicensePrice = data.additionalLicensePrice === undefined ? sectionGameListing.additionalLicensePrice : data.additionalLicensePrice;
 			validateSectionGameListingPricing({ designatedPayor, price, includedLicenseQuantity, includedLicensePrice, additionalLicensePrice });
 
-			const sectionChanged = section.id !== sectionGameListing.section.id;
-			if (sectionChanged || data.courseId !== undefined || section.courseList.getItems().length === 0) {
-				const course = resolveSectionListingCourse(section, data.courseId);
-				sectionGameListing.course = course;
-				sectionGameListing.courseType = course.courseType;
-			} else {
-				const course = section.courseList.getItems().find(({ id }) => id === sectionGameListing.course?.id);
-				if (course) {
-					sectionGameListing.courseType = course.courseType;
-				}
+			const course = sectionChanged || data.courseId !== undefined || section.courseList.getItems().length === 0
+				? resolveSectionListingCourse(section, data.courseId)
+				: section.courseList.getItems().find(({ id }) => id === sectionGameListing.course?.id) ?? sectionGameListing.course;
+			const courseType = course?.courseType ?? sectionGameListing.courseType;
+			const language = data.sectionId !== undefined ? section.language : sectionGameListing.language;
+
+			const previousIncluded = sectionGameListing.includedLicensePrice;
+			const previousAdditional = sectionGameListing.additionalLicensePrice;
+			const cohortChanged = sectionChanged || versionChanged || startChanged
+				|| course?.id !== sectionGameListing.course?.id || courseType !== sectionGameListing.courseType
+				|| customization?.id !== sectionGameListing.customization?.id
+				|| language !== sectionGameListing.language || designatedPayor !== sectionGameListing.designatedPayor
+				|| endAt.getTime() !== sectionGameListing.endAt.getTime()
+				|| listingPublicationDate?.getTime() !== sectionGameListing.publishedAt?.getTime()
+				|| (licenseDurationDays ?? null) !== (sectionGameListing.licenseDurationDays ?? null)
+				|| licenseEndAt?.getTime() !== sectionGameListing.licenseEndAt?.getTime()
+				|| (includedLicenseQuantity ?? null) !== (sectionGameListing.includedLicenseQuantity ?? null)
+				|| includedLicensePrice?.currency !== previousIncluded?.currency
+				|| additionalLicensePrice?.currency !== previousAdditional?.currency;
+			const archived = cohortChanged && await this.sectionGameListingRepository.preserveAcquisitionTerms(sectionGameListing);
+			if (archived) {
+				sectionGameListing.gradesFrozenAt = undefined;
+				sectionGameListing.gradeFreezeCursor = undefined;
+				sectionGameListing.institutionPriceHistory = undefined;
+			} else if (!cohortChanged && previousIncluded && previousAdditional && includedLicensePrice && additionalLicensePrice
+				&& (previousIncluded.minorUnitAmount !== includedLicensePrice.minorUnitAmount
+					|| previousAdditional.minorUnitAmount !== additionalLicensePrice.minorUnitAmount)) {
+				sectionGameListing.institutionPriceHistory = [...sectionGameListing.institutionPriceHistory ?? [], {
+					effectiveUntil: new Date().toISOString(),
+					includedMinorUnits: previousIncluded.minorUnitAmount,
+					additionalMinorUnits: previousAdditional.minorUnitAmount,
+				}];
 			}
+
+			sectionGameListing.course = course;
+			sectionGameListing.courseType = courseType;
 			sectionGameListing.section = section;
 			sectionGameListing.gameVersion = gameVersion;
-			if (data.sectionId !== undefined) {
-				sectionGameListing.language = section.language;
-			}
+			sectionGameListing.language = language;
 			sectionGameListing.customization = customization;
 			sectionGameListing.designatedPayor = designatedPayor;
 			sectionGameListing.price = price;
@@ -199,6 +191,7 @@ export class UpdateAdminSectionGameListingCommand {
 				sectionGameListing.publishedAt = data.publishedAt ?? undefined;
 			}
 
+			sectionGameListing.editRevision += 1;
 			await this.sectionGameListingRepository.save(sectionGameListing);
 			return sectionGameListing;
 		});

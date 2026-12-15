@@ -6,6 +6,7 @@ import { UpdateAdminGameVersionCommand } from './update.admin.game.version.comma
 
 function createContext() {
 	const version = Object.assign(new GameVersion(), {
+		publisherVersion: '1.0',
 		publishedAt: new Date('2020-01-01T00:00:00Z'),
 		runUrl: 'https://example.test/runtime',
 	});
@@ -13,7 +14,7 @@ function createContext() {
 		findOneBy: jest.fn().mockResolvedValue(version),
 		save: jest.fn().mockResolvedValue(version),
 	};
-	const command = new UpdateAdminGameVersionCommand(repository as unknown as GameVersionRepository);
+	const command = new UpdateAdminGameVersionCommand(repository as unknown as GameVersionRepository, { transactional: (work: () => Promise<unknown>) => work() } as never);
 	return { command, repository, version };
 }
 
@@ -29,15 +30,17 @@ describe(UpdateAdminGameVersionCommand.name, () => {
 		expect(repository.save).toHaveBeenCalledTimes(2);
 	});
 
-	it('rejects runtime changes included in a published version support update', async () => {
+	it('updates the runtime and retains the previous settings for active sessions', async () => {
 		const { command, repository, version } = createContext();
 
-		await expect(command.execute('game', 'version', {
+		await command.execute('game', 'version', {
 			runUrl: 'https://example.test/new-runtime',
 			supportedUntil: '2026-12-01',
-		})).rejects.toThrow(ConflictException);
+		});
 
-		expect(version.supportedUntil).toBeUndefined();
-		expect(repository.save).not.toHaveBeenCalled();
+		expect(version.runUrl).toBe('https://example.test/new-runtime');
+		expect(version.runtimeHistory?.[0]?.runUrl).toBe('https://example.test/runtime');
+		await expect(command.execute('game', 'version', { expectedRevision: 0, runUrl: 'https://example.test/stale' })).rejects.toThrow(ConflictException);
+		expect(repository.save).toHaveBeenCalledTimes(1);
 	});
 });

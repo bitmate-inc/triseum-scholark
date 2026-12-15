@@ -1,4 +1,4 @@
-import { Collection } from '@mikro-orm/core';
+import { Collection, type Opt } from '@mikro-orm/core';
 import {
 	Entity,
 	ManyToOne,
@@ -15,6 +15,12 @@ export class PublicGameListing {
 
 	@PrimaryKey({ defaultRaw: 'gen_random_uuid()', type: 'uuid' })
 	id?: string;
+
+	@Property({ type: 'uuid', nullable: true, hidden: true })
+	revisionOf?: string;
+
+	@Property({ type: 'integer', default: 0 })
+	editRevision: number & Opt = 0;
 
 	@ManyToOne(() => GameVersion, { deleteRule: 'restrict' })
 	gameVersion!: GameVersion;

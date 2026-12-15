@@ -206,6 +206,12 @@ export class CreateAdminGameVersionRequestDto {
 
 export class UpdateAdminGameVersionRequestDto {
 
+	@ApiPropertyOptional({ minimum: 0 })
+	@IsOptional()
+	@IsInt()
+	@Min(0)
+	expectedRevision?: number;
+
 	@ApiPropertyOptional({ type: [AdminProgressEventMappingDto] })
 	@IsOptional()
 	@IsArray()

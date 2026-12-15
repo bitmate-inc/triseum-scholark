@@ -78,6 +78,18 @@ export class UserController {
 		);
 	}
 
+	@Get('library/:licenseId')
+	@Header('Cache-Control', 'no-store')
+	@ApiOkResponse({ type: UserLibraryResponseDto })
+	async getLibraryItem(
+		@AuthSession() session: AuthSessionData,
+		@Param('licenseId', ParseUUIDPipe) licenseId: string,
+	): Promise<UserLibraryResponseDto> {
+		const items = await this.getUserLibraryQuery.execute(session.user.id, true, licenseId);
+		if (!items.length) throw new NotFoundException();
+		return UserLibraryResponseDto.fromQueryResult(items);
+	}
+
 	@Post('library/:licenseId/launch')
 	@HttpCode(HttpStatus.CREATED)
 	@Header('Cache-Control', 'no-store')

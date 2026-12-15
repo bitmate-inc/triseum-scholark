@@ -1,3 +1,4 @@
+import type { Opt } from '@mikro-orm/core';
 import {
 	Embedded,
 	Entity,
@@ -9,7 +10,7 @@ import {
 
 import { Money } from '../../../shared/commerce/model/money.entity';
 import { GameCustomization } from '../../game/model/game.customization.entity';
-import { GameVersion } from '../../game/model/game.version.entity';
+import { GameVersion, wasGameVersionPublished } from '../../game/model/game.version.entity';
 import { Course, type CourseType } from './course.entity';
 import { Section } from './section.entity';
 
@@ -24,6 +25,12 @@ export class SectionGameListing {
 
 	@PrimaryKey({ defaultRaw: 'gen_random_uuid()', type: 'uuid' })
 	id?: string;
+
+	@Property({ type: 'uuid', nullable: true, hidden: true })
+	revisionOf?: string;
+
+	@Property({ type: 'integer', default: 0 })
+	editRevision: number & Opt = 0;
 
 	@ManyToOne(() => Section, { deleteRule: 'cascade' })
 	section!: Section;
@@ -51,6 +58,9 @@ export class SectionGameListing {
 
 	@Embedded(() => Money, { nullable: true, prefix: 'additional_license_price_' })
 	additionalLicensePrice?: Money | null;
+
+	@Property({ type: 'boolean', default: false, hidden: true })
+	institutionPackageRecorded: boolean & Opt = false;
 
 	@Property({ nullable: true, type: 'json', hidden: true })
 	institutionPriceHistory?: {
@@ -102,10 +112,10 @@ export class SectionGameListing {
 		return this.isPublished(referenceDate) && this.isActive(referenceDate);
 	}
 
-	canBeAcquired(referenceDate: Date = new Date()): boolean {
+	canBeAcquired(referenceDate: Date = new Date(), historical = false): boolean {
 		return this.isAvailable(referenceDate)
 			&& (this.licenseEndAt == null || referenceDate < this.licenseEndAt)
-			&& this.gameVersion.isPublished(referenceDate)
+			&& (historical ? wasGameVersionPublished(this.gameVersion, referenceDate) : this.gameVersion.isPublished(referenceDate))
 			&& this.gameVersion.game.isPublished(referenceDate);
 	}
 

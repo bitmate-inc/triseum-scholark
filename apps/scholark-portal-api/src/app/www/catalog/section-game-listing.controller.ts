@@ -80,6 +80,32 @@ export class SectionGameListingController {
 		};
 	}
 
+	@Post(':id/previous-invite')
+	@HttpCode(200)
+	@UseGuards(SessionAuthGuard)
+	@ApiCookieAuth()
+	@ApiOperation({ summary: 'Resolve a valid invitation for a previous classroom listing revision' })
+	@ApiOkResponse({ type: GetSectionGameListingResponseDto })
+	async getPreviousInvite(
+		@Param('id', ParseUUIDPipe) id: string,
+		@AuthSession() session: AuthSessionData,
+		@Body() body: RedeemAcquisitionCodeRequestDto,
+	): Promise<GetSectionGameListingResponseDto> {
+		const listingId = await this.redeemAcquisitionCodeCommand.resolvePreviousInvite(
+			RedeemAcquisitionCodeCommandData.create({ sectionGameListingId: id, code: body.code, userId: session.user.id }),
+		);
+		if (!listingId) {
+			throw new NotFoundException('Invitation unavailable.');
+		}
+		const { sectionGameListing } = await this.getSectionGameListingQuery.execute({
+			filterBy: { id: listingId }, includePreviousInviteTerms: true,
+		});
+		if (!sectionGameListing) {
+			throw new NotFoundException('Invitation unavailable.');
+		}
+		return GetSectionGameListingResponseDto.fromEntity(sectionGameListing);
+	}
+
 	@Post(':id/acquisition')
 	@HttpCode(200)
 	@UseGuards(SessionAuthGuard)

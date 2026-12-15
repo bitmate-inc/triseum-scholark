@@ -28,6 +28,10 @@ export class GameProgressSnapshotRepository extends MikroOrmEntityRepository<Gam
 				schema_version = excluded.schema_version,
 				content = excluded.content,
 				updated_at = excluded.updated_at,
+				schema_history = CASE WHEN snapshot.schema_version <> excluded.schema_version
+					THEN coalesce(snapshot.schema_history, '{}'::jsonb) || jsonb_build_object(
+						snapshot.schema_version::text, jsonb_build_object('content', snapshot.content, 'updatedAt', snapshot.updated_at))
+					ELSE snapshot.schema_history END,
 				cutoff_snapshot = CASE WHEN snapshot.cutoff_snapshot IS NULL
 					AND snapshot.updated_at <= ? AND excluded.updated_at > ?
 					THEN jsonb_build_object('content', snapshot.content, 'schemaVersion', snapshot.schema_version,

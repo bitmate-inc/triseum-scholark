@@ -5,7 +5,7 @@ import {
 	ArrowUpRight,
 	RefreshCw
 } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useNow, useTranslations } from "next-intl";
 
 import styles from "../../../../asset/style/instructor.module.css";
 import { Link } from "../../../../i18n/navigation";
@@ -15,11 +15,12 @@ import { LmsExportSelect } from "./lms-export-select";
 
 type InstructorSectionListItemWithGames = InstructorSectionListItemResponseDto & {
 	courseList: Array<{ id: string; name: string }>;
-	sectionGameListingList: Array<{ id: string; gameTitle: string; publisherVersion: string; supportedUntil?: string }>;
+	sectionGameListingList: Array<{ id: string; gameTitle: string; publisherVersion: string; supportedUntil?: string; isPreviousRevision?: boolean }>;
 };
 
 export function InstructorDashboard({ groupByCourse }: { groupByCourse: boolean }) {
 	const t = useTranslations("instructor");
+	const today = useNow({ updateInterval: 60_000 }).toISOString().slice(0, 10);
 	const { data, error, isLoading, refetch } = useInstructorGetSectionListQuery();
 
 	if (isLoading) {
@@ -57,9 +58,11 @@ export function InstructorDashboard({ groupByCourse }: { groupByCourse: boolean 
 	}
 
 	function renderGames(games: typeof gameList) {
+		const unsupported = ({ listing }: typeof games[number]) => Boolean(listing.supportedUntil && listing.supportedUntil < today);
+		const orderedGames = [...games.filter((game) => !unsupported(game)), ...games.filter(unsupported)];
 		return (
 			<ul className={styles.gameList}>
-				{games.map(({ listing, section }) => {
+				{orderedGames.map(({ listing, section }) => {
 					const version = t("publisherVersion", { version: listing.publisherVersion });
 					const courseName = section.courseList.map((course) => course.name).join(" / ") || t("courseUnavailable");
 					const title = groupByCourse ? listing.gameTitle : [section.institution.name, courseName, section.name, listing.gameTitle, version].join(" · ");
@@ -67,7 +70,7 @@ export function InstructorDashboard({ groupByCourse }: { groupByCourse: boolean 
 						<li key={`${section.id}-${listing.id}`}>
 							<Link className={styles.gameListLink} href={`/instructor/sections/${section.id}/games/${listing.id}${groupByCourse ? "?view=course" : ""}`}>
 								<span>
-									<strong>{title}<GameVersionSupportBadge supportedUntil={listing.supportedUntil}/></strong>
+									<strong>{title}{listing.isPreviousRevision && ` · ${t("previousListingTerms")}`}<GameVersionSupportBadge supportedUntil={listing.supportedUntil} today={today}/></strong>
 									{groupByCourse && <span>{section.name} · {version}</span>}
 								</span>
 								<ArrowUpRight aria-hidden="true"/>

@@ -1,37 +1,33 @@
-.page { width: min(1400px, 100%); flex: 1 0 auto; margin: 0 auto; padding: 24px clamp(16px, 3vw, 48px) 40px; }
-.pageHeader { display: flex; align-items: flex-end; justify-content: space-between; gap: 28px; padding-bottom: 16px; }
+.page { width: min(1100px, 100%); flex: 1 0 auto; margin: 0 auto; padding: 24px clamp(16px, 3vw, 48px) 40px; }
+.pageHeader { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; padding-bottom: 16px; }
 .pageHeader > div { min-width: 0; }
 .kicker, .eyebrow { color: #147a74; font-family: var(--font-geist-mono); font-size: 12px; font-weight: 650; }
 .pageHeader h1 { margin: 8px 0 10px; font-size: clamp(24px, 3vw, 32px); font-weight: 650; line-height: 1.08; }
-.pageHeader p:last-child { max-width: 680px; color: var(--muted-foreground); line-height: 1.55; }
 .finderLink, .runLink, .viewSectionLink { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 9px 13px; border: 1px solid var(--border); font-size: 14px; font-weight: 700; white-space: nowrap; }
 .finderLink { color: #126862; background: var(--card); }
 .finderLink:hover, .viewSectionLink:hover { background: var(--secondary); }
 .finderLink svg, .runLink svg, .viewSectionLink svg { width: 16px; height: 16px; flex: 0 0 auto; }
 .gameList { margin: 0; padding: 0; border-top: 1px solid var(--border); list-style: none; }
 .gameRow { border-bottom: 1px solid var(--border); }
-.gameItem { display: grid; grid-template-columns: minmax(220px, 1.35fr) minmax(170px, 0.9fr) minmax(150px, 0.7fr) auto; align-items: center; gap: 16px; min-width: 0; padding: 12px 0; }
-.gameIdentity { min-width: 0; }
-.gameIdentity h2 { margin: 4px 0 9px; overflow-wrap: anywhere; font-size: 18px; font-weight: 650; line-height: 1.12; }
+.gameItem { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 10rem; grid-template-areas: "identity progress play" "identity grade details"; align-items: start; column-gap: 24px; min-width: 0; padding: 12px 0; }
+.gameIdentity { grid-area: identity; min-width: 0; }
+.gameIdentity h2 { margin: 0 0 4px; overflow-wrap: anywhere; font-size: 18px; font-weight: 650; line-height: 1.12; }
 .sectionLink { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; color: var(--muted-foreground); font-size: 13px; }
 .sectionLink:hover { color: #126862; }
 .sectionLink svg { width: 15px; height: 15px; flex: 0 0 auto; }
 .sectionLink svg:last-child { margin-left: 2px; }
-.progressColumn { min-width: 0; }
-.progressHeading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 9px; font-size: 13px; }
-.progressHeading strong { font-variant-numeric: tabular-nums; }
-.progressTrack { height: 7px; overflow: hidden; background: #e6e0d2; }
+.progressColumn { grid-area: progress; min-width: 0; width: min(100%, 15rem); }
+.progressHeading { margin-bottom: 6px; color: var(--muted-foreground); font-size: 13px; }
+.progressHeading strong { color: var(--foreground); font-variant-numeric: tabular-nums; }
+.progressTrack { height: 5px; overflow: hidden; background: #e6e0d2; }
 .progressTrack span { display: block; height: 100%; background: #147a74; }
-.gradeSummary { margin-top: 8px; color: var(--muted-foreground); font-size: 12px; }
+.gradeSummary { grid-area: grade; align-self: center; margin-top: 6px; color: var(--muted-foreground); font-size: 12px; }
 .gradeSummary[data-final="true"] { color: var(--foreground); font-weight: 600; }
-.licenseMeta { display: grid; gap: 9px; margin: 0; }
-.licenseMeta > div { min-width: 0; }
-.licenseMeta dt { display: flex; align-items: center; gap: 6px; color: var(--muted-foreground); font-family: var(--font-geist-mono); font-size: 12px; }
-.licenseMeta dt svg { width: 13px; height: 13px; }
-.licenseMeta dd { margin-top: 3px; font-size: 13px; font-weight: 700; }
-.activeStatus { color: #126862; }
-.inactiveStatus { color: #7a6252; }
-.gameAction { display: flex; justify-content: flex-end; }
+.gameIdentity .eyebrow { margin-bottom: 4px; }
+.gameContext { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; color: var(--muted-foreground); font-size: 13px; overflow-wrap: anywhere; }
+.accessDate { display: flex; align-items: center; gap: 6px; margin-top: 5px; color: var(--muted-foreground); font-size: 13px; }
+.accessDate svg { width: 14px; height: 14px; flex: none; }
+.studentGameButton { grid-area: play; min-width: 0; white-space: normal; text-align: center; }
 .runLink { border-color: var(--primary); color: var(--primary-foreground); background: var(--primary); }
 .runLink:hover { background: #126862; border-color: #126862; }
 .viewSectionLink { color: var(--foreground); }
@@ -43,6 +39,9 @@
 .spin { animation: spin 1.2s linear infinite; }
 .finderPage { width: min(1100px, 100%); flex: 1 0 auto; margin: 0 auto; padding: 24px clamp(16px, 3vw, 48px) 40px; }
 .finderHeading { max-width: 760px; padding-bottom: 16px; }
+.institutionFinderHeading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px 24px; max-width: none; }
+.institutionFinderHeading > div { flex: 1 1 340px; max-width: 760px; min-width: 0; }
+.institutionFinderHeading > a { border-radius: 6px; white-space: normal; }
 .finderHeading .kicker { color: #147a74; font-family: var(--font-geist-mono); font-size: 11px; font-weight: 700; text-transform: uppercase; }
 .finderHeading h1 { margin: 8px 0 10px; font-size: clamp(24px, 3vw, 32px); font-weight: 650; line-height: 1.08; }
 .finderHeading p:last-child { color: var(--muted-foreground); line-height: 1.55; }
@@ -52,17 +51,16 @@
 @keyframes spin { to { transform: rotate(360deg); } }
 
 @media (max-width: 980px) {
-  .gameItem { grid-template-columns: minmax(0, 1fr) minmax(160px, 0.8fr); gap: 18px 24px; }
-  .gameAction { grid-column: 2; grid-row: 2; }
+  .gameItem { column-gap: 16px; }
 }
 
 @media (max-width: 620px) {
   .page, .finderPage { padding: 20px 16px 32px; }
   .pageHeader { align-items: flex-start; flex-direction: column; gap: 18px; }
   .pageHeader h1, .finderHeading h1 { font-size: 26px; }
-  .gameItem { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px 0; }
-  .gameAction { grid-column: 1; grid-row: auto; justify-content: flex-start; }
-  .licenseMeta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gameItem { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "identity identity" "progress progress" "grade grade" "play details"; gap: 0 12px; }
+  .progressColumn, .studentGameButton { margin-top: 8px; }
+  .gameItem > .progressTrigger { margin-top: 8px; }
   .runLink, .viewSectionLink { width: 100%; }
 }
 
@@ -71,8 +69,54 @@
 }
 
 .history { margin-top: 18px; }
-.history button, .history > h2 { padding: 10px 0; cursor: pointer; font-weight: 650; }
+.history > button, .history > h2 { padding: 10px 0; font-weight: 650; }
+.history > button { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.history > button svg { width: 16px; height: 16px; }
+.history > button[aria-expanded="true"] svg { transform: rotate(180deg); }
 
-.institutionSelector { display: grid; gap: 5px; max-width: 100%; color: var(--muted-foreground); font-size: 13px; font-weight: 650; }
-.institutionSelector select { min-height: 40px; max-width: min(100%, 340px); padding: 6px 10px; border: 1px solid var(--input); border-radius: 4px; background: var(--card); color: var(--foreground); font-size: 14px; }
-.gameInstitution { margin: 3px 0 0; color: var(--muted-foreground); font-size: 13px; overflow-wrap: anywhere; }
+.institutionSelector { display: grid; gap: 5px; width: min(100%, 250px); color: var(--foreground); font-size: 13px; font-weight: 650; }
+.institutionSelector select { appearance: auto; min-height: 40px; width: 100%; padding: 6px 12px; border: 1px solid var(--input); border-radius: 6px; background: var(--card); color: var(--foreground); font-size: 14px; }
+.institutionSelector select:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.institutionSelector select:disabled { color: var(--muted-foreground); }
+
+.gradeSummary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px 10px; }
+.gradeSummary span { padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; }
+.gradeSummary[data-final="true"] span { background: var(--secondary); }
+.gradeSummary strong { color: var(--foreground); font-size: 13px; }
+.progressTrigger { grid-area: details; margin-top: 6px; white-space: normal; background: var(--accent); color: var(--accent-foreground); }
+.progressTrigger:hover { background: color-mix(in srgb, var(--accent) 80%, white); }
+.progressButton { padding: 5px 0; border: 0; background: none; color: var(--foreground); text-decoration: underline; cursor: pointer; }
+.studentProgressDialog h3, .studentProgressDialog h4 { margin: 0; font-weight: 650; }
+.progressDetailContent { display: grid; gap: 20px; }
+.progressNotice { padding: 8px 0; color: var(--muted-foreground); }
+.progressGradeCard { padding: 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--background); }
+.progressGradeCard[data-final="true"] { border-color: #147a74; }
+.progressGradeCard .progressGradeLabel { display: inline-block; padding: 2px 7px; border: 1px solid var(--border); border-radius: 4px; font-size: 13px; }
+.progressGradeCard[data-final="true"] .progressGradeLabel { background: var(--secondary); }
+.progressGradeScore { margin: 7px 0 4px; font-size: clamp(20px, 5vw, 26px); font-weight: 700; line-height: 1.2; }
+.progressGradeOutcome { margin-top: 6px; font-weight: 600; }
+.progressDetailNote { margin-top: 6px; color: var(--muted-foreground); font-size: 13px; line-height: 1.5; }
+.gradeBreakdown { margin-top: 12px; border-top: 1px solid var(--border); }
+.gradeBreakdown summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; cursor: pointer; font-size: 13px; font-weight: 650; list-style: none; }
+.gradeBreakdown summary::-webkit-details-marker { display: none; }
+.gradeBreakdown summary svg { width: 16px; height: 16px; flex: none; }
+.gradeBreakdown[open] summary svg { transform: rotate(180deg); }
+.gradeBreakdown dl { margin: 8px 0 0; }
+.gradeBreakdown dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 4px 0; font-size: 13px; }
+.gradeBreakdown dd { margin: 0; font-weight: 650; }
+.progressOverviewHeading, .progressLevelHeading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.progressOverviewHeading strong { font-size: 13px; }
+.modalProgressTrack { display: block; width: 100%; height: 7px; margin-top: 8px; overflow: hidden; appearance: none; border: 0; border-radius: 6px; background: var(--secondary); }
+.modalProgressTrack::-webkit-progress-bar { background: var(--secondary); }
+.modalProgressTrack::-webkit-progress-value { background: #147a74; }
+.modalProgressTrack::-moz-progress-bar { background: #147a74; }
+.progressLevels ul { margin: 8px 0 0; padding: 0; border-top: 1px solid var(--border); list-style: none; }
+.progressLevel { padding: 10px 0; border-bottom: 1px solid var(--border); }
+.progressLevelHeading h4 { overflow-wrap: anywhere; font-size: 14px; }
+.progressLevelStatus { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted-foreground); }
+.progressLevelStatus[data-completed="true"] { color: #126862; font-weight: 650; }
+.progressLevelStatus svg { width: 14px; height: 14px; flex: none; }
+.progressMetrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 6px; margin: 8px 0 0; }
+.progressMetrics > div { min-width: 0; padding: 5px 8px; border-radius: 4px; background: var(--background); font-size: 12px; overflow-wrap: anywhere; }
+.progressMetrics dt { color: var(--muted-foreground); }
+.progressMetrics dd { margin: 2px 0 0; font-size: 14px; font-weight: 650; font-variant-numeric: tabular-nums; }

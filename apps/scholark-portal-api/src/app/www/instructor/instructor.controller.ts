@@ -4,6 +4,8 @@ import {
 	Controller,
 	Get,
 	Header,
+	Headers,
+	HttpCode,
 	NotFoundException,
 	Param,
 	ParseUUIDPipe,
@@ -21,6 +23,7 @@ import {
 
 import { CreateSectionGameGradingRuleCommand } from '../../core/feature/education/command/create.section.game.grading.rule.command';
 import { CreateSectionInviteCommand } from '../../core/feature/education/command/create.section.invite.command';
+import { EmailSectionAcquisitionLinkCommand } from '../../core/feature/education/command/email.section.acquisition.link.command';
 import {
 	GetInstructorProfileQuery,
 	GetInstructorSectionListQuery,
@@ -31,13 +34,14 @@ import type { AuthSessionData } from '../../core/infrastructure/auth/model/auth.
 import { SessionAuthGuard } from '../auth/session.auth.guard';
 import { InstructorAuthGuard } from './instructor.auth.guard';
 import {
-	CreateInstructorSectionGameGradingRuleRequestDto,
+	EmailSectionAcquisitionLinkRequestDto,
 	InstructorProfileResponseDto,
 	InstructorSectionGameGradingRuleResponseDto,
 	InstructorSectionInviteResponseDto,
 	InstructorSectionListResponseDto,
 	InstructorSectionResponseDto,
 	InstructorSectionRosterQueryDto,
+	SaveInstructorLevelGradingRuleRequestDto,
 } from './instructor.dto';
 
 @ApiTags('Instructor Portal')
@@ -52,6 +56,7 @@ export class InstructorController {
 		private readonly getInstructorSectionQuery: GetInstructorSectionQuery,
 		private readonly createSectionGameGradingRuleCommand: CreateSectionGameGradingRuleCommand,
 		private readonly createSectionInviteCommand: CreateSectionInviteCommand,
+		private readonly emailSectionAcquisitionLinkCommand: EmailSectionAcquisitionLinkCommand,
 	) {}
 
 	@Get()
@@ -114,6 +119,19 @@ export class InstructorController {
 		return result;
 	}
 
+	@Post('sections/:sectionId/game-listings/:listingId/acquisition-email')
+	@HttpCode(204)
+	@Header('Cache-Control', 'no-store')
+	async emailAcquisitionLink(
+		@AuthSession() session: AuthSessionData,
+		@Param('sectionId', ParseUUIDPipe) sectionId: string,
+		@Param('listingId', ParseUUIDPipe) listingId: string,
+		@Headers('origin') origin: string | undefined,
+		@Body() body: EmailSectionAcquisitionLinkRequestDto,
+	): Promise<void> {
+		await this.emailSectionAcquisitionLinkCommand.execute({ userId: session.user.id, sectionId, listingId, origin, ...body });
+	}
+
 	@Post('sections/:sectionId/game-listings/:sectionGameListingId/invite')
 	@Header('Cache-Control', 'no-store')
 	@ApiCreatedResponse({ type: InstructorSectionInviteResponseDto })
@@ -131,7 +149,7 @@ export class InstructorController {
 		@AuthSession() session: AuthSessionData,
 		@Param('sectionId', ParseUUIDPipe) sectionId: string,
 		@Param('sectionGameListingId', ParseUUIDPipe) sectionGameListingId: string,
-		@Body() body: CreateInstructorSectionGameGradingRuleRequestDto,
+		@Body() body: SaveInstructorLevelGradingRuleRequestDto,
 	): Promise<InstructorSectionGameGradingRuleResponseDto> {
 		const gradingRule = await this.createSectionGameGradingRuleCommand.execute({
 			sectionGameListingId,

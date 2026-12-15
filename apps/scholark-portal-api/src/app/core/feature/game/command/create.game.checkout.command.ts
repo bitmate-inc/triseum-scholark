@@ -1,3 +1,4 @@
+import { LockMode } from '@mikro-orm/core';
 import { randomUUID } from 'node:crypto';
 
 import {
@@ -16,6 +17,7 @@ import {
 import type Stripe from 'stripe';
 
 import stripeConfig from '../../../../../config/stripe';
+import { MikroOrmUnitOfWork } from '../../../../../lib/database/mikro.orm.unit.of.work';
 import { CommandResult } from '../../../../../lib/entity/command/command.result';
 import { StaticFactory } from '../../../../../lib/factory/static.factory';
 import { ValidationResult } from '../../../../../lib/validator/model/validation.result';
@@ -91,6 +93,7 @@ export class CreateGameCheckoutCommand {
 		@Inject(RedisClient()) private readonly redisClient: RedisClientType,
 		@Inject(stripeConfig.KEY) private readonly config: ConfigType<typeof stripeConfig>,
 		private readonly fulfillGamePaymentCommand: FulfillGamePaymentCommand,
+		private readonly unitOfWork: MikroOrmUnitOfWork,
 	) {}
 
 	async createGameCheckout(data: CreateGameCheckoutCommandData): Promise<CreateGameCheckoutCommandResult> {
@@ -99,75 +102,78 @@ export class CreateGameCheckoutCommand {
 			return CreateGameCheckoutCommandResult.fail({ validationResult });
 		}
 
-		const [publicListing, user] = await Promise.all([
-			this.publicListingRepository.findForAcquisition(data.publicListingId),
-			this.userRepository.findOneBy({ id: data.userId }),
-		]);
+		return this.withCheckoutCreationLock(`scholark:checkout:${data.userId}:public:${data.publicListingId}:${normalizeLanguageTag(data.language)}`, async () => {
+			const preparedCheckout = await this.unitOfWork.transactional(async () => {
+				const [publicListing, user] = await Promise.all([
+					this.publicListingRepository.findForAcquisition(data.publicListingId, false, LockMode.PESSIMISTIC_WRITE),
+					this.userRepository.findOneBy({ id: data.userId }),
+				]);
 
-		if (!publicListing || !publicListing.canBeAcquired()
-			|| !publicListing.gameVersion.isPublished()
-			|| !isGameVersionSupported(publicListing.gameVersion)
-			|| !publicListing.gameVersion.game.isPublished()) {
-			return CreateGameCheckoutCommandResult.unavailableFail();
-		}
-
-		if (!user) {
-			return CreateGameCheckoutCommandResult.userNotFoundFail();
-		}
-
-		const language = normalizeLanguageTag(data.language);
-		const matchedPriceGroupList = publicListing.priceGroupList.getItems().filter((priceGroup) =>
-			priceGroup.languageList.getItems().some((languageItem) => languageItem.language === language),
-		);
-		if (matchedPriceGroupList.length !== 1) {
-			return CreateGameCheckoutCommandResult.unavailableFail();
-		}
-		const priceGroup = matchedPriceGroupList[0];
-		const courseType = 'standard';
-		const activeLicense = await this.gameLicenseRepository.findActiveByUserAndConfiguration(
-			data.userId,
-			publicListing.gameVersion,
-			language,
-			courseType,
-		);
-
-		if (activeLicense) {
-			return CreateGameCheckoutCommandResult.alreadyAcquiredFail();
-		}
-
-		const game = publicListing.gameVersion.game;
-		return this.withCheckoutCreationLock(`scholark:checkout:${user.id}:public:${publicListing.id}:${language}`, async () => {
-			const sessionData = {
-				attemptType: 'public' as const,
-				cancelUrl: `${this.config.portalUrl}/game/${game.slug}/acquire?listing=${publicListing.id}&language=${encodeURIComponent(language)}`,
-				publicListing: { gameTitle: game.title, id: publicListing.id, price: priceGroup.price },
-				successUrl: `${this.config.portalUrl}/game/${game.slug}/acquire/success?checkout_session_id={CHECKOUT_SESSION_ID}`,
-				userId: user.id!,
-			};
-			const pendingAttempt = await this.paymentAttemptRepository.findPendingByUserAndPublicListing(user.id!, publicListing.id!, language);
-
-			if (pendingAttempt) {
-				const resumed = await this.resumePendingAttempt(pendingAttempt, sessionData);
-				if (resumed) {
-					return resumed;
+				if (!publicListing || !publicListing.canBeAcquired()
+					|| !publicListing.gameVersion.isPublished()
+					|| !isGameVersionSupported(publicListing.gameVersion)
+					|| !publicListing.gameVersion.game.isPublished()) {
+					return CreateGameCheckoutCommandResult.unavailableFail();
 				}
-			}
 
-			const attempt = GamePaymentAttempt.create({
-				courseType,
-				licenseDurationDays: 6 * 30,
-				language,
-				price: priceGroup.price,
-				publicListingEndAtSnapshot: publicListing.endAt ?? null,
-				publicListingEndAtSnapshotted: true,
-				publicListing,
-				publicListingPriceGroup: priceGroup,
-				status: GamePaymentAttemptStatus.PENDING,
-				user,
+				if (!user) {
+					return CreateGameCheckoutCommandResult.userNotFoundFail();
+				}
+
+				const language = normalizeLanguageTag(data.language);
+				const matchedPriceGroupList = publicListing.priceGroupList.getItems().filter((priceGroup) =>
+					priceGroup.languageList.getItems().some((languageItem) => languageItem.language === language),
+				);
+				if (matchedPriceGroupList.length !== 1) {
+					return CreateGameCheckoutCommandResult.unavailableFail();
+				}
+				const priceGroup = matchedPriceGroupList[0];
+				const courseType = 'standard';
+				const activeLicense = await this.gameLicenseRepository.findActiveByUserAndConfiguration(
+					data.userId,
+					publicListing.gameVersion,
+					language,
+					courseType,
+				);
+
+				if (activeLicense) {
+					return CreateGameCheckoutCommandResult.alreadyAcquiredFail();
+				}
+
+				const game = publicListing.gameVersion.game;
+				const sessionData = {
+					attemptType: 'public' as const,
+					cancelUrl: `${this.config.portalUrl}/game/${game.slug}/acquire?listing=${publicListing.id}&language=${encodeURIComponent(language)}`,
+					publicListing: { gameTitle: game.title, id: publicListing.id, price: priceGroup.price },
+					successUrl: `${this.config.portalUrl}/game/${game.slug}/acquire/success?checkout_session_id={CHECKOUT_SESSION_ID}`,
+					userId: user.id!,
+				};
+				const pendingAttempt = await this.paymentAttemptRepository.findPendingByUserAndPublicListing(user.id!, publicListing.id!, language);
+
+				if (pendingAttempt) {
+					const resumed = await this.resumePendingAttempt(pendingAttempt, sessionData);
+					if (resumed) {
+						return resumed;
+					}
+				}
+
+				const attempt = GamePaymentAttempt.create({
+					courseType,
+					licenseDurationDays: 6 * 30,
+					language,
+					price: priceGroup.price,
+					publicListingEndAtSnapshot: publicListing.endAt ?? null,
+					publicListingEndAtSnapshotted: true,
+					publicListing,
+					publicListingPriceGroup: priceGroup,
+					status: GamePaymentAttemptStatus.PENDING,
+					user,
 			});
 			await this.paymentAttemptRepository.save(attempt);
 
-			return this.createSessionForAttempt(attempt, sessionData);
+			return () => this.createSessionForAttempt(attempt, sessionData);
+			});
+			return typeof preparedCheckout === 'function' ? preparedCheckout() : preparedCheckout;
 		});
 	}
 
@@ -177,68 +183,71 @@ export class CreateGameCheckoutCommand {
 			return CreateGameCheckoutCommandResult.fail({ validationResult });
 		}
 
-		const [sectionGameListing, user] = await Promise.all([
-			this.sectionGameListingRepository.findForAcquisition(data.sectionGameListingId),
-			this.userRepository.findOneBy({ id: data.userId }),
-		]);
+		return this.withCheckoutCreationLock(`scholark:checkout:${data.userId}:section:${data.sectionGameListingId}`, async () => {
+			const preparedCheckout = await this.unitOfWork.transactional(async () => {
+				const [sectionGameListing, user] = await Promise.all([
+					this.sectionGameListingRepository.findForAcquisition(data.sectionGameListingId, LockMode.PESSIMISTIC_WRITE),
+					this.userRepository.findOneBy({ id: data.userId }),
+				]);
 
-		if (!sectionGameListing || !sectionGameListing.canBeAcquired() || !isGameVersionSupported(sectionGameListing.gameVersion)) {
-			return CreateGameCheckoutCommandResult.unavailableFail();
-		}
-
-		if (!user) {
-			return CreateGameCheckoutCommandResult.userNotFoundFail();
-		}
-
-		const price = sectionGameListing.price;
-		if (sectionGameListing.designatedPayor !== SectionGameListingDesignatedPayor.STUDENT || !price
-			|| (sectionGameListing.customization
-				&& (!sectionGameListing.customization.isPublished()
-					|| sectionGameListing.customization.gameVersion.id !== sectionGameListing.gameVersion.id))) {
-			return CreateGameCheckoutCommandResult.unavailableFail();
-		}
-
-		const existingLicense = await this.gameLicenseRepository.findByUserAndSectionGameListing(
-			user.id!,
-			sectionGameListing.id!,
-		);
-
-		if (existingLicense) {
-			return CreateGameCheckoutCommandResult.alreadyAcquiredFail();
-		}
-
-		return this.withCheckoutCreationLock(`scholark:checkout:${user.id}:section:${sectionGameListing.id}`, async () => {
-			const sessionData = {
-				attemptType: 'section' as const,
-				cancelUrl: `${this.config.portalUrl}/section/listing/${sectionGameListing.id}/acquire`,
-				publicListing: { gameTitle: sectionGameListing.gameVersion.game.title, id: sectionGameListing.id, price },
-				sectionGameListingId: sectionGameListing.id!,
-				successUrl: `${this.config.portalUrl}/section/listing/${sectionGameListing.id}/acquire/success?checkout_session_id={CHECKOUT_SESSION_ID}`,
-				userId: user.id!,
-			};
-			const pendingAttempt = await this.paymentAttemptRepository.findPendingByUserAndSectionGameListing(user.id!, sectionGameListing.id!);
-
-			if (pendingAttempt) {
-				const resumed = await this.resumePendingAttempt(pendingAttempt, sessionData);
-				if (resumed) {
-					return resumed;
+				if (!sectionGameListing || !sectionGameListing.canBeAcquired() || !isGameVersionSupported(sectionGameListing.gameVersion)) {
+					return CreateGameCheckoutCommandResult.unavailableFail();
 				}
-			}
 
-			const attempt = GamePaymentAttempt.create({
-				sectionGameListing,
-				courseType: sectionGameListing.courseType,
-				language: sectionGameListing.language,
-				licenseDurationDays: sectionGameListing.licenseDurationDays,
-				licenseEndAt: sectionGameListing.licenseEndAt,
-				price,
-				status: GamePaymentAttemptStatus.PENDING,
-				user,
-				customization: sectionGameListing.customization,
+				if (!user) {
+					return CreateGameCheckoutCommandResult.userNotFoundFail();
+				}
+
+				const price = sectionGameListing.price;
+				if (sectionGameListing.designatedPayor !== SectionGameListingDesignatedPayor.STUDENT || !price
+					|| (sectionGameListing.customization
+						&& (!sectionGameListing.customization.isPublished()
+							|| sectionGameListing.customization.gameVersion.id !== sectionGameListing.gameVersion.id))) {
+					return CreateGameCheckoutCommandResult.unavailableFail();
+				}
+
+				const existingLicense = await this.gameLicenseRepository.findByUserAndSectionGameListing(
+					user.id!,
+					sectionGameListing.id!,
+				);
+
+				if (existingLicense) {
+					return CreateGameCheckoutCommandResult.alreadyAcquiredFail();
+				}
+
+				const sessionData = {
+					attemptType: 'section' as const,
+					cancelUrl: `${this.config.portalUrl}/section/listing/${sectionGameListing.id}/acquire`,
+					publicListing: { gameTitle: sectionGameListing.gameVersion.game.title, id: sectionGameListing.id, price },
+					sectionGameListingId: sectionGameListing.id!,
+					successUrl: `${this.config.portalUrl}/section/listing/${sectionGameListing.id}/acquire/success?checkout_session_id={CHECKOUT_SESSION_ID}`,
+					userId: user.id!,
+				};
+				const pendingAttempt = await this.paymentAttemptRepository.findPendingByUserAndSectionGameListing(user.id!, sectionGameListing.id!);
+
+				if (pendingAttempt) {
+					const resumed = await this.resumePendingAttempt(pendingAttempt, sessionData);
+					if (resumed) {
+						return resumed;
+					}
+				}
+
+				const attempt = GamePaymentAttempt.create({
+					sectionGameListing,
+					courseType: sectionGameListing.courseType,
+					language: sectionGameListing.language,
+					licenseDurationDays: sectionGameListing.licenseDurationDays,
+					licenseEndAt: sectionGameListing.licenseEndAt,
+					price,
+					status: GamePaymentAttemptStatus.PENDING,
+					user,
+					customization: sectionGameListing.customization,
 			});
 			await this.paymentAttemptRepository.save(attempt);
 
-			return this.createSessionForAttempt(attempt, sessionData);
+			return () => this.createSessionForAttempt(attempt, sessionData);
+			});
+			return typeof preparedCheckout === 'function' ? preparedCheckout() : preparedCheckout;
 		});
 	}
 

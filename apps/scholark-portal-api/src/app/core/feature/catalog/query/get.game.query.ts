@@ -96,7 +96,7 @@ export class GetGameQuery {
 
 		const currentDate = new Date();
 		const publicListingList = (await this.publicListingRepository.find(
-			{ gameVersion: { $in: gameVersionList } },
+			{ revisionOf: null, gameVersion: { $in: gameVersionList } },
 			{ populate: ['priceGroupList.languageList'] },
 		)).filter((listing) => listing.canBeAcquired(currentDate));
 

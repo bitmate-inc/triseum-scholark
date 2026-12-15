@@ -90,6 +90,24 @@ describe(GameLaunchSessionService.name, () => {
 		expect(redisClient.set).not.toHaveBeenCalled();
 	});
 
+	it('uses the launch revision for a running session after a runtime edit', async () => {
+		const { jwtService, license, service } = createService();
+		Object.assign(license.gameVersion, {
+			editRevision: 1,
+			runUrl: 'https://games.example.test/new/',
+			runtimeHistory: [{ revision: 0, runUrl: 'https://games.example.test/build/' }],
+		});
+		jwtService.verifyAsync.mockResolvedValueOnce({
+			exp: Math.floor(Date.now() / 1000) + 60,
+			gameVersionId, jti: 'signed-session', licenseId, sub: userId,
+			purpose: 'game_session', runtimeRevision: 0,
+		} as never);
+
+		const running = await service.authorizeGameSession('scholark_game=session');
+		expect(running.gameVersion.runUrl).toBe('https://games.example.test/build/');
+		expect(license.gameVersion.runUrl).toBe('https://games.example.test/new/');
+	});
+
 	it('uses the licensed Game Version runUrl without a deployment-wide origin list', () => {
 		const { license, service } = createService();
 		license.gameVersion.runUrl = 'https://publisher-cdn.example.test/build/';

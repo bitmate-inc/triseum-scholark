@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 
 import { GameLicense } from '../../game/model/game.license.entity';
 import { GameProgressSnapshot } from '../../game/model/game.progress.snapshot.entity';
+import { isGameVersionSupported } from '../../game/model/game.version.entity';
 import { Instructor } from '../model/instructor.entity';
 import { InstructorUser } from '../model/instructor.user.entity';
 import { Section } from '../model/section.entity';
@@ -106,6 +107,7 @@ export class GetInstructorSectionQuery {
 		if (!listing) return undefined;
 		return {
 			designatedPayor: listing.designatedPayor,
+			canEmail: !listing.revisionOf && listing.canBeAcquired() && isGameVersionSupported(listing.gameVersion),
 			codeList: listing.designatedPayor === 'institution'
 				? await getListingAcquisitionCodes(this.entityManager, listingId, true) : [],
 		};

@@ -1,0 +1,33 @@
+.scholark-modal {
+	box-sizing: border-box;
+	inset: 0;
+	margin: auto;
+	width: min(640px, calc(100vw - 24px));
+	max-width: none;
+	max-height: min(85dvh, 820px);
+	padding: 0;
+	overflow: hidden;
+	border: 1px solid var(--border, var(--line));
+	border-radius: 10px;
+	background: var(--card, var(--paper));
+	color: var(--foreground, var(--ink));
+	box-shadow: 0 16px 48px rgb(0 0 0 / .18);
+}
+.scholark-modal[open] { display: flex; flex-direction: column; }
+.scholark-modal::backdrop { background: rgb(0 0 0 / .48); }
+.scholark-modal-header {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 12px 16px;
+	border-bottom: 1px solid var(--border, var(--line));
+}
+.scholark-modal-header > div { min-width: 0; overflow-wrap: anywhere; }
+.scholark-modal-header h2 { margin: 0; font-size: 19px; font-weight: 650; overflow-wrap: anywhere; }
+.scholark-modal-content { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 16px; }
+.scholark-modal-content [hidden] { display: none; }
+.scholark-modal-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+@media (max-width: 480px) {
+	.scholark-modal-header, .scholark-modal-content { padding-inline: 12px; }
+}

@@ -39,6 +39,7 @@ describe(CreateAdminAcquisitionCodesCommand.name, () => {
 			acquisitionCodeRepository as unknown as AcquisitionCodeRepository,
 			acquisitionEventRepository as unknown as GameAcquisitionEventRepository,
 			unitOfWork as unknown as MikroOrmUnitOfWork,
+			sectionGameListingRepository as unknown as SectionGameListingRepository,
 		);
 		const command = new CreateAdminAcquisitionCodesCommand(
 			sectionGameListingRepository as unknown as SectionGameListingRepository,

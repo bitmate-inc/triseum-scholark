@@ -89,6 +89,12 @@ export class CreateAdminSectionGameListingRequestDto {
 
 export class UpdateAdminSectionGameListingRequestDto {
 
+	@ApiPropertyOptional({ minimum: 0 })
+	@IsOptional()
+	@IsInt()
+	@Min(0)
+	expectedRevision?: number;
+
 	@ApiPropertyOptional({ format: 'uuid' })
 	@IsOptional()
 	@IsUUID()

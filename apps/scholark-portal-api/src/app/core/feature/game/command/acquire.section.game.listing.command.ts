@@ -94,7 +94,7 @@ export class AcquireSectionGameListingCommand {
 		const paymentAttemptCreatedAt = paymentAttempt.createdAt;
 
 		if (!sectionGameListing || !paymentAttemptCreatedAt
-			|| !sectionGameListing.canBeAcquired(paymentAttemptCreatedAt)
+			|| !sectionGameListing.canBeAcquired(paymentAttemptCreatedAt, true)
 			|| !isGameVersionSupported(sectionGameListing.gameVersion)
 			|| paymentAttempt.sectionGameListing?.id !== sectionGameListing.id
 			|| paymentAttempt.user.id !== data.userId

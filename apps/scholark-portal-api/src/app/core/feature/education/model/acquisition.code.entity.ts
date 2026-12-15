@@ -19,6 +19,9 @@ export class AcquisitionCode {
 	@Property({ nullable: true, type: 'text', hidden: true })
 	encryptedCode?: string;
 
+	@Property({ nullable: true, length: 64, type: 'string', hidden: true })
+	recipientEmailDigest?: string;
+
 	@Property({ length: 4 })
 	codeSuffix!: string;
 

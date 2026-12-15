@@ -42,6 +42,7 @@ export class SaveGameProgressCommand {
 			if (await eventRepository.findOneBy({ gameLicense: license.id, eventId: event.eventId })) return;
 			await record();
 			const previous = await this.progressRepository.findOneBy({ gameLicense: license.id });
+			if (previous && previous.schemaVersion > structure.schemaVersion) return;
 			const content = previous?.schemaVersion === structure.schemaVersion ? previous.content : {};
 			const sections = new Map((content.sectionList ?? []).map((section) => [section.sectionIndex, section]));
 			let changed = false;
@@ -112,8 +113,9 @@ export class SaveGameProgressCommand {
 			const powerScoreSectionIndices = new Set(structure?.sectionList
 				.filter((section) => section.metricList.some((metric) => metric.key === POWER_SCORE_METRIC_KEY))
 				.map((section) => section.sectionIndex));
+			const previous = await this.progressRepository.findOneBy({ gameLicense: license.id });
+			if (previous?.schemaVersion && previous.schemaVersion > progressData.schemaVersion) return previous.updatedAt ?? updatedAt;
 			if (powerScoreSectionIndices.size || mappings?.length) {
-				const previous = await this.progressRepository.findOneBy({ gameLicense: license.id });
 				if (previous?.schemaVersion === progressData.schemaVersion) {
 					content = mappings?.length
 						? preserveMappedProgress(previous.content, content, mappings)

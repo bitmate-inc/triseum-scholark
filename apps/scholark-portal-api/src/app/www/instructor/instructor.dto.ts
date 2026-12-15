@@ -1,9 +1,15 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+	ApiProperty,
+	ApiPropertyOptional,
+	OmitType
+} from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
 	ArrayMaxSize,
 	ArrayUnique,
+	Equals,
 	IsArray,
+	IsEmail,
 	IsEnum,
 	IsIn,
 	IsInt,
@@ -68,6 +74,19 @@ class PassFailPointRangeDto extends GradePointRangeDto {
 
 }
 
+export class EmailSectionAcquisitionLinkRequestDto {
+
+	@ApiProperty({ format: 'email', maxLength: 254 })
+	@IsEmail()
+	@MaxLength(254)
+	email!: string;
+
+	@ApiProperty({ enum: ['en', 'es'] })
+	@IsIn(['en', 'es'])
+	locale!: 'en' | 'es';
+
+}
+
 export class CreateInstructorSectionGameGradingRuleRequestDto {
 
 	@ApiPropertyOptional({ type: Object })
@@ -101,7 +120,7 @@ export class CreateInstructorSectionGameGradingRuleRequestDto {
 	@Min(1)
 	progressSchemaVersion!: number;
 
-	@ApiProperty({ enum: ['points', 'completion_threshold'] })
+	@ApiProperty({ enum: SectionGameGradingMethod })
 	@IsEnum(SectionGameGradingMethod)
 	method!: SectionGameGradingMethod;
 
@@ -125,6 +144,21 @@ export class CreateInstructorSectionGameGradingRuleRequestDto {
 	@Min(0)
 	@Max(100)
 	completionThresholdPercent?: number;
+
+}
+
+export class SaveInstructorLevelGradingRuleRequestDto extends OmitType(
+	CreateInstructorSectionGameGradingRuleRequestDto,
+	['method', 'levelPoints', 'completionThresholdPercent'] as const,
+) {
+
+	@ApiProperty({ enum: [SectionGameGradingMethod.COMPLETION_POINTS] })
+	@Equals(SectionGameGradingMethod.COMPLETION_POINTS)
+	method!: SectionGameGradingMethod.COMPLETION_POINTS;
+
+	@ApiProperty({ type: Object })
+	@IsObject()
+	levelPoints!: Record<string, number>;
 
 }
 
@@ -348,6 +382,9 @@ class InstructorCourseResponseDto {
 
 class InstructorSectionGameListingSummaryResponseDto {
 
+	@ApiProperty()
+	isPreviousRevision!: boolean;
+
 	@ApiProperty({ format: 'uuid' })
 	id!: string;
 
@@ -363,6 +400,7 @@ class InstructorSectionGameListingSummaryResponseDto {
 	static fromEntity(sectionGameListing: SectionGameListing): InstructorSectionGameListingSummaryResponseDto {
 		return {
 			gameTitle: sectionGameListing.gameVersion.game.title,
+			isPreviousRevision: Boolean(sectionGameListing.revisionOf),
 			id: sectionGameListing.id!,
 			publisherVersion: sectionGameListing.gameVersion.publisherVersion,
 			supportedUntil: sectionGameListing.gameVersion.supportedUntil ?? undefined,
@@ -495,6 +533,9 @@ class InstructorStudentResponseDto {
 
 class InstructorSectionGameListingResponseDto {
 
+	@ApiProperty()
+	isPreviousRevision!: boolean;
+
 	@ApiProperty({ format: 'uuid' })
 	id!: string;
 
@@ -551,7 +592,8 @@ class InstructorSectionGameListingResponseDto {
 
 		return {
 			gameTitle: sectionGameListing.gameVersion.game.title,
-			canCreateInvite: sectionGameListing.designatedPayor === SectionGameListingDesignatedPayor.INSTITUTION
+			isPreviousRevision: Boolean(sectionGameListing.revisionOf),
+			canCreateInvite: !sectionGameListing.revisionOf && sectionGameListing.designatedPayor === SectionGameListingDesignatedPayor.INSTITUTION
 				&& sectionGameListing.canBeAcquired(referenceDate),
 			isGradingFinalized: !!sectionGameListing.gradesFrozenAt,
 			isGradeCalculationPending: !!gradingRule && sectionGameListing.isExpired(referenceDate) && !sectionGameListing.gradesFrozenAt,

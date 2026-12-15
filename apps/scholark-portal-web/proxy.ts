@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import createMiddleware from "next-intl/middleware";
 
 import { API_BASE_URL } from "./feature/api/shared/config/api.config";
-import { getSafeSectionReturnPath } from "./feature/auth/shared/section-return-path";
+import { getSafeSectionReturnPath, isSectionAcquisitionPath } from "./feature/auth/shared/section-return-path";
 import { routing } from "./i18n/routing";
 
 const intlMiddleware = createMiddleware(routing);
@@ -55,6 +55,9 @@ export default async function proxy(request: NextRequest) {
 		url.pathname = `${localePrefix}/section/listing/${legacyAcquisition[1]}/acquire${legacyAcquisition[2] ?? ""}`;
 		return NextResponse.redirect(url, { headers: { "Referrer-Policy": "no-referrer" } });
 	}
+
+	// The acquisition page preserves an emailed fragment client-side before sending a signed-out user to sign-in.
+	if (isSectionAcquisitionPath(pathname)) return intlMiddleware(request);
 
 	const cookie = request.headers.get("cookie");
 	let session: SessionResponse | undefined;

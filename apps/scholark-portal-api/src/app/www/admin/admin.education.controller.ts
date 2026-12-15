@@ -314,9 +314,9 @@ export class AdminEducationController {
 	}
 
 	@Patch('section-game-listings/:id')
-	@ApiOperation({ operationId: 'admin_updateSectionGameListing', summary: 'Update a draft section listing or the prices of a published listing' })
+	@ApiOperation({ operationId: 'admin_updateSectionGameListing', summary: 'Update a section game listing, including published listings' })
 	@ApiOkResponse({ type: GetAdminSectionGameListingResponseDto })
-	@ApiConflictResponse({ description: 'Published listing terms other than pricing require a replacement' })
+	@ApiConflictResponse({ description: 'The listing changed since it was opened or its availability window overlaps another listing' })
 	@ApiNotFoundResponse({ description: 'Section game listing or selected association not found' })
 	async updateSectionGameListing(
 		@Param('id', ParseUUIDPipe) id: string,

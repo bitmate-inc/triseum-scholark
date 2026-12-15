@@ -38,3 +38,7 @@ export function decryptAcquisitionCode(value: string | null | undefined): string
 	decipher.setAuthTag(encrypted.subarray(-16));
 	return Buffer.concat([decipher.update(encrypted.subarray(12, -16)), decipher.final()]).toString('utf8');
 }
+
+export function digestAcquisitionRecipient(email: string): string {
+	return createHmac('sha256', acquisitionCodeKey()).update('recipient:' + email.trim().toLowerCase()).digest('hex');
+}

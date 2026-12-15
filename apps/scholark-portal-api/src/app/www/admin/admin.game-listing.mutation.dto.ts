@@ -82,6 +82,17 @@ export class CreateAdminPublicGameListingRequestDto {
 
 export class UpdateAdminPublicGameListingRequestDto {
 
+	@ApiPropertyOptional({ minimum: 0 })
+	@IsOptional()
+	@IsInt()
+	@Min(0)
+	expectedRevision?: number;
+
+	@ApiPropertyOptional()
+	@IsOptional()
+	@IsUUID()
+	gameVersionId?: string;
+
 	@ApiPropertyOptional({ type: [AdminGameListingPriceGroupRequestDto], minItems: 1 })
 	@IsOptional()
 	@IsArray()

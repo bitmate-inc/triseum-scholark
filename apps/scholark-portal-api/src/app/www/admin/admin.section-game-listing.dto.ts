@@ -74,6 +74,12 @@ class AdminSectionGameListingPublisherResponseDto {
 
 export class AdminSectionGameListingResponseDto {
 
+	@ApiProperty()
+	editRevision!: number;
+
+	@ApiPropertyOptional({ format: 'uuid' })
+	revisionOf?: string;
+
 	@ApiProperty({ format: 'uuid' })
 	id!: string;
 
@@ -164,6 +170,8 @@ export class AdminSectionGameListingResponseDto {
 	static fromEntity(sectionGameListing: SectionGameListing): AdminSectionGameListingResponseDto {
 		const game = sectionGameListing.gameVersion.game;
 		return {
+			editRevision: sectionGameListing.editRevision,
+			revisionOf: sectionGameListing.revisionOf,
 			sectionId: sectionGameListing.section.id!,
 			sectionName: sectionGameListing.section.name,
 			sectionSlug: sectionGameListing.section.slug,

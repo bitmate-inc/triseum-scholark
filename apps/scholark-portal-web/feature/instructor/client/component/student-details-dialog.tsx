@@ -1,8 +1,8 @@
 "use client";
 
-import { X } from "lucide-react";
+import { Modal } from "@repo/ui/modal";
 import { useLocale, useTranslations } from "next-intl";
-import { useId, useRef } from "react";
+import { useState } from "react";
 
 import styles from "../../../../asset/style/instructor.module.css";
 import {
@@ -24,8 +24,7 @@ export function StudentDetailsDialog({ listing, sectionId, student, studentName 
 	const locale = useLocale();
 	const t = useTranslations("instructor");
 	const library = useTranslations("library");
-	const dialogRef = useRef<HTMLDialogElement>(null);
-	const titleId = useId();
+	const [open, setOpen] = useState(false);
 	const [loadDetails, details] = useLazyGetInstructorRosterQuery();
 	const fullListing = details.currentData?.sectionGameListingList.find(({ id }) => id === listing.id);
 	const fullStudent = fullListing?.studentList.find(({ id }) => id === student.id);
@@ -39,17 +38,8 @@ export function StudentDetailsDialog({ listing, sectionId, student, studentName 
 
 	return (
 		<>
-			<button aria-label={t("studentDetailsFor", { studentName })} className={styles.detailsButton} onClick={() => { dialogRef.current?.showModal(); void loadDetails({ sectionId, listingId: listing.id, studentId: student.id }); }} type="button">{t("viewDetails")}</button>
-			<dialog aria-labelledby={titleId} className={styles.detailDialog} onKeyDown={(event) => {
-				if (event.key === "Escape") {
-					event.preventDefault();
-					dialogRef.current?.close();
-				}
-			}} ref={dialogRef}>
-				<header className={styles.dialogHeader}>
-					<div><p className={styles.eyebrow}>{listing.gameTitle}</p><h2 id={titleId}>{studentName}</h2><p>{student.email}</p></div>
-					<button aria-label={library("closeDetails")} className={styles.closeButton} onClick={() => dialogRef.current?.close()} type="button"><X aria-hidden="true"/></button>
-				</header>
+			<button aria-label={t("studentDetailsFor", { studentName })} className={styles.detailsButton} onClick={(event) => { event.currentTarget.focus(); setOpen(true); void loadDetails({ sectionId, listingId: listing.id, studentId: student.id }); }} type="button">{t("viewDetails")}</button>
+			{open && <Modal title={studentName} description={<>{listing.gameTitle} · {student.email}</>} closeLabel={library("closeDetails")} onClose={() => setOpen(false)}>
 				<div className={styles.dialogBody} aria-busy={details.isFetching}>
 					{details.isFetching && <p role="status">{t("loadingStudentDetails")}</p>}
 					{details.isError && <p role="alert">{t("studentDetailsLoadFailed")}</p>}
@@ -93,7 +83,7 @@ export function StudentDetailsDialog({ listing, sectionId, student, studentName 
 						) : <p>{details.isFetching ? t("loadingStudentDetails") : details.isError ? t("gradeUnavailable") : fullListing?.isGradeCalculationPending ? t("gradingCalculating") : gradingRule ? t("gradePending") : t("gradingRuleMissing")}</p>}
 					</section>
 				</div>
-			</dialog>
+			</Modal>}
 		</>
 	);
 }

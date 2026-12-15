@@ -84,6 +84,10 @@ const libraryApi = api.injectEndpoints({
 			providesTags: ["Library"],
 			query: () => "/api/v1/user/me/library?scope=section&view=summary",
 		}),
+		getUserLibraryItem: build.query<UserLibraryResponse, string>({
+			providesTags: ["Library"],
+			query: (licenseId) => `/api/v1/user/me/library/${licenseId}`,
+		}),
 		launchGame: build.mutation<{ licenseId: string; launchUrl: string; launchTicket: string; gameVersionId: string; validForSeconds: number }, string>({
 			query: (licenseId) => ({
 				url: `/api/v1/user/me/library/${licenseId}/launch`,
@@ -93,4 +97,4 @@ const libraryApi = api.injectEndpoints({
 	}),
 });
 
-export const { useGetUserLibraryQuery, useLaunchGameMutation } = libraryApi;
+export const { useGetUserLibraryQuery, useLazyGetUserLibraryItemQuery, useLaunchGameMutation } = libraryApi;

@@ -69,7 +69,7 @@ describe(AcquireSectionGameListingCommand.name, () => {
 		const canBeAcquired = jest.spyOn(context.sectionGameListing, 'canBeAcquired');
 		const result = await execute(context);
 
-		expect(canBeAcquired).toHaveBeenCalledWith(context.paymentAttempt.createdAt);
+		expect(canBeAcquired).toHaveBeenCalledWith(context.paymentAttempt.createdAt, true);
 		expect(result.validationResult?.errorMessage).toContain('User not found');
 	});
 

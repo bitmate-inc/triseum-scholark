@@ -10,6 +10,7 @@ import { CalculateGameLicenseGradeCommand } from './command/calculate.game.licen
 import { CreateInstructorInvitationCommand } from './command/create.instructor.invitation.command';
 import { CreateSectionGameGradingRuleCommand } from './command/create.section.game.grading.rule.command';
 import { CreateSectionInviteCommand } from './command/create.section.invite.command';
+import { EmailSectionAcquisitionLinkCommand } from './command/email.section.acquisition.link.command';
 import { FreezeDueSectionGradesCommand } from './command/freeze.due.section.grades.command';
 import { AcquisitionCode } from './model/acquisition.code.entity';
 import { AcquisitionCodeRedemption } from './model/acquisition.code.redemption.entity';
@@ -50,6 +51,7 @@ import { AcquisitionCodeIssuer } from './service/acquisition.code.issuer';
 		RedeemAcquisitionCodeCommand,
 		CreateSectionGameGradingRuleCommand,
 		CreateSectionInviteCommand,
+		EmailSectionAcquisitionLinkCommand,
 		AcquisitionCodeIssuer,
 		CalculateGameLicenseGradeCommand,
 		FreezeDueSectionGradesCommand,
@@ -93,6 +95,7 @@ import { AcquisitionCodeIssuer } from './service/acquisition.code.issuer';
 		RedeemAcquisitionCodeCommand,
 		CreateSectionGameGradingRuleCommand,
 		CreateSectionInviteCommand,
+		EmailSectionAcquisitionLinkCommand,
 		AcquisitionCodeIssuer,
 		CalculateGameLicenseGradeCommand,
 		FreezeDueSectionGradesCommand,

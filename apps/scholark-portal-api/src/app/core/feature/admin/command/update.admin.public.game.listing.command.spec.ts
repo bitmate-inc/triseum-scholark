@@ -8,14 +8,16 @@ function createCommand() {
 		endAt: undefined as Date | undefined,
 		gameVersion,
 		id: 'listing-id',
+		editRevision: 0,
 		isPublished: jest.fn().mockReturnValue(true),
-		priceGroupList: { removeAll: jest.fn() },
+		priceGroupList: { getItems: jest.fn().mockReturnValue([]) },
 		startAt: new Date('2026-01-01T00:00:00.000Z'),
 	};
 	const publicGameListingRepository = {
 		findForAdminUpdate: jest.fn().mockResolvedValue(listing),
 		findByGameVersion: jest.fn().mockResolvedValue([]),
 		save: jest.fn(),
+		preserveAcquisitionTerms: jest.fn(),
 	};
 	const gameVersionRepository = { findOneBy: jest.fn().mockResolvedValue(gameVersion) };
 	const unitOfWork = { transactional: jest.fn((work: () => Promise<unknown>) => work()) };
@@ -41,11 +43,12 @@ describe(UpdateAdminPublicGameListingCommand.name, () => {
 		expect(publicGameListingRepository.save).toHaveBeenCalledTimes(1);
 	});
 
-	it('rejects changing published listing terms while closing it', async () => {
+	it('rejects a stale published listing edit', async () => {
 		const { command, publicGameListingRepository } = createCommand();
 
 		await expect(command.execute('game-id', 'listing-id', {
 			available: false,
+			expectedRevision: 1,
 			endAt: new Date('2026-06-01T00:00:00.000Z'),
 		})).rejects.toBeInstanceOf(ConflictException);
 

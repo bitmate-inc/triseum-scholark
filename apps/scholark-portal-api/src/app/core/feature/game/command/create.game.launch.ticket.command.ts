@@ -59,7 +59,7 @@ export class CreateGameLaunchTicketCommand {
 		}
 
 		const license = await this.gameLicenseRepository.findOwnedById(data.userId, data.licenseId);
-		if (!license || !license.isActive() || !license.gameVersion.isPublished() || !isGameVersionSupported(license.gameVersion)) {
+		if (!license || !license.isActive() || !isGameVersionSupported(license.gameVersion)) {
 			return CreateGameLaunchTicketCommandResult.unavailableFail();
 		}
 

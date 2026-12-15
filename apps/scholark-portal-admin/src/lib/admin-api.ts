@@ -115,6 +115,8 @@ export interface CreateCourseInput {
 export type UpdateCourseInput = Partial<CreateCourseInput> & { status?: Course['status'] };
 
 export interface SectionGameListing {
+	editRevision: number;
+	revisionOf?: string;
 	courseId?: string;
 	sectionId: string;
 	sectionName: string;
@@ -188,6 +190,7 @@ export interface CreateAdminSectionGameListingInput {
 }
 
 export type UpdateAdminSectionGameListingInput = Omit<Partial<CreateAdminSectionGameListingInput>, 'customizationId' | 'includedLicenseQuantity' | 'price' | 'includedLicensePrice' | 'additionalLicensePrice' | 'licenseDurationDays' | 'licenseEndAt' | 'publishedAt'> & {
+	expectedRevision?: number;
 	customizationId?: string | null;
 	includedLicenseQuantity?: number | null;
 	price?: AdminGameListingPrice | null;
@@ -297,6 +300,7 @@ export interface AdminGameProfile extends AdminGame {
 	description?: string;
 	summary?: string;
 	versionList: {
+		editRevision: number;
 		customizationList: AdminGameCustomizationProfile[];
 		description?: string;
 		id: string;
@@ -306,6 +310,7 @@ export interface AdminGameProfile extends AdminGame {
 		supportedUntil?: string;
 		runUrl: string;
 		publicListingList: {
+			editRevision: number;
 			available: boolean;
 			endAt?: string;
 			id: string;
@@ -399,6 +404,8 @@ export interface CreateAdminPublicGameListingInput {
 }
 
 export interface UpdateAdminPublicGameListingInput {
+	gameVersionId?: string;
+	expectedRevision?: number;
 	available?: boolean;
 	endAt?: string | null;
 	priceGroupList?: AdminGameListingPriceGroupInput[];
@@ -416,6 +423,7 @@ export interface CreateAdminGameVersionInput {
 }
 
 export type UpdateAdminGameVersionInput = Partial<Omit<CreateAdminGameVersionInput, 'publishedAt' | 'progressStructure' | 'supportedUntil'>> & {
+	expectedRevision?: number;
 	publishedAt?: string | null;
 	progressStructure?: AdminGameProgressStructure | null;
 	eventMappings?: AdminGameProgressStructure["eventMappings"];

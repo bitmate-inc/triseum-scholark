@@ -1,3 +1,4 @@
+import { LockMode } from '@mikro-orm/core';
 import { randomBytes } from 'node:crypto';
 
 import { BadRequestException, Injectable } from '@nestjs/common';
@@ -12,11 +13,13 @@ import { GameAcquisitionEventRepository } from '../../game/repository/game.acqui
 import type { User } from '../../user/model/user.entity';
 import {
 	digestAcquisitionCode,
+	digestAcquisitionRecipient,
 	encryptAcquisitionCode,
 	getAcquisitionCodeSuffix
 } from '../model/acquisition.code.util';
 import { SectionGameListing, SectionGameListingDesignatedPayor } from '../model/section.game.listing.entity';
 import { AcquisitionCodeRepository } from '../repository/acquisition.code.repository';
+import { SectionGameListingRepository } from '../repository/section.game.listing.repository';
 
 @Injectable()
 export class AcquisitionCodeIssuer {
@@ -25,6 +28,7 @@ export class AcquisitionCodeIssuer {
 		private readonly acquisitionCodeRepository: AcquisitionCodeRepository,
 		private readonly acquisitionEventRepository: GameAcquisitionEventRepository,
 		private readonly unitOfWork: MikroOrmUnitOfWork,
+		private readonly listingRepository: SectionGameListingRepository,
 	) {}
 
 	issue(
@@ -33,18 +37,25 @@ export class AcquisitionCodeIssuer {
 		quantity: number,
 		actorUser: User,
 		actorType: GameAcquisitionEventActorType,
+		recipientEmail?: string,
 	): Promise<string[]> {
-		return this.unitOfWork.transactional(() => this.issueTransactional(sectionGameListing, expiresAt, quantity, actorUser, actorType));
+		return this.unitOfWork.transactional(() => this.issueTransactional(sectionGameListing, expiresAt, quantity, actorUser, actorType, recipientEmail));
 	}
 
 	private async issueTransactional(
-		sectionGameListing: SectionGameListing,
+		originalListing: SectionGameListing,
 		expiresAt: Date,
 		quantity: number,
 		actorUser: User,
 		actorType: GameAcquisitionEventActorType,
+		recipientEmail?: string,
 	): Promise<string[]> {
-		if (sectionGameListing.designatedPayor !== SectionGameListingDesignatedPayor.INSTITUTION) {
+		const expectedRevision = originalListing.editRevision;
+		const sectionGameListing = await this.listingRepository.findOneBy({ id: originalListing.id }, { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true });
+		if (!sectionGameListing || sectionGameListing.editRevision !== expectedRevision) {
+			throw new BadRequestException('The listing changed. Reload it before issuing a code.');
+		}
+		if (sectionGameListing.revisionOf || sectionGameListing.designatedPayor !== SectionGameListingDesignatedPayor.INSTITUTION) {
 			throw new BadRequestException('Acquisition codes require an institution-funded section game listing.');
 		}
 
@@ -55,7 +66,8 @@ export class AcquisitionCodeIssuer {
 		const codeList = Array.from({ length: quantity }, () => this.generateCode());
 		const acquisitionCodeList = codeList.map((code) => this.acquisitionCodeRepository.create({
 			codeDigest: digestAcquisitionCode(code),
-			encryptedCode: encryptAcquisitionCode(code),
+			encryptedCode: recipientEmail ? undefined : encryptAcquisitionCode(code),
+			recipientEmailDigest: recipientEmail ? digestAcquisitionRecipient(recipientEmail) : undefined,
 			codeSuffix: getAcquisitionCodeSuffix(code),
 			expiresAt,
 			sectionGameListing,

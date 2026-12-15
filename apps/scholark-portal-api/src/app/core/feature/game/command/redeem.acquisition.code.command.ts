@@ -13,7 +13,7 @@ import { Validator } from '../../../infrastructure/validation/validator/validato
 import { Currency } from '../../../shared/commerce/model/currency';
 import { Money } from '../../../shared/commerce/model/money.entity';
 import { AcquisitionCode } from '../../education/model/acquisition.code.entity';
-import { digestAcquisitionCode } from '../../education/model/acquisition.code.util';
+import { digestAcquisitionCode, digestAcquisitionRecipient } from '../../education/model/acquisition.code.util';
 import { SectionGameListing , SectionGameListingDesignatedPayor } from '../../education/model/section.game.listing.entity';
 import { AcquisitionCodeRepository } from '../../education/repository/acquisition.code.repository';
 import { SectionGameListingRepository } from '../../education/repository/section.game.listing.repository';
@@ -84,6 +84,21 @@ export class RedeemAcquisitionCodeCommand {
 		private readonly userRepository: UserEntityRepository,
 	) {}
 
+	async resolvePreviousInvite(data: RedeemAcquisitionCodeCommandData): Promise<string | undefined> {
+		const [code, user] = await Promise.all([
+			this.acquisitionCodeRepository.findForRedemption(digestAcquisitionCode(data.code)),
+			this.userRepository.findOneBy({ id: data.userId }),
+		]);
+		const listing = code?.sectionGameListing;
+		if (!code || code.revokedAt || code.expiresAt <= new Date() || !user?.isActive() || !listing?.revisionOf
+			|| (listing.revisionOf !== data.sectionGameListingId && listing.id !== data.sectionGameListingId)
+			|| listing.designatedPayor !== SectionGameListingDesignatedPayor.INSTITUTION
+			|| (code.recipientEmailDigest && code.recipientEmailDigest !== digestAcquisitionRecipient(user.email))) {
+			return undefined;
+		}
+		return listing.id;
+	}
+
 	async execute(data: RedeemAcquisitionCodeCommandData): Promise<RedeemAcquisitionCodeCommandResult> {
 		return this.unitOfWork.transactional(() => this.executeTransactional(data));
 	}
@@ -94,11 +109,18 @@ export class RedeemAcquisitionCodeCommand {
 			return RedeemAcquisitionCodeCommandResult.fail({ validationResult });
 		}
 
-		const sectionGameListing = await this.sectionGameListingRepository.findForLicenseIssuance(data.sectionGameListingId);
+		const requestedListing = await this.sectionGameListingRepository.findForLicenseIssuance(data.sectionGameListingId);
 		const user = await this.userRepository.findOneBy({ id: data.userId });
 		const acquisitionCode = await this.acquisitionCodeRepository.findForRedemption(digestAcquisitionCode(data.code));
 
-		if (!sectionGameListing || !user || !sectionGameListing.canBeAcquired() || !isGameVersionSupported(sectionGameListing.gameVersion)
+		const codeListing = acquisitionCode?.sectionGameListing;
+		const sectionGameListing = codeListing?.revisionOf === data.sectionGameListingId
+			? await this.sectionGameListingRepository.findForLicenseIssuance(codeListing.id!)
+			: requestedListing;
+
+		const now = new Date();
+		if (!sectionGameListing || !user || (sectionGameListing.revisionOf ? !sectionGameListing.isAvailable(now) : !sectionGameListing.canBeAcquired(now))
+			|| !isGameVersionSupported(sectionGameListing.gameVersion)
 			|| (sectionGameListing.customization && !sectionGameListing.customization.isPublished())) {
 			return RedeemAcquisitionCodeCommandResult.unavailableFail();
 		}
@@ -107,7 +129,6 @@ export class RedeemAcquisitionCodeCommand {
 			return RedeemAcquisitionCodeCommandResult.invalidCodeFail();
 		}
 
-		const now = new Date();
 		if (sectionGameListing.licenseEndAt != null && sectionGameListing.licenseEndAt <= now) {
 			return RedeemAcquisitionCodeCommandResult.unavailableFail();
 		}
@@ -123,7 +144,7 @@ export class RedeemAcquisitionCodeCommand {
 			return RedeemAcquisitionCodeCommandResult.alreadyAcquiredFail();
 		}
 
-		const redemption = await this.acquisitionCodeRepository.claim(acquisitionCode, data.userId, now);
+		const redemption = await this.acquisitionCodeRepository.claim(acquisitionCode, data.userId, now, user);
 		if (!redemption) {
 			return RedeemAcquisitionCodeCommandResult.invalidCodeFail();
 		}

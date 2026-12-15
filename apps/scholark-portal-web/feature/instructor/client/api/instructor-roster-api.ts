@@ -26,12 +26,20 @@ export type InstructorRosterStudent = Omit<InstructorStudentResponseDto, "gradeR
 type InstructorGradingRule = Omit<InstructorSectionGameGradingRuleResponseDto, "config"> & { config: InstructorGradingConfig };
 export type InstructorRosterListing = Omit<InstructorSectionGameListingResponseDto, "studentList" | "gradingRule"> & {
 	studentList: InstructorRosterStudent[];
+	isPreviousRevision?: boolean;
 	gradingRule?: InstructorGradingRule;
 };
 type InstructorRoster = Omit<InstructorSectionResponseDto, "sectionGameListingList"> & { sectionGameListingList: InstructorRosterListing[] };
 
 const rosterApi = api.injectEndpoints({
 	endpoints: (build) => ({
+		emailSectionAcquisitionLink: build.mutation<void, { sectionId: string; listingId: string; email: string; locale: "en" | "es" }>({
+			query: ({ sectionId, listingId, ...body }) => ({
+				url: `/api/v1/instructor/me/sections/${sectionId}/game-listings/${listingId}/acquisition-email`,
+				method: "POST",
+				body,
+			}),
+		}),
 		getInstructorProgressStatistics: build.query<{
 			studentCount: number;
 			reportingCount: number;
@@ -41,11 +49,12 @@ const rosterApi = api.injectEndpoints({
 		}),
 		getInstructorAcquisitionLinks: build.query<{
 			designatedPayor: "student" | "institution";
+			canEmail: boolean;
 			codeList: { id: string; code?: string; codeSuffix: string; expiresAt: string; usedCount: number }[];
 		}, { sectionId: string; listingId: string }>({
 			query: ({ sectionId, listingId }) => `/api/v1/instructor/me/sections/${sectionId}/game-listings/${listingId}/acquisition-links`,
 		}),
-		saveInstructorGradingRule: build.mutation<InstructorGradingRule, { sectionId: string; listingId: string; config: InstructorGradingConfig }>({
+		saveInstructorGradingRule: build.mutation<InstructorGradingRule, { sectionId: string; listingId: string; config: Omit<InstructorGradingConfig, "method" | "completionThresholdPercent"> & { method: "completion_points"; levelPoints: Record<string, number> } }>({
 			query: ({ sectionId, listingId, config }) => ({
 				url: `/api/v1/instructor/me/sections/${sectionId}/game-listings/${listingId}/grading-rules`,
 				method: "POST",
@@ -65,4 +74,4 @@ const rosterApi = api.injectEndpoints({
 	}),
 });
 
-export const { useGetInstructorProgressStatisticsQuery, useGetInstructorAcquisitionLinksQuery, useGetInstructorRosterQuery, useLazyGetInstructorRosterQuery, useSaveInstructorGradingRuleMutation } = rosterApi;
+export const { useEmailSectionAcquisitionLinkMutation, useGetInstructorProgressStatisticsQuery, useGetInstructorAcquisitionLinksQuery, useGetInstructorRosterQuery, useLazyGetInstructorRosterQuery, useSaveInstructorGradingRuleMutation } = rosterApi;

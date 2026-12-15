@@ -47,6 +47,9 @@ export class GameProgressSnapshot {
 	@Property({ type: 'json' })
 	content!: GameProgressSnapshotContent;
 
+	@Property({ type: 'json', nullable: true, hidden: true, lazy: true })
+	schemaHistory?: Record<string, { content: GameProgressSnapshotContent; updatedAt: string }>;
+
 	@Property({ type: 'uuid', nullable: true })
 	revisionId?: string;
 

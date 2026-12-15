@@ -67,14 +67,14 @@ export class RevalidateGamePaymentAttemptCommand {
 
 	private assertSessionMatchesAttempt(session: Stripe.Checkout.Session, attempt: NonNullable<Awaited<ReturnType<GamePaymentAttemptRepository['findByIdAndUser']>>>): void {
 		const purchaseType = attempt.sectionGameListing ? 'section' : 'public';
-		const expectedListingId = attempt.publicListing?.id ?? attempt.sectionGameListing?.id;
+		const expectedListingId = attempt.publicListing?.revisionOf ?? attempt.publicListing?.id ?? attempt.sectionGameListing?.revisionOf ?? attempt.sectionGameListing?.id;
 		const metadata = session.metadata ?? {};
 		const metadataMatchesAttempt =
 			metadata.attemptId === attempt.id
 			&& metadata.userId === attempt.user.id
 			&& metadata.purchaseType === purchaseType
 			&& metadata.listingId === expectedListingId
-			&& (purchaseType !== 'section' || metadata.sectionGameListingId === attempt.sectionGameListing?.id)
+			&& (purchaseType !== 'section' || metadata.sectionGameListingId === (attempt.sectionGameListing?.revisionOf ?? attempt.sectionGameListing?.id))
 			&& session.client_reference_id === attempt.user.id;
 		if (!metadataMatchesAttempt) {
 			throw new Error('Stripe Checkout metadata does not match the payment attempt');

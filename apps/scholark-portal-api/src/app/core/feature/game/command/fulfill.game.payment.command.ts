@@ -45,6 +45,7 @@ export class FulfillGamePaymentCommand {
 
 		await this.unitOfWork.transactional(async () => {
 			const attemptId = session.metadata?.attemptId;
+			await this.paymentAttemptRepository.lockListingForFulfillment(attemptId, session.id);
 			let attempt: GamePaymentAttempt | undefined;
 
 			if (attemptId) {
@@ -67,8 +68,8 @@ export class FulfillGamePaymentCommand {
 			const metadataMatchesAttempt =
 				(!session.client_reference_id || session.client_reference_id === attempt.user.id)
 				&& (!session.metadata?.userId || session.metadata.userId === attempt.user.id)
-				&& (!session.metadata?.listingId || session.metadata.listingId === (attempt.publicListing?.id ?? attempt.sectionGameListing?.id))
-				&& (!session.metadata?.sectionGameListingId || session.metadata.sectionGameListingId === attempt.sectionGameListing?.id)
+				&& (!session.metadata?.listingId || session.metadata.listingId === (attempt.publicListing?.revisionOf ?? attempt.publicListing?.id ?? attempt.sectionGameListing?.revisionOf ?? attempt.sectionGameListing?.id))
+				&& (!session.metadata?.sectionGameListingId || session.metadata.sectionGameListingId === (attempt.sectionGameListing?.revisionOf ?? attempt.sectionGameListing?.id))
 				&& session.metadata?.purchaseType === purchaseType;
 
 			if (!metadataMatchesAttempt) {

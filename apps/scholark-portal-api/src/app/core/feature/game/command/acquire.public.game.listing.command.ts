@@ -12,7 +12,7 @@ import { GameAcquisition, GameAcquisitionMechanism } from '../model/game.acquisi
 import { Game } from '../model/game.entity';
 import { GameLicense } from '../model/game.license.entity';
 import { GamePaymentAttempt } from '../model/game.payment.attempt.entity';
-import { isGameVersionSupported } from '../model/game.version.entity';
+import { isGameVersionSupported, wasGameVersionPublished } from '../model/game.version.entity';
 import { GameAcquisitionRepository } from '../repository/game.acquisition.repository';
 import { GameLicenseRepository } from '../repository/game.license.repository';
 import { GameVersionRepository } from '../repository/game.version.repository';
@@ -80,7 +80,7 @@ export class AcquirePublicListingCommand {
 			return AcquirePublicListingCommandResult.fail({ validationResult });
 		}
 
-		const publicListing = await this.publicListingRepository.findForAcquisition(data.publicListingId);
+		const publicListing = await this.publicListingRepository.findForAcquisition(data.publicListingId, true);
 		const paymentAttempt = data.paymentAttempt;
 		const paymentAttemptCreatedAt = paymentAttempt.createdAt;
 		const listingEndAt = paymentAttempt.publicListingEndAtSnapshotted
@@ -91,7 +91,7 @@ export class AcquirePublicListingCommand {
 			|| paymentAttempt.publicListing?.id !== publicListing.id
 			|| paymentAttempt.user.id !== data.userId
 			|| !publicListing.canBeAcquired(paymentAttemptCreatedAt, listingEndAt)
-			|| !publicListing.gameVersion.isPublished(paymentAttemptCreatedAt)
+			|| !wasGameVersionPublished(publicListing.gameVersion, paymentAttemptCreatedAt)
 			|| !isGameVersionSupported(publicListing.gameVersion)
 			|| !publicListing.gameVersion.game.isPublished(paymentAttemptCreatedAt)) {
 			return AcquirePublicListingCommandResult.publicListingNotFoundFail();

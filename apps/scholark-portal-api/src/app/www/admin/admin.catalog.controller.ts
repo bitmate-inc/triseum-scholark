@@ -232,9 +232,9 @@ export class AdminCatalogController {
 	}
 
 	@Patch('games/:id/versions/:versionId')
-	@ApiOperation({ operationId: 'admin_updateGameVersion', summary: 'Update a game version or the support date of a published version' })
+	@ApiOperation({ operationId: 'admin_updateGameVersion', summary: 'Update a game version, including published versions' })
 	@ApiOkResponse({ type: GetAdminGameResponseDto })
-	@ApiConflictResponse({ description: 'Only support dates can change on published versions, or the version data conflicts' })
+	@ApiConflictResponse({ description: 'The version changed since it was opened or its publisher version conflicts' })
 	@ApiNotFoundResponse({ description: 'Game version not found' })
 	async updateGameVersion(
 		@Param('id', ParseUUIDPipe) id: string,
@@ -279,7 +279,7 @@ export class AdminCatalogController {
 	}
 
 	@Patch('games/:id/public-listings/:listingId')
-	@ApiOperation({ operationId: 'admin_updatePublicGameListing', summary: 'Update a draft public listing, edit prices, or close a published listing' })
+	@ApiOperation({ operationId: 'admin_updatePublicGameListing', summary: 'Update a public listing' })
 	@ApiOkResponse({ type: GetAdminGameResponseDto })
 	@ApiNotFoundResponse({ description: 'Public listing not found for this game' })
 	async updatePublicGameListing(

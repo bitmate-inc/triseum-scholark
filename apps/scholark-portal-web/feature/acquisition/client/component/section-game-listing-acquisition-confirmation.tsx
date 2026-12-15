@@ -19,7 +19,7 @@ import {
 	useNow,
 	useTranslations
 } from "next-intl";
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 import styles from "../../../../asset/style/acquisition.module.css";
 import { Link, useRouter } from "../../../../i18n/navigation";
@@ -28,37 +28,54 @@ import { getApiErrorMessage } from "../../../auth/client/lib/api-error";
 import type { SectionGameListing } from "../../../catalog/shared/model/education";
 import { formatListingPrice } from "../../../catalog/shared/model/game";
 import { useGetUserLibraryQuery } from "../../../library/client/api/library-api";
-import { useAcquireSectionGameListingMutation } from "../api/acquisition-api";
+import { useAcquireSectionGameListingMutation, useGetPreviousInviteQuery } from "../api/acquisition-api";
 import { SectionGameListingCodeRedemption } from "./section-game-listing-code-redemption";
 
-export function SectionGameListingAcquisitionConfirmation({ sectionGameListing, initialCode }: { sectionGameListing: SectionGameListing; initialCode?: string }) {
+function subscribeToInviteFragment(callback: () => void) {
+	window.addEventListener("hashchange", callback);
+	return () => window.removeEventListener("hashchange", callback);
+}
+
+export function SectionGameListingAcquisitionConfirmation({ sectionGameListing: currentListing, initialCode, listingLinkId }: { sectionGameListing?: SectionGameListing; initialCode?: string; listingLinkId: string }) {
 	const locale = useLocale();
 	const format = useFormatter();
 	const now = useNow();
 	const t = useTranslations("acquisition");
 	const catalog = useTranslations("catalog");
 	const router = useRouter();
-	const supportEnded = Boolean(sectionGameListing.supportedUntil && sectionGameListing.supportedUntil < now.toISOString().slice(0, 10));
-	const returnPath = `/section/listing/${sectionGameListing.id}/acquire${initialCode ? `?code=${encodeURIComponent(initialCode)}` : ""}`;
+	const returnPath = `/section/listing/${listingLinkId}/acquire${initialCode ? `?code=${encodeURIComponent(initialCode)}` : ""}`;
+	const storageKey = `section-invite:${listingLinkId}`;
+	const inviteCode = useSyncExternalStore(subscribeToInviteFragment, () => {
+		const fragment = new URLSearchParams(window.location.hash.slice(1)).get("code");
+		if (fragment && /^[0-9a-f-]{24,27}$/i.test(fragment)) return fragment;
+		try { return sessionStorage.getItem(storageKey) ?? ""; } catch { return ""; }
+	}, () => undefined);
 	const session = useAuthGetSessionQuery();
+	const code = initialCode || inviteCode || "";
+	const previousInvite = useGetPreviousInviteQuery({ sectionGameListingId: listingLinkId, code }, { skip: !code || !session.data });
+	const sectionGameListing = previousInvite.currentData?.sectionGameListing ?? currentListing;
+	const supportEnded = Boolean(sectionGameListing?.supportedUntil && sectionGameListing.supportedUntil < now.toISOString().slice(0, 10));
 	const library = useGetUserLibraryQuery(undefined, { skip: !session.data });
 	const [acquire, acquisition] = useAcquireSectionGameListingMutation();
 	const activeLicense = library.data?.itemList.find(
-		(item) => item.isActive && item.sectionGameListingId === sectionGameListing.id,
+		(item) => item.isActive && item.sectionGameListingId === sectionGameListing?.id,
 	);
 	const scheduledLicense = library.data?.itemList.find(
-		(item) => item.status === "scheduled" && item.sectionGameListingId === sectionGameListing.id,
+		(item) => item.status === "scheduled" && item.sectionGameListingId === sectionGameListing?.id,
 	);
 	const sessionUnavailable = session.isError && (!("status" in session.error) || session.error.status !== 401);
 
 	useEffect(() => {
-		if (!supportEnded && !session.isLoading && !sessionUnavailable && (!session.data || session.isError)) {
+		if ((!supportEnded || code) && (currentListing || code) && inviteCode !== undefined && !session.isLoading && !sessionUnavailable && (!session.data || session.isError)) {
+			if (inviteCode) {
+				try { sessionStorage.setItem(storageKey, inviteCode); } catch { /* Reopen the email after sign-in if storage is unavailable. */ }
+			}
 			router.replace(`/auth/login?backTo=${encodeURIComponent(returnPath)}`);
 		}
-	}, [returnPath, router, session.data, session.isError, session.isLoading, sessionUnavailable, supportEnded]);
+	}, [returnPath, router, session.data, session.isError, session.isLoading, sessionUnavailable, supportEnded, code, currentListing, inviteCode, storageKey]);
 
 	async function confirm() {
-		if (activeLicense || scheduledLicense) {
+		if (!sectionGameListing || activeLicense || scheduledLicense) {
 			return;
 		}
 
@@ -68,7 +85,15 @@ export function SectionGameListingAcquisitionConfirmation({ sectionGameListing, 
 		}
 	}
 
-	if (supportEnded) {
+	if (inviteCode === undefined || previousInvite.isFetching) {
+		return <main className={styles.page}><p>{t("checkingAccount")}</p></main>;
+	}
+
+	if (!sectionGameListing && (!code || session.data)) {
+		return <main className={styles.page}><h1>{t("sectionAcquireError")}</h1><p>{t("checkoutUnavailable")}</p></main>;
+	}
+
+	if (supportEnded && sectionGameListing) {
 		return <main className={styles.page}>
 			<h1>{sectionGameListing.game.title}</h1>
 			<p>{catalog("gameVersionSupportEnded")}</p>
@@ -80,7 +105,7 @@ export function SectionGameListingAcquisitionConfirmation({ sectionGameListing, 
 		return <main className={styles.page}><h1>{t("sectionAcquireError")}</h1><p className={styles.detail}>{t("accountCheckFailed")}</p><Button onClick={() => void session.refetch()} type="button">{t("tryAgain")}</Button></main>;
 	}
 
-	if (session.isLoading || !session.data || library.isLoading) {
+	if (!sectionGameListing || session.isLoading || !session.data || library.isLoading) {
 		return <main className={styles.page}><p>{t("checkingAccount")}</p></main>;
 	}
 
@@ -99,11 +124,22 @@ export function SectionGameListingAcquisitionConfirmation({ sectionGameListing, 
 		);
 	}
 
+	const summary = <section className={`${styles.summary} ${styles.sectionSummary}`}>
+		{sectionGameListing.game.cover ? <div className={styles.cover}><Image alt="" fill sizes="180px" src={sectionGameListing.game.cover.src}/></div> : null}
+		<div><p className={styles.kicker}>{sectionGameListing.section.name}</p><h2>{sectionGameListing.game.title}</h2></div>
+		<p className={styles.summaryDescription}>{sectionGameListing.game.summary}</p>
+	</section>;
+
 	if (!library.error && sectionGameListing.designatedPayor === "institution") {
 		return <main className={styles.page}>
-			<p className={styles.kicker}>{sectionGameListing.section.name}</p>
-			<h1>{sectionGameListing.game.title}</h1>
-			<SectionGameListingCodeRedemption sectionGameListingId={sectionGameListing.id} initialCode={initialCode}/>
+			<p className={styles.kicker}>{t("forCreditAcquisition")}</p>
+			<h1>{t("addSectionGame")}</h1>
+			{summary}
+			{inviteCode !== undefined && <SectionGameListingCodeRedemption key={code} sectionGameListingId={listingLinkId} initialCode={code} onRedeemed={() => {
+				try { sessionStorage.removeItem(storageKey); } catch { /* Storage is unavailable. */ }
+				window.history.replaceState(window.history.state, "", window.location.pathname);
+			}}/>}
+			<div className={styles.actions}><Link className={buttonVariants({ variant: "outline" })} href={`/section/${sectionGameListing.section.slug}`}>{t("returnToSection")}</Link></div>
 		</main>;
 	}
 
@@ -127,11 +163,7 @@ export function SectionGameListingAcquisitionConfirmation({ sectionGameListing, 
 		<main className={styles.page}>
 			<p className={styles.kicker}>{t("forCreditAcquisition")}</p>
 			<h1>{t("addSectionGame")}</h1>
-			<section className={`${styles.summary} ${styles.sectionSummary}`}>
-				{sectionGameListing.game.cover ? <div className={styles.cover}><Image alt="" fill sizes="180px" src={sectionGameListing.game.cover.src}/></div> : null}
-				<div><p className={styles.kicker}>{sectionGameListing.section.name}</p><h2>{sectionGameListing.game.title}</h2></div>
-				<p className={styles.summaryDescription}>{sectionGameListing.game.summary}</p>
-			</section>
+			{summary}
 			<dl className={styles.checkoutFacts}>
 				<div><dt>{t("currentPrice")}</dt><dd>{price}</dd></div>
 				{sectionGameListing.licenseEndAt

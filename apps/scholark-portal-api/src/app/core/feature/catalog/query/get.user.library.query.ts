@@ -20,10 +20,10 @@ export class GetUserLibraryQuery {
 
 	constructor(private readonly entityManager: EntityManager) {}
 
-	async execute(userId: string, sectionOnly = false): Promise<UserLibraryItem[]> {
+	async execute(userId: string, sectionOnly = false, licenseId?: string): Promise<UserLibraryItem[]> {
 		const licenseList = await this.entityManager.find(
 			GameLicense,
-			{ user: userId, ...(sectionOnly ? { sectionGameListing: { $ne: null } } : {}) },
+			{ user: userId, ...(licenseId && { id: licenseId }), ...(sectionOnly ? { sectionGameListing: { $ne: null } } : {}) },
 			{
 				populate: [
 					'gameVersion.game',

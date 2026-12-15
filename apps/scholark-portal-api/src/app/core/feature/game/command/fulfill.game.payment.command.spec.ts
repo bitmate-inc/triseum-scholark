@@ -36,6 +36,7 @@ function createCommand(purchaseType: 'public' | 'section') {
 		payment_status: 'paid',
 	} as unknown as Stripe.Checkout.Session;
 	const paymentAttemptRepository = {
+		lockListingForFulfillment: jest.fn(),
 		findByIdForUpdate: jest.fn().mockResolvedValue(attempt),
 		findByCheckoutSessionIdForUpdate: jest.fn().mockResolvedValue(attempt),
 		save: jest.fn().mockImplementation(async (value) => value),

@@ -113,6 +113,7 @@ function createContext(purchaseType: 'public' | 'section', sessionOverrides: Par
 		redisClient as never,
 		{ portalUrl: 'https://portal.example.test' } as never,
 		fulfillGamePaymentCommand as never,
+		{ transactional: (work: () => Promise<unknown>) => work() } as never,
 	);
 
 	return {

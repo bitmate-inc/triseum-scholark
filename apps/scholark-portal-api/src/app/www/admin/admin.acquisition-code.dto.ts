@@ -143,7 +143,7 @@ export class AdminAcquisitionCodeListItemResponseDto {
 		const now = new Date();
 		const status = code.revokedAt ? 'revoked' : code.expiresAt <= now ? 'expired' : 'active';
 		return {
-			code: decryptAcquisitionCode(code.encryptedCode) ?? `Legacy code ending in ${code.codeSuffix}`,
+			code: decryptAcquisitionCode(code.encryptedCode) ?? `${code.recipientEmailDigest ? 'Email invitation' : 'Legacy code'} ending in ${code.codeSuffix}`,
 			sectionId: sectionGameListing?.section.id,
 			sectionGameListingId: sectionGameListing?.id,
 			sectionName: sectionGameListing?.section.name,

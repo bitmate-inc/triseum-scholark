@@ -37,7 +37,8 @@ export class GetAdminGameListingListQuery {
 				.leftJoinAndSelect('gameVersion.game', 'game')
 				.leftJoinAndSelect('game.publisher', 'publisher')
 				.leftJoinAndSelect('listing.priceGroupList', 'priceGroup')
-				.leftJoinAndSelect('priceGroup.languageList', 'priceGroupLanguage');
+				.leftJoinAndSelect('priceGroup.languageList', 'priceGroupLanguage')
+				.where({ revisionOf: null });
 
 			if (data.filterBy?.state) {
 				queryBuilder.andWhere(adminListingStateFilter(data.filterBy.state));

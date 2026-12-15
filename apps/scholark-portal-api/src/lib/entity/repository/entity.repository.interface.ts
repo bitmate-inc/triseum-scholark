@@ -38,6 +38,7 @@ type FindOptionsRelations<Entity> = {
 };
 
 export interface FindOptions<Entity> {
+	refresh?: boolean;
 	lockMode?: LockMode;
 	relations?: FindOptionsRelations<Entity>;
 	skip?: number;

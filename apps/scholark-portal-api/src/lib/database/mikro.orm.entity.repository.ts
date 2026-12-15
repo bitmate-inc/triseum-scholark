@@ -40,6 +40,7 @@ export abstract class MikroOrmEntityRepository<Entity extends object> implements
 		const result = await this.repository.findOne(this.buildWhere(query), {
 			filters: options?.withDeleted ? { softDelete: false } : {},
 			lockMode: options?.lockMode,
+			refresh: options?.refresh,
 			populate: this.toPopulate(options?.relations) as never,
 		});
 

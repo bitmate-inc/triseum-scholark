@@ -47,43 +47,43 @@
 .rosterFilters label { display: grid; gap: 5px; color: var(--muted-foreground); font-size: 12px; font-weight: 600; }
 .rosterFilters label:first-child { flex: 1 1 240px; max-width: 420px; }
 .rosterFilters input, .rosterFilters select { min-height: 40px; padding: 8px 10px; border: 1px solid var(--border); color: var(--foreground); background: var(--card); font: inherit; font-size: 14px; }
-.gradingDisclosure { margin: 16px 0 12px; border: 1px solid var(--border); }
-.gradingDisclosure > summary { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; padding: 12px 14px; cursor: pointer; font-size: 13px; }
-.gradingDisclosure > summary::before { content: "+"; color: #147a74; font-size: 18px; line-height: 1; }
-.gradingDisclosure[open] > summary::before { content: "−"; }
-.gradingDisclosure > summary span { color: var(--muted-foreground); font-size: 12px; }
-.gradingDisclosure .gradingEditor { margin: 0; }
-.progressCaption { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--foreground); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.sampleLabel { color: var(--muted-foreground); font-family: var(--font-geist-mono); font-size: 9px; text-transform: uppercase; }
-.progressTrack { height: 5px; overflow: hidden; background: #e1ddd2; }
-.progressFill { display: block; height: 100%; background: #147a74; transition: width 220ms ease; }
-.progressUnavailable { color: var(--muted-foreground); font-size: 12px; }
-.sectionDetails { margin-top: 5px; color: var(--muted-foreground); font-size: 11px; }
-.sectionDetails summary { cursor: pointer; }
-.sectionDetails ul { display: grid; gap: 4px; margin: 6px 0 0; padding: 0; list-style: none; }
-.sectionDetails li { display: flex; justify-content: space-between; gap: 12px; color: var(--foreground); font-variant-numeric: tabular-nums; }
-.gradeCell { display: grid; gap: 4px; min-width: 110px; font-variant-numeric: tabular-nums; }
-.gradeCell strong { font-size: 13px; }
-.gradeCell span { color: var(--muted-foreground); font-size: 11px; }
-.gradingEditor { display: grid; gap: 14px; margin: 16px 0 12px; padding: 16px; background: var(--secondary); }
-.gradingEditorHeading { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
-.gradingEditorHeading h3 { display: inline; margin: 0 10px 0 0; font-size: 14px; font-weight: 700; }
-.gradingEditorHeading span, .gradingEditorHeading p { margin: 0; color: var(--muted-foreground); font-size: 11px; }
-.gradingFields { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
-.gradingFields label { display: grid; gap: 5px; color: var(--muted-foreground); font-size: 11px; }
-.gradingFields input, .gradingFields select { min-height: 36px; padding: 6px 9px; border: 1px solid var(--border); color: var(--foreground); background: var(--card); font: inherit; font-size: 13px; }
-.gradingFields select { min-width: 190px; }
-.gradingFields input[type="number"] { width: 135px; }
-.sectionChoices { display: flex; flex-wrap: wrap; gap: 10px 16px; margin: 0; padding: 0; border: 0; }
-.sectionChoices legend { margin-bottom: 8px; color: var(--muted-foreground); font-size: 11px; }
-.sectionChoices label { display: inline-flex; align-items: center; gap: 7px; color: var(--foreground); font-size: 12px; }
-.sectionChoices input { accent-color: #147a74; }
-.sectionChoices p { width: 100%; margin: 0; color: var(--muted-foreground); font-size: 12px; }
-.gradingEditorActions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-.gradingEditorActions button { display: inline-flex; min-height: 38px; align-items: center; gap: 7px; padding: 0 12px; border: 1px solid #147a74; color: white; background: #147a74; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
-.gradingEditorActions button:disabled { opacity: .55; cursor: not-allowed; }
-.gradingEditorActions button svg { width: 15px; height: 15px; }
-.gradingEditorActions [role="alert"] { color: #824331; font-size: 12px; }
+.gradingEditor, .gradingFormFields { display: grid; gap: 16px; }
+.gradingFormFields, .gradingPanel, .gradingMappings { min-width: 0; margin: 0; padding: 0; border: 0; }
+.gradingPanel, .gradingMappings { display: grid; gap: 10px; }
+.gradingPanelHeader { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 16px; }
+.gradingPanelHeader > div:first-child { flex: 1 1 220px; }
+.gradingPanelHeader h3, .gradingMappings > legend { margin: 0 0 4px; font-size: 15px; font-weight: 650; }
+.gradingHelp, .gradingUnavailable { margin: 0; color: var(--muted-foreground); font-size: 13px; line-height: 1.5; }
+.gradingUnavailable { padding: 4px 0; }
+.gradingLevelPoints, .rangeRow label { display: grid; gap: 4px; color: var(--muted-foreground); font-size: 12px; }
+.gradingEditor input:not([type="checkbox"], [type="radio"]), .gradingEditor select { width: 100%; min-width: 0; min-height: 38px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; color: var(--foreground); background: var(--card); font: inherit; font-size: 13px; }
+.gradingEditor :is(button, input, select):focus-visible { outline: 2px solid #147a74; outline-offset: 2px; }
+.gradingTotal { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--background); color: var(--muted-foreground); font-size: 12px; }
+.gradingTotal strong { color: var(--foreground); font-size: 18px; font-variant-numeric: tabular-nums; }
+.gradingLevels { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.gradingLevel { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; min-height: 44px; padding: 3px 10px; }
+.gradingLevel + .gradingLevel { border-top: 1px solid var(--border); }
+.gradingLevel[data-selected="true"] { background: var(--background); }
+.gradingLevel > label:first-child, .gradingFormatChoices label { display: flex; gap: 8px; align-items: center; min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
+.gradingLevel > label:first-child { min-height: 37px; }
+.gradingLevel :checked, .gradingFormatChoices input { accent-color: #147a74; }
+.gradingLevel input[type="checkbox"], .gradingFormatChoices input { flex: none; }
+.gradingLevelPoints { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 6px; max-width: 36vw; text-align: end; }
+.gradingLevelPoints input { max-width: 68px; text-align: end; font-variant-numeric: tabular-nums; }
+.gradingFormatChoices { display: flex; flex-wrap: wrap; gap: 8px; }
+.gradingFormatChoices label { flex: 1 1 130px; min-height: 40px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; cursor: pointer; }
+.gradingFormatChoices label[data-selected="true"] { border-color: #147a74; background: var(--background); font-weight: 650; }
+.rangeEditor { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.rangeEditor legend { margin-bottom: 6px; font-size: 13px; font-weight: 650; }
+.rangeRow { display: grid; align-items: end; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr) auto; gap: 6px 8px; padding: 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--background); }
+.gradingSecondary { display: inline-flex; min-height: 38px; align-items: center; gap: 6px; justify-self: start; padding: 0 8px; border: 1px solid var(--border); border-radius: 6px; color: var(--foreground); background: var(--card); font: inherit; font-size: 12px; cursor: pointer; }
+.gradingSecondary:hover:not(:disabled) { background: var(--secondary); }
+.gradingSecondary:disabled { opacity: .55; cursor: not-allowed; }
+.gradingSecondary svg, .gradingEditorActions [role="status"] svg { width: 15px; height: 15px; }
+.gradingError { margin: 0; font-size: 12px; color: #824331; }
+.gradingEditorActions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; position: sticky; bottom: -16px; padding: 10px 0; border-top: 1px solid var(--border); background: var(--card); }
+.gradingEditorActions [role="status"] { display: inline-flex; align-items: center; gap: 6px; color: var(--foreground); font-size: 13px; }
+.gradingEditorActions [role="alert"] { flex: 1 1 220px; color: #824331; font-size: 13px; }
 .emptyState { margin-top: 30px; padding: 30px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
 .emptyState h2 { margin: 0 0 8px; font-family: var(--font-display); font-size: 25px; font-weight: 400; }
 .emptyState p, .emptyInline { margin: 0; color: var(--muted-foreground); line-height: 1.55; }
@@ -107,7 +107,6 @@
 	.pageActions { align-self: stretch; justify-content: space-between; width: 100%; }
 	.gameHeader { align-items: flex-start; flex-direction: column; gap: 12px; }
 	.gameHeader h2 { font-size: 27px; }
-	.gradingEditorHeading { align-items: flex-start; flex-direction: column; gap: 6px; }
 	.studentTable, .studentTable tbody, .studentTable tr, .studentTable th, .studentTable td { display: block; width: 100%; min-width: 0; }
 	.studentTable thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
 	.studentTable tr { padding: 12px 0; border-bottom: 1px solid var(--border); }
@@ -122,29 +121,6 @@
 	.sectionLink { transition: none; }
 }
 
-.sectionInvite {
-	display: grid;
-	justify-items: start;
-	gap: 12px;
-	border: 1px solid var(--border);
-	border-radius: 12px;
-	padding: 16px;
-	margin-bottom: 20px;
-}
-
-.sectionInviteResult, .sectionInviteResult label {
-	display: grid;
-	gap: 8px;
-	width: 100%;
-}
-
-.sectionInviteResult input {
-	width: 100%;
-	border: 1px solid var(--border);
-	border-radius: 6px;
-	padding: 8px;
-}
-
 .viewToolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
 .viewChoices { display: inline-flex; gap: 3px; padding: 3px; border: 1px solid var(--border); border-radius: 5px; background: var(--card); }
 .viewChoices a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 10px; border-radius: 3px; font-size: 14px; font-weight: 600; }
@@ -156,16 +132,8 @@
 .progressHeading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .detailsButton { width: fit-content; color: #12645e; font-size: 12px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .detailsButton:hover { color: var(--foreground); }
-.detailsButton:focus-visible, .closeButton:focus-visible { outline: 2px solid #147a74; outline-offset: 3px; }
-.detailDialog { position: fixed; width: min(620px, calc(100% - 32px)); max-height: min(720px, calc(100dvh - 32px)); margin: auto; overflow-y: auto; border: 1px solid var(--border); border-radius: 6px; color: var(--foreground); background: var(--card); box-shadow: 0 16px 50px rgba(0, 0, 0, .22); }
-.detailDialog::backdrop { background: rgba(15, 25, 22, .62); }
-.dialogHeader { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 24px; border-bottom: 1px solid var(--border); }
-.dialogHeader h2 { overflow-wrap: anywhere; font-family: var(--font-display); font-size: 28px; font-weight: 400; line-height: 1.15; }
-.dialogHeader > div > p:last-child { margin-top: 5px; color: var(--muted-foreground); font-size: 13px; }
-.closeButton { display: grid; place-items: center; flex: 0 0 auto; width: 36px; height: 36px; border: 1px solid var(--border); cursor: pointer; }
-.closeButton:hover { background: var(--secondary); }
-.closeButton svg { width: 18px; height: 18px; }
-.dialogBody { display: grid; gap: 24px; padding: 24px; }
+.detailsButton:focus-visible { outline: 2px solid #147a74; outline-offset: 3px; }
+.dialogBody { display: grid; gap: 16px; }
 .dialogSection { display: grid; gap: 12px; }
 .dialogSection h3, .gradeSection h3 { font-size: 15px; font-weight: 700; }
 .progressDetails { display: grid; gap: 8px; border-top: 1px solid var(--border); padding-top: 9px; color: var(--muted-foreground); font-size: 12px; }
@@ -181,17 +149,82 @@
 .gradeMeta span:last-child { font-family: var(--font-geist-mono); font-size: 10px; }
 
 @media (max-width: 600px) {
-	.dialogHeader, .dialogBody { padding: 18px; }
 	.progressDetails li { grid-template-columns: minmax(0, 1fr); gap: 3px; }
 }
 
 
 
+.gradeCell { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px 8px; }
+.gradeCell > strong { font-variant-numeric: tabular-nums; }
 .gradeStatus {
+	padding: 2px 6px;
+	border: 1px solid var(--border);
+	border-radius: 4px;
+	font-size: 12px;
 	font-weight: 600;
 	color: var(--muted-foreground);
 }
+.gradeStatus[data-final="true"] { background: var(--secondary); color: var(--foreground); }
+.gradeOutcome, .gradeProgressStatus { flex-basis: 100%; font-size: 12px; color: var(--muted-foreground); }
 
-.gradeStatus[data-final="true"] {
-	color: var(--foreground);
+@media (max-width: 480px) {
+	.rangeRow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	.rangeRow button { justify-self: end; }
 }
+
+.completionChart { margin: 0 14px 14px; }
+.completionChart figure { margin: 0 0 10px; }
+.completionChart figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; font-size: 13px; font-weight: 650; }
+.chartLegend { display: inline-flex; align-items: center; gap: 6px; color: var(--muted-foreground); font-size: 12px; }
+.chartLegend i { width: 18px; border-top: 2px dashed #85541d; }
+.chartScroll { overflow-x: auto; }
+.chartScroll svg { display: block; margin-inline: auto; }
+.chartScroll text { fill: var(--muted-foreground); font-size: 11px; }
+.chartGrid { stroke: var(--border); }
+.chartBar { fill: #147a74; }
+.chartTotalLine { stroke: #85541d; stroke-width: 2; stroke-dasharray: 6 4; }
+.chartScroll .chartCount { fill: var(--foreground); font-weight: 650; }
+
+.assignmentHeader { padding-bottom: 14px; }
+.assignmentSection { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 0 0 7px; color: var(--muted-foreground); font-size: 14px; }
+.assignmentSection svg { flex: none; width: 16px; height: 16px; color: #147a74; }
+.assignmentSection strong { min-width: 0; color: var(--foreground); font-weight: 650; overflow-wrap: anywhere; }
+.assignmentHeader h1 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; margin: 0; font-size: clamp(24px, 3vw, 32px); line-height: 1.12; font-weight: 650; overflow-wrap: anywhere; }
+.assignmentVersion { padding: 3px 7px; border: 1px solid var(--border); border-radius: 5px; background: var(--card); color: var(--muted-foreground); font-family: var(--font-geist-mono); font-size: 13px; font-weight: 650; }
+.assignmentHeader > .description { margin-top: 6px; font-size: 13px; }
+.assignmentActions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+.assignmentActions > * { min-width: 0; max-width: 100%; }
+.assignmentActions .exportButton { min-height: 40px; width: 100%; border-radius: 6px; }
+.assignmentActions .exportPreview small { font-size: 12px; }
+.assignmentStatus { margin: 10px 0 0; color: var(--muted-foreground); font-size: 13px; }
+.classProgress { min-width: 0; margin-top: 16px; padding: 14px; border: 1px solid var(--border); border-radius: 6px; background: var(--card); }
+.classProgress h2 { margin: 0 0 4px; font-size: 16px; font-weight: 650; }
+.classProgress > p { margin: 4px 0 8px; color: var(--muted-foreground); font-size: 13px; }
+.classProgress .completionChart { margin: 12px 0 0; }
+.accessTools { display: grid; gap: 18px; }
+.accessGroup, .acquisitionEmail { display: grid; gap: 8px; min-width: 0; }
+.accessTools h3 { margin: 0; font-size: 15px; font-weight: 650; }
+.accessShare { padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--background); }
+.accessHint { margin: 0; color: var(--muted-foreground); font-size: 13px; line-height: 1.5; }
+.accessRow, .accessFormRow, .accessStatus { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 12px; }
+.accessRow > div { display: grid; gap: 3px; min-width: 0; }
+.accessRow button, .accessFormRow button { white-space: normal; text-align: center; }
+.accessFormRow { align-items: end; }
+.accessFormRow label { display: grid; gap: 4px; min-width: 0; font-size: 13px; font-weight: 600; }
+.accessFormRow input { width: 100%; min-width: 0; min-height: 40px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--card); font-weight: 400; }
+.accessFormRow input:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.accessCodes { margin: 0; padding: 0; border-top: 1px solid var(--border); list-style: none; }
+.accessCodes li { display: grid; gap: 4px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.accessCodes code { color: var(--foreground); font-size: 13px; overflow-wrap: anywhere; }
+.sectionInvite, .sectionInviteResult { display: grid; gap: 8px; min-width: 0; }
+.sectionInvite > button { justify-self: start; }
+
+@media (max-width: 520px) {
+	.accessRow, .accessFormRow, .accessStatus { grid-template-columns: minmax(0, 1fr); }
+	.accessRow button, .accessFormRow button, .accessStatus button { justify-self: start; }
+}
+.gameSection > .rosterFilters { margin-inline: 0; }
+.assignmentRoster { margin-top: clamp(32px, 4vw, 48px); padding-top: 0; }
+.assignmentRoster .gameHeader { align-items: baseline; margin-bottom: 10px; }
+.assignmentRoster .gameHeader h2 { margin: 0; }
+.assignmentRoster > .rosterFilters { margin-top: 0; }

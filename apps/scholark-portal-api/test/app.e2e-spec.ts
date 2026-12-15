@@ -959,8 +959,11 @@ describe('AppController (e2e)', () => {
 				.expect(200);
 			await agent
 				.patch(`/api/v1/admin/games/${gameId}/versions/${gameVersionId}`)
-				.send({ description: 'Published version edit' })
-				.expect(409);
+				.send({ description: 'Published version edit', runUrl: 'https://example.com/e2e-updated' })
+				.expect(200)
+				.expect(({ body }) => {
+					expect(body.game.versionList[0]).toMatchObject({ description: 'Published version edit', runUrl: 'https://example.com/e2e-updated' });
+				});
 			await agent
 				.post(`/api/v1/admin/games/${gameId}/versions`)
 				.send(gameVersionInput)
@@ -1002,8 +1005,13 @@ describe('AppController (e2e)', () => {
 				.expect(200);
 			await agent
 				.patch(`/api/v1/admin/games/${gameId}/public-listings/${publicListingId}`)
-				.send({ available: true })
-				.expect(409);
+				.send({ available: true, priceGroupList: [{ languageList: ['nl-NL'], price: { currency: 'USD', minorUnitAmount: 2100 } }] })
+				.expect(200)
+				.expect(({ body }) => {
+					expect(body.game.versionList[0].publicListingList).toEqual([
+						expect.objectContaining({ id: publicListingId, available: true, priceGroupList: [expect.objectContaining({ languageList: ['nl-NL'] })] }),
+					]);
+				});
 			await agent
 				.post(`/api/v1/admin/games/${gameId}/public-listings`)
 				.send({
@@ -1084,10 +1092,13 @@ describe('AppController (e2e)', () => {
 			await agent
 				.patch(`/api/v1/admin/section-game-listings/${sectionGameListingId}`)
 				.send({ endAt: '2027-03-01T00:00:00.000Z' })
-				.expect(409);
+				.expect(200)
+				.expect(({ body }) => {
+					expect(body.sectionGameListing).toMatchObject({ id: sectionGameListingId, endAt: '2027-03-01T00:00:00.000Z' });
+				});
 			const replacementResponse = await agent
 				.post('/api/v1/admin/section-game-listings')
-				.send({ ...listingInput, endAt: '2027-06-01T00:00:00.000Z', publishedAt: '2000-01-01T00:00:00.000Z', startAt: '2027-02-01T00:00:00.000Z' })
+				.send({ ...listingInput, endAt: '2027-06-01T00:00:00.000Z', publishedAt: '2000-01-01T00:00:00.000Z', startAt: '2027-03-01T00:00:00.000Z' })
 				.expect(201);
 			replacementSectionGameListingId = replacementResponse.body.sectionGameListing.id;
 			expect(replacementSectionGameListingId).not.toBe(sectionGameListingId);
@@ -1107,7 +1118,7 @@ describe('AppController (e2e)', () => {
 				await app.get(MikroORM).em.getConnection().execute('DELETE FROM section_game_listing WHERE id = ?', [replacementSectionGameListingId]);
 			}
 			if (publicListingId) {
-				await app.get(MikroORM).em.getConnection().execute('DELETE FROM public_game_listing WHERE id = ?', [publicListingId]);
+				await app.get(MikroORM).em.getConnection().execute('DELETE FROM public_game_listing WHERE id = ? OR revision_of = ?', [publicListingId, publicListingId]);
 			}
 			if (gameId) {
 				await app.get(MikroORM).em.getConnection().execute('DELETE FROM game WHERE id = ?', [gameId]);
@@ -1326,10 +1337,12 @@ describe('AppController (e2e)', () => {
 			const createRuleResponse = await instructorAgent
 				.post(`/api/v1/instructor/me/sections/${section.id}/game-listings/${listing.id}/grading-rules`)
 				.send({
-					method: 'points',
+					method: 'completion_points',
 					progressSchemaVersion: 1,
 					schemaVersion: 1,
 					scoreMaximum: 100,
+					levelPoints: { '0': 100 },
+					passFailRanges: [{ minimum: 0, maximum: 100, value: 'pass' }],
 					sectionIndexList: ['0'],
 				})
 				.expect(201);
@@ -1344,7 +1357,7 @@ describe('AppController (e2e)', () => {
 			);
 			const learnerResult = updatedListing.studentList.find((student: { id: string }) => student.id === learner!.id);
 			expect(updatedListing.gradingRule.id).toBe(createRuleResponse.body.id);
-			expect(learnerResult.gradeResult).toBeUndefined();
+			expect(learnerResult.gradeResult).toMatchObject({ isFinal: false, content: { scoreGiven: 100 } });
 
 			await gameAgent
 				.put('/api/v1/game/progress')
@@ -1368,16 +1381,18 @@ describe('AppController (e2e)', () => {
 				(item: { id: string }) => item.id === listing.id,
 			);
 			const updatedSnapshotLearner = updatedSnapshotListing.studentList.find((student: { id: string }) => student.id === learner!.id);
-			expect(updatedSnapshotLearner.gradeResult).toBeUndefined();
+			expect(updatedSnapshotLearner.gradeResult).toMatchObject({ isFinal: false, content: { scoreGiven: 100 } });
 			expect(await entityManager.count(GameGradeResult, { gameLicense: license! })).toBe(0);
 
 			const revisedRuleResponse = await instructorAgent
 				.post(`/api/v1/instructor/me/sections/${section.id}/game-listings/${listing.id}/grading-rules`)
 				.send({
-					method: 'points',
+					method: 'completion_points',
 					progressSchemaVersion: 1,
 					schemaVersion: 1,
 					scoreMaximum: 50,
+					levelPoints: { '0': 50 },
+					passFailRanges: [{ minimum: 0, maximum: 50, value: 'pass' }],
 					sectionIndexList: ['0'],
 				})
 				.expect(201);
@@ -1392,7 +1407,7 @@ describe('AppController (e2e)', () => {
 			);
 			expect(revisedListing.isGradingFinalized).toBe(false);
 			const revisedLearnerResult = revisedListing.studentList.find((student: { id: string }) => student.id === learner!.id);
-			expect(revisedLearnerResult.gradeResult).toBeUndefined();
+			expect(revisedLearnerResult.gradeResult).toMatchObject({ isFinal: false, content: { scoreGiven: 50 } });
 			expect(await entityManager.count(GameGradeResult, { gameLicense: license! })).toBe(0);
 
 			const progressSnapshot = await entityManager.findOne(GameProgressSnapshot, { gameLicense: license! });
@@ -1425,16 +1440,18 @@ describe('AppController (e2e)', () => {
 			const frozenLearner = frozenListing.studentList.find((student: { id: string }) => student.id === learner!.id);
 			expect(frozenLearner.progress.sectionList[0].metrics.points).toBe(10);
 			expect(frozenLearner.gradeResult).toMatchObject({
-				content: { scoreGiven: 35, scoreMaximum: 50 },
+				content: { scoreGiven: 50, scoreMaximum: 50 },
 			});
 
 			await instructorAgent
 				.post(`/api/v1/instructor/me/sections/${section.id}/game-listings/${listing.id}/grading-rules`)
 				.send({
-					method: 'points',
+					method: 'completion_points',
 					progressSchemaVersion: 1,
 					schemaVersion: 1,
 					scoreMaximum: 100,
+					levelPoints: { '0': 100 },
+					passFailRanges: [{ minimum: 0, maximum: 100, value: 'pass' }],
 					sectionIndexList: ['0'],
 				})
 				.expect(201);
@@ -1445,7 +1462,7 @@ describe('AppController (e2e)', () => {
 			const libraryResponse = await learnerAgent.get('/api/v1/user/me/library').expect(200);
 			const libraryItem = libraryResponse.body.itemList.find((item: { id: string }) => item.id === license!.id);
 			expect(libraryItem.gradeResult).toMatchObject({
-				content: { scoreGiven: 70, scoreMaximum: 100 },
+				content: { scoreGiven: 100, scoreMaximum: 100 },
 			});
 
 			const studentAgent = request.agent(app.getHttpServer());

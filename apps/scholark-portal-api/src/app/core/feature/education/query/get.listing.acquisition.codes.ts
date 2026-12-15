@@ -8,7 +8,7 @@ import { decryptAcquisitionCode } from '../model/acquisition.code.util';
 export async function getListingAcquisitionCodes(entityManager: EntityManager, listingId: string, activeOnly = false) {
 	const codeList = await entityManager.find(AcquisitionCode, {
 		sectionGameListing: listingId,
-		...(activeOnly && { expiresAt: { $gt: new Date() }, revokedAt: null }),
+		...(activeOnly && { expiresAt: { $gt: new Date() }, revokedAt: null, recipientEmailDigest: null }),
 	}, { orderBy: { createdAt: 'DESC' } });
 	const usage = codeList.length ? await entityManager.createQueryBuilder(AcquisitionCodeRedemption, 'redemption')
 		.select(['acquisitionCode', raw('count(*) as used_count')])

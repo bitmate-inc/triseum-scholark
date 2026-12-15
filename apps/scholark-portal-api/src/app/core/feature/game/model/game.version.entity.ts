@@ -1,3 +1,4 @@
+import type { Opt } from '@mikro-orm/core';
 import {
 	Entity,
 	ManyToOne,
@@ -16,12 +17,23 @@ export function isGameVersionSupported(
 	return !version.supportedUntil || version.supportedUntil >= referenceDate.toISOString().slice(0, 10);
 }
 
+export function wasGameVersionPublished(version: GameVersion, at: Date): boolean {
+	const settings = version.runtimeHistory?.find(({ effectiveUntil }) => effectiveUntil && Date.parse(effectiveUntil) > at.getTime());
+	return settings ? Boolean(settings.publishedAt && Date.parse(settings.publishedAt) <= at.getTime()) : version.isPublished(at);
+}
+
 @Entity({ tableName: 'game_version' })
 @Unique({ properties: ['game', 'publisherVersion'] })
 export class GameVersion {
 
 	@PrimaryKey({ defaultRaw: 'gen_random_uuid()', type: 'uuid' })
 	id?: string;
+
+	@Property({ type: 'integer', default: 0 })
+	editRevision: number & Opt = 0;
+
+	@Property({ type: 'json', nullable: true, hidden: true })
+	runtimeHistory?: { revision: number; runUrl: string; publisherVersion?: string; publishedAt?: string; effectiveUntil?: string; progressStructure?: GameProgressStructure }[];
 
 	@ManyToOne(() => Game, { deleteRule: 'cascade' })
 	game!: Game;

@@ -22,6 +22,7 @@ export type GameSessionClaims = {
 	gameVersionId: string;
 	licenseId: string;
 	purpose: 'game_session';
+	runtimeRevision?: number;
 	sub: string;
 };
 
@@ -37,7 +38,7 @@ type GameLaunchTicketClaims = {
 };
 
 export type GameContentLicense = Pick<GameLicense, 'id' | 'isActive'> & {
-	gameVersion: Pick<GameLicense['gameVersion'], 'id' | 'isPublished' | 'runUrl' | 'supportedUntil'>;
+	gameVersion: Pick<GameLicense['gameVersion'], 'id' | 'runUrl' | 'publisherVersion' | 'supportedUntil' | 'editRevision' | 'runtimeHistory' | 'progressStructure'>;
 };
 
 @Injectable()
@@ -100,6 +101,7 @@ export class GameLaunchSessionService {
 			gameVersionId: ticket.gameVersionId,
 			licenseId: ticket.licenseId,
 			purpose: 'game_session',
+			runtimeRevision: license!.gameVersion.editRevision,
 			sub: ticket.sub,
 		}, {
 			audience: gameAudience,
@@ -141,6 +143,15 @@ export class GameLaunchSessionService {
 			throw new UnauthorizedException('Game license is unavailable');
 		}
 
+		const runtime = license!.gameVersion.runtimeHistory?.find(({ revision }) => revision === (session.runtimeRevision ?? 0));
+		if (runtime) {
+			// Return a request-local view without dirtying the managed version entity.
+			const version = Object.assign(Object.create(license!.gameVersion), {
+				runUrl: runtime.runUrl, progressStructure: runtime.progressStructure,
+				publisherVersion: runtime.publisherVersion ?? license!.gameVersion.publisherVersion,
+			});
+			return Object.assign(Object.create(license!), { gameVersion: version });
+		}
 		return license!;
 	}
 
@@ -169,7 +180,6 @@ export class GameLaunchSessionService {
 				&& license.id === claims.licenseId
 				&& license.isActive()
 				&& license.gameVersion.id === claims.gameVersionId
-				&& license.gameVersion.isPublished()
 				&& isGameVersionSupported(license.gameVersion),
 		);
 	}

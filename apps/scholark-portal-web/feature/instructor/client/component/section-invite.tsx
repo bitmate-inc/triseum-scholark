@@ -13,7 +13,7 @@ import { getPathname } from "../../../../i18n/navigation";
 import { getApiErrorMessage } from "../../../auth/client/lib/api-error";
 import { useCreateSectionInviteMutation } from "../api/section-invite-api";
 
-export function SectionInvite({ sectionId, listingId }: { sectionId: string; listingId: string }) {
+export function SectionInvite({ sectionId, listingId, onCreated }: { sectionId: string; listingId: string; onCreated?: () => void }) {
 	const t = useTranslations("sectionInvite");
 	const locale = useLocale();
 	const format = useFormatter();
@@ -29,6 +29,7 @@ export function SectionInvite({ sectionId, listingId }: { sectionId: string; lis
 			const url = new URL(pathname, window.location.origin);
 			url.searchParams.set("code", invite.code);
 			setLink({ url: url.href, expiresAt: invite.expiresAt });
+			onCreated?.();
 		} catch {
 			// The mutation exposes the request error in the panel.
 		}
@@ -45,16 +46,17 @@ export function SectionInvite({ sectionId, listingId }: { sectionId: string; lis
 	}
 
 	return (
-		<section className={styles.sectionInvite} aria-labelledby="section-invite-title">
-			<h2 id="section-invite-title">{t("heading")}</h2>
-			<Button disabled={request.isLoading} onClick={generate} type="button" variant="outline">{t(request.isLoading ? "creating" : "create")}</Button>
+		<div className={styles.sectionInvite}>
+			<Button size="sm" disabled={request.isLoading} onClick={generate} type="button" variant="outline">{t(request.isLoading ? "creating" : "create")}</Button>
 			{request.error && <p role="alert">{getApiErrorMessage(request.error, { generic: t("error"), request: t("error") })}</p>}
 			{link && <div className={styles.sectionInviteResult}>
-				<label>{t("link")}<input readOnly onFocus={(event) => event.target.select()} value={link.url}/></label>
-				<Button onClick={copy} type="button" variant="outline">{t("copy")}</Button>
-				<p>{t("expires", { date: format.dateTime(new Date(link.expiresAt), { dateStyle: "medium", timeStyle: "short" }) })}</p>
+				<div className={styles.accessFormRow}>
+					<label>{t("link")}<input readOnly onFocus={(event) => event.target.select()} value={link.url}/></label>
+					<Button size="sm" onClick={copy} type="button" variant="outline">{t("copy")}</Button>
+				</div>
+				<p className={styles.accessHint}>{t("expires", { date: format.dateTime(new Date(link.expiresAt), { dateStyle: "medium", timeStyle: "short" }) })}</p>
 				{copyStatus && <p role="status">{t(copyStatus === "copied" ? "copied" : "copyError")}</p>}
 			</div>}
-		</section>
+		</div>
 	);
 }

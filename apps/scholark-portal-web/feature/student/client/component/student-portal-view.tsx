@@ -1,10 +1,12 @@
 "use client";
 
+import { buttonVariants } from "@repo/ui/button";
 import {
 	AlertCircle,
 	ArrowRight,
 	BookOpen,
 	CalendarDays,
+	ChevronDown,
 	Play,
 	RefreshCw
 } from "lucide-react";
@@ -21,6 +23,7 @@ import { useAuthGetSessionQuery } from "../../../api/client/api/generated-api";
 import { GameVersionSupportBadge } from "../../../catalog/client/component/game-version-support-badge";
 import { useGetUserLibraryQuery, type UserLibraryItem } from "../../../library/client/api/library-api";
 import { getRecentInstitution } from "./get-recent-institution";
+import { StudentProgressDialog } from "./student-progress-dialog";
 
 function formatDate(value: string, locale: string): string {
 	return new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(value));
@@ -37,14 +40,13 @@ function getProgressPercentage(item: UserLibraryItem): number | undefined {
 	return Math.round(Math.max(0, Math.min(100, completionPercent)));
 }
 
-function StudentGameRow({ item }: { item: UserLibraryItem }) {
+function StudentGameRow({ item, showInstitution }: { item: UserLibraryItem; showInstitution: boolean }) {
 	const locale = useLocale();
 	const t = useTranslations("library");
-	const gradingStatus = useTranslations("instructor.gradingStatus");
+
 	const progress = getProgressPercentage(item);
 	const now = useNow();
 	const canPlay = item.status === "active" && (!item.gameVersion.supportedUntil || item.gameVersion.supportedUntil >= now.toISOString().slice(0, 10));
-	const status = item.status === "active" ? t("sectionAcquired") : item.status === "scheduled" ? t("scheduled") : t("sectionExpired");
 	const section = item.section;
 	if (!section) return null;
 
@@ -53,16 +55,23 @@ function StudentGameRow({ item }: { item: UserLibraryItem }) {
 			<article className={styles.gameItem}>
 				<div className={styles.gameIdentity}>
 					<h2>{item.game.title}</h2>
-					<p className={styles.eyebrow}>{item.gameVersion.publisherVersion}<GameVersionSupportBadge supportedUntil={item.gameVersion.supportedUntil}/></p>
-					<Link className={styles.sectionLink} href={`/section/${section.slug}`}>
-						<BookOpen aria-hidden="true"/>{section.name}<ArrowRight aria-hidden="true"/>
-					</Link>
-					{section.institution && <p className={styles.gameInstitution}>{section.institution.name}</p>}
+					<p className={styles.eyebrow}>{t("gameVersionLabel", { version: item.gameVersion.publisherVersion })}<GameVersionSupportBadge supportedUntil={item.gameVersion.supportedUntil}/></p>
+					<div className={styles.gameContext}>
+						<Link className={styles.sectionLink} href={`/section/${section.slug}`}>
+							<BookOpen aria-hidden="true"/>{section.name}
+						</Link>
+						{showInstitution && section.institution && <span>{section.institution.name}</span>}
+					</div>
+					<p className={styles.accessDate}>
+						<CalendarDays aria-hidden="true"/>
+						<span>{t(item.status === "scheduled" ? "accessStarts" : "accessEnds")} {formatDate(item.status === "scheduled" ? item.startAt : item.endAt, locale)}</span>
+					</p>
 				</div>
 				<div className={styles.progressColumn}>
 					<div className={styles.progressHeading}>
-						<span>{t("progress")}</span>
-						<strong>{progress === undefined ? t("progressUnavailable") : `${progress}%`}</strong>
+						{progress !== undefined
+							? <strong>{t("progressPercentage", { percentage: formatNumber(progress, locale) })}</strong>
+							: <span>{item.progress ? t("progress") : t("progressNotReported")}</span>}
 					</div>
 					{progress === undefined ? null : <div
 						className={styles.progressTrack}
@@ -75,17 +84,16 @@ function StudentGameRow({ item }: { item: UserLibraryItem }) {
 					>
 						<span style={{ width: `${progress}%` }}/>
 					</div>}
-					{item.gradeResult ? <p className={styles.gradeSummary} data-final={item.gradeResult.isFinal}><strong>{t(item.gradeResult.isFinal ? "finalGrade" : "liveGrade")}</strong> · {item.gradeResult.content.scoreGiven == null
-						? t("gradeUnavailable")
-						: `${formatNumber(item.gradeResult.content.scoreGiven, locale)} / ${formatNumber(item.gradeResult.content.scoreMaximum, locale)}`}{item.gradeResult.content.letterGrade && ` · ${item.gradeResult.content.letterGrade}`}{item.gradeResult.content.passFail && ` · ${t(item.gradeResult.content.passFail)}`} · {gradingStatus(item.gradeResult.content.gradingProgress)}</p> : null}
 				</div>
-				<dl className={styles.licenseMeta}>
-					<div><dt><CalendarDays aria-hidden="true"/>{item.status === "scheduled" ? t("accessStarts") : t("accessEnds")}</dt><dd>{formatDate(item.status === "scheduled" ? item.startAt : item.endAt, locale)}</dd></div>
-					<div><dt>{t("licenseStatus")}</dt><dd className={item.status === "active" ? styles.activeStatus : styles.inactiveStatus}>{status}</dd></div>
-				</dl>
-				<div className={styles.gameAction}>
-					{canPlay ? <Link className={styles.runLink} href={`/library/${item.id}/run`}><Play aria-hidden="true"/>{progress !== undefined && progress > 0 ? t("resumeGame") : t("runGame")}</Link> : <Link className={styles.viewSectionLink} href={`/section/${section.slug}`}>{t("viewSection")}<ArrowRight aria-hidden="true"/></Link>}
-				</div>
+				{item.gradeResult && <div className={styles.gradeSummary} data-final={item.gradeResult.isFinal}>
+					<span>{t(item.gradeResult.isFinal ? "finalGrade" : "liveGrade")}</span>
+					<strong>{item.gradeResult.content.scoreGiven == null ? t("gradeUnavailable") : t("gradePoints", {
+						earned: formatNumber(item.gradeResult.content.scoreGiven, locale),
+						total: formatNumber(item.gradeResult.content.scoreMaximum, locale),
+					})}</strong>
+				</div>}
+				{canPlay ? <Link className={buttonVariants({ size: "sm", className: styles.studentGameButton })} href={`/library/${item.id}/run`}><Play aria-hidden="true"/>{progress !== undefined && progress > 0 ? t("resumeGame") : t("runGame")}</Link> : <Link className={buttonVariants({ size: "sm", variant: "outline", className: styles.studentGameButton })} href={`/section/${section.slug}`}>{t("viewSection")}<ArrowRight aria-hidden="true"/></Link>}
+				{item.progress && <StudentProgressDialog item={item}/>}
 			</article>
 		</li>
 	);
@@ -142,28 +150,26 @@ function StudentLibrary({ preferenceKey }: { preferenceKey: string }) {
 			<header className={styles.pageHeader}>
 				<div>
 					<h1>{pageT("sectionTitle")}</h1>
-					<p>{pageT("sectionDescription")}</p>
 				</div>
-				{!error && institutions.size > 1 && <label className={styles.institutionSelector}>
-					<span>{pageT("institution")}</span>
-					<select value={selectedInstitution} onChange={(event) => selectInstitution(event.target.value)}>
+				{data && !error && <label className={styles.institutionSelector}>
+					<span>{pageT("filterByInstitution")}</span>
+					<select value={selectedInstitution} disabled={!institutions.size} onChange={(event) => selectInstitution(event.target.value)}>
 						<option value="">{academicT("allInstitutions")}</option>
 						{[...institutions].sort(([, first], [, second]) => first.localeCompare(second, locale)).map(([id, name]) => (
 							<option key={id} value={id}>{name}</option>
 						))}
 					</select>
 				</label>}
-				{!error && institutions.size === 1 && <p className={styles.gameInstitution}>{institutions.values().next().value}</p>}
 			</header>
 
 			{isLoading ? <div className={styles.state}><RefreshCw className={styles.spin} aria-hidden="true"/><p>{t("loadingLibrary")}</p></div> : null}
 			{error ? <div className={styles.state} role="alert"><AlertCircle aria-hidden="true"/><h2>{t("unavailable")}</h2><p>{t("loadFailed")}</p><button className={styles.retryButton} onClick={() => refetch()} type="button">{t("tryAgain")}</button></div> : null}
 			{!isLoading && !error && itemList.length ? (
 				<>
-					{currentGames.length > 0 && <ol className={styles.gameList}>{currentGames.map((item) => <StudentGameRow item={item} key={item.id}/>)}</ol>}
+					{currentGames.length > 0 && <ol className={styles.gameList}>{currentGames.map((item) => <StudentGameRow item={item} showInstitution={!selectedInstitution && institutions.size > 1} key={item.id}/>)}</ol>}
 					{history.length > 0 && <section className={styles.history}>
-						{currentGames.length > 0 ? <button aria-controls="game-history" aria-expanded={historyOpen} onClick={() => setShowHistory(!showHistory)} type="button">{t("gameHistory", { count: history.length })}</button> : <h2>{t("gameHistory", { count: history.length })}</h2>}
-						<div hidden={!historyOpen} id="game-history">{historyOpen && <ol className={styles.gameList}>{history.map((item) => <StudentGameRow item={item} key={item.id}/>)}</ol>}</div>
+						{currentGames.length > 0 ? <button aria-controls="game-history" aria-expanded={historyOpen} onClick={() => setShowHistory(!showHistory)} type="button">{t("gameHistory", { count: history.length })}<ChevronDown aria-hidden="true"/></button> : <h2>{t("gameHistory", { count: history.length })}</h2>}
+						<div hidden={!historyOpen} id="game-history">{historyOpen && <ol className={styles.gameList}>{history.map((item) => <StudentGameRow item={item} showInstitution={!selectedInstitution && institutions.size > 1} key={item.id}/>)}</ol>}</div>
 					</section>}
 				</>
 			) : null}
