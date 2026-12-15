@@ -182,22 +182,11 @@ GameGradeResult ── one GameProgressSnapshot
 
 ## Grade calculation
 
-Rules support three methods:
+Instructors configure a point value for each selected level. A completed level earns its configured points. The assignment maximum is the sum of those values. At the cutoff, the grade retains all points earned from eligible progress.
 
-- **Points:** For every selected section, sum the submitted values of metrics that define `pointsPossible`. Combine the selected sections, then calculate:
+Existing game-reported points and completion-threshold rules continue to calculate as saved. Saving a new rule for one of those assignments switches it to points per completed level.
 
-  ```text
-  percentage = total points / total possible points × 100
-  scoreGiven = percentage / 100 × scoreMaximum
-  ```
-
-  The result is `fully_graded` when the activity is complete and `pending` while it is still in progress. Missing required progress data leaves the grade `not_ready`. Incompatible schema/rule combinations are marked `incompatible`; points rules must select at least one section, and cannot select a parent section and one of its descendants together.
-
-- **Points for completed levels:** Assign a point value to each selected level. A completed level earns its configured points. At the cutoff, the grade retains all points earned from eligible progress.
-
-- **Completion threshold:** Compare `completionPercent` with the configured threshold. Once the activity is considered complete, award `scoreMaximum` if the threshold is met, otherwise award zero; `percentage` is the awarded score divided by the maximum score. If completion is not reported and the threshold has not been reached, the activity remains in progress and the grade is pending.
-
-Optional inclusive score ranges map awarded points to a letter grade or pass/fail independently. The student and instructor portals display a live grade before the cutoff. Grades are calculated and stored by a background job after the listing cutoff. The job uses the last eligible progress snapshot. The first progress save after cutoff preserves the earlier snapshot, so later gameplay remains separate from grading. Instructors may change the listing's grading option at any time. A change after cutoff queues recalculation from the same cutoff progress and replaces the stored scores.
+For new or updated rules, choose either letter grades or pass/fail and configure at least one inclusive point range. The student and instructor portals display a live grade before the cutoff. Grades are calculated and stored by a background job after the listing cutoff. The job uses the last eligible progress snapshot. The first progress save after cutoff preserves the earlier snapshot, so later gameplay remains separate from grading. Instructors may change the listing's grading option at any time. A change after cutoff queues recalculation from the same cutoff progress and replaces the stored scores.
 
 ## ARTe: Mecenas engine integration
 
