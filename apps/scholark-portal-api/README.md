@@ -81,8 +81,7 @@ Configuration files under `src/config` are loaded automatically. Each file must 
 | `AUTH_COOKIE_SECURE` | No | `false` | Send the browser-session cookie only over HTTPS |
 | `AUTH_COOKIE_SAME_SITE` | No | `strict` | Browser-session cookie policy: `strict`, `lax`, or `none` |
 | `AUTH_SESSION_REDIS_PREFIX` | No | `scholark:session:` | Redis key prefix used for browser sessions |
-| `CORS_ALLOW_ANY_ORIGIN_DEV` | No | `false` | Reflect the request origin when no explicit origins are configured outside stage and production |
-| `CORS_ORIGIN` | No | Cross-origin access disabled | Comma-separated allowed web origins |
+| `CORS_ORIGIN` | No | Reflect the request origin | Comma-separated allowed web origins |
 | `PORT` | Yes | - | HTTP listen port |
 | `ROUTER_BASE_URL` | No | `api` | Base URL used when generating API links |
 | `TRUST_PROXY` | No | `false` | Trust Express proxy headers |

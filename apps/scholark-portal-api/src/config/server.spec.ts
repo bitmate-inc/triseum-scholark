@@ -7,16 +7,16 @@ import {
 import { parseCorsOrigin } from './server';
 
 describe(parseCorsOrigin.name, () => {
-	it('disables cross-origin access when the value is blank', () => {
-		expect(parseCorsOrigin('')).toBe(false);
+	it('allows any origin when the value is blank', () => {
+		expect(parseCorsOrigin('')).toBe(true);
 	});
 
-	it('disables cross-origin access when the value is undefined', () => {
-		expect(parseCorsOrigin()).toBe(false);
+	it('allows any origin when the value is undefined', () => {
+		expect(parseCorsOrigin()).toBe(true);
 	});
 
-	it('allows any origin when explicitly enabled', () => {
-		expect(parseCorsOrigin(undefined, true)).toBe(true);
+	it('allows any origin when the list contains only separators and whitespace', () => {
+		expect(parseCorsOrigin(' , ')).toBe(true);
 	});
 
 	it('returns a trimmed list of configured origins', () => {
