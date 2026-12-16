@@ -75,7 +75,7 @@ English and Spanish are active locales, with English as the default. The locale 
 
 The committed `.env` provides local API defaults: `NEXT_PUBLIC_API_BASE_URL` is used by browser requests and `API_SERVER_BASE_URL` by App Router server requests. Put per-developer overrides or secrets in the ignored `.env.local`.
 
-In Vercel, set both `NEXT_PUBLIC_API_BASE_URL` and `API_SERVER_BASE_URL` to `https://triseum-skolark.onrender.com`. Browser requests call Render directly; the application does not define a Next.js API rewrite. Render must allow the Vercel origin with credentialed CORS and issue cookies with `Secure` and `SameSite=None`.
+In Vercel, set `API_SERVER_BASE_URL` to the Render API origin. The portal rewrites browser API requests through its own origin, so the session cookie is available to the page guard. On Render, set `AUTH_COOKIE_SECURE=true` and `TRUST_PROXY=true`.
 
 With the API running, regenerate the RTK Query slice from its OpenAPI document:
 

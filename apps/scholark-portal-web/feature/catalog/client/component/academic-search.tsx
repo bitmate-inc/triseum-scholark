@@ -13,7 +13,6 @@ import { useEffect, useState } from "react";
 
 import styles from "../../../../asset/style/site.module.css";
 import { Link } from "../../../../i18n/navigation";
-import { API_BASE_URL } from "../../../api/shared/config/api.config";
 import { AcademicCard } from "../../shared/component/academic-card";
 import type { AcademicResource, AcademicSearchItem } from "../../shared/model/education";
 import { useDebouncedValue } from "../hook/use-debounced-value";
@@ -91,7 +90,7 @@ export function AcademicSearch({
 		setIsFetching(true);
 		setError(false);
 
-		void fetch(`${API_BASE_URL}${searchEndpoint ?? `/api/v1/catalog/${resource}`}?${searchParams}`, {
+		void fetch(`${searchEndpoint ?? `/api/v1/catalog/${resource}`}?${searchParams}`, {
 			credentials: "include",
 			signal: controller.signal,
 		})

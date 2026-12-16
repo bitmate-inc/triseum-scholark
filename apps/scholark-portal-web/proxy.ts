@@ -7,6 +7,7 @@ import { getSafeSectionReturnPath, isSectionAcquisitionPath } from "./feature/au
 import { routing } from "./i18n/routing";
 
 const intlMiddleware = createMiddleware(routing);
+const apiOrigin = new URL(process.env.API_SERVER_BASE_URL ?? API_BASE_URL).origin;
 
 type SessionResponse = { roles: string[] };
 
@@ -45,9 +46,27 @@ function redirectToPath(request: NextRequest, localePrefix: string, pathname: st
 const legacyAcquisitionRoute = /^\/section-game-listing\/([0-9a-f-]{36})\/acquire(\/success)?\/?$/i;
 const legacyRedemptionRoute = /^\/redeem\/([0-9a-f-]{36})\/?$/i;
 
+function localizeRequest(request: NextRequest) {
+	// Next can run the proxy again for next-intl's internal default-locale rewrite.
+	if (matchesRoute(request.nextUrl.pathname, "/" + routing.defaultLocale)
+		&& request.headers.get("x-next-intl-locale") === routing.defaultLocale) {
+		return NextResponse.next();
+	}
+	return intlMiddleware(request);
+}
+
 export default async function proxy(request: NextRequest) {
+	if (matchesRoute(request.nextUrl.pathname, "/api/v1")) {
+		const origin = request.headers.get("origin");
+		const host = request.headers.get("host") ?? request.nextUrl.host;
+		if (origin && origin !== request.nextUrl.protocol + "//" + host) {
+			return new NextResponse(null, { status: 403 });
+		}
+		return NextResponse.next();
+	}
+
 	const { localePrefix, pathname } = getLocalePath(request.nextUrl.pathname);
-	if (pathname === "/" || pathname === "/auth" || pathname.startsWith("/auth/")) return intlMiddleware(request);
+	if (pathname === "/" || pathname === "/auth" || pathname.startsWith("/auth/")) return localizeRequest(request);
 
 	const legacyAcquisition = legacyAcquisitionRoute.exec(pathname) ?? legacyRedemptionRoute.exec(pathname);
 	if (legacyAcquisition) {
@@ -57,12 +76,12 @@ export default async function proxy(request: NextRequest) {
 	}
 
 	// The acquisition page preserves an emailed fragment client-side before sending a signed-out user to sign-in.
-	if (isSectionAcquisitionPath(pathname)) return intlMiddleware(request);
+	if (isSectionAcquisitionPath(pathname)) return localizeRequest(request);
 
 	const cookie = request.headers.get("cookie");
 	let session: SessionResponse | undefined;
 	try {
-		const response = await fetch(`${API_BASE_URL}/api/v1/auth/session`, {
+		const response = await fetch(`${apiOrigin}/api/v1/auth/session`, {
 			cache: "no-store",
 			headers: cookie ? { cookie } : undefined,
 			signal: AbortSignal.timeout(3000),
@@ -88,9 +107,9 @@ export default async function proxy(request: NextRequest) {
 		return redirectToPath(request, localePrefix, "/student");
 	}
 
-	return intlMiddleware(request);
+	return localizeRequest(request);
 }
 
 export const config = {
-	matcher: ["/((?!api|_next|_vercel|.*\\..*).*)"],
+	matcher: ["/api/v1/:path*", "/((?!api|_next|_vercel|.*\\..*).*)"],
 };

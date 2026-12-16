@@ -74,7 +74,7 @@ Set these variables for Production and Preview as appropriate:
 | `NEXT_PUBLIC_API_BASE_URL` | `https://triseum-skolark.onrender.com` |
 | `API_SERVER_BASE_URL` | `https://triseum-skolark.onrender.com` |
 
-Browser requests and Server Components call Render directly; the application does not define a Next.js API rewrite. Both variables must be absolute HTTPS origins without a trailing slash. Because authentication uses a cross-site session cookie, Render must use the exact Vercel origin for `CORS_ORIGIN`, enable credentials, and issue cookies with `Secure` and `SameSite=None`.
+Browser API requests use a same-origin rewrite on Vercel. Server Components and the page guard call Render using `API_SERVER_BASE_URL`. Render should issue a secure, host-only session cookie so the browser stores it on the portal origin.
 
 For preview deployments, either use a stable custom preview domain or add the preview origin to Render's comma-separated `CORS_ORIGIN`. Production should use an exact origin rather than a wildcard.
 
