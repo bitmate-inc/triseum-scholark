@@ -78,6 +78,11 @@ export type UserLibraryItem = {
 
 export type UserLibraryResponse = { itemList: UserLibraryItem[] };
 
+type LaunchResult = { licenseId: string; launchUrl: string; gameVersionId: string } & (
+	| { launchMode: "direct" }
+	| { launchMode: "proxy"; launchTicket: string; validForSeconds: number }
+);
+
 const libraryApi = api.injectEndpoints({
 	endpoints: (build) => ({
 		getUserLibrary: build.query<UserLibraryResponse, void>({
@@ -88,7 +93,7 @@ const libraryApi = api.injectEndpoints({
 			providesTags: ["Library"],
 			query: (licenseId) => `/api/v1/user/me/library/${licenseId}`,
 		}),
-		launchGame: build.mutation<{ licenseId: string; launchUrl: string; launchTicket: string; gameVersionId: string; validForSeconds: number }, string>({
+		launchGame: build.mutation<LaunchResult, string>({
 			query: (licenseId) => ({
 				url: `/api/v1/user/me/library/${licenseId}/launch`,
 				method: "POST",

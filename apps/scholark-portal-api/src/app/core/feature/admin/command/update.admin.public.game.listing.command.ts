@@ -76,6 +76,9 @@ export class UpdateAdminPublicGameListingCommand {
 			).sort().join('\n');
 			const replacingGroups = priceGroupKeys(priceGroups) !== priceGroupKeys(currentGroups);
 			const publication = data.publishedAt === undefined ? listing.publishedAt : data.publishedAt ?? undefined;
+			if ((publication && (data.publishedAt !== undefined || gameVersionId !== listing.gameVersion.id)) && !gameVersion.runUrl) {
+				throw new BadRequestException('The game version needs a browser runtime before publishing this listing.');
+			}
 			if (!replacingGroups && gameVersionId === listing.gameVersion.id
 				&& (data.available === undefined || data.available === listing.isAvailable)
 				&& startAt.getTime() === listing.startAt?.getTime()

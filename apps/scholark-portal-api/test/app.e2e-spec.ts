@@ -40,6 +40,7 @@ describe('AppController (e2e)', () => {
 	let app: NestExpressApplication;
 
 	beforeAll(async () => {
+		process.env.GAME_PROXY_ENABLED = 'true';
 		if (!process.env.GAME_PROXY_PUBLIC_ORIGIN?.trim()) {
 			process.env.GAME_PROXY_ALLOW_SAME_ORIGIN_DEV = 'true';
 		}

@@ -9,7 +9,11 @@ import {
 	Copy,
 	RefreshCw,
 } from "lucide-react";
-import { useFormatter, useLocale, useTranslations } from "next-intl";
+import {
+	useFormatter,
+	useLocale,
+	useTranslations
+} from "next-intl";
 import { useEffect, useState } from "react";
 
 import styles from "../../../../asset/style/instructor.module.css";
@@ -17,6 +21,7 @@ import { getPathname,Link } from "../../../../i18n/navigation";
 import { getApiErrorMessage } from "../../../auth/client/lib/api-error";
 import { GameVersionSupportBadge } from "../../../catalog/client/component/game-version-support-badge";
 import { useDebouncedValue } from "../../../catalog/client/hook/use-debounced-value";
+import { InstructorGameResources } from "../../../game-documents/client/resource-list";
 import {
 	useEmailSectionAcquisitionLinkMutation,
 	useGetInstructorAcquisitionLinksQuery,
@@ -122,6 +127,7 @@ export function InstructorSectionView({ sectionId, gameListingId, groupedView }:
 			{panel === "access" && listing && <Modal title={t("manageAccess")} description={`${listing.gameTitle} · ${section.name}`} closeLabel={library("closeDetails")} onClose={() => setPanel(undefined)}>
 				<AcquisitionLinks sectionId={sectionId} listingId={gameListingId} canCreateInvite={listing.canCreateInvite}/>
 			</Modal>}
+			{listing && <InstructorGameResources listingId={gameListingId}/>}
 			{listing && <ProgressStatistics sectionId={sectionId} listingId={gameListingId}/>}
 
 			{selectedGameList.length ? selectedGameList.map((listing) => {

@@ -85,7 +85,8 @@ Configuration files under `src/config` are loaded automatically. Each file must 
 | `PORT` | Yes | - | HTTP listen port |
 | `ROUTER_BASE_URL` | No | `api` | Base URL used when generating API links |
 | `TRUST_PROXY` | No | `false` | Trust Express proxy headers |
-| `GAME_PROXY_PUBLIC_ORIGIN` | Production | None | HTTPS public origin routed to the API's `/api/v1/game/*` endpoints |
+| `GAME_PROXY_ENABLED` | No | `false` | Enable the legacy proxy and its game runtime endpoints |
+| `GAME_PROXY_PUBLIC_ORIGIN` | Production when proxy is enabled | None | HTTPS public origin routed to the API's `/api/v1/game/*` endpoints |
 | `GAME_PROXY_ALLOW_SAME_ORIGIN_DEV` | No | `false` | Allow the local API origin as the game origin outside production |
 | `GAME_PROXY_ALLOW_HTTP_UPSTREAM` | No | `false` | Explicitly allow unencrypted HTTP between the API proxy and game upstream |
 | `GAME_PROXY_COOKIE_NAME` | No | `scholark_game` | HttpOnly cookie name for game sessions |
@@ -94,7 +95,9 @@ Configuration files under `src/config` are loaded automatically. Each file must 
 
 Apply the database schema update before deploying the acquisition-code and pricing changes. The email invitation feature adds a nullable recipient digest to acquisition codes. Apply the safe schema update before deploying it. Retain the acquisition-code encryption secret while emailed codes are valid. Configure `STRIPE_PORTAL_URL` to the portal origin used by instructors and recipients. Set a stable acquisition-code encryption secret before issuing new codes so JWT key rotation does not affect code display. Codes issued before this change can still be redeemed with their original value, and the portals display their saved suffix.
 
-The game origin serves the one-time ticket exchange and versioned runtime API at `/api/v1/game/launch/exchange`, `/api/v1/game/config`, `/api/v1/game/events`, `/api/v1/game/state`, and `/api/v1/game/progress`, as well as proxied game content under `/api/v1/game/content/`. Each Game Version defines its section hierarchy, labels, and metric definitions in its admin-managed `progressStructure`. Games report only the configured `sectionIndex` and metric values; ScholArk resolves labels and possible points from the licensed Game Version. `PUT /api/v1/game/progress` replaces the progress snapshot for the authenticated license. Completion percentages are stored as supplied and are not converted using a global threshold. Resume state remains separate at `/api/v1/game/state`. The proxy resolves its upstream from the licensed Game Version's admin-managed `runUrl`; publisher-domain verification and protection from internal-network destinations remain open security design work. HTTP upstreams are disabled by default; enabling them permits unencrypted API-to-game traffic and should be limited to legacy development/test builds.
+Scholark defaults to direct launch. It checks the user's license and assigned agreement, then opens the game version's HTTP or HTTPS Play URL without forwarding Scholark credentials. The game uses its configured services for authentication, saves, and telemetry. Direct launch needs no game proxy origin.
+
+With `GAME_PROXY_ENABLED=true`, the game origin serves the one-time ticket exchange and versioned runtime API at `/api/v1/game/launch/exchange`, `/api/v1/game/config`, `/api/v1/game/events`, `/api/v1/game/state`, and `/api/v1/game/progress`, as well as proxied game content under `/api/v1/game/content/`. Each Game Version defines its section hierarchy, labels, and metric definitions in its admin-managed `progressStructure`. Games report only the configured `sectionIndex` and metric values; ScholArk resolves labels and possible points from the licensed Game Version. `PUT /api/v1/game/progress` replaces the progress snapshot for the authenticated license. Completion percentages are stored as supplied and are not converted using a global threshold. Resume state remains separate at `/api/v1/game/state`. The proxy resolves its upstream from the licensed Game Version's admin-managed `runUrl`; publisher-domain verification and protection from internal-network destinations remain open security design work. HTTP upstreams are disabled by default; enabling them permits unencrypted API-to-game traffic and should be limited to legacy development/test builds.
 
 For example, the Game Version can define this structure:
 
@@ -164,3 +167,45 @@ See the [portal deployment guide](../../doc/deployment.md) for the Vercel, Rende
 
 See [MikroORM notes](doc/notes/mikro-orm.md) for CLI loader, metadata,
 entity-modeling, and local database troubleshooting details.
+
+### Import the legacy Triseum catalog
+
+Set `TRISEUM_READONLY_DATABASE_URL` to a MySQL login with SELECT access to the copy's `userdb` and `mis` schemas. Set `MIKRO_ORM_DATABASE_URL` to the intended Scholark database. Use the existing safe schema update workflow to add the import, resource and agreement tables before the first preview.
+
+```sh
+pnpm --filter scholark-portal-api cli triseum:import --dry-run
+pnpm --filter scholark-portal-api cli triseum:import --manifest /path/to/reviewed.json --dry-run
+pnpm --filter scholark-portal-api cli triseum:import --manifest /path/to/reviewed.json --apply
+```
+
+Add `--only games`, `--only institutions`, or `--only classrooms` to run a single domain. Import games and institutions before classrooms when running them separately. Apply and preview use the same reconciliation logic. Existing matches with different IDs or labels can be approved in `adopt` using the report's source key and the verified target UUID. Published records and local edits are preserved. Missing source records remain in Scholark and appear in the report.
+
+Example review manifest. Replace the illustrative IDs and use confirmed commercial terms.
+
+```json
+{
+  "adopt": {
+    "institutions/institution/Example University": "1fb4a010-6e59-4383-b72b-35e413bbc615"
+  },
+  "classrooms": {
+    "legacy-class-id": {
+      "courseName": "Art History",
+      "courseCode": "ART-101",
+      "language": "en"
+    }
+  },
+  "listings": {
+    "legacy-class-id:legacy-product-id": {
+      "startAt": "2026-09-01T04:00:00Z",
+      "endAt": "2026-12-20T04:00:00Z",
+      "licenseDurationDays": 120,
+      "designatedPayor": "student",
+      "studentMinorUnits": 2495
+    }
+  }
+}
+```
+
+Classroom overrides also accept `institution`, using the exact legacy institution name. Classroom language defaults to `en`. Institutional listing terms use `includedLicenseQuantity`, `includedMinorUnits`, and `additionalMinorUnits` in USD. Choose either `licenseDurationDays` or `licenseEndAt`. Listings remain held until these terms are reviewed. Imported listings, versions, resources, and agreement revisions start unpublished. The optional `runtimes` map accepts reviewed browser URLs keyed by legacy product ID.
+
+Review legacy URLs before publishing. Three Mecenas releases use HTTP in the copy and can launch directly. Prefer verified HTTPS URLs when available. Approved agreement URLs must point to a revision-specific document that the publisher keeps immutable. Scholark locks the revision record once published. The external host controls access to the linked files, even when Scholark restricts who can see their links.

@@ -1,6 +1,7 @@
 import {
 	Inject,
 	Injectable,
+	NotFoundException,
 	UnauthorizedException
 } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
@@ -12,6 +13,7 @@ import gameProxyConfig from '../../../config/game-proxy';
 import { GameLicense } from '../../core/feature/game/model/game.license.entity';
 import { isGameVersionSupported } from '../../core/feature/game/model/game.version.entity';
 import { GameLicenseRepository } from '../../core/feature/game/repository/game.license.repository';
+import { GameDocumentsService } from '../../core/feature/game/service/game.documents.service';
 import { RedisClient } from '../../core/infrastructure/redis/redis.module';
 
 const launchAudience = 'scholark-game-launch';
@@ -50,9 +52,11 @@ export class GameLaunchSessionService {
 		@Inject(gameProxyConfig.KEY) private readonly gameProxy: ConfigType<typeof gameProxyConfig>,
 		@Inject(authConfig.KEY) private readonly auth: ConfigType<typeof authConfig>,
 		@Inject(RedisClient()) private readonly redisClient: RedisClientType,
+		private readonly documents: GameDocumentsService,
 	) {}
 
 	async exchangeLaunchTicket(launchTicket: string): Promise<{ license: GameLicense; sessionToken: string; sessionTtlSeconds: number }> {
+		this.assertProxyEnabled();
 		let ticket: GameLaunchTicketClaims;
 		try {
 			ticket = await this.jwtService.verifyAsync<GameLaunchTicketClaims>(launchTicket, {
@@ -71,6 +75,10 @@ export class GameLaunchSessionService {
 		const license = await this.gameLicenseRepository.findOwnedById(ticket.sub, ticket.licenseId);
 		if (!this.isMatchingActiveLicense(license, ticket)) {
 			throw new UnauthorizedException('Game license is unavailable');
+		}
+
+		if (license!.gameVersion.eulaRevision && await this.documents.requiredAgreement(ticket.sub, ticket.gameVersionId)) {
+			throw new UnauthorizedException('The assigned game agreement must be accepted');
 		}
 
 		const remainingTicketTtl = Math.floor(ticket.exp - Date.now() / 1000);
@@ -116,6 +124,7 @@ export class GameLaunchSessionService {
 	authorizeGameSession(cookieHeader?: string, forContent?: false): Promise<GameLicense>;
 	authorizeGameSession(cookieHeader: string | undefined, forContent: true): Promise<GameContentLicense>;
 	async authorizeGameSession(cookieHeader?: string, forContent = false): Promise<GameContentLicense> {
+		this.assertProxyEnabled();
 		const token = readCookie(cookieHeader, this.gameProxy.cookieName);
 		if (!token) {
 			throw new UnauthorizedException('Game session is required');
@@ -144,7 +153,7 @@ export class GameLaunchSessionService {
 		}
 
 		const runtime = license!.gameVersion.runtimeHistory?.find(({ revision }) => revision === (session.runtimeRevision ?? 0));
-		if (runtime) {
+		if (runtime?.runUrl) {
 			// Return a request-local view without dirtying the managed version entity.
 			const version = Object.assign(Object.create(license!.gameVersion), {
 				runUrl: runtime.runUrl, progressStructure: runtime.progressStructure,
@@ -156,7 +165,9 @@ export class GameLaunchSessionService {
 	}
 
 	getLicensedUpstream(license: GameContentLicense): URL {
-		const upstream = new URL(license.gameVersion.runUrl);
+		const runtimeUrl = license.gameVersion.runUrl;
+		if (!runtimeUrl) throw new UnauthorizedException('Game runtime is unavailable');
+		const upstream = new URL(runtimeUrl);
 		if (upstream.username || upstream.password || upstream.hash) {
 			throw new UnauthorizedException('Game upstream URL is invalid');
 		}
@@ -171,6 +182,10 @@ export class GameLaunchSessionService {
 		return this.gameProxy.cookieName;
 	}
 
+	private assertProxyEnabled(): void {
+		if (!this.gameProxy.enabled) throw new NotFoundException('The game proxy is disabled');
+	}
+
 	private isMatchingActiveLicense(
 		license: GameContentLicense | undefined,
 		claims: Pick<GameSessionClaims, 'gameVersionId'> & { licenseId: string },
@@ -179,6 +194,7 @@ export class GameLaunchSessionService {
 			license
 				&& license.id === claims.licenseId
 				&& license.isActive()
+				&& license.gameVersion.runUrl
 				&& license.gameVersion.id === claims.gameVersionId
 				&& isGameVersionSupported(license.gameVersion),
 		);

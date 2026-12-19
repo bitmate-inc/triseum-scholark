@@ -1,5 +1,6 @@
 import {
 	Body,
+	ConflictException,
 	Controller,
 	ForbiddenException,
 	Get,
@@ -102,6 +103,9 @@ export class UserController {
 			CreateGameLaunchTicketCommandData.create({ licenseId, userId: session.user.id }),
 		);
 
+		if (result.requiredAgreement) {
+			throw new ConflictException({ code: 'agreement_required', agreement: result.requiredAgreement });
+		}
 		if (result.validationResult) {
 			throw new UnprocessableEntityException(result.validationResult);
 		}
@@ -109,9 +113,10 @@ export class UserController {
 		return {
 			gameVersionId: result.license!.gameVersion.id!,
 			launchUrl: result.launchUrl!,
-			launchTicket: result.launchTicket!,
+			launchMode: result.launchMode!,
+			launchTicket: result.launchTicket,
 			licenseId: result.license!.id!,
-			validForSeconds: result.validForSeconds!,
+			validForSeconds: result.validForSeconds,
 		};
 	}
 

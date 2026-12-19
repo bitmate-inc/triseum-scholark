@@ -54,6 +54,9 @@ export class CreateAdminGameListingCommand {
 				throw new BadRequestException('Listing end date must be after its start date.');
 			}
 
+			if (data.publishedAt && !gameVersion.runUrl) {
+				throw new BadRequestException('The game version needs a browser runtime before publishing this listing.');
+			}
 			const existingListingList = await this.publicGameListingRepository.findByGameVersion(gameVersion.id!);
 			if (existingListingList.some((listing) => listingWindowsOverlap(listing.startAt!, listing.endAt, startAt, data.endAt))) {
 				throw new ConflictException('Public game listing windows may not overlap for the same game version.');

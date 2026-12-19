@@ -176,8 +176,8 @@ export class AdminGameVersionResponseDto {
 	@ApiPropertyOptional()
 	description?: string;
 
-	@ApiProperty({ format: 'uri' })
-	runUrl!: string;
+	@ApiPropertyOptional({ type: String, format: 'uri', nullable: true })
+	runUrl?: string | null;
 
 	@ApiPropertyOptional({ type: Object })
 	progressStructure?: GameProgressStructure;

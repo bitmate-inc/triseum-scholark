@@ -36,6 +36,7 @@ import { PublicGameListingPriceGroupLanguageRepository } from './repository/publ
 import { PublicGameListingPriceGroupRepository } from './repository/public.game.listing.price.group.repository';
 import { PublicGameListingRepository } from './repository/public.game.listing.repository';
 import { StripeWebhookEventRepository } from './repository/stripe.webhook.event.repository';
+import { GameDocumentsService } from './service/game.documents.service';
 
 @Global()
 @Module({
@@ -60,6 +61,7 @@ import { StripeWebhookEventRepository } from './repository/stripe.webhook.event.
 		MikroOrmModule,
 		GetGameListQuery,
 		CreateGameLaunchTicketCommand,
+		GameDocumentsService,
 		ExpireGamePaymentAttemptCommand,
 	],
 	imports: [
@@ -101,6 +103,7 @@ import { StripeWebhookEventRepository } from './repository/stripe.webhook.event.
 		StripeWebhookEventRepository,
 		GetGameListQuery,
 		CreateGameLaunchTicketCommand,
+		GameDocumentsService,
 		ExpireGamePaymentAttemptCommand,
 	],
 })

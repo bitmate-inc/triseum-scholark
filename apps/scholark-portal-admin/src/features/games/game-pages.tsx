@@ -31,6 +31,7 @@ import {
 	useSearchParams
 } from 'react-router-dom';
 
+import { ActionConfirmation } from '../../components/action-confirmation';
 import { DateField } from '../../components/date-field';
 import {
 	type AdminGame,
@@ -56,13 +57,13 @@ import {
 	updateAdminPublicGameListing,
 	type UpdateAdminPublicGameListingInput,
 } from '../../lib/admin-api';
-import { ActionConfirmation } from '../../components/action-confirmation';
 import { useAdminNavigation } from '../../lib/admin-navigation';
 import { useEducationCreate } from '../../lib/education-navigation';
 import { gameVersionSupportSuffix } from '../../lib/game-version-support';
 import { useDebouncedSearch } from '../../lib/use-debounced-search';
 import { SectionGameListingForm, toCreateSectionGameListingInput } from '../section-game-listings/section-game-listing-pages';
 import { EventMappingFields, type MappingDraft } from './event-mapping-fields';
+import { GameResources, GameVersionAgreement } from './game-documents';
 
 const pageSize = 10;
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
@@ -307,7 +308,7 @@ function GameDetails({ game }: { game: AdminGameProfile }) {
 	const pageParams = new URLSearchParams(location.search);
 	const gameNavState = { listPath: location.state?.listPath, gameListState: location.state?.gameListState, adminBack: location.state?.adminBack };
 	const requestedTab = pageParams.get('tab');
-	const tab = requestedTab === 'availability' || requestedTab === 'versions' || requestedTab === 'overview'
+	const tab = requestedTab === 'availability' || requestedTab === 'versions' || requestedTab === 'overview' || requestedTab === 'resources'
 		? requestedTab
 		: location.hash.startsWith('#game-version-') ? 'versions' : 'overview';
 
@@ -389,8 +390,8 @@ function GameDetails({ game }: { game: AdminGameProfile }) {
 				{tab === 'overview' && !isEditing && !isPublished(currentGame.publishedAt) && <Button className="refresh-button" onClick={() => setEditing(true)} size="sm" type="button" variant="outline"><Pencil size={14}/> Edit game</Button>}
 			</div>
 			<nav aria-label="Game management" className="game-workflow-tabs">
-				{(['overview', 'versions', 'availability'] as const).map((item) => {
-					const label = item === 'overview' ? 'Overview' : item === 'versions' ? 'Versions' : 'Availability';
+				{(['overview', 'versions', 'availability', 'resources'] as const).map((item) => {
+					const label = item === 'overview' ? 'Overview' : item === 'versions' ? 'Versions' : item === 'resources' ? 'Resources' : 'Availability';
 					return <Link aria-current={tab === item ? 'page' : undefined} key={item} state={gameNavState} to={tabPath(item)}>{label}</Link>;
 				})}
 			</nav>
@@ -428,6 +429,7 @@ function GameDetails({ game }: { game: AdminGameProfile }) {
 					</section>
 				</>
 			</div>
+			{tab === 'resources' && <GameResources game={currentGame} key={currentGame.id}/>}
 			<div hidden={tab !== 'versions'}>
 				{isVersionFormOpen && <div className="game-new-version" ref={newVersionFormRef}><GameVersionForm
 					onCancel={() => setVersionFormOpen(false)}
@@ -494,8 +496,9 @@ function GameDetails({ game }: { game: AdminGameProfile }) {
 						</div>
 						<div className="game-version-metadata">
 							<div><span>Supported through (UTC)</span><strong>{selectedVersion.supportedUntil ?? 'No end date set'}</strong></div>
-							<div><span>Runtime</span><a href={selectedVersion.runUrl} rel="noreferrer" target="_blank">Open runtime <ExternalLink size={13}/></a></div>
+							<div><span>Runtime</span>{selectedVersion.runUrl ? <a href={selectedVersion.runUrl} rel="noreferrer" target="_blank">Open runtime <ExternalLink size={13}/></a> : <strong>No browser runtime</strong>}</div>
 						</div>
+						{tab === 'versions' && <GameVersionAgreement game={currentGame} key={selectedVersion.id} versionId={selectedVersion.id}/>}
 						{selectedVersion.description && <p className="game-version-description">{selectedVersion.description}</p>}
 						{isEditingSelectedVersion && <GameVersionForm
 							onCancel={() => setEditingVersionId(undefined)}
@@ -855,7 +858,7 @@ function GameVersionForm({
 				progressStructure,
 				publisherVersion: publisherVersion.trim(),
 				supportedUntil: supportedUntil || (version ? null : undefined),
-				runUrl: runUrl.trim(),
+				runUrl: runUrl.trim() || null,
 			};
 			if (isPublished(version?.publishedAt) || publishedAt) setReview(input);
 			else await save(input);
@@ -886,7 +889,7 @@ function GameVersionForm({
 			<div className="institution-form-fields game-version-form-fields">
 				<DateField label="Supported through (UTC)" value={supportedUntil} onChange={setSupportedUntil} type="date" timeZone="utc" endDate clearable help="Leave blank if there is no scheduled support end date."/>
 					<label>Publisher version<input autoComplete="off" maxLength={120} onChange={(event) => setPublisherVersion(event.target.value)} required value={publisherVersion}/></label>
-					<label>Runtime URL<input autoComplete="url" onChange={(event) => setRunUrl(event.target.value)} placeholder="https://games.example.edu/runtime" required type="url" value={runUrl}/><span>Use the HTTPS URL that serves this game version.</span></label>
+					<label>Runtime URL<input autoComplete="url" onChange={(event) => setRunUrl(event.target.value)} placeholder="https://games.example.edu/runtime" required={Boolean(publishedAt)} type="url" value={runUrl}/><span>Enter the HTTP or HTTPS Play URL for this version.</span></label>
 					<label className="institution-form-description">Description<textarea maxLength={10000} onChange={(event) => setDescription(event.target.value)} rows={2} value={description}/></label>
 					<div className="game-progress-builder">
 						{isProgressStructureEnabled ? (

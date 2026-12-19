@@ -10,9 +10,11 @@ import { CommandResult } from '../../../../../lib/entity/command/command.result'
 import { StaticFactory } from '../../../../../lib/factory/static.factory';
 import { ValidationResult } from '../../../../../lib/validator/model/validation.result';
 import { Validator } from '../../../infrastructure/validation/validator/validator';
+import { parseBrowserRuntimeUrl } from '../model/browser.runtime.url';
 import { GameLicense } from '../model/game.license.entity';
 import { isGameVersionSupported } from '../model/game.version.entity';
 import { GameLicenseRepository } from '../repository/game.license.repository';
+import { GameDocumentsService } from '../service/game.documents.service';
 
 export class CreateGameLaunchTicketCommandData extends StaticFactory {
 
@@ -28,7 +30,11 @@ export class CreateGameLaunchTicketCommandResult extends CommandResult {
 
 	license?: GameLicense;
 
+	requiredAgreement?: Awaited<ReturnType<GameDocumentsService['requiredAgreement']>>;
+
 	launchUrl?: string;
+
+	launchMode?: 'direct' | 'proxy';
 
 	launchTicket?: string;
 
@@ -50,6 +56,7 @@ export class CreateGameLaunchTicketCommand {
 		private readonly jwtService: JwtService,
 		private readonly validator: Validator,
 		@Inject(gameProxyConfig.KEY) private readonly gameProxy: ConfigType<typeof gameProxyConfig>,
+		private readonly documents: GameDocumentsService,
 	) {}
 
 	async execute(data: CreateGameLaunchTicketCommandData): Promise<CreateGameLaunchTicketCommandResult> {
@@ -59,8 +66,27 @@ export class CreateGameLaunchTicketCommand {
 		}
 
 		const license = await this.gameLicenseRepository.findOwnedById(data.userId, data.licenseId);
-		if (!license || !license.isActive() || !isGameVersionSupported(license.gameVersion)) {
+		if (!license || !license.isActive() || !license.gameVersion.runUrl || !isGameVersionSupported(license.gameVersion)) {
 			return CreateGameLaunchTicketCommandResult.unavailableFail();
+		}
+
+		const requiredAgreement = license.gameVersion.eulaRevision
+			? await this.documents.requiredAgreement(data.userId, license.gameVersion.id!)
+			: undefined;
+		if (requiredAgreement) return Object.assign(new CreateGameLaunchTicketCommandResult(), { requiredAgreement });
+
+		if (!this.gameProxy.enabled) {
+			const launchUrl = parseBrowserRuntimeUrl(license.gameVersion.runUrl);
+			if (!launchUrl) {
+				return CreateGameLaunchTicketCommandResult.fail({
+					validationResult: ValidationResult.createFromErrorMessage('This game needs an HTTP or HTTPS play URL'),
+				});
+			}
+			return CreateGameLaunchTicketCommandResult.success({
+				launchMode: 'direct',
+				launchUrl: launchUrl.href,
+				license,
+			});
 		}
 
 		if (!this.gameProxy.publicOrigin) {
@@ -89,6 +115,7 @@ export class CreateGameLaunchTicketCommand {
 		const launchUrl = new URL('/api/v1/game/launch/exchange', this.gameProxy.publicOrigin);
 
 		return CreateGameLaunchTicketCommandResult.success({
+			launchMode: 'proxy',
 			launchTicket,
 			launchUrl: launchUrl.toString(),
 			license,

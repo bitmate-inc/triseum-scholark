@@ -23,7 +23,7 @@ function createContext({
 	const snapshotEndAt = listingEndAtSnapshot === undefined ? listingEndAt : listingEndAtSnapshot;
 	const user = { id: userId };
 	const game = Object.assign(new Game(), { publishedAt: gamePublishedAt });
-	const gameVersion = Object.assign(new GameVersion(), { game, id: gameVersionId, publishedAt: versionPublishedAt });
+	const gameVersion = Object.assign(new GameVersion(), { game, id: gameVersionId, publishedAt: versionPublishedAt, runUrl: 'https://games.example.test/build/' });
 	const publicListing = Object.assign(new PublicGameListing(), {
 		endAt: listingEndAt,
 		gameVersion,

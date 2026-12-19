@@ -41,6 +41,7 @@ import {
 import { useAdminFilters, useAdminNavigation } from '../../lib/admin-navigation';
 import { gameVersionSupportSuffix } from '../../lib/game-version-support';
 import { useDebouncedSearch } from '../../lib/use-debounced-search';
+import { PublisherAgreements } from '../games/game-documents';
 
 const pageSize = 10;
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
@@ -254,7 +255,7 @@ function PublisherDetails({ publisher }: { publisher: PublisherProfile }) {
 				{tab === 'overview' && !isEditing && <Button className="refresh-button" onClick={() => setEditing(true)} size="sm" type="button" variant="outline"><Pencil size={14}/> Edit</Button>}
 			</div>
 			<div aria-label="Publisher workspace" className="billing-tabs" role="group">
-				{[['overview', 'Overview'], ['access', 'Portal access'], ['games', 'Games']].map(([value, label]) => <button aria-pressed={tab === value} key={value} onClick={() => update({ tab: value })} type="button">{label}</button>)}
+				{[['overview', 'Overview'], ['access', 'Portal access'], ['games', 'Games'], ['agreements', 'Agreements']].map(([value, label]) => <button aria-pressed={tab === value} key={value} onClick={() => update({ tab: value })} type="button">{label}</button>)}
 			</div>
 			{tab === 'overview' && isEditing && (
 				<PublisherForm
@@ -299,6 +300,7 @@ function PublisherDetails({ publisher }: { publisher: PublisherProfile }) {
 				<p><strong>{reviewMemberEmail}</strong> will receive publisher portal access for <strong>{currentPublisher.name}</strong>.</p>
 			</ActionConfirmation>}
 
+			{tab === 'agreements' && <PublisherAgreements publisherId={currentPublisher.id} key={currentPublisher.id}/>}
 			{tab === 'games' && <div className="detail-section">
 				<div className="institution-related-heading"><h2><Gamepad2 size={15}/> Games</h2><div className="institution-related-actions"><Link state={fromHere} to={gamesPath}>View catalog</Link><Link state={fromHere} to={`${gamesPath}&create=1`}>Create game</Link></div></div>
 				{currentPublisher.gameList.length > 0 ? <ul className="related-record-list publisher-game-list">{currentPublisher.gameList.map((game) => <li className="publisher-game-item" key={game.id}>

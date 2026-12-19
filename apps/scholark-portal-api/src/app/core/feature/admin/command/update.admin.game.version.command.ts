@@ -1,6 +1,6 @@
-import { LockMode } from '@mikro-orm/core';
 import { isDeepStrictEqual } from 'node:util';
 
+import { LockMode } from '@mikro-orm/core';
 import {
 	BadRequestException,
 	ConflictException,
@@ -22,7 +22,7 @@ export interface UpdateAdminGameVersionCommandData {
 	supportedUntil?: string | null;
 	progressStructure?: GameProgressStructure | null;
 	eventMappings?: GameProgressEventMapping[];
-	runUrl?: string;
+	runUrl?: string | null;
 }
 
 @Injectable()
@@ -73,6 +73,10 @@ export class UpdateAdminGameVersionCommand {
 				throw new BadRequestException('Increase the schema version when changing progress levels or metrics.');
 			}
 
+			const runUrl = data.runUrl === undefined ? version.runUrl : data.runUrl?.trim() || null;
+			const publishedAt = data.publishedAt === undefined ? version.publishedAt : data.publishedAt;
+			if (publishedAt && !runUrl) throw new BadRequestException('Provide a browser runtime before publishing.');
+
 			version.runtimeHistory = [...version.runtimeHistory ?? [], {
 				revision: version.editRevision, runUrl: version.runUrl, progressStructure: current,
 				publisherVersion: version.publisherVersion,
@@ -91,7 +95,7 @@ export class UpdateAdminGameVersionCommand {
 				version.description = data.description.trim() || undefined;
 			}
 			if (data.runUrl !== undefined) {
-				version.runUrl = data.runUrl.trim();
+				version.runUrl = runUrl;
 			}
 			if (progressStructure !== undefined) {
 				version.progressStructure = progressStructure ?? undefined;

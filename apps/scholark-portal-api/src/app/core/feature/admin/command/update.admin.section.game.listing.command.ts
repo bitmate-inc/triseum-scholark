@@ -107,6 +107,9 @@ export class UpdateAdminSectionGameListingCommand {
 			const listingPublicationDate = Object.prototype.hasOwnProperty.call(data, 'publishedAt')
 				? data.publishedAt ?? undefined
 				: sectionGameListing.publishedAt;
+			if ((publishing || (versionChanged && listingPublicationDate)) && !gameVersion.runUrl) {
+				throw new BadRequestException('The game version needs a browser runtime before publishing this listing.');
+			}
 			if (customization && listingPublicationDate && !customization.isPublished(listingPublicationDate)) {
 				throw new BadRequestException('Customization must be published before the listing.');
 			}

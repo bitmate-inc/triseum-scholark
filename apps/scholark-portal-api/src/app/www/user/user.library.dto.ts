@@ -191,8 +191,8 @@ class UserLibraryVersionResponseDto {
 	@ApiPropertyOptional({ format: 'date' })
 	supportedUntil?: string;
 
-	@ApiProperty({ format: 'uri' })
-	runUrl!: string;
+	@ApiPropertyOptional({ type: String, format: 'uri', nullable: true })
+	runUrl?: string | null;
 
 	@ApiPropertyOptional({ type: UserLibraryProgressStructureResponseDto })
 	progressStructure?: GameProgressStructure;

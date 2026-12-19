@@ -16,7 +16,7 @@ function createContext({
 } = {}) {
 	const user = { id: userId };
 	const game = Object.assign(new Game(), { publishedAt: gamePublishedAt });
-	const gameVersion = Object.assign(new GameVersion(), { game, id: gameVersionId, publishedAt: versionPublishedAt });
+	const gameVersion = Object.assign(new GameVersion(), { game, id: gameVersionId, publishedAt: versionPublishedAt, runUrl: 'https://games.example.test/build/' });
 	const sectionGameListing = Object.assign(new SectionGameListing(), {
 		section: { institution: {} },
 		courseType: 'standard',

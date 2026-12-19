@@ -752,5 +752,12 @@
 	},
 	"home": {
 		"educatorAction": "Instructor portal"
-	}
+	},
+  "gameDocuments": {
+    "resources": "Game resources",
+    "reviewAgreement": "Review revision {version} before continuing.",
+    "readAgreement": "Read the agreement",
+    "acceptAgreement": "Accept agreement",
+    "acceptanceFailed": "The agreement could not be accepted. Try again."
+  }
 }

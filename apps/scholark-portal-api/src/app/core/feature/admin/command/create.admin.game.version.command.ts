@@ -18,7 +18,7 @@ export interface CreateAdminGameVersionCommandData {
 	publisherVersion: string;
 	supportedUntil?: string;
 	progressStructure?: GameProgressStructure;
-	runUrl: string;
+	runUrl?: string | null;
 }
 
 @Injectable()
@@ -49,6 +49,9 @@ export class CreateAdminGameVersionCommand {
 		if (await this.gameVersionRepository.findOneBy({ game: game.id, publisherVersion })) {
 			throw new ConflictException('This publisher version already exists for the game.');
 		}
+		if (data.publishedAt && !data.runUrl?.trim()) {
+			throw new BadRequestException('Provide a browser runtime before publishing.');
+		}
 		const version = this.gameVersionRepository.create({
 			description: data.description?.trim() || undefined,
 			game,
@@ -56,7 +59,7 @@ export class CreateAdminGameVersionCommand {
 			supportedUntil: data.supportedUntil,
 			publisherVersion,
 			progressStructure: data.progressStructure,
-			runUrl: data.runUrl.trim(),
+			runUrl: data.runUrl?.trim() || null,
 		});
 		await this.gameVersionRepository.save(version);
 		return version;

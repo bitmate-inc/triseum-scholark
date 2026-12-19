@@ -62,6 +62,9 @@ export class CreateAdminSectionGameListingCommand {
 				|| (data.publishedAt && !isGameVersionSupported(gameVersion, data.publishedAt))) {
 				throw new BadRequestException('Game version support must cover the assignment start.');
 			}
+			if (data.publishedAt && !gameVersion.runUrl) {
+				throw new BadRequestException('The game version needs a browser runtime before publishing this listing.');
+			}
 			const customization = data.customizationId
 				? await this.gameCustomizationRepository.findOneBy({ id: data.customizationId })
 				: undefined;

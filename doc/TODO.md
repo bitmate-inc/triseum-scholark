@@ -75,3 +75,22 @@ On instructor portal, on section game page
 
 Think of how to ease up the process of providing link for studenst where they can directly land to a page for acquisition of a section game listing and acuqire the game
  - ex. link /redeem/:sectionGameId?code=C6F721-8BD98F-CBBF95-5D2C6E
+
+
+ ######
+
+ Check with jake how and if new engine handles sublevel structure and how are events triggered for sublevels, esepcially on last sublevel complete and whole level complete.
+
+ NOTE: there might be a case when completing last subevel does not automatically complete the level above, ex. there might be a quiz after last sublevel which is required to clear a top level.
+
+ Show unsupported games at the end of the lists (instructor portal).
+
+ Note for future: from instructor page, send invite (acquisition) link via email. Note the security aspects of that feature. 
+
+ Turn instructor game stats to a line graph.
+
+ Improve mapping that tells how game specific event/data is mappedt to game progress scores/metrics - make ui better and user friendly. No JSON.
+
+ Change progress/grade preview for students, improve visuals and add detailed viw in modal.
+
+ 

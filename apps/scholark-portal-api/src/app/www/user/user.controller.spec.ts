@@ -5,7 +5,7 @@ import { CreateGameLaunchTicketCommand } from '../../core/feature/game/command/c
 import { UserController } from './user.controller';
 
 describe(UserController.name, () => {
-	it('creates a launch ticket through a non-cacheable POST route', () => {
+	it('authorizes launch through a non-cacheable POST route', () => {
 		const method = Object.getOwnPropertyDescriptor(UserController.prototype, 'launchGame')!.value!;
 
 		expect(Reflect.getMetadata(METHOD_METADATA, method)).toBe(RequestMethod.POST);
@@ -15,6 +15,7 @@ describe(UserController.name, () => {
 	it('returns the issued ticket validity to the caller', async () => {
 		const launchCommand = {
 			execute: jest.fn().mockResolvedValue({
+				launchMode: 'proxy',
 				launchTicket: 'signed-launch-ticket',
 				launchUrl: 'https://games.example.test/api/v1/game/launch/exchange',
 				license: { gameVersion: { id: 'version-id' }, id: 'license-id' },
@@ -33,6 +34,7 @@ describe(UserController.name, () => {
 
 		await expect(controller.launchGame({ user: { id: 'user-id' } } as never, 'license-id')).resolves.toEqual({
 			gameVersionId: 'version-id',
+			launchMode: 'proxy',
 			launchTicket: 'signed-launch-ticket',
 			launchUrl: 'https://games.example.test/api/v1/game/launch/exchange',
 			licenseId: 'license-id',

@@ -7,6 +7,7 @@ import {
 	Unique,
 } from '@mikro-orm/decorators/legacy';
 
+import { EulaRevision } from './eula.revision.entity';
 import { Game } from './game.entity';
 import type { GameProgressStructure } from './game.progress.structure';
 
@@ -19,7 +20,7 @@ export function isGameVersionSupported(
 
 export function wasGameVersionPublished(version: GameVersion, at: Date): boolean {
 	const settings = version.runtimeHistory?.find(({ effectiveUntil }) => effectiveUntil && Date.parse(effectiveUntil) > at.getTime());
-	return settings ? Boolean(settings.publishedAt && Date.parse(settings.publishedAt) <= at.getTime()) : version.isPublished(at);
+	return settings ? Boolean(settings.runUrl && settings.publishedAt && Date.parse(settings.publishedAt) <= at.getTime()) : version.isPublished(at);
 }
 
 @Entity({ tableName: 'game_version' })
@@ -33,7 +34,7 @@ export class GameVersion {
 	editRevision: number & Opt = 0;
 
 	@Property({ type: 'json', nullable: true, hidden: true })
-	runtimeHistory?: { revision: number; runUrl: string; publisherVersion?: string; publishedAt?: string; effectiveUntil?: string; progressStructure?: GameProgressStructure }[];
+	runtimeHistory?: { revision: number; runUrl?: string | null; publisherVersion?: string; publishedAt?: string; effectiveUntil?: string; progressStructure?: GameProgressStructure }[];
 
 	@ManyToOne(() => Game, { deleteRule: 'cascade' })
 	game!: Game;
@@ -47,8 +48,11 @@ export class GameVersion {
 	@Property({ nullable: true, type: 'date' })
 	supportedUntil?: string | null;
 
-	@Property()
-	runUrl!: string;
+	@Property({ type: 'string', nullable: true })
+	runUrl?: string | null;
+
+	@ManyToOne(() => EulaRevision, { nullable: true, deleteRule: 'restrict' })
+	eulaRevision?: EulaRevision | null;
 
 	@Property({ nullable: true, type: 'json' })
 	progressStructure?: GameProgressStructure;
@@ -60,7 +64,7 @@ export class GameVersion {
 	publishedAt?: Date;
 
 	isPublished(referenceDate: Date = new Date()): boolean {
-		return this.publishedAt != null && this.publishedAt <= referenceDate;
+		return Boolean(this.runUrl) && this.publishedAt != null && this.publishedAt <= referenceDate;
 	}
 
 }

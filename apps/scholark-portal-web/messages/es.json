@@ -752,5 +752,12 @@
 	},
 	"home": {
 		"educatorAction": "Portal del instructor"
-	}
+	},
+  "gameDocuments": {
+    "resources": "Recursos del juego",
+    "reviewAgreement": "Lee la revisión {version} antes de continuar.",
+    "readAgreement": "Leer el acuerdo",
+    "acceptAgreement": "Aceptar el acuerdo",
+    "acceptanceFailed": "No se pudo aceptar el acuerdo. Inténtalo de nuevo."
+  }
 }

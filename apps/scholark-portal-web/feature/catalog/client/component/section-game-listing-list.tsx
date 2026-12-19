@@ -16,6 +16,7 @@ import styles from "../../../../asset/style/site.module.css";
 import { Link } from "../../../../i18n/navigation";
 import { SectionGameListingCodeRedemption } from "../../../acquisition/client/component/section-game-listing-code-redemption";
 import { useAuthGetSessionQuery } from "../../../api/client/api/generated-api";
+import { PublicGameResources } from "../../../game-documents/client/resource-list";
 import { useGetUserLibraryQuery } from "../../../library/client/api/library-api";
 import type { SectionGameListing } from "../../shared/model/education";
 import {
@@ -73,6 +74,7 @@ export function SectionGameListingList({ sectionGameListingList }: { sectionGame
 							<div className={styles.sectionGameTags}>
 								{getGameTagList(sectionGameListing.game).map((tag) => <Badge key={tag} variant="secondary">{tag}</Badge>)}
 							</div>
+							<PublicGameResources slug={sectionGameListing.game.slug} versionId={sectionGameListing.gameVersionId}/>
 							<div className={styles.sectionGameFacts}>
 								<span><Clock3 aria-hidden="true"/>{formatEstimatedLength(sectionGameListing.game, locale) ?? t("lengthVaries")}</span>
 								<span>{formatListingLanguage(sectionGameListing.language, locale)} · {formatCourseType(sectionGameListing.courseType)}</span>

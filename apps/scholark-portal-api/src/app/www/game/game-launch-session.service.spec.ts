@@ -1,4 +1,4 @@
-import { UnauthorizedException } from '@nestjs/common';
+import { NotFoundException, UnauthorizedException } from '@nestjs/common';
 import type { RedisClientType } from '@redis/client';
 
 import { GameLicenseRepository } from '../../core/feature/game/repository/game.license.repository';
@@ -8,11 +8,12 @@ const userId = '00000000-0000-4000-8000-000000000001';
 const licenseId = '00000000-0000-4000-8000-000000000002';
 const gameVersionId = '00000000-0000-4000-8000-000000000004';
 
-function createService(consumeResult: string | null = 'OK') {
+function createService(consumeResult: string | null = 'OK', enabled = true) {
 	const license = {
 		endAt: new Date(Date.now() + 30 * 60 * 1000),
 		gameVersion: {
 			id: gameVersionId,
+			eulaRevision: undefined as { id: string } | undefined,
 			isPublished: () => true,
 			runUrl: 'https://games.example.test/build/',
 		},
@@ -32,22 +33,43 @@ function createService(consumeResult: string | null = 'OK') {
 		}),
 	};
 	const redisClient = { set: jest.fn().mockResolvedValue(consumeResult) };
+	const documents = { requiredAgreement: jest.fn().mockResolvedValue(undefined) };
 	const service = new GameLaunchSessionService(
 		jwtService as never,
 		repository as unknown as GameLicenseRepository,
 		{
 			allowHttpUpstream: false,
+			enabled,
 			cookieName: 'scholark_game',
 			sessionTtlSeconds: 3600,
 		} as never,
 		{ jwt: { secret: 'test-launch-secret' } } as never,
 		redisClient as unknown as RedisClientType,
+		documents as never,
 	);
 
-	return { jwtService, license, redisClient, repository, service };
+	return { documents, jwtService, license, redisClient, repository, service };
 }
 
 describe(GameLaunchSessionService.name, () => {
+	it('disables ticket exchange and game sessions while proxy mode is off', async () => {
+		const { jwtService, service } = createService('OK', false);
+
+		await expect(service.exchangeLaunchTicket('old-ticket')).rejects.toThrow(NotFoundException);
+		await expect(service.authorizeGameSession('scholark_game=session')).rejects.toThrow(NotFoundException);
+		expect(jwtService.verifyAsync).not.toHaveBeenCalled();
+	});
+
+	it('checks acceptance again when a previously issued launch ticket is exchanged', async () => {
+		const { documents, license, redisClient, service } = createService();
+		license.gameVersion.eulaRevision = { id: 'replacement-revision' };
+		documents.requiredAgreement.mockResolvedValueOnce(license.gameVersion.eulaRevision);
+
+		await expect(service.exchangeLaunchTicket('signed-launch-ticket')).rejects.toThrow(UnauthorizedException);
+		expect(documents.requiredAgreement).toHaveBeenCalledWith(userId, gameVersionId);
+		expect(redisClient.set).not.toHaveBeenCalled();
+	});
+
 	it('atomically consumes a valid ticket and issues a license-bounded game session', async () => {
 		const { jwtService, license, redisClient, repository, service } = createService();
 

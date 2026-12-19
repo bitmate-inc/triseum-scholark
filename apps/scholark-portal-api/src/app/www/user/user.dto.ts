@@ -99,13 +99,16 @@ export class GameLaunchResponseDto {
 	@ApiProperty({ format: 'uri' })
 	launchUrl!: string;
 
-	@ApiProperty()
-	launchTicket!: string;
+	@ApiProperty({ enum: ['direct', 'proxy'] })
+	launchMode!: 'direct' | 'proxy';
+
+	@ApiPropertyOptional()
+	launchTicket?: string;
 
 	@ApiProperty({ format: 'uuid' })
 	gameVersionId!: string;
 
-	@ApiProperty({ minimum: 1, maximum: 120 })
-	validForSeconds!: number;
+	@ApiPropertyOptional({ minimum: 1, maximum: 120 })
+	validForSeconds?: number;
 
 }

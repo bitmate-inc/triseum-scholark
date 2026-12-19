@@ -3,18 +3,38 @@
 import { Button, buttonVariants } from "@repo/ui/button";
 import { AlertCircle, RefreshCw } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef } from "react";
+import {
+	useEffect,
+	useRef,
+	useState
+} from "react";
 
 import styles from "../../../../asset/style/acquisition.module.css";
 import { Link } from "../../../../i18n/navigation";
 import { GameVersionSupportBadge } from "../../../catalog/client/component/game-version-support-badge";
+import {
+	type Agreement,
+	useAcceptGameAgreementMutation,
+	useGetLicensedGameDocumentsQuery
+} from "../../../game-documents/client/game-documents-api";
+import { ResourceList } from "../../../game-documents/client/resource-list";
 import { useGetUserLibraryQuery, useLaunchGameMutation } from "../api/library-api";
+
+function pendingAgreement(error: unknown): Agreement | undefined {
+	if (!error || typeof error !== "object" || !("data" in error)) return;
+	const data = error.data as { code?: string; agreement?: Agreement } | undefined;
+	return data?.code === "agreement_required" ? data.agreement : undefined;
+}
 
 export function RunGameView({ id }: { id: string }) {
 	const t = useTranslations("library");
+	const documentsText = useTranslations("gameDocuments");
 	const { data, error, isLoading, refetch } = useGetUserLibraryQuery();
 	const item = data?.itemList.find((libraryItem) => libraryItem.id === id && libraryItem.section);
 	const [createLaunchTicket, launch] = useLaunchGameMutation();
+	const documents = useGetLicensedGameDocumentsQuery(id, { skip: item?.status !== "active" });
+	const [acceptAgreement, acceptance] = useAcceptGameAgreementMutation();
+	const [agreementError, setAgreementError] = useState(false);
 	const requestedLicenseId = useRef<string | null>(null);
 	const launchData = launch.originalArgs === id ? launch.data : undefined;
 	const launchError = launch.originalArgs === id ? launch.error : undefined;
@@ -30,6 +50,34 @@ export function RunGameView({ id }: { id: string }) {
 		}
 	}, [createLaunchTicket, id, item?.status]);
 
+	const agreement = pendingAgreement(launchError);
+	const libraryAgreement = documents.currentData?.agreement;
+	if (agreement && item?.status === "active") {
+		return (
+			<main className={styles.page}>
+				<h1>{agreement.title}</h1>
+				<p>{documentsText("reviewAgreement", { version: agreement.version })}</p>
+				<a href={agreement.documentUrl} rel="noreferrer" target="_blank">{documentsText("readAgreement")}</a>
+				{agreementError && <p role="alert">{documentsText("acceptanceFailed")}</p>}
+				<div className={styles.actions}>
+					<Button disabled={acceptance.isLoading} onClick={async () => {
+						setAgreementError(false);
+						try {
+							await acceptAgreement({ licenseId: id, revisionId: agreement.id }).unwrap();
+							void documents.refetch();
+							void createLaunchTicket(id);
+						} catch {
+							setAgreementError(true);
+							void createLaunchTicket(id);
+						}
+					}} type="button">{documentsText("acceptAgreement")}</Button>
+					<Link className={buttonVariants({ variant: "outline" })} href="/student">{t("returnToStudentPortal")}</Link>
+				</div>
+				<ResourceList resources={documents.currentData?.resources}/>
+			</main>
+		);
+	}
+
 	if (isLoading) {
 		return <main className={styles.page}><RefreshCw className="animate-spin" aria-hidden="true"/><p>{t("preparingGame")}</p></main>;
 	}
@@ -41,6 +89,7 @@ export function RunGameView({ id }: { id: string }) {
 				<AlertCircle aria-hidden="true"/>
 				<h1>{heading}</h1>
 				<p className={styles.detail} role="alert">{description}</p>
+				<ResourceList resources={documents.currentData?.resources}/>
 				<div className={styles.actions}>
 					{error ? <Button onClick={() => void refetch()} type="button"><RefreshCw data-icon="inline-start"/>{t("tryAgain")}</Button> : null}
 					{!error && launchError ? <Button onClick={() => void createLaunchTicket(id)} type="button"><RefreshCw data-icon="inline-start"/>{t("tryAgain")}</Button> : null}
@@ -55,7 +104,11 @@ export function RunGameView({ id }: { id: string }) {
 			<p className={styles.kicker}>{t("launchingGame", { gameTitle: item.game.title })}</p>
 			<h1>{launchData ? t("gameAuthorized") : t("preparingGame")}</h1>
 			<p className={styles.detail}>{t("continueToVersion", { version: item.gameVersion.publisherVersion })}<GameVersionSupportBadge supportedUntil={item.gameVersion.supportedUntil}/></p>
-			{launchData ? (
+			<ResourceList resources={documents.currentData?.resources}/>
+			{libraryAgreement && <a href={libraryAgreement.documentUrl} rel="noreferrer" target="_blank">{documentsText("readAgreement")}</a>}
+			{launchData?.launchMode === "direct" ? (
+				<a className={buttonVariants()} href={launchData.launchUrl} rel="noreferrer">{t("launchGame")}</a>
+			) : launchData ? (
 				<>
 					<p className={styles.detail}>{t("launchLinkValidity", { seconds: launchData.validForSeconds })}</p>
 					<form action={launchData.launchUrl} method="post">

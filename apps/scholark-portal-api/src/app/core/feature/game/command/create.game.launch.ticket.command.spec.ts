@@ -6,12 +6,14 @@ const userId = '00000000-0000-4000-8000-000000000001';
 const licenseId = '00000000-0000-4000-8000-000000000002';
 const currentTime = new Date('2026-09-27T12:00:00.000Z');
 
-function createCommand(ticketTtlSeconds: number, licenseTtlSeconds: number) {
+function createCommand(ticketTtlSeconds: number, licenseTtlSeconds: number, proxyEnabled = true) {
 	const license = {
 		endAt: new Date(currentTime.getTime() + licenseTtlSeconds * 1000),
 		gameVersion: {
 			id: '00000000-0000-4000-8000-000000000003',
 			supportedUntil: undefined as string | undefined,
+			runUrl: 'https://games.example.test/build/',
+			eulaRevision: undefined as { id: string } | undefined,
 			isPublished: () => true,
 		},
 		id: licenseId,
@@ -19,14 +21,16 @@ function createCommand(ticketTtlSeconds: number, licenseTtlSeconds: number) {
 	};
 	const repository = { findOwnedById: jest.fn().mockResolvedValue(license) };
 	const jwtService = { signAsync: jest.fn().mockResolvedValue('signed-launch-ticket') };
+	const documents = { requiredAgreement: jest.fn().mockResolvedValue(undefined) };
 	const command = new CreateGameLaunchTicketCommand(
 		repository as unknown as GameLicenseRepository,
 		jwtService as never,
 		new Validator(),
-		{ publicOrigin: 'https://games.example.test', ticketTtlSeconds } as never,
+		{ enabled: proxyEnabled, publicOrigin: proxyEnabled ? 'https://games.example.test' : undefined, ticketTtlSeconds } as never,
+		documents as never,
 	);
 
-	return { command, jwtService, license, repository };
+	return { command, jwtService, license, repository, documents };
 }
 
 describe(CreateGameLaunchTicketCommand.name, () => {
@@ -36,6 +40,70 @@ describe(CreateGameLaunchTicketCommand.name, () => {
 
 	afterEach(() => {
 		jest.useRealTimers();
+	});
+
+	it.each(['http://games.example.test/build/', 'https://games.example.test/build/'])(
+		'launches directly at %s without sending a proxy ticket',
+		async (runUrl) => {
+			const { command, jwtService, license } = createCommand(90, 3600, false);
+			license.gameVersion.runUrl = runUrl;
+
+			const result = await command.execute(CreateGameLaunchTicketCommandData.create({ licenseId, userId }));
+
+			expect(result.launchMode).toBe('direct');
+			expect(result.launchUrl).toBe(runUrl);
+			expect(result.launchTicket).toBeUndefined();
+			expect(jwtService.signAsync).not.toHaveBeenCalled();
+		},
+	);
+
+	it('preserves the agreement gate before returning a direct launch URL', async () => {
+		const { command, documents, license } = createCommand(90, 3600, false);
+		const agreement = { id: 'revision-id', documentUrl: 'https://example.test/terms' };
+		license.gameVersion.eulaRevision = agreement;
+		documents.requiredAgreement.mockResolvedValue(agreement);
+
+		const result = await command.execute(CreateGameLaunchTicketCommandData.create({ licenseId, userId }));
+
+		expect(result.requiredAgreement).toEqual(agreement);
+		expect(result.launchUrl).toBeUndefined();
+	});
+
+	it.each(['ftp://games.example.test/', 'http://user:pass@games.example.test/', 'https://user:pass@games.example.test/'])(
+		'rejects an unsafe direct launch URL',
+		async (url) => {
+			const { command, license } = createCommand(90, 3600, false);
+			license.gameVersion.runUrl = url;
+
+			const result = await command.execute(CreateGameLaunchTicketCommandData.create({ licenseId, userId }));
+
+			expect(result.validationResult).toBeDefined();
+			expect(result.launchUrl).toBeUndefined();
+		},
+	);
+
+	it('requires the assigned agreement before signing a launch ticket', async () => {
+		const { command, documents, jwtService, license } = createCommand(90, 3600);
+		const agreement = { id: 'revision-id', documentUrl: 'https://example.test/terms' };
+		license.gameVersion.eulaRevision = agreement;
+		documents.requiredAgreement.mockResolvedValueOnce(agreement);
+
+		const data = CreateGameLaunchTicketCommandData.create({ licenseId, userId });
+		const blocked = await command.execute(data);
+
+		expect(blocked.requiredAgreement).toEqual(agreement);
+		expect(jwtService.signAsync).not.toHaveBeenCalled();
+		expect((await command.execute(data)).launchTicket).toBe('signed-launch-ticket');
+	});
+
+	it('rejects a license for a version without a browser runtime', async () => {
+		const { command, jwtService, license } = createCommand(90, 3600);
+		license.gameVersion.runUrl = '';
+
+		const result = await command.execute(CreateGameLaunchTicketCommandData.create({ licenseId, userId }));
+
+		expect(result.validationResult).toBeDefined();
+		expect(jwtService.signAsync).not.toHaveBeenCalled();
 	});
 
 	it('uses the configured validity when it is shorter than the license term', async () => {

@@ -264,7 +264,7 @@ export interface PublisherProfile extends Publisher {
 			publishedAt?: string;
 			publisherVersion: string;
 			supportedUntil?: string;
-			runUrl: string;
+			runUrl?: string | null;
 		}[];
 		id: string;
 		publishedAt?: string;
@@ -308,7 +308,7 @@ export interface AdminGameProfile extends AdminGame {
 		progressStructure?: AdminGameProgressStructure;
 		publisherVersion: string;
 		supportedUntil?: string;
-		runUrl: string;
+		runUrl?: string | null;
 		publicListingList: {
 			editRevision: number;
 			available: boolean;
@@ -419,7 +419,7 @@ export interface CreateAdminGameVersionInput {
 	progressStructure?: AdminGameProgressStructure;
 	publisherVersion: string;
 	supportedUntil?: string;
-	runUrl: string;
+	runUrl?: string | null;
 }
 
 export type UpdateAdminGameVersionInput = Partial<Omit<CreateAdminGameVersionInput, 'publishedAt' | 'progressStructure' | 'supportedUntil'>> & {
@@ -1609,4 +1609,18 @@ export async function updateAdminSupportTicketUrgency(ticketId: string, urgency:
 		throw await getAdminSupportRequestError(response, 'The support urgency could not be updated.');
 	}
 	return await response.json() as AdminSupportTicket;
+}
+export async function adminDocumentRequest<T>(
+	path: string, method: 'GET' | 'POST' | 'PUT' = 'GET', body?: object, signal?: AbortSignal,
+): Promise<T> {
+	const response = await adminFetch(`${apiBase}/admin/${path}`, {
+		credentials: 'include', method, signal,
+		headers: body ? { 'Content-Type': 'application/json' } : undefined,
+		body: body ? JSON.stringify(body) : undefined,
+	});
+	if (!response.ok) {
+		const error = await response.json().catch(() => undefined) as { message?: string | string[] } | undefined;
+		throw new Error(Array.isArray(error?.message) ? error.message.join(' ') : error?.message ?? 'The document request failed.');
+	}
+	return response.json() as Promise<T>;
 }

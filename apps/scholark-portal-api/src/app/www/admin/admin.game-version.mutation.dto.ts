@@ -181,9 +181,10 @@ export class CreateAdminGameVersionRequestDto {
 	@MaxLength(10000)
 	description?: string;
 
-	@ApiProperty({ format: 'uri' })
+	@ApiPropertyOptional({ type: String, format: 'uri', nullable: true })
+	@IsOptional()
 	@IsUrl({ protocols: ['http', 'https'], require_protocol: true })
-	runUrl!: string;
+	runUrl?: string | null;
 
 	@ApiPropertyOptional({ type: AdminGameProgressStructureDto })
 	@IsOptional()
@@ -233,10 +234,10 @@ export class UpdateAdminGameVersionRequestDto {
 	@MaxLength(10000)
 	description?: string;
 
-	@ApiPropertyOptional({ format: 'uri' })
+	@ApiPropertyOptional({ type: String, format: 'uri', nullable: true })
 	@IsOptional()
 	@IsUrl({ protocols: ['http', 'https'], require_protocol: true })
-	runUrl?: string;
+	runUrl?: string | null;
 
 	@ApiPropertyOptional({ type: AdminGameProgressStructureDto, nullable: true })
 	@ValidateIf((_object, value) => value !== null && value !== undefined)
