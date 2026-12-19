@@ -191,7 +191,9 @@ export class TriseumImporter {
 			const conflicts: string[] = [];
 			const current = stored as RecordData;
 			const published = Boolean(current.publishedAt);
-			if ('courseList' in data && current.courseList instanceof Collection) await current.courseList.init();
+			if ('courseList' in data && current.courseList instanceof Collection && !current.courseList.isInitialized()) {
+				await current.courseList.init();
+			}
 			for (const [field, desired] of Object.entries(fields)) {
 				const actual = normalized(current[field]);
 				if (isDeepStrictEqual(actual, desired)) {
@@ -296,21 +298,30 @@ export class TriseumImporter {
 	}
 
 	private async institutions(source: Source) {
+		const existing = await this.em.findAll(Institution);
+		const byName = new Map(existing.map((institution) => [institution.name, institution]));
+		const bySlug = new Map(existing.map((institution) => [institution.slug, institution]));
 		for (const row of source.institutions) {
+			const name = row.name.trim();
 			const institutionSlug = slug(row.name);
-			await this.save(`institutions/institution/${row.name}`, Institution, {
-				name: row.name.trim(),
-				slug: `${institutionSlug}-${hash(row.name).slice(0, 10)}` 
-			},
-			{
-				found: await this.em.findOne(Institution, { $or: [{ name: row.name.trim() }, { slug: institutionSlug }] }),
-				metadata: { country: row.country, timeZone: row.timeZone } 
+			const importedSlug = `${institutionSlug}-${hash(row.name).slice(0, 10)}`;
+			await this.save(`institutions/institution/${row.name}`, Institution, { name, slug: importedSlug }, {
+				found: byName.get(name) ?? bySlug.get(institutionSlug) ?? bySlug.get(importedSlug),
+				metadata: { country: row.country, timeZone: row.timeZone },
 			});
 		}
 	}
 
 	private async classrooms(source: Source) {
 		const classes = new Map(source.classrooms.map((row) => [row.classID, row]));
+		// Prime the identity map for classroom-only runs, where institution mappings already exist.
+		await this.em.findAll(Institution);
+		const courseByInstitutionAndCode = new Map((await this.em.findAll(Course)).map((course) =>
+			[JSON.stringify([course.institution.id, course.code]), course],
+		));
+		const sectionBySlug = new Map((await this.em.findAll(Section, { populate: ['courseList'] })).map((section) =>
+			[section.slug, section],
+		));
 		for (const row of source.classrooms) {
 			const key = `classrooms/section/${row.classID}`;
 			const review = this.manifest.classrooms?.[row.classID];
@@ -326,7 +337,7 @@ export class TriseumImporter {
 			const courseHash = hash(courseKey).slice(0, 12);
 			const code = review?.courseCode?.trim() || `TRI-${courseHash}`;
 			const course = await this.save(courseKey, Course, { institution, name, code, slug: `${slug(name)}-${courseHash}` },
-				{ found: await this.em.findOne(Course, { institution: institution.id, code }) });
+				{ found: courseByInstitutionAndCode.get(JSON.stringify([institution.id, code])) });
 			if (!course) {
 				this.report(key, 'held', 'Course not mapped');
 				continue;
@@ -336,7 +347,7 @@ export class TriseumImporter {
 				code: `TRI-${row.classID}`, slug: `triseum-section-${slug(row.classID)}`, language: review?.language ?? 'en',
 				courseList: [course] 
 			}, {
-				found: await this.em.findOne(Section, { slug: `triseum-section-${slug(row.classID)}` }),
+				found: sectionBySlug.get(`triseum-section-${slug(row.classID)}`),
 				metadata: { section: row.section, semester: row.semester, startDate: row.start_date, endDate: row.end_date } 
 			});
 		}
