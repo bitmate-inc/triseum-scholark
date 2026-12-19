@@ -4,7 +4,7 @@ import { EntityRepository } from '@mikro-orm/postgresql';
 import { Injectable } from '@nestjs/common';
 
 import { addOrderBy, addPagination } from '../../../../../lib/database/mikro.orm.query';
-import type { PaginationDto } from '../../../../../lib/entity/query/query.dto';
+import type { OrderByDto, PaginationDto } from '../../../../../lib/entity/query/query.dto';
 import {
 	ASCII_CHARACTER_LIST,
 	DIACRITIC_CHARACTER_LIST,
@@ -21,6 +21,7 @@ export interface GetAdminSectionListQueryData {
 		status?: EducationCatalogStatus;
 	};
 	pagination?: PaginationDto;
+	orderBy?: OrderByDto;
 }
 
 @Injectable()
@@ -60,7 +61,7 @@ export class GetAdminSectionListQuery {
 		}
 
 		addPagination(queryBuilder, data.pagination);
-		addOrderBy(queryBuilder, undefined, 'section.name', 'ASC');
+		addOrderBy(queryBuilder, data.orderBy, 'section.name', 'ASC');
 
 		const [sectionList, totalItemCount] = await queryBuilder.getResultAndCount();
 		await this.sectionRepository.getEntityManager().populate(sectionList, ['courseList']);

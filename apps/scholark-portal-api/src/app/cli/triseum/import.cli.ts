@@ -26,7 +26,7 @@ export class ImportTriseumCli extends CommandRunner {
 	@Option({ flags: '--dry-run', description: 'Report changes without writing (default)' })
 	parseDryRun() { return true; }
 
-	@Option({ flags: '--only <domain>', choices: ['games', 'institutions', 'classrooms'] })
+	@Option({ flags: '--only <domain>', choices: ['games', 'institutions', 'classrooms', 'listings'] })
 	parseOnly(value: Domain) { return value; }
 
 	@Option({ flags: '--manifest <path>', description: 'Reviewed JSON mappings, runtimes, and listing terms' })

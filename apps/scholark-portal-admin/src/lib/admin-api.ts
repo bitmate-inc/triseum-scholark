@@ -659,6 +659,7 @@ export async function getInstitutionList(
 	status: string,
 	signal?: AbortSignal,
 	limit = 10,
+	sort?: string,
 ): Promise<InstitutionListResponse> {
 	const searchParams = new URLSearchParams({ limit: String(limit), offset: String(offset) });
 	if (query.trim()) {
@@ -667,6 +668,7 @@ export async function getInstitutionList(
 	if (status) {
 		searchParams.set('status', status);
 	}
+	if (sort) searchParams.set('sort', sort);
 
 	const response = await adminFetch(`${apiBaseUrl}/admin/institutions?${searchParams}`, {
 		credentials: 'include',
@@ -742,6 +744,7 @@ export async function getSectionList(
 	signal?: AbortSignal,
 	limit = 10,
 	courseId?: string,
+	sort?: string,
 ): Promise<SectionListResponse> {
 	const searchParams = new URLSearchParams({ limit: String(limit), offset: String(offset) });
 	if (query.trim()) {
@@ -755,6 +758,7 @@ export async function getSectionList(
 	}
 
 	if (courseId) searchParams.set('courseId', courseId);
+	if (sort) searchParams.set('sort', sort);
 
 	const response = await adminFetch(`${apiBase}/admin/sections?${searchParams}`, {
 		credentials: 'include',
@@ -806,6 +810,7 @@ export async function getCourseList(
 	institutionId: string,
 	signal?: AbortSignal,
 	limit = 10,
+	sort?: string,
 ): Promise<CourseListResponse> {
 	const searchParams = new URLSearchParams({ limit: String(limit), offset: String(offset) });
 	if (query.trim()) {
@@ -817,6 +822,7 @@ export async function getCourseList(
 	if (institutionId) {
 		searchParams.set('institutionId', institutionId);
 	}
+	if (sort) searchParams.set('sort', sort);
 
 	const response = await adminFetch(`${apiBase}/admin/courses?${searchParams}`, {
 		credentials: 'include',
@@ -870,6 +876,7 @@ export async function getSectionGameListingList(
 	limit = 10,
 	gameId?: string,
 	state?: string,
+	filters?: { gameVersionId?: string; designatedPayor?: string; availability?: string; pricing?: string; sort?: string },
 ): Promise<SectionGameListingListResponse> {
 	const searchParams = new URLSearchParams({ limit: String(limit), offset: String(offset) });
 	if (query.trim()) {
@@ -885,6 +892,9 @@ export async function getSectionGameListingList(
 	if (gameId) searchParams.set('gameId', gameId);
 
 	if (state) searchParams.set('state', state);
+	for (const [key, value] of Object.entries(filters ?? {})) {
+		if (value) searchParams.set(key, value);
+	}
 
 	const response = await adminFetch(`${apiBase}/admin/section-game-listings?${searchParams}`, {
 		credentials: 'include',
@@ -1096,8 +1106,9 @@ export async function getAdminGameList(
 	publication: string,
 	publisherId: string,
 	signal?: AbortSignal,
+	limit = 10,
 ): Promise<AdminGameListResponse> {
-	const searchParams = new URLSearchParams({ limit: '10', offset: String(offset) });
+	const searchParams = new URLSearchParams({ limit: String(limit), offset: String(offset) });
 	if (query.trim()) {
 		searchParams.set('q', query.trim());
 	}

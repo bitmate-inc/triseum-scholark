@@ -25,6 +25,11 @@ import { GameVersion } from '../../core/feature/game/model/game.version.entity';
 import { Publisher } from '../../core/feature/publisher/model/publisher.entity';
 import { Currency } from '../../core/shared/commerce/model/currency';
 import { Money } from '../../core/shared/commerce/model/money.entity';
+import {
+	deriveListingTerms,
+	legacyPayor,
+	type ListingTerms
+} from './listing-terms';
 import type {
 	Domain,
 	Product,
@@ -32,11 +37,6 @@ import type {
 } from './source';
 
 type ReportStatus = 'created' | 'adopted' | 'updated' | 'unchanged' | 'conflict' | 'held' | 'missing';
-type ListingTerms = {
-	startAt: string; endAt: string; licenseEndAt?: string; licenseDurationDays?: number;
-	designatedPayor?: 'student' | 'institution'; studentMinorUnits?: number;
-	includedMinorUnits?: number; additionalMinorUnits?: number; includedLicenseQuantity?: number;
-};
 export type ImportManifest = {
 	adopt?: Record<string, string>;
 	classrooms?: Record<string, { institution?: string; courseName?: string; language?: string; courseCode?: string }>;
@@ -114,8 +114,10 @@ export class TriseumImporter {
 		if (!only || only === 'games') await this.games(source);
 		if (!only || only === 'institutions') await this.institutions(source);
 		if (!only || only === 'classrooms') await this.classrooms(source);
+		if (!only || only === 'classrooms' || only === 'listings') await this.listings(source);
+		const sourcePrefix = only === 'listings' ? 'classrooms/listing/' : only && `${only}/`;
 		for (const key of this.mappings.keys()) {
-			if ((!only || key.startsWith(`${only}/`)) && !this.seen.has(key)) {
+			if ((!sourcePrefix || key.startsWith(sourcePrefix)) && !this.seen.has(key)) {
 				this.report(key, 'missing', 'Source record no longer resolves. Target retained.');
 			}
 		}
@@ -150,7 +152,7 @@ export class TriseumImporter {
 
 	private async save<T extends { id?: string }>(
 		key: string, entity: EntityClass<T>, data: RecordData,
-		options: { found?: T | null; adopt?: boolean; metadata?: RecordData } = {},
+		options: { found?: T | null; locked?: ReadonlyMap<string, T>; adopt?: boolean; metadata?: RecordData } = {},
 	): Promise<T | undefined> {
 		if (this.targets.has(key)) return this.targets.get(key) as T;
 		const mapping = this.mappings.get(key);
@@ -158,7 +160,7 @@ export class TriseumImporter {
 		const targetId = mapping?.targetId ?? explicitId;
 		if (mapping && mapping.targetType !== entity.name) throw new Error(`Invalid target type for ${key}`);
 		const target = targetId
-			? await this.em.findOne(entity, { id: targetId } as never, this.apply ? { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true } : {})
+			? options.locked?.get(targetId) ?? await this.em.findOne(entity, { id: targetId } as never, this.apply ? { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true } : {})
 			: options.found;
 		if ((targetId && !target) || (!mapping && target && !explicitId && !options.adopt)) {
 			this.report(key, 'held', targetId ? 'Mapped target missing' : 'Existing record requires manifest adoption');
@@ -313,7 +315,6 @@ export class TriseumImporter {
 	}
 
 	private async classrooms(source: Source) {
-		const classes = new Map(source.classrooms.map((row) => [row.classID, row]));
 		// Prime the identity map for classroom-only runs, where institution mappings already exist.
 		await this.em.findAll(Institution);
 		const courseByInstitutionAndCode = new Map((await this.em.findAll(Course)).map((course) =>
@@ -351,14 +352,45 @@ export class TriseumImporter {
 				metadata: { section: row.section, semester: row.semester, startDate: row.start_date, endDate: row.end_date } 
 			});
 		}
-		for (const { classID, productID } of source.assignments) {
+	}
+
+	private async listings(source: Source) {
+		const classes = new Map(source.classrooms.map((row) => [row.classID, row]));
+		// Preload relationships and existing listing windows to avoid one query per assignment.
+		await this.em.findAll(Section, { populate: ['courseList'] });
+		await this.em.findAll(GameVersion);
+		const listingsByAssignment = new Map<string, SectionGameListing[]>();
+		const mappedIds = [...this.mappings.values()]
+			.filter(({ targetType }) => targetType === SectionGameListing.name)
+			.map(({ targetId }) => targetId);
+		const locked = new Map<string, SectionGameListing>();
+		if (this.apply && mappedIds.length) {
+			const lockedListings = await this.em.find(SectionGameListing, { id: { $in: mappedIds } }, {
+				lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true, orderBy: { id: 'ASC' },
+			});
+			for (const listing of lockedListings) locked.set(listing.id!, listing);
+		}
+		for (const listing of await this.em.find(SectionGameListing, { revisionOf: null })) {
+			const key = `${listing.section.id}:${listing.gameVersion.id}`;
+			const listings = listingsByAssignment.get(key) ?? [];
+			listings.push(listing);
+			listingsByAssignment.set(key, listings);
+		}
+		for (const assignment of source.assignments) {
+			const { classID, productID } = assignment;
 			const assignmentId = `${classID}:${productID}`;
 			const key = `classrooms/listing/${assignmentId}`;
 			const section = await this.lookup(`classrooms/section/${classID}`, Section);
 			const gameVersion = await this.lookup(`games/version/${productID}`, GameVersion);
-			const terms = this.manifest.listings?.[assignmentId];
-			if (!section || !gameVersion || !terms) {
-				this.report(key, 'held', !section ? 'Section not mapped' : !gameVersion ? 'Version not mapped' : 'Listing terms require review');
+			if (!section || !gameVersion) {
+				this.report(key, 'held', !section ? 'Section not mapped' : 'Version not mapped');
+				continue;
+			}
+			const classroom = classes.get(classID);
+			const reviewed = this.manifest.listings?.[assignmentId];
+			const terms = reviewed ?? (classroom ? deriveListingTerms(classroom, assignment) : 'Classroom not found in source');
+			if (typeof terms === 'string') {
+				this.report(key, 'held', terms);
 				continue;
 			}
 			if (!section.courseList.isInitialized()) await section.courseList.init();
@@ -366,8 +398,7 @@ export class TriseumImporter {
 			const startAt = new Date(terms.startAt);
 			const endAt = new Date(terms.endAt);
 			const licenseEndAt = terms.licenseEndAt ? new Date(terms.licenseEndAt) : null;
-			const legacyPayor = classes.get(classID)?.designated_payor;
-			const payor = terms.designatedPayor ?? (legacyPayor === 'Student' ? 'student' : legacyPayor === 'Institutional' ? 'institution' : undefined);
+			const payor = terms.designatedPayor ?? legacyPayor(classroom?.designated_payor);
 			const designatedPayor = payor === 'student' ? SectionGameListingDesignatedPayor.STUDENT : SectionGameListingDesignatedPayor.INSTITUTION;
 			const money = (amount?: number) => amount == null ? null : Money.create({ currency: Currency.USD, minorUnitAmount: amount });
 			const pricing = {
@@ -377,15 +408,16 @@ export class TriseumImporter {
 			try {
 				if (!course || !['student', 'institution'].includes(payor ?? '') || !(endAt > startAt)) throw new Error('Invalid course, payor, or date range');
 				for (const amount of [terms.studentMinorUnits, terms.includedMinorUnits, terms.additionalMinorUnits, terms.includedLicenseQuantity]) {
-					if (amount != null && (!Number.isSafeInteger(amount) || amount < 0)) throw new Error('Invalid price or quantity');
+					if (amount != null && (!Number.isSafeInteger(amount) || amount < 0 || amount > 2_147_483_647)) throw new Error('Invalid price or quantity');
 				}
-				validateSectionGameListingPricing(pricing);
+				if (reviewed) validateSectionGameListingPricing(pricing);
 				validateSectionGameListingLicenseTerms({ startAt, licenseEndAt, licenseDurationDays: terms.licenseDurationDays });
 			} catch (error) {
 				this.report(key, 'held', error instanceof Error ? error.message : 'Invalid listing terms');
 				continue;
 			}
-			const overlaps = await this.em.find(SectionGameListing, { section: section.id, gameVersion: gameVersion.id, startAt: { $lt: endAt }, endAt: { $gt: startAt }, revisionOf: null });
+			const overlaps = (listingsByAssignment.get(`${section.id}:${gameVersion.id}`) ?? [])
+				.filter((listing) => listing.startAt < endAt && listing.endAt > startAt);
 			const mappingId = this.mappings.get(key)?.targetId ?? this.manifest.adopt?.[key];
 			const found = overlaps[0];
 			if (overlaps.length > 1 || (found && mappingId && found.id !== mappingId)) {
@@ -395,7 +427,16 @@ export class TriseumImporter {
 			await this.save(key, SectionGameListing, {
 				section, course, gameVersion, language: section.language, courseType: course!.courseType,
 				startAt, endAt, licenseEndAt, licenseDurationDays: terms.licenseDurationDays ?? null, ...pricing 
-			}, { found });
+			}, {
+				found,
+				locked,
+				metadata: reviewed ? undefined : {
+					contractId: classroom?.contract_id, contractPricePerLicense: classroom?.price_per_license,
+					contractQuantity: classroom?.num_of_licenses_sold, singleProductSkuPrice: assignment.single_product_sku_price,
+					classroomStart: classroom?.start_date, classroomEnd: classroom?.end_date,
+					classroomCreated: classroom?.created, classroomExpires: classroom?.expires,
+				},
+			});
 		}
 	}
 

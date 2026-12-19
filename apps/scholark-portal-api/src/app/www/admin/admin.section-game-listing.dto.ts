@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+	IsEnum,
 	IsIn,
 	IsOptional,
 	IsUUID
@@ -7,7 +8,12 @@ import {
 
 import { GetListRequestQueryParamsDto } from '../../../lib/http/request-query.dto';
 import { type AdminListingState, adminListingStates } from '../../core/feature/admin/query/admin.listing.state';
-import type { GetAdminSectionGameListingListQueryData } from '../../core/feature/admin/query/get.admin.section.game.listing.query';
+import { type AdminSectionGameAvailability, adminSectionGameAvailabilityStates } from '../../core/feature/admin/query/admin.section.game.availability';
+import {
+	type AdminSectionGameSort,
+	adminSectionGameSorts,
+	type GetAdminSectionGameListingListQueryData,
+} from '../../core/feature/admin/query/get.admin.section.game.listing.query';
 import { SectionGameListing, SectionGameListingDesignatedPayor } from '../../core/feature/education/model/section.game.listing.entity';
 import type { User } from '../../core/feature/user/model/user.entity';
 import { MoneyDto } from '../catalog/game.dto';
@@ -29,15 +35,44 @@ export class GetAdminSectionGameListingListQueryDto extends GetListRequestQueryP
 	@IsUUID()
 	gameId?: string;
 
+	@ApiPropertyOptional({ format: 'uuid' })
+	@IsOptional()
+	@IsUUID()
+	gameVersionId?: string;
+
+	@ApiPropertyOptional({ enum: SectionGameListingDesignatedPayor })
+	@IsOptional()
+	@IsEnum(SectionGameListingDesignatedPayor)
+	designatedPayor?: SectionGameListingDesignatedPayor;
+
+	@ApiPropertyOptional({ enum: adminSectionGameAvailabilityStates })
+	@IsOptional()
+	@IsIn(adminSectionGameAvailabilityStates)
+	availability?: AdminSectionGameAvailability;
+
+	@ApiPropertyOptional({ enum: ['complete', 'missing'] })
+	@IsOptional()
+	@IsIn(['complete', 'missing'])
+	pricing?: 'complete' | 'missing';
+
 	@ApiPropertyOptional({ enum: adminListingStates })
 	@IsOptional()
 	@IsIn(adminListingStates)
 	state?: AdminListingState;
 
+	@ApiPropertyOptional({ enum: adminSectionGameSorts })
+	@IsOptional()
+	@IsIn(adminSectionGameSorts)
+	sort?: AdminSectionGameSort;
+
 	get adminFilterBy(): GetAdminSectionGameListingListQueryData['filterBy'] {
 		return {
 			sectionId: this.sectionId,
 			gameId: this.gameId,
+			gameVersionId: this.gameVersionId,
+			designatedPayor: this.designatedPayor,
+			availability: this.availability,
+			pricing: this.pricing,
 			institutionId: this.institutionId,
 			q: this.q,
 			state: this.state,

@@ -28,6 +28,7 @@ import {
 	useSearchParams
 } from 'react-router-dom';
 
+import { AdminSortSelect } from '../../components/admin-sort-select';
 import {
 	type Course,
 	type CourseListResponse,
@@ -40,6 +41,7 @@ import {
 	type SectionListResponse,
 	updateCourse,
 } from '../../lib/admin-api';
+import { courseAndSectionSortOptions, getAdminSort } from '../../lib/admin-sort';
 import {
 	useEducationCreate,
 	useEducationListFilters,
@@ -55,7 +57,8 @@ export function CourseListPage() {
 	const navigate = useNavigate();
 	const { back, fromHere } = useEducationNavigation();
 	const institutionId = searchParams.get('institutionId') ?? '';
-	const { search, setSearch, offset, setOffset, statusFilter, setStatusFilter } = useEducationListFilters();
+	const { search, setSearch, offset, setOffset, statusFilter, setStatusFilter, sort, setSort } = useEducationListFilters();
+	const sortOrder = getAdminSort(sort, courseAndSectionSortOptions);
 	const debouncedSearch = useDebouncedSearch(search);
 	const isSearchPending = search.trim() !== debouncedSearch;
 	const [reloadKey, setReloadKey] = useState(0);
@@ -73,7 +76,7 @@ export function CourseListPage() {
 		const controller = new AbortController();
 		setLoading(true);
 		setError(undefined);
-		getCourseList(debouncedSearch, offset, statusFilter, institutionId, controller.signal)
+		getCourseList(debouncedSearch, offset, statusFilter, institutionId, controller.signal, pageSize, sortOrder)
 			.then((value) => {
 				if (!controller.signal.aborted) setResult(value);
 			})
@@ -88,7 +91,7 @@ export function CourseListPage() {
 			});
 
 		return () => controller.abort();
-	}, [institutionId, offset, reloadKey, isSearchPending, statusFilter, debouncedSearch]);
+	}, [institutionId, offset, reloadKey, isSearchPending, statusFilter, debouncedSearch, sortOrder]);
 
 	const totalItemCount = result?.totalItemCount ?? 0;
 	const firstItem = totalItemCount === 0 ? 0 : offset + 1;
@@ -141,6 +144,7 @@ export function CourseListPage() {
 						<option value="active">Active</option>
 						<option value="inactive">Inactive</option>
 					</select></label>
+					<AdminSortSelect options={courseAndSectionSortOptions} value={sortOrder} onChange={setSort}/>
 					{hasFilters && <Button onClick={clearFilters} size="sm" type="button" variant="ghost">Clear filters</Button>}
 				</div>
 				{institutionId && <div className="assignment-list-scope"><Link to={'/institutions/' + institutionId}>Filtered institution <ExternalLink aria-hidden="true" size={13}/></Link></div>}

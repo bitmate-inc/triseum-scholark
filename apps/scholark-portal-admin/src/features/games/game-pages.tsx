@@ -32,6 +32,8 @@ import {
 } from 'react-router-dom';
 
 import { ActionConfirmation } from '../../components/action-confirmation';
+import { AdminSortSelect } from '../../components/admin-sort-select';
+import { AdminTablePagination, sectionGamePageSizes } from '../../components/admin-table-pagination';
 import { DateField } from '../../components/date-field';
 import {
 	type AdminGame,
@@ -47,17 +49,18 @@ import {
 	createAdminSectionGameListing,
 	getAdminGame,
 	getAdminGameList,
-	getAllAdminSectionGameListings,
 	getAllPublishers,
 	getPublisher,
+	getSectionGameListingList,
 	type Publisher,
-	type SectionGameListing,
+	type SectionGameListingListResponse,
 	updateAdminGame,
 	updateAdminGameVersion,
 	updateAdminPublicGameListing,
 	type UpdateAdminPublicGameListingInput,
 } from '../../lib/admin-api';
-import { useAdminNavigation } from '../../lib/admin-navigation';
+import { useAdminFilters, useAdminNavigation } from '../../lib/admin-navigation';
+import { gameAvailabilitySortOptions, getAdminSort } from '../../lib/admin-sort';
 import { useEducationCreate } from '../../lib/education-navigation';
 import { gameVersionSupportSuffix } from '../../lib/game-version-support';
 import { useDebouncedSearch } from '../../lib/use-debounced-search';
@@ -302,8 +305,8 @@ function GameDetails({ game }: { game: AdminGameProfile }) {
 	const [editingVersionId, setEditingVersionId] = useState<string>();
 	const [versionSearch, setVersionSearch] = useState('');
 	const [replacementVersion, setReplacementVersion] = useState<AdminGameVersionProfile>();
-	const [sectionListings, setSectionListings] = useState<SectionGameListing[]>();
-	const [sectionError, setSectionError] = useState<string>();
+	const [sectionCounts, setSectionCounts] = useState<{ total: number; live: number }>();
+	const [versionListingCount, setVersionListingCount] = useState<{ versionId: string; total: number }>();
 	const [sectionReload, setSectionReload] = useState(0);
 	const pageParams = new URLSearchParams(location.search);
 	const gameNavState = { listPath: location.state?.listPath, gameListState: location.state?.gameListState, adminBack: location.state?.adminBack };
@@ -313,15 +316,16 @@ function GameDetails({ game }: { game: AdminGameProfile }) {
 		: location.hash.startsWith('#game-version-') ? 'versions' : 'overview';
 
 	useEffect(() => {
+		if (tab !== 'overview') return;
 		const controller = new AbortController();
-		setSectionError(undefined);
-		getAllAdminSectionGameListings(controller.signal, game.id).then((list) => {
-			if (!controller.signal.aborted) setSectionListings(list);
-		}).catch((error: unknown) => {
-			if (!controller.signal.aborted) setSectionError(error instanceof Error ? error.message : 'Section games could not be loaded.');
-		});
+		void Promise.all([
+			getSectionGameListingList('', 0, '', '', controller.signal, 1, game.id),
+			getSectionGameListingList('', 0, '', '', controller.signal, 1, game.id, undefined, { availability: 'live' }),
+		]).then(([all, live]) => {
+			if (!controller.signal.aborted) setSectionCounts({ total: all.totalItemCount, live: live.totalItemCount });
+		}).catch(() => undefined);
 		return () => controller.abort();
-	}, [game.id, sectionReload]);
+	}, [game.id, sectionReload, tab]);
 
 	function tabPath(nextTab: typeof tab, versionId?: string) {
 		const params = new URLSearchParams({ tab: nextTab });
@@ -354,6 +358,17 @@ function GameDetails({ game }: { game: AdminGameProfile }) {
 		?? currentGame.versionList[0];
 	const isEditingSelectedVersion = Boolean(selectedVersion && editingVersionId === selectedVersion.id);
 	const listingCount = currentGame.versionList.reduce((count, version) => count + version.publicListingList.length, 0);
+
+	const selectedVersionId = selectedVersion?.id;
+	useEffect(() => {
+		if (tab !== 'versions' || !selectedVersionId) return;
+		const controller = new AbortController();
+		void getSectionGameListingList('', 0, '', '', controller.signal, 1, game.id, undefined, { gameVersionId: selectedVersionId })
+			.then(({ totalItemCount }) => {
+				if (!controller.signal.aborted) setVersionListingCount({ versionId: selectedVersionId, total: totalItemCount });
+			}).catch(() => undefined);
+		return () => controller.abort();
+	}, [game.id, sectionReload, selectedVersionId, tab]);
 
 	function selectVersion(versionId: string): void {
 		const hash = `#game-version-${versionId}`;
@@ -397,7 +412,7 @@ function GameDetails({ game }: { game: AdminGameProfile }) {
 			</nav>
 			<div hidden={tab !== 'overview'}>
 				<>
-					<GameReleaseOverview game={currentGame} openNewVersion={() => openNewVersion()} sectionListings={sectionListings} openAvailability={openAvailability}/>
+					<GameReleaseOverview game={currentGame} openNewVersion={() => openNewVersion()} sectionCounts={sectionCounts} openAvailability={openAvailability}/>
 
 					{isEditing && (
 						<GameForm
@@ -488,7 +503,7 @@ function GameDetails({ game }: { game: AdminGameProfile }) {
 						</div>
 						<div className="game-version-workflow-actions">
 							<Link className="back-link" state={gameNavState} to={tabPath('availability', selectedVersion.id)}>Manage availability for this version <ChevronRight aria-hidden="true" size={15}/></Link>
-							{!isVersionFormOpen && !isEditingSelectedVersion && !selectedVersion.publicListingList.length && sectionListings && !sectionListings.some((listing) => listing.gameVersionId === selectedVersion.id) && <>
+							{!isVersionFormOpen && !isEditingSelectedVersion && !selectedVersion.publicListingList.length && (versionListingCount?.versionId === selectedVersion.id && versionListingCount.total === 0) && <>
 								<Button onClick={() => openAvailability(selectedVersion.id, 'public')} size="sm" type="button">Create a public listing</Button>
 								<Button onClick={() => openAvailability(selectedVersion.id, 'section')} size="sm" type="button" variant="outline">Assign to a section</Button>
 							</>}
@@ -517,9 +532,7 @@ function GameDetails({ game }: { game: AdminGameProfile }) {
 				key={location.search}
 				onGameSaved={setCurrentGame}
 				onSectionSaved={() => setSectionReload((key) => key + 1)}
-				retrySections={() => setSectionReload((key) => key + 1)}
-				sectionError={sectionError}
-				sectionListings={sectionListings}
+				sectionReload={sectionReload}
 			/>}
 
 		</>
@@ -980,7 +993,7 @@ function availabilityState(
 	if ((listing.endAt && Date.parse(listing.endAt) <= now) || (listing.licenseEndAt && Date.parse(listing.licenseEndAt) <= now)) return 'closed';
 	if (!listing.publishedAt) return 'draft';
 	if (Date.parse(listing.publishedAt) > now || Date.parse(listing.startAt) > now) return 'scheduled';
-	if (listing.available === false || !isPublished(game.publishedAt) || !isPublished(version?.publishedAt)) return 'blocked';
+	if (listing.available === false || !isPublished(game.publishedAt) || !isPublished(version?.publishedAt) || !version?.runUrl || gameVersionSupportSuffix(version)) return 'blocked';
 	return 'live';
 }
 
@@ -988,18 +1001,17 @@ function GameReleaseOverview({
 	game,
 	openNewVersion,
 	openAvailability,
-	sectionListings,
+	sectionCounts,
 }: {
 	game: AdminGameProfile;
 	openNewVersion: () => void;
 	openAvailability: (versionId: string, action?: 'public' | 'section') => void;
-	sectionListings?: SectionGameListing[];
+	sectionCounts?: { total: number; live: number };
 }) {
 	const featuredVersion = game.versionList.find((version) => isPublished(version.publishedAt)) ?? game.versionList[0];
 	const publicListingCount = game.versionList.reduce((total, version) =>
 		total + version.publicListingList.filter((listing) => availabilityState(listing, game, version) === 'live').length, 0);
-	const sectionListingCount = sectionListings?.filter((listing) =>
-		availabilityState(listing, game, game.versionList.find((version) => version.id === listing.gameVersionId)) === 'live').length;
+	const sectionListingCount = sectionCounts?.live;
 
 	return (
 		<section className="detail-section game-release-overview" aria-labelledby="game-release-heading">
@@ -1008,7 +1020,7 @@ function GameReleaseOverview({
 			{!featuredVersion ? <>
 				<p>Add the first version to configure the runtime and start setting up availability.</p>
 				<Button onClick={openNewVersion} size="sm" type="button"><Plus size={14}/> Add a version</Button>
-			</> : featuredVersion.publicListingList.length === 0 && sectionListings?.length === 0 && !game.versionList.some((version) => version.publicListingList.length) ? <>
+			</> : featuredVersion.publicListingList.length === 0 && sectionCounts?.total === 0 && !game.versionList.some((version) => version.publicListingList.length) ? <>
 				<p>Version {featuredVersion.publisherVersion} has been added. Choose where players can get the game.</p>
 				<div className="game-workflow-actions">
 					<Button onClick={() => openAvailability(featuredVersion.id, 'public')} size="sm" type="button">Create a public listing</Button>
@@ -1026,24 +1038,30 @@ function GameAvailability({
 	initialVersionId,
 	onGameSaved,
 	onSectionSaved,
-	retrySections,
-	sectionError,
-	sectionListings,
+	sectionReload,
 }: {
 	game: AdminGameProfile;
 	initialVersionId: string;
 	onGameSaved: (game: AdminGameProfile) => void;
 	onSectionSaved: () => void;
-	retrySections: () => void;
-	sectionError?: string;
-	sectionListings?: SectionGameListing[];
+	sectionReload: number;
 }) {
 	const location = useLocation();
 	const [versionId, setVersionId] = useState(initialVersionId);
-	const params = new URLSearchParams(location.search);
+	const { params, update } = useAdminFilters();
+	const sectionSort = getAdminSort(params.get('sectionSort'), gameAvailabilitySortOptions);
 	const [kind, setKind] = useState(params.get('kind') ?? '');
 	const [status, setStatus] = useState(params.get('status') ?? '');
 	const [sectionQuery, setSectionQuery] = useState(params.get('section') ?? '');
+	const limit = sectionGamePageSizes[0];
+	const savedOffset = Number(params.get('sectionOffset'));
+	const [sectionOffset, setSectionOffset] = useState(Number.isSafeInteger(savedOffset) && savedOffset > 0 ? savedOffset : 0);
+	const [sectionResult, setSectionResult] = useState<SectionGameListingListResponse>();
+	const [sectionError, setSectionError] = useState<string>();
+	const [loadingSections, setLoadingSections] = useState(kind !== 'public');
+	const [retryKey, setRetryKey] = useState(0);
+	const debouncedSectionQuery = useDebouncedSearch(sectionQuery);
+	const sectionSearchPending = debouncedSectionQuery !== sectionQuery.trim();
 	const [sectionFormOpen, setSectionFormOpen] = useState(location.state?.availabilityAction === 'section');
 	const [publicForm, setPublicForm] = useState<{
 		version: AdminGameVersionProfile;
@@ -1060,17 +1078,40 @@ function GameAvailability({
 	if (kind) returnParams.set('kind', kind);
 	if (status) returnParams.set('status', status);
 	if (sectionQuery.trim()) returnParams.set('section', sectionQuery.trim());
+	if (sectionOffset) returnParams.set('sectionOffset', String(sectionOffset));
+	if (sectionSort) returnParams.set('sectionSort', sectionSort);
 	const backToAvailability = { availabilityPath: `${location.pathname}?${returnParams}`, gameNavigationState: location.state };
 	const versionById = new Map(game.versionList.map((version) => [version.id, version]));
 	const matches = (id: string, state: AvailabilityState) => (!versionId || versionId === id) && (!status || status === state);
 	const publicRows = kind === 'section' || sectionQuery.trim() ? [] : game.versionList.flatMap((version) => version.publicListingList
 		.map((listing) => ({ listing, version, state: availabilityState(listing, game, version) }))
 		.filter(({ state }) => matches(version.id, state)));
-	const sectionRows = kind === 'public' ? [] : (sectionListings ?? []).map((listing) => ({
+	const sectionRows = kind === 'public' || loadingSections || sectionSearchPending || sectionError ? [] : (sectionResult?.sectionGameListingList ?? []).map((listing) => ({
 		listing,
 		state: availabilityState(listing, game, versionById.get(listing.gameVersionId)),
-	})).filter(({ listing, state }) => matches(listing.gameVersionId, state)
-		&& `${listing.sectionName} ${listing.institution.name}`.toLowerCase().includes(sectionQuery.trim().toLowerCase()));
+	}));
+	const sectionListParams = new URLSearchParams({ gameId: game.id });
+	if (versionId) sectionListParams.set('gameVersionId', versionId);
+	if (status) sectionListParams.set('availability', status);
+	if (sectionQuery.trim()) sectionListParams.set('q', sectionQuery.trim());
+	if (sectionSort) sectionListParams.set('sort', sectionSort);
+
+	useEffect(() => {
+		if (kind === 'public' || sectionSearchPending) return;
+		const controller = new AbortController();
+		setLoadingSections(true);
+		setSectionError(undefined);
+		void getSectionGameListingList(debouncedSectionQuery, sectionOffset, '', '', controller.signal, limit, game.id, undefined, {
+			gameVersionId: versionId, availability: status, sort: sectionSort,
+		}).then((result) => {
+			if (!controller.signal.aborted) setSectionResult(result);
+		}).catch((error: unknown) => {
+			if (!controller.signal.aborted) setSectionError(error instanceof Error ? error.message : 'Section games could not be loaded.');
+		}).finally(() => {
+			if (!controller.signal.aborted) setLoadingSections(false);
+		});
+		return () => controller.abort();
+	}, [debouncedSectionQuery, game.id, kind, limit, retryKey, sectionOffset, sectionReload, sectionSearchPending, sectionSort, status, versionId]);
 
 	useEffect(() => {
 		if (!location.hash.startsWith('#public-listing-')) return;
@@ -1103,21 +1144,30 @@ function GameAvailability({
 				}}
 			/>}
 			{creationVersion && <div className="game-availability-filters">
-				<label>Listing type<select value={kind} onChange={(event) => { setKind(event.target.value); setSectionQuery(''); }}>
+				<label>Listing type<select value={kind} onChange={(event) => { setKind(event.target.value); setSectionQuery(''); setSectionOffset(0); }}>
 					<option value="">All listing types</option><option value="public">Public listings</option><option value="section">Section games</option>
 				</select></label>
-				<label>Version<select value={versionId} onChange={(event) => setVersionId(event.target.value)}>
+				<label>Version<select value={versionId} onChange={(event) => { setVersionId(event.target.value); setSectionOffset(0); }}>
 					<option value="">All versions</option>{game.versionList.map((version) => <option key={version.id} value={version.id}>Version {version.publisherVersion}</option>)}
 				</select></label>
-				<label>Status<select value={status} onChange={(event) => setStatus(event.target.value)}>
+				<label>Status<select value={status} onChange={(event) => { setStatus(event.target.value); setSectionOffset(0); }}>
 					<option value="">All statuses</option>{Object.entries(availabilityLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
 				</select></label>
-				{kind !== 'public' && <label>Find a section<input type="search" value={sectionQuery} onChange={(event) => setSectionQuery(event.target.value)} placeholder="Section or institution"/></label>}
+				{kind !== 'public' && <label>Find a section<input type="search" value={sectionQuery} onChange={(event) => { setSectionQuery(event.target.value); setSectionOffset(0); }} placeholder="Section or institution"/></label>}
+				{kind !== 'public' && <AdminSortSelect className="" label="Sort section games" options={gameAvailabilitySortOptions} value={sectionSort}
+					onChange={(value) => { setSectionOffset(0); update({ sectionSort: value, sectionOffset: '' }, true); }}/>}
 			</div>}
 			{notice && <p ref={(node) => node?.focus()} role="status" tabIndex={-1}>{notice}</p>}
-			{sectionError && kind !== 'public' && <div className="inline-error" role="alert">{sectionError}<Button onClick={retrySections} size="sm" type="button" variant="outline">Try again</Button></div>}
-			{!sectionListings && !sectionError && kind !== 'public' && <p role="status">Loading section games…</p>}
-			{creationVersion && !publicRows.length && !sectionRows.length && (sectionListings || kind === 'public') && <p role="status">No listings match these filters.</p>}
+			{kind !== 'public' && <div className="game-workflow-actions">
+				<Link className="back-link" state={{ adminBack: { path: backToAvailability.availabilityPath, state: location.state } }} to={`/section-game-listings?${sectionListParams}`}>Open section games <ChevronRight aria-hidden="true" size={15}/></Link>
+			</div>}
+			{sectionError && kind !== 'public' && !sectionSearchPending && <div className="inline-error" role="alert">{sectionError}<Button onClick={() => setRetryKey((key) => key + 1)} size="sm" type="button" variant="outline">Try again</Button></div>}
+			{kind !== 'public' && (loadingSections || sectionSearchPending) && <p role="status">Loading section games…</p>}
+			{creationVersion && !publicRows.length && !sectionRows.length && (kind === 'public' || (sectionResult && !sectionError && !loadingSections && !sectionSearchPending))
+				&& <p role="status">No listings match these filters.</p>}
+			{kind !== 'public' && sectionResult && (sectionResult.totalItemCount > limit || sectionOffset > 0) &&
+				<AdminTablePagination offset={sectionOffset} limit={limit} total={sectionResult.totalItemCount} onOffset={setSectionOffset}
+					loading={loadingSections || sectionSearchPending}/>}
 			<ul className="game-availability-rows">
 				{publicRows.map(({ listing, version, state }) => <li id={`public-listing-${listing.id}`} key={listing.id} tabIndex={-1}>
 					<div><strong>Public listing</strong><small>Version {version.publisherVersion}</small></div>

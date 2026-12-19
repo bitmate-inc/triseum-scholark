@@ -29,6 +29,7 @@ import {
 	useSearchParams
 } from 'react-router-dom';
 
+import { AdminSortSelect } from '../../components/admin-sort-select';
 import {
 	type Course,
 	createAdminSectionGameListing,
@@ -53,6 +54,7 @@ import {
 	updateSection,
 } from '../../lib/admin-api';
 import { useAdminNavigation } from '../../lib/admin-navigation';
+import { courseAndSectionSortOptions, getAdminSort } from '../../lib/admin-sort';
 import {
 	useEducationCreate,
 	useEducationListFilters,
@@ -99,7 +101,8 @@ export function SectionListPage() {
 	const navigate = useNavigate();
 	const { state } = useLocation();
 	const { back } = useEducationNavigation();
-	const { search, setSearch, offset, setOffset, statusFilter, setStatusFilter } = useEducationListFilters();
+	const { search, setSearch, offset, setOffset, statusFilter, setStatusFilter, sort, setSort } = useEducationListFilters();
+	const sortOrder = getAdminSort(sort, courseAndSectionSortOptions);
 	const debouncedSearch = useDebouncedSearch(search);
 	const isSearchPending = search.trim() !== debouncedSearch;
 	const [reloadKey, setReloadKey] = useState(0);
@@ -122,7 +125,7 @@ export function SectionListPage() {
 		setLoading(true);
 		setError(undefined);
 		setResult(undefined);
-		getSectionList(debouncedSearch, offset, statusFilter, institutionId, controller.signal, pageSize, courseId)
+		getSectionList(debouncedSearch, offset, statusFilter, institutionId, controller.signal, pageSize, courseId, sortOrder)
 			.then((sectionListResult) => {
 				if (controller.signal.aborted) return;
 				setResult(sectionListResult);
@@ -140,7 +143,7 @@ export function SectionListPage() {
 			});
 
 		return () => controller.abort();
-	}, [courseId, institutionId, offset, reloadKey, isSearchPending, statusFilter, debouncedSearch]);
+	}, [courseId, institutionId, offset, reloadKey, isSearchPending, statusFilter, debouncedSearch, sortOrder]);
 
 	useEffect(() => {
 		if (!selectedSectionId) {
@@ -255,6 +258,7 @@ export function SectionListPage() {
 						<option value="inactive">Inactive</option>
 					</select>
 				</label>
+				<AdminSortSelect options={courseAndSectionSortOptions} value={sortOrder} onChange={setSort}/>
 			</div>
 			<div className="table-frame">
 				<div className="institution-table-header section-table-header">

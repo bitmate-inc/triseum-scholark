@@ -1,8 +1,29 @@
 # Triseum to Scholark migration assessment
 
-Read-only review of the DBCode MySQL migration copy on 2026-12-18. Counts below come from aggregate queries. The event sample covers the 500 highest event IDs only. I read procedure definitions without executing them. No target database comparison, import or live access test was performed.
+The legacy findings are from a read-only review of the DBCode MySQL copy on 2026-12-18. The event sample covers the 500 highest event IDs. Scoring procedures were inspected without being executed. Scholark staging data was imported separately for the demo.
 
-## Recommended first import
+## Staging demo and known differences
+
+The catalog import mapped 5 games and 13 versions, 1,099 institutions, 2,562 courses, and 2,834 sections. It imported 134 resource links and one EULA revision as drafts. The existing Mecenas 2.0 version and its three linked Scholark licenses were preserved.
+
+| Area | Legacy behavior | Scholark demo behavior |
+|---|---|---|
+| Classroom game assignments | The contract links a classroom to SKUs. A SKU can unlock one or more products. | The importer creates one draft listing per classroom and game version. It created 2,417 drafts from 3,802 candidates. |
+| Student prices | The storefront sells the selected SKU. A classroom can offer both a standalone game license and a pre-purchase package for the same product. | A listing has one student price. Use the contract unit price when present. Otherwise use the unique price among linked standalone, single-product SKUs, excluding `PRE` SKUs. Bundle choices are omitted. |
+| Institutional prices | The institution can pay through a contract shared across games or classrooms. Student checkout was free for institution-paid purchases. | Preserve the contract payer and unit rate when present. Set a package price and quantity when the contract covers one classroom and one product. Shared package allocation stays for review. |
+| Dates and license terms | Classrooms can have open bounds, and classroom dates can differ from contract dates. | Use the classroom start and end, with classroom creation and expiry as fallbacks. Each imported listing has a fixed license end at the classroom end. |
+| Builds and documents | The product metadata combines download links, browser launch URLs and supporting documents. All products point to a shared EULA. | Store browser runtimes, audience-scoped resources and EULA revisions separately. The eight download-only versions remain in the catalog without a browser runtime. Legacy acceptance history stays in the source. |
+| Launch and progress | The original browser builds call the Triseum portal for authentication, saves and events. | Launch directly at the existing HTTP or HTTPS Play URL after Scholark’s license and EULA checks. The compatibility adapter is deferred. A direct launch continues to use the game’s configured services. Live launch, save and telemetry parity remain unverified. |
+
+For 745 Variant Limits v1.3 listings, the legacy contract links both the $30 `VAR110030` standalone license and the $100 `PRE100010` package. The demo uses the standalone offer. The copy contains 933 Stripe transactions for the standalone SKU and 121 for the package. The legacy API prices the SKU selected in the cart and then issues keys for the SKU’s products. [Legacy offer selection and purchase](../apps-triseum/triseum-api-source/store/store_v2.js#L262)
+
+The standalone SKU rule filled prices on 747 staging drafts. The 341 remaining drafts with incomplete pricing include 22 student listings with bundle-only prices and 319 institutional listings with incomplete package terms.
+
+For the staging demo, we published the four additional browser versions and the 2,076 listings with complete pricing. Mecenas 2.0 was already published, bringing the browser total to five. Publication records the actual staging publish time. The 2,068 expired classroom listings remain closed, and all 2,076 retain their original license cutoff. The eight download-only versions remain unpublished. Priced listings for those versions can be marked published in the staging admin but remain unavailable to acquire. Four published listings had open classroom windows and a published browser build at verification time. The 341 incomplete listings remain drafts.
+
+The importer held 1,385 listing candidates. Of those, 895 have classroom end dates on or before the available start, 468 lack a complete window, 18 lack a recognized payer, and four reference unmapped sections. Pricing and availability on imported drafts should be reviewed before any real checkout or publication. Users, memberships, new licenses, gameplay, grades, and payment history remain outside the demo.
+
+## Future learner migration pilot
 
 Start with one Mecenas v2 class with a complete scoring grid, a known instructor and confirmed access dates. Import into an isolated Scholark staging database with outbound email, LMS updates, billing and publishing disabled. Compare one complete and one partial attempt against a legacy report for that same class and cutoff. Repeat with Variant and Lumière before generalizing.
 
@@ -43,7 +64,7 @@ flowchart LR
 | mis.institution, contracts, userdb.classroom | 2,871 classes, 2,835 contract matches, 2,834 institution matches spanning 969 institution names | Map to Institution and Section. Review 37 unresolved classes. Group courses only within institutions using verified course identity. Generate stable unique section codes and slugs. Keep original term and dates in staging. |
 | userdb.users_classrooms → roles | 13,348 student and 4,238 instructor memberships across 14,457 users. All 17,586 resolve to login and class, with unique user/class/role triples. | Link Instructor and InstructorUser to sections. Preserve memberships without products in staging. One instructor has grader=1. Review privileges separately. |
 | userdb.products | 13 product IDs including demos, older versions and alpha | Explicitly map product UUID to Game and GameVersion. Several share a short name. Check builds, language and runtime compatibility before publishing. |
-| mis.contracts_to_skus → skus_to_products | 21,062 of 21,125 product access rows match a class contract product | Build distinct SectionGameListing candidates by class and mapped version. Reconcile 63 exceptions and duplicate SKU paths. Verify payer, pricing units, license duration and course type before creating listings. |
+| mis.contracts_to_skus → skus_to_products | 21,062 of 21,125 product access rows match a class contract product | Build distinct SectionGameListing candidates by class and mapped version. Reconcile 63 exceptions and duplicate SKU paths. Verify payer, pricing units, license duration and course type before enabling real checkout. |
 | userdb.users_products | 15,061 student and 6,064 instructor rows. Each role has unique user/class/product triples. | Join user_class_id to users_classrooms.id. Stage each row by its own ID. Resolve instructor preview versus paid access and overlapping roles before issuing GameLicense. Avoid double counting older classroom_product_*_records. |
 | userdb.gamekeys, log.transactions and transaction_items | 107,586 keys, 15,278 with login IDs. 14,865 USD transaction records. | Reconcile historical purchases privately through transactionID and item gamekey. Keep refunds and payments separate from access. Avoid creating Stripe charges or redemption events. Reissue only confirmed outstanding codes. |
 | userdb.savegames | 2,765 valid JSON rows for 2,763 user_product_id values. Sample keys include data, codex and modified. | GameState is unique per license. Resolve competing saves by validated revision and game compatibility. The legacy savedata API also uses S3. Check object availability before promising resume support. |

@@ -23,6 +23,7 @@ export function useEducationListFilters(prefix = '') {
 	const searchKey = `${prefix}q`;
 	const statusKey = `${prefix}status`;
 	const offsetKey = `${prefix}offset`;
+	const sortKey = `${prefix}sort`;
 
 	function update(values: Record<string, string>, replace = false) {
 		const next = new URLSearchParams(params);
@@ -37,9 +38,11 @@ export function useEducationListFilters(prefix = '') {
 	return {
 		search: params.get(searchKey) ?? '',
 		statusFilter: params.get(statusKey) ?? '',
+		sort: params.get(sortKey),
 		offset: Number.isSafeInteger(offset) && offset > 0 ? offset : 0,
 		setSearch: (value: string) => update({ [searchKey]: value, [offsetKey]: '', ...(!prefix && { selectedId: '' }) }, true),
 		setStatusFilter: (value: string) => update({ [statusKey]: value, [offsetKey]: '', ...(!prefix && { selectedId: '' }) }),
+		setSort: (value: string) => update({ [sortKey]: value, [offsetKey]: '', ...(!prefix && { selectedId: '' }) }),
 		setOffset: (value: number) => update({ [offsetKey]: value ? String(value) : '', ...(!prefix && { selectedId: '' }) }),
 	};
 }

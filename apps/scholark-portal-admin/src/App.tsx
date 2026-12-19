@@ -44,6 +44,7 @@ import {
 } from './auth/admin-auth-context';
 import { LoginPage } from './auth/login-page';
 import { getLoginReturnPath } from './auth/login-redirect';
+import { AdminQuickFind } from './components/admin-record-search';
 import {
 	getAdminGameListingList,
 	getAdminSupportTicketList,
@@ -141,6 +142,11 @@ const attentionQueues = [
 	{ label: 'Public listing drafts', path: '/game-listings?state=draft', count: (signal: AbortSignal) => getAdminGameListingList('public', '', 0, signal, 'draft', 1).then(({ totalItemCount }) => totalItemCount) },
 	{ label: 'Expiring public listings', path: '/game-listings?state=expiring', count: (signal: AbortSignal) => getAdminGameListingList('public', '', 0, signal, 'expiring', 1).then(({ totalItemCount }) => totalItemCount) },
 	{ label: 'Draft section games', path: '/section-game-listings?state=draft', count: (signal: AbortSignal) => getSectionGameListingList('', 0, '', '', signal, 1, undefined, 'draft').then(({ totalItemCount }) => totalItemCount) },
+	{
+		label: 'Section games needing pricing', path: '/section-game-listings?pricing=missing',
+		count: (signal: AbortSignal) => getSectionGameListingList('', 0, '', '', signal, 1, undefined, undefined, { pricing: 'missing' })
+			.then(({ totalItemCount }) => totalItemCount)
+	},
 	{ label: 'Expiring section games', path: '/section-game-listings?state=expiring', count: (signal: AbortSignal) => getSectionGameListingList('', 0, '', '', signal, 1, undefined, 'expiring').then(({ totalItemCount }) => totalItemCount) },
 ];
 
@@ -412,6 +418,7 @@ function AdminShell({ user }: { user: AdminUser }) {
 							<strong aria-current="page">{activeTitle}</strong>
 						</nav>
 					</div>
+					<AdminQuickFind/>
 				</header>
 				<main className="main-content" id="main-content" ref={contentRef} tabIndex={-1}>
 					{logoutError && !isNavigationOpen && <p className="session-error" role="alert">{logoutError}</p>}

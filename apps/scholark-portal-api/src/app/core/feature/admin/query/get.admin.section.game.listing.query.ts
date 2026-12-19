@@ -3,27 +3,47 @@ import { EntityManager, EntityRepository } from '@mikro-orm/postgresql';
 import { Injectable } from '@nestjs/common';
 
 import { addOrderBy, addPagination } from '../../../../../lib/database/mikro.orm.query';
-import type { PaginationDto } from '../../../../../lib/entity/query/query.dto';
+import type { OrderByDto, PaginationDto } from '../../../../../lib/entity/query/query.dto';
 import {
 	ASCII_CHARACTER_LIST,
 	DIACRITIC_CHARACTER_LIST,
 	normalizeCatalogSearchQuery,
 } from '../../catalog/query/catalog.search';
-import { SectionGameListing } from '../../education/model/section.game.listing.entity';
+import { SectionGameListing, type SectionGameListingDesignatedPayor } from '../../education/model/section.game.listing.entity';
 import { getListingAcquisitionCodes } from '../../education/query/get.listing.acquisition.codes';
 import { GameLicense } from '../../game/model/game.license.entity';
 import type { User } from '../../user/model/user.entity';
 import { type AdminListingState, adminListingStateFilter } from './admin.listing.state';
+import { type AdminSectionGameAvailability, adminSectionGameAvailabilitySql } from './admin.section.game.availability';
+
+const sectionGameOrderBy = {
+	'start-desc': { 'sectionGameListing.startAt': 'desc' },
+	'start-asc': { 'sectionGameListing.startAt': 'asc' },
+	'end-asc': { 'sectionGameListing.endAt': 'asc' },
+	'end-desc': { 'sectionGameListing.endAt': 'desc' },
+	'game-asc': { 'game.title': 'asc' },
+	'game-desc': { 'game.title': 'desc' },
+	'institution-asc': { 'institution.name': 'asc', 'section.name': 'asc' },
+	'section-asc': { 'section.name': 'asc' },
+} satisfies Record<string, OrderByDto>;
+
+export type AdminSectionGameSort = keyof typeof sectionGameOrderBy;
+export const adminSectionGameSorts = Object.keys(sectionGameOrderBy);
 
 export interface GetAdminSectionGameListingListQueryData {
 	filterBy?: {
 		state?: AdminListingState;
+		availability?: AdminSectionGameAvailability;
+		designatedPayor?: SectionGameListingDesignatedPayor;
+		pricing?: 'complete' | 'missing';
 		sectionId?: string;
 		gameId?: string;
+		gameVersionId?: string;
 		institutionId?: string;
 		q?: string;
 	};
 	pagination?: PaginationDto;
+	sort?: AdminSectionGameSort;
 }
 
 export interface GetAdminSectionGameListingQueryData {
@@ -64,12 +84,25 @@ export class GetAdminSectionGameListingListQuery {
 			queryBuilder.andWhere({ gameVersion: { game: data.filterBy.gameId } });
 		}
 
+		if (data.filterBy?.gameVersionId) queryBuilder.andWhere({ gameVersion: data.filterBy.gameVersionId });
+		if (data.filterBy?.designatedPayor) queryBuilder.andWhere({ designatedPayor: data.filterBy.designatedPayor });
 		if (data.filterBy?.state) queryBuilder.andWhere(adminListingStateFilter(data.filterBy.state));
+		if (data.filterBy?.availability) {
+			queryBuilder.andWhere(`(${adminSectionGameAvailabilitySql}) = ?`, [data.filterBy.availability]);
+		}
+		if (data.filterBy?.pricing) {
+			queryBuilder.andWhere(`(CASE WHEN "sectionGameListing".designated_payor = 'student'
+				THEN "sectionGameListing".price_minor_unit_amount IS NOT NULL
+				ELSE "sectionGameListing".included_license_quantity IS NOT NULL
+					AND "sectionGameListing".included_license_price_minor_unit_amount IS NOT NULL
+					AND "sectionGameListing".additional_license_price_minor_unit_amount IS NOT NULL
+				END) = ?`, [data.filterBy.pricing === 'complete']);
+		}
 
 		const searchQuery = data.filterBy?.q?.trim();
 		if (searchQuery) {
 			const searchPattern = `%${normalizeCatalogSearchQuery(searchQuery)}%`;
-			const searchFields = ['section.name', 'section.code', 'section.slug', 'game.title', 'game.slug'];
+			const searchFields = ['section.name', 'section.code', 'section.slug', 'institution.name', 'institution.slug', 'game.title', 'game.slug'];
 			const predicates = searchFields.map((field) =>
 				`translate(lower(${field}), '${DIACRITIC_CHARACTER_LIST}', '${ASCII_CHARACTER_LIST}') like ?`,
 			);
@@ -77,7 +110,7 @@ export class GetAdminSectionGameListingListQuery {
 		}
 
 		addPagination(queryBuilder, data.pagination);
-		addOrderBy(queryBuilder, undefined, 'sectionGameListing.startAt', 'DESC');
+		addOrderBy(queryBuilder, sectionGameOrderBy[data.sort ?? 'start-desc']);
 
 		const [sectionGameListingList, totalItemCount] = await queryBuilder.getResultAndCount();
 		return { sectionGameListingList, totalItemCount };

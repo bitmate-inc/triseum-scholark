@@ -1202,3 +1202,42 @@ body:has(.mobile-navigation[open]) { overflow: hidden; }
 @media (max-width: 900px) {
 	.course-list-frame .course-list-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.admin-app .topbar-leading { flex: 1; width: auto; }
+.admin-quick-find-button { flex-shrink: 0; gap: 7px; }
+.admin-find-modal { width: min(670px, calc(100vw - 32px)); }
+.admin-record-search { display: grid; gap: 14px; }
+.admin-record-search > .search-field { width: 100%; }
+.admin-search-kinds { display: flex; flex-wrap: wrap; gap: 6px; }
+.admin-search-results { display: grid; gap: 16px; }
+.admin-search-results h3 { margin: 0 0 6px; color: var(--ink); font-size: var(--text-body); font-weight: 650; }
+.admin-search-results h3 small { margin-left: 4px; color: var(--muted); font-weight: 500; }
+.admin-search-results ul { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; }
+.admin-search-results p, .admin-search-results section > small { color: var(--muted); font-size: var(--text-body); }
+.admin-search-record {
+	display: flex; width: 100%; gap: 12px; align-items: center; justify-content: space-between;
+	padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; color: var(--ink);
+	background: var(--paper); text-align: left;
+}
+.admin-search-record:hover { border-color: var(--forest); }
+.admin-search-record > span { display: grid; min-width: 0; gap: 2px; overflow-wrap: anywhere; }
+.admin-search-record small { color: var(--muted); }
+.admin-search-more { display: inline-block; margin: 5px 0 0; color: var(--forest); text-decoration: underline; }
+.admin-record-picker { display: grid; min-width: 0; gap: 5px; }
+.admin-record-picker > span { color: var(--muted); font-size: var(--text-caption); }
+.admin-record-picker > div { display: flex; min-width: 0; align-items: center; gap: 5px; }
+.admin-record-picker .admin-record-picker-open { min-width: 0; justify-content: flex-start; }
+.admin-record-picker-open span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.assignment-list-record-filters { align-items: end; }
+.assignment-list-record-filters > .admin-record-picker { flex: 1 1 145px; }
+.admin-table-pager { flex-wrap: wrap; gap: 8px 16px; }
+.admin-table-pager label { display: flex; align-items: center; gap: 6px; }
+.admin-table-pager select { min-height: 28px; padding: 0 4px; border: 1px solid var(--line); border-radius: 5px; color: var(--ink); }
+.admin-table-pager > div { align-items: center; }
+.admin-table-pager > div span { min-width: 54px; text-align: center; }
+
+@media (max-width: 600px) {
+	.admin-quick-find-button > span { display: none; }
+	.admin-quick-find-button { min-width: 32px; }
+	.assignment-list-record-filters > .admin-record-picker { flex-basis: 100%; }
+}

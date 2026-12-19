@@ -35,6 +35,7 @@ import {
 	useSearchParams
 } from 'react-router-dom';
 
+import { AdminSortSelect } from '../../components/admin-sort-select';
 import {
 	type Course,
 	createInstitution,
@@ -52,6 +53,7 @@ import {
 	type SectionGameListing,
 	updateInstitution,
 } from '../../lib/admin-api';
+import { getAdminSort, institutionSortOptions } from '../../lib/admin-sort';
 import { useEducationListFilters, useEducationNavigation } from '../../lib/education-navigation';
 import { formatLicenseTerms } from '../../lib/format-license-terms';
 import { gameVersionSupportSuffix } from '../../lib/game-version-support';
@@ -151,7 +153,8 @@ function sectionGameListingState(listing: SectionGameListing): string {
 
 export function InstitutionListPage() {
 	const [searchParams, setSearchParams] = useSearchParams();
-	const { search, setSearch, offset, setOffset, statusFilter, setStatusFilter } = useEducationListFilters();
+	const { search, setSearch, offset, setOffset, statusFilter, setStatusFilter, sort, setSort } = useEducationListFilters();
+	const sortOrder = getAdminSort(sort, institutionSortOptions);
 	const debouncedSearch = useDebouncedSearch(search);
 	const isSearchPending = search.trim() !== debouncedSearch;
 	const [reloadKey, setReloadKey] = useState(0);
@@ -175,7 +178,7 @@ export function InstitutionListPage() {
 		setLoading(true);
 		setError(undefined);
 		setResult(undefined);
-		getInstitutionList(debouncedSearch, offset, statusFilter, controller.signal)
+		getInstitutionList(debouncedSearch, offset, statusFilter, controller.signal, pageSize, sortOrder)
 			.then((institutionListResult) => {
 				if (controller.signal.aborted) return;
 				setResult(institutionListResult);
@@ -191,7 +194,7 @@ export function InstitutionListPage() {
 			});
 
 		return () => controller.abort();
-	}, [offset, reloadKey, isSearchPending, statusFilter, debouncedSearch]);
+	}, [offset, reloadKey, isSearchPending, statusFilter, debouncedSearch, sortOrder]);
 
 	useEffect(() => {
 		if (!selectedInstitutionId) {
@@ -299,6 +302,7 @@ export function InstitutionListPage() {
 									<option value="">All statuses</option>
 									{educationStatusOptions.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
 								</select></label>
+								<AdminSortSelect options={institutionSortOptions} value={sortOrder} onChange={setSort}/>
 								{(search || statusFilter) && <Button onClick={clearFilters} size="sm" type="button" variant="ghost">Clear filters</Button>}
 							</div>
 						</div>

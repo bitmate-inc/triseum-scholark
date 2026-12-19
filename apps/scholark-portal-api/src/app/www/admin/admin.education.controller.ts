@@ -50,19 +50,16 @@ import { GetCatalogCourseListQuery, GetCatalogCourseQuery } from '../../core/fea
 import { GetCatalogInstitutionListQuery, GetCatalogInstitutionQuery } from '../../core/feature/catalog/query/get.catalog.institution.query';
 import { GetCatalogSectionQuery } from '../../core/feature/catalog/query/get.catalog.section.query';
 import { SessionAuthGuard } from '../auth/session.auth.guard';
-import {
-	GetCourseListQueryDto,
-	GetCourseListResponseDto,
-	GetCourseResponseDto
-} from '../catalog/course.dto';
-import {
-	GetInstitutionListQueryDto,
-	GetInstitutionListResponseDto,
-	GetInstitutionResponseDto
-} from '../catalog/institution.dto';
-import { GetSectionListQueryDto, GetSectionResponseDto } from '../catalog/section.dto';
+import { GetCourseListResponseDto, GetCourseResponseDto } from '../catalog/course.dto';
+import { GetInstitutionListResponseDto, GetInstitutionResponseDto } from '../catalog/institution.dto';
+import { GetSectionResponseDto } from '../catalog/section.dto';
 import { AdminAuthGuard } from './admin.auth.guard';
 import { CreateAdminCourseRequestDto, UpdateAdminCourseRequestDto } from './admin.course.mutation.dto';
+import {
+	GetAdminCourseListQueryDto,
+	GetAdminInstitutionListQueryDto,
+	GetAdminSectionListQueryDto,
+} from './admin.education.sort.dto';
 import { CreateAdminInstitutionRequestDto, UpdateAdminInstitutionRequestDto } from './admin.institution.mutation.dto';
 import {
 	GetAdminInstructorListQueryDto,
@@ -131,10 +128,11 @@ export class AdminEducationController {
 	@ApiOperation({ operationId: 'admin_getInstitutionList', summary: 'List institutions for portal administration' })
 	@ApiOkResponse({ type: GetInstitutionListResponseDto })
 	async getInstitutionList(
-		@Query() query: GetInstitutionListQueryDto,
+		@Query() query: GetAdminInstitutionListQueryDto,
 	): Promise<GetInstitutionListResponseDto> {
 		const result = await this.getCatalogInstitutionListQuery.execute({
 			filterBy: query.filterBy,
+			orderBy: query.orderBy,
 			pagination: query.pagination,
 		});
 
@@ -184,10 +182,11 @@ export class AdminEducationController {
 	@ApiOperation({ operationId: 'admin_getSectionList', summary: 'List sections for portal administration' })
 	@ApiOkResponse({ type: GetAdminSectionListResponseDto })
 	async getSectionList(
-		@Query() query: GetSectionListQueryDto,
+		@Query() query: GetAdminSectionListQueryDto,
 	): Promise<GetAdminSectionListResponseDto> {
 		const result = await this.getAdminSectionListQuery.execute({
 			filterBy: query.filterBy,
+			orderBy: query.orderBy,
 			pagination: query.pagination,
 		});
 
@@ -280,6 +279,7 @@ export class AdminEducationController {
 		const result = await this.getAdminSectionGameListingListQuery.execute({
 			filterBy: query.adminFilterBy,
 			pagination: query.pagination,
+			sort: query.sort,
 		});
 		return GetAdminSectionGameListingListResponseDto.fromQueryResult(result);
 	}
@@ -401,10 +401,11 @@ export class AdminEducationController {
 	@ApiOperation({ operationId: 'admin_getCourseList', summary: 'List courses for portal administration' })
 	@ApiOkResponse({ type: GetCourseListResponseDto })
 	async getCourseList(
-		@Query() query: GetCourseListQueryDto,
+		@Query() query: GetAdminCourseListQueryDto,
 	): Promise<GetCourseListResponseDto> {
 		const result = await this.getCatalogCourseListQuery.execute({
 			filterBy: query.filterBy,
+			orderBy: query.orderBy,
 			pagination: query.pagination,
 		});
 
