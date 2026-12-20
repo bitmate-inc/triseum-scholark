@@ -14,7 +14,22 @@ export function useEducationNavigation() {
 	return {
 		back: navigation?.educationBack,
 		fromHere: { educationBack: { path, state: navigation } } satisfies EducationNavigationState,
+		ancestorTo(target: string) {
+			const targetPathname = target.split('?')[0];
+			let ancestor = navigation?.educationBack;
+			while (ancestor) {
+				if (ancestor.path.split('?')[0] === targetPathname) return ancestor;
+				ancestor = ancestor.state?.educationBack;
+			}
+			return { path: target, state: null };
+		},
 	};
+}
+
+export function sectionGamesPath(sectionId: string, courseId?: string): string {
+	const params = new URLSearchParams({ tab: 'games' });
+	if (courseId) params.set('courseId', courseId);
+	return `/sections/${sectionId}?${params}`;
 }
 
 export function useEducationListFilters(prefix = '') {

@@ -1,12 +1,10 @@
 import { Button } from '@repo/ui/button';
 import {
 	ArrowUpRight,
-	BookOpen,
 	Building2,
 	ChevronLeft,
 	CreditCard,
 	Gamepad2,
-	GraduationCap,
 	LayoutDashboard,
 	LifeBuoy,
 	LogOut,
@@ -93,9 +91,6 @@ const navigation = [
 		label: 'Education',
 		items: [
 			{ label: 'Institutions', path: '/institutions', icon: Building2 },
-			{ label: 'Courses', path: '/courses', icon: BookOpen },
-			{ label: 'Sections', path: '/sections', icon: GraduationCap },
-			{ label: 'Section games', path: '/section-game-listings', icon: Gamepad2 },
 			{ label: 'Instructors', path: '/instructors', icon: Users },
 			{ label: 'Acquisition codes', path: '/acquisition-codes', icon: TicketCheck },
 		],
@@ -118,6 +113,12 @@ const navigation = [
 		],
 	},
 ];
+
+const educationWorkflowPaths = ['/institutions', '/courses', '/sections', '/section-game-listings'];
+
+function isEducationWorkflow(pathname: string) {
+	return educationWorkflowPaths.some((path) => pathname === path || pathname.startsWith(path + '/'));
+}
 
 const pageDescriptions: Record<string, { title: string; detail: string }> = {
 	'/': { title: 'Administration overview', detail: 'Operational tools for the ScholArk portal.' },
@@ -264,6 +265,8 @@ function SidebarContent({
 	onToggleCollapse?: () => void;
 }) {
 	const { isLoggingOut, logout } = useAdminAuth();
+	const { pathname } = useLocation();
+	const inEducationWorkflow = isEducationWorkflow(pathname);
 	const displayName = [user.firstName, user.lastName].filter(Boolean).join(' ') || user.email;
 	const initials = displayName.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((part) => part[0].toUpperCase()).join('');
 	const collapseLabel = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
@@ -282,7 +285,7 @@ function SidebarContent({
 						{group.items.map(({ label, path, icon: Icon }) => (
 							<NavLink
 								aria-label={label}
-								className={({ isActive }) => `nav-link${isActive ? ' is-active' : ''}`}
+								className={({ isActive }) => `nav-link${isActive || (path === '/institutions' && inEducationWorkflow) ? ' is-active' : ''}`}
 								end={path === '/'}
 								key={path}
 								onClick={onNavigate}
@@ -350,7 +353,8 @@ function AdminShell({ user }: { user: AdminUser }) {
 	const rootPath = `/${normalizedPath.split('/')[1] ?? ''}`;
 	const activePage = pageDescriptions[normalizedPath] ?? pageDescriptions[rootPath];
 	const activeTitle = activePage?.title ?? 'Page not found';
-	const activeSection = rootPath === '/' ? undefined : navigation.find(({ items }) => items.some(({ path }) => path === rootPath));
+	const navPath = isEducationWorkflow(pathname) ? '/institutions' : rootPath;
+	const activeSection = rootPath === '/' ? undefined : navigation.find(({ items }) => items.some(({ path }) => path === navPath));
 
 	useEffect(() => {
 		document.title = `${activeTitle} | ScholArk Admin`;

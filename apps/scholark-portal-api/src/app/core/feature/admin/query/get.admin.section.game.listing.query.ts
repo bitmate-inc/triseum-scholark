@@ -37,6 +37,7 @@ export interface GetAdminSectionGameListingListQueryData {
 		designatedPayor?: SectionGameListingDesignatedPayor;
 		pricing?: 'complete' | 'missing';
 		sectionId?: string;
+		courseId?: string;
 		gameId?: string;
 		gameVersionId?: string;
 		institutionId?: string;
@@ -79,6 +80,9 @@ export class GetAdminSectionGameListingListQuery {
 		}
 		if (data.filterBy?.sectionId) {
 			queryBuilder.andWhere({ section: data.filterBy.sectionId });
+		}
+		if (data.filterBy?.courseId) {
+			queryBuilder.andWhere({ course: data.filterBy.courseId });
 		}
 		if (data.filterBy?.gameId) {
 			queryBuilder.andWhere({ gameVersion: { game: data.filterBy.gameId } });

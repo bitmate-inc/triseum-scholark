@@ -1,4 +1,4 @@
-import { Button, buttonVariants } from '@repo/ui/button';
+import { Button } from '@repo/ui/button';
 import { Modal } from '@repo/ui/modal';
 import {
 	AlertCircle,
@@ -29,25 +29,35 @@ import {
 } from 'react-router-dom';
 
 import { AdminSortSelect } from '../../components/admin-sort-select';
+import { AdminTablePagination } from '../../components/admin-table-pagination';
+import { EducationBreadcrumb } from '../../components/education-breadcrumb';
 import {
 	type Course,
 	type CourseListResponse,
 	createCourse,
 	type CreateCourseInput,
+	createSection,
 	getAllInstitutions,
 	getCourse,
 	getCourseList,
 	getSectionList,
+	type Institution,
 	type SectionListResponse,
 	updateCourse,
 } from '../../lib/admin-api';
-import { courseAndSectionSortOptions, getAdminSort } from '../../lib/admin-sort';
 import {
+	courseAndSectionSortOptions,
+	getAdminSort,
+	scopedCourseAndSectionSortOptions
+} from '../../lib/admin-sort';
+import {
+	sectionGamesPath,
 	useEducationCreate,
 	useEducationListFilters,
 	useEducationNavigation
 } from '../../lib/education-navigation';
 import { useDebouncedSearch } from '../../lib/use-debounced-search';
+import { SectionForm } from '../sections/section-pages';
 
 const pageSize = 10;
 
@@ -214,10 +224,10 @@ export function CourseDetailPage() {
 
 	return (
 		<section className="page-content" aria-labelledby="page-title">
-			<Link className="back-link" state={back?.state} to={back?.path ?? '/courses'}><ArrowLeft size={15}/> {back ? 'Back' : 'Courses'}</Link>
+			<Link className="back-link" state={back?.state} to={back?.path ?? (course ? '/institutions/' + course.institution.id : '/institutions')}><ArrowLeft size={15}/> {back ? 'Back' : 'Institution'}</Link>
 			{error && <div className="detail-error" role="alert"><AlertCircle size={18}/>{error}</div>}
 			{!error && !course && <div className="detail-loading" role="status">Loading course...</div>}
-			{course && <CourseDetails course={course} onCourseUpdate={setCourse}/>}
+			{course && <CourseDetails key={course.id} course={course} onCourseUpdate={setCourse}/>}
 		</section>
 	);
 }
@@ -229,6 +239,14 @@ function CourseDetails({
 	course: Course;
 	onCourseUpdate: (course: Course) => void;
 }) {
+	const [params] = useSearchParams();
+	const { state } = useLocation();
+	const showOverview = params.get('tab') === 'overview';
+	const viewParams = new URLSearchParams(params);
+	viewParams.delete('create');
+	viewParams.delete('tab');
+	const sectionsPath = '?' + viewParams;
+	viewParams.set('tab', 'overview');
 	const [isEditing, setEditing] = useState(false);
 	const [statusError, setStatusError] = useState<string>();
 	const [isUpdatingStatus, setUpdatingStatus] = useState(false);
@@ -250,7 +268,7 @@ function CourseDetails({
 			<header className="detail-heading section-listing-detail-heading">
 				<div className="detail-mark"><BookOpen aria-hidden="true" size={22}/></div>
 				<div>
-					<p className="section-listing-detail-scope"><Link to={'/institutions/' + course.institution.id + '?tab=courses'}>{course.institution.name}</Link></p>
+					<EducationBreadcrumb current={course.name} items={[{ label: course.institution.name, path: '/institutions/' + course.institution.id }]}/>
 					<h1 id="page-title">{course.name} <span className="course-code-label">{course.code}</span></h1>
 				</div>
 				<div className="section-listing-detail-actions">
@@ -271,7 +289,11 @@ function CourseDetails({
 				}}
 				submitLabel="Save changes"
 			/>}
-			<section className="detail-section section-listing-panel course-overview" aria-labelledby="course-profile-heading">
+			<nav aria-label="Course views" className="institution-detail-tabs">
+				<Link aria-current={showOverview ? undefined : 'page'} state={state} to={sectionsPath}>Sections</Link>
+				<Link aria-current={showOverview ? 'page' : undefined} state={state} to={'?' + viewParams}>Overview</Link>
+			</nav>
+			{showOverview ? <section className="detail-section section-listing-panel course-overview" aria-labelledby="course-profile-heading">
 				<h2 id="course-profile-heading">Course profile</h2>
 				{course.summary && <p className="course-summary">{course.summary}</p>}
 				<dl className="section-listing-facts">
@@ -282,25 +304,30 @@ function CourseDetails({
 					<h3>Description</h3>
 					<p>{course.description}</p>
 				</div>}
-			</section>
-			<CourseSections key={course.id} course={course}/>
+			</section> : <CourseSections course={course}/>}
 		</>
 	);
 }
 
 function CourseSections({ course }: { course: Course }) {
 	const { fromHere } = useEducationNavigation();
-	const { offset, setOffset } = useEducationListFilters('sections-');
+	const navigate = useNavigate();
+	const [creatingSection, setCreatingSection] = useEducationCreate();
+	const { search, setSearch, offset, setOffset, statusFilter, setStatusFilter, sort, setSort } = useEducationListFilters('sections-');
+	const sortOrder = getAdminSort(sort, scopedCourseAndSectionSortOptions);
+	const debouncedSearch = useDebouncedSearch(search);
+	const searchPending = search.trim() !== debouncedSearch;
 	const [result, setResult] = useState<SectionListResponse>();
 	const [error, setError] = useState<string>();
 	const [attempt, setAttempt] = useState(0);
 	const institutionId = course.institution.id;
 
 	useEffect(() => {
+		if (searchPending) return;
 		const controller = new AbortController();
 		setResult(undefined);
 		setError(undefined);
-		getSectionList('', offset, '', institutionId, controller.signal, pageSize, course.id)
+		getSectionList(debouncedSearch, offset, statusFilter, institutionId, controller.signal, pageSize, course.id, sortOrder)
 			.then((value) => {
 				if (!controller.signal.aborted) setResult(value);
 			})
@@ -308,42 +335,58 @@ function CourseSections({ course }: { course: Course }) {
 				if (!controller.signal.aborted) setError(requestError instanceof Error ? requestError.message : 'Linked sections could not be loaded.');
 			});
 		return () => controller.abort();
-	}, [attempt, course.id, institutionId, offset]);
+	}, [attempt, course.id, institutionId, offset, debouncedSearch, searchPending, sortOrder, statusFilter]);
 
-	const params = new URLSearchParams({ institutionId, courseId: course.id, create: '1' });
+	const total = result?.totalItemCount ?? 0;
+	const canCreate = course.status === 'active' && course.institution.status === 'active';
 	return <section className="detail-section section-listing-panel" aria-labelledby="course-sections-title">
 		<div className="admin-panel-heading">
-			<h2 id="course-sections-title">Linked sections {result && <span className="section-listing-count">{result.totalItemCount}</span>}</h2>
-			{course.status === 'active' && <Link className={buttonVariants({ size: 'sm' })} state={fromHere} to={'/sections?' + params}><Plus size={15}/> Create section</Link>}
+			<h2 id="course-sections-title">Sections {result && <span className="section-listing-count">{total}</span>}</h2>
+			{canCreate && <Button onClick={() => setCreatingSection(true)} size="sm"><Plus size={15}/> Create section</Button>}
 		</div>
-		{error && <div className="inline-error" role="alert">{error}<Button onClick={() => setAttempt((current) => current + 1)} size="sm" type="button" variant="outline">Try again</Button></div>}
-		{!result && !error && <p className="section-listing-empty" role="status">Loading linked sections…</p>}
-		{result?.sectionList.length === 0 && <p className="section-listing-empty">No sections are linked to this course.</p>}
-		{Boolean(result?.sectionList.length) && <ul className="course-linked-sections">{result?.sectionList.map((section) => <li key={section.id}>
+		{canCreate && creatingSection && <SectionForm fixedCourse={course} onCancel={() => setCreatingSection(false)}
+			onSubmit={async (input) => {
+				const section = await createSection(input);
+				setCreatingSection(false);
+				navigate(sectionGamesPath(section.id, course.id), { state: fromHere });
+			}}
+			submitLabel="Create section"
+		/>}
+		<div className="table-toolbar">
+			<label className="search-field"><Search aria-hidden="true" size={17}/>
+				<input aria-label="Search linked sections" onChange={(event) => setSearch(event.target.value)} placeholder="Search by section name or code" type="search" value={search}/>
+			</label>
+			<label className="status-filter">Status<select aria-label="Filter linked sections by status" onChange={(event) => setStatusFilter(event.target.value)} value={statusFilter}>
+				<option value="">All statuses</option>
+				<option value="active">Active</option>
+				<option value="inactive">Inactive</option>
+			</select></label>
+			<AdminSortSelect options={scopedCourseAndSectionSortOptions} value={sortOrder} onChange={setSort}/>
+		</div>
+		{!searchPending && error && <div className="inline-error" role="alert">{error}<Button onClick={() => setAttempt((current) => current + 1)} size="sm" type="button" variant="outline">Try again</Button></div>}
+		{(searchPending || (!result && !error)) && <p className="section-listing-empty" role="status">Loading linked sections…</p>}
+		{!searchPending && result?.sectionList.length === 0 && <p className="section-listing-empty">{search || statusFilter ? 'No matching sections.' : 'No sections are linked to this course.'}</p>}
+		{!searchPending && Boolean(result?.sectionList.length) && <ul aria-label="Linked sections" className="course-linked-sections">{result?.sectionList.map((section) => <li key={section.id}>
 			<div>
-				<Link state={fromHere} to={'/sections/' + section.id + '?courseId=' + encodeURIComponent(course.id)}>{section.name}</Link>
+				<Link state={fromHere} to={sectionGamesPath(section.id, course.id)}>{section.name}</Link>
 				<small>{section.code} · {section.language}</small>
 			</div>
 			<span className={'status-badge status-' + section.status}>{section.status}</span>
 		</li>)}</ul>}
-		{result && (offset > 0 || result.totalItemCount > pageSize) && <div className="table-pagination">
-			<span>Showing {result.sectionList.length ? offset + 1 : 0}–{offset + result.sectionList.length} of {result.totalItemCount}</span>
-			<div>
-				<Button aria-label="Previous linked sections page" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - pageSize))} size="icon" variant="outline"><ChevronLeft size={16}/></Button>
-				<Button aria-label="Next linked sections page" disabled={offset + pageSize >= result.totalItemCount} onClick={() => setOffset(offset + pageSize)} size="icon" variant="outline"><ChevronRight size={16}/></Button>
-			</div>
-		</div>}
+		{(total > pageSize || offset > 0) && <AdminTablePagination offset={offset} limit={pageSize} total={total} onOffset={setOffset} loading={searchPending || !result}/>}
 	</section>;
 }
 
-function CourseForm({
+export function CourseForm({
 	course,
+	fixedInstitution,
 	initialInstitutionId,
 	onCancel,
 	onSubmit,
 	submitLabel,
 }: {
 	course?: Course;
+	fixedInstitution?: Institution;
 	initialInstitutionId?: string;
 	onCancel: () => void;
 	onSubmit: (input: CreateCourseInput) => Promise<void>;
@@ -351,7 +394,7 @@ function CourseForm({
 }) {
 	const [courseType, setCourseType] = useState<Course['courseType']>(course?.courseType ?? 'standard');
 	const [institutions, setInstitutions] = useState<{ id: string; name: string; status: string }[]>([]);
-	const [institutionId, setInstitutionId] = useState(course?.institution.id ?? initialInstitutionId ?? '');
+	const [institutionId, setInstitutionId] = useState(fixedInstitution?.id ?? course?.institution.id ?? initialInstitutionId ?? '');
 	const [name, setName] = useState(course?.name ?? '');
 	const [code, setCode] = useState(course?.code ?? '');
 	const [slug, setSlug] = useState(course?.slug ?? '');
@@ -362,6 +405,7 @@ function CourseForm({
 	const [isSaving, setSaving] = useState(false);
 
 	useEffect(() => {
+		if (fixedInstitution) return;
 		const controller = new AbortController();
 		getAllInstitutions(controller.signal)
 			.then((institutionList) => {
@@ -377,7 +421,7 @@ function CourseForm({
 			});
 
 		return () => controller.abort();
-	}, [initialInstitutionId]);
+	}, [fixedInstitution, initialInstitutionId]);
 
 	const availableInstitutions = course?.status === 'inactive'
 		? institutions
@@ -392,7 +436,7 @@ function CourseForm({
 				courseType,
 				code: code.trim(),
 				description: description.trim() || undefined,
-				institutionId,
+				institutionId: fixedInstitution?.id ?? institutionId,
 				name: name.trim(),
 				slug: slug.trim(),
 				summary: summary.trim() || undefined,
@@ -425,10 +469,10 @@ function CourseForm({
 						setSlugEdited(true);
 						setSlug(event.target.value.toLowerCase().trim().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, ''));
 					}} pattern="[a-z0-9]+(-[a-z0-9]+)*" required value={slug}/></label>
-					<label>Institution<select onChange={(event) => setInstitutionId(event.target.value)} required value={institutionId}>
+					{fixedInstitution ? <p>Institution <strong>{fixedInstitution.name}</strong></p> : <label>Institution<select onChange={(event) => setInstitutionId(event.target.value)} required value={institutionId}>
 						<option disabled value="">Select an institution</option>
 						{availableInstitutions.map((institution) => <option key={institution.id} value={institution.id}>{institution.name}{institution.status === 'inactive' ? ' (inactive)' : ''}</option>)}
-					</select></label>
+					</select></label>}
 					<label>Summary<input maxLength={500} onChange={(event) => setSummary(event.target.value)} value={summary}/></label>
 					<label className="institution-form-description">Description<textarea maxLength={10000} onChange={(event) => setDescription(event.target.value)} rows={3} value={description}/></label>
 				</div>

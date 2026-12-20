@@ -876,7 +876,7 @@ export async function getSectionGameListingList(
 	limit = 10,
 	gameId?: string,
 	state?: string,
-	filters?: { gameVersionId?: string; designatedPayor?: string; availability?: string; pricing?: string; sort?: string },
+	filters?: { courseId?: string; gameVersionId?: string; designatedPayor?: string; availability?: string; pricing?: string; sort?: string },
 ): Promise<SectionGameListingListResponse> {
 	const searchParams = new URLSearchParams({ limit: String(limit), offset: String(offset) });
 	if (query.trim()) {

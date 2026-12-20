@@ -33,6 +33,11 @@ export class GetAdminSectionGameListingListQueryDto extends GetListRequestQueryP
 	@ApiPropertyOptional({ format: 'uuid' })
 	@IsOptional()
 	@IsUUID()
+	courseId?: string;
+
+	@ApiPropertyOptional({ format: 'uuid' })
+	@IsOptional()
+	@IsUUID()
 	gameId?: string;
 
 	@ApiPropertyOptional({ format: 'uuid' })
@@ -68,6 +73,7 @@ export class GetAdminSectionGameListingListQueryDto extends GetListRequestQueryP
 	get adminFilterBy(): GetAdminSectionGameListingListQueryData['filterBy'] {
 		return {
 			sectionId: this.sectionId,
+			courseId: this.courseId,
 			gameId: this.gameId,
 			gameVersionId: this.gameVersionId,
 			designatedPayor: this.designatedPayor,

@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import {
 	type FormEvent,
+	type ReactNode,
 	useEffect,
 	useLayoutEffect,
 	useRef,
@@ -31,6 +32,7 @@ import { AdminRecordPicker } from '../../components/admin-record-search';
 import { AdminSortSelect } from '../../components/admin-sort-select';
 import { AdminTablePagination, sectionGamePageSizes } from '../../components/admin-table-pagination';
 import { DateField } from '../../components/date-field';
+import { EducationBreadcrumb } from '../../components/education-breadcrumb';
 import {
 	type AdminGameListingPrice,
 	type AdminGameProfile,
@@ -51,7 +53,7 @@ import {
 } from '../../lib/admin-api';
 import { useAdminFilters, useAdminNavigation } from '../../lib/admin-navigation';
 import { getAdminSort, sectionGameSortOptions } from '../../lib/admin-sort';
-import { useEducationNavigation } from '../../lib/education-navigation';
+import { sectionGamesPath, useEducationNavigation } from '../../lib/education-navigation';
 import { formatLicenseTerms } from '../../lib/format-license-terms';
 import { gameVersionSupportSuffix } from '../../lib/game-version-support';
 import { listingFilterOptions } from '../../lib/listing-filters';
@@ -318,6 +320,8 @@ export function SectionGameListingForm({
 	initialTerms = existingListing,
 	initialSectionId,
 	fixedSection,
+	fixedCourseId,
+	overlapHelp,
 	initialGameVersionId,
 	gameId,
 	institutionId,
@@ -328,6 +332,8 @@ export function SectionGameListingForm({
 	initialTerms?: SectionGameListing;
 	initialSectionId: string;
 	fixedSection?: Section;
+	fixedCourseId?: string;
+	overlapHelp?: ReactNode;
 	initialGameVersionId: string;
 	gameId?: string;
 	institutionId: string;
@@ -364,7 +370,9 @@ export function SectionGameListingForm({
 	const [isSaving, setSaving] = useState(false);
 	const selectedSection = fixedSection ?? (section?.id === sectionId ? section : undefined);
 	const courseList = selectedSection?.courseList ?? [];
-	const selectedCourse = courseList.length === 1 ? courseList[0] : courseList.find((course) => course.id === courseId);
+	const selectedCourse = fixedCourseId || courseList.length !== 1
+		? courseList.find((course) => course.id === (fixedCourseId ?? courseId))
+		: courseList[0];
 	const selectedGameVersion = gameVersionList.find((version) => version.id === gameVersionId);
 
 	useEffect(() => {
@@ -493,18 +501,19 @@ export function SectionGameListingForm({
 						{customizationId && !selectedGameVersion.customizationList.some((customization) => customization.id === customizationId) && <option value={customizationId}>Current customization unavailable</option>}
 						{selectedGameVersion.customizationList.map((customization, index) => <option key={customization.id} value={customization.id}>{customizationOptionLabel(customization, index)}</option>)}
 					</select></label>}
-					{courseList.length > 1 && <label>Course<select onChange={(event) => setCourseId(event.target.value)} required value={selectedCourse?.id ?? ''}>
+					{!fixedCourseId && courseList.length > 1 && <label>Course<select onChange={(event) => setCourseId(event.target.value)} required value={selectedCourse?.id ?? ''}>
 						<option disabled value="">Select a course</option>
 						{courseList.map((course) => <option key={course.id} value={course.id}>{course.name}</option>)}
 					</select></label>}
 				</div>
 				{(selectedSection || selectedGameVersion) && <div className="section-listing-context">
 					{selectedSection && <span>Language <strong>{selectedSection.language}</strong></span>}
-					{courseList.length === 1 && selectedCourse && <span>Course <strong>{selectedCourse.name}</strong></span>}
+					{(fixedCourseId || courseList.length === 1) && selectedCourse && <span>Course <strong>{selectedCourse.name}</strong></span>}
 					{selectedCourse && <span>Type <strong>{selectedCourse.courseType === 'game-based' ? 'Game-based' : 'Standard'}</strong></span>}
 					{selectedGameVersion && <Link to={`/games/${selectedGameVersion.gameId}#game-version-${selectedGameVersion.id}`}>View version <ExternalLink aria-hidden="true" size={13}/></Link>}
 				</div>}
-				{selectedSection && courseList.length === 0 && <p className="game-empty-note">Link a course to this section before saving the listing.</p>}
+				{fixedCourseId && !selectedCourse && <p className="game-empty-note">This course is no longer linked to the section.</p>}
+				{!fixedCourseId && selectedSection && courseList.length === 0 && <p className="game-empty-note">Link a course to this section before saving the listing.</p>}
 				{!isLoading && (!selectedSection || gameVersionList.length === 0) && <p className="game-empty-note">An active section and a game version are required.</p>}
 			</section>
 			<section className="section-listing-group">
@@ -547,7 +556,10 @@ export function SectionGameListingForm({
 			</section>
 
 			<div className="section-listing-footer">
-				{error && <div className="institution-form-error" role="alert"><AlertCircle size={16}/>{error}</div>}
+				{error && <div className="institution-form-error" role="alert"><AlertCircle size={16}/><div>
+					{error}
+					{overlapHelp && error.includes('windows may not overlap') && <div>{overlapHelp}</div>}
+				</div></div>}
 				<div className="institution-form-actions">
 					<Button disabled={isSaving} onClick={onCancel} size="sm" type="button" variant="outline"><X size={14}/> Cancel</Button>
 					<Button disabled={!selectedCourse || isLoading || isSaving || !selectedSection || gameVersionList.length === 0} size="sm" type="submit"><Check size={14}/>{isSaving ? 'Saving...' : existingListing ? 'Review changes' : publishedAt ? 'Review publication' : 'Create draft'}</Button>
@@ -656,7 +668,7 @@ export function SectionGameListingDetailPage() {
 
 	return (
 		<section className="page-content" aria-labelledby="page-title">
-			<Link className="back-link" state={back?.state ?? state?.gameNavigationState} to={back?.path ?? availabilityPath ?? '/section-game-listings'}><ArrowLeft size={15}/> {back ? 'Back' : availabilityPath ? 'Back to availability' : 'Section games'}</Link>
+			<Link className="back-link" state={back?.state ?? state?.gameNavigationState} to={back?.path ?? availabilityPath ?? (detail ? sectionGamesPath(detail.sectionGameListing.sectionId) : '/section-game-listings')}><ArrowLeft size={15}/> {back ? 'Back' : availabilityPath ? 'Back to availability' : 'Game listings'}</Link>
 			{error && <div className="detail-error" role="alert"><AlertCircle size={18}/>{error}</div>}
 			{!error && !detail && <div className="detail-loading" role="status">Loading section game...</div>}
 			{detail && <SectionGameListingDetails key={detail.sectionGameListing.id} {...detail}/>}
@@ -668,6 +680,18 @@ const discardEdits = { message: 'Discard your unsaved changes?', keepLabel: 'Kee
 
 function SectionGameListingDetails({ sectionGameListing: initialSectionGameListing, userList: initialUsers, acquisitionCodeList: initialCodes }: SectionGameListingDetail) {
 	const [sectionGameListing, setSectionGameListing] = useState(initialSectionGameListing);
+	const [section, setSection] = useState<Section>();
+	const { sectionId, courseId } = sectionGameListing;
+	const linkedCourse = section?.id === sectionId ? section.courseList.find(({ id }) => id === courseId) : undefined;
+
+	useEffect(() => {
+		if (!courseId) return;
+		const controller = new AbortController();
+		void getSection(sectionId, controller.signal).then((value) => {
+			if (!controller.signal.aborted) setSection(value);
+		}).catch(() => undefined);
+		return () => controller.abort();
+	}, [sectionId, courseId]);
 	const [userList, setUsers] = useState(initialUsers);
 	const [codeList, setCodes] = useState(initialCodes);
 	const [selected, setSelected] = useState<string[]>([]);
@@ -710,10 +734,11 @@ function SectionGameListingDetails({ sectionGameListing: initialSectionGameListi
 			<header className="detail-heading section-listing-detail-heading">
 				<div className="detail-mark"><Gamepad2 aria-hidden="true" size={22}/></div>
 				<div>
-					<p className="section-listing-detail-scope">
-						<Link to={'/sections/' + sectionGameListing.sectionId}>{sectionGameListing.sectionName}</Link>
-						<Link to={'/institutions/' + sectionGameListing.institution.id}>{sectionGameListing.institution.name}</Link>
-					</p>
+					<EducationBreadcrumb current={sectionGameListing.gameTitle} items={[
+						{ label: sectionGameListing.institution.name, path: '/institutions/' + sectionGameListing.institution.id },
+						...(linkedCourse ? [{ label: linkedCourse.name, path: '/courses/' + linkedCourse.id }] : []),
+						{ label: sectionGameListing.sectionName, path: sectionGamesPath(sectionId, linkedCourse?.id) },
+					]}/>
 					<h1 id="page-title">{sectionGameListing.gameTitle}
 						<Link className="section-listing-detail-version" to={versionPath} aria-label={'Game version ' + sectionGameListing.publisherVersion}>
 							{sectionGameListing.publisherVersion}<ExternalLink aria-hidden="true" size={13}/>
