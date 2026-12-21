@@ -33,7 +33,7 @@ import {
 
 import { ActionConfirmation } from '../../components/action-confirmation';
 import { AdminSortSelect } from '../../components/admin-sort-select';
-import { AdminTablePagination, sectionGamePageSizes } from '../../components/admin-table-pagination';
+import { AdminTablePagination, adminTablePageSizes } from '../../components/admin-table-pagination';
 import { DateField } from '../../components/date-field';
 import {
 	type AdminGame,
@@ -1053,7 +1053,7 @@ function GameAvailability({
 	const [kind, setKind] = useState(params.get('kind') ?? '');
 	const [status, setStatus] = useState(params.get('status') ?? '');
 	const [sectionQuery, setSectionQuery] = useState(params.get('section') ?? '');
-	const limit = sectionGamePageSizes[0];
+	const limit = adminTablePageSizes[0];
 	const savedOffset = Number(params.get('sectionOffset'));
 	const [sectionOffset, setSectionOffset] = useState(Number.isSafeInteger(savedOffset) && savedOffset > 0 ? savedOffset : 0);
 	const [sectionResult, setSectionResult] = useState<SectionGameListingListResponse>();

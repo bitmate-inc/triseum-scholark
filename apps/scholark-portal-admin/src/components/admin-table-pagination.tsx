@@ -6,7 +6,7 @@ import {
 	ChevronsRight
 } from 'lucide-react';
 
-export const sectionGamePageSizes = [25, 50, 100] as const;
+export const adminTablePageSizes = [25, 50, 100] as const;
 
 export function AdminTablePagination({
 	offset, limit, total, onOffset, onLimit, loading,
@@ -27,7 +27,7 @@ export function AdminTablePagination({
 	return <div className="table-pagination admin-table-pager">
 		<span>{displayedRange}</span>
 		{onLimit && <label>Rows per page<select onChange={(event) => onLimit(Number(event.target.value))} value={limit}>
-			{sectionGamePageSizes.map((size) => <option key={size}>{size}</option>)}
+			{adminTablePageSizes.map((size) => <option key={size}>{size}</option>)}
 		</select></label>}
 		<div aria-label="Pagination">
 			<Button aria-label="First page" disabled={loading || offset === 0} onClick={() => onOffset(0)} size="icon" type="button" variant="outline"><ChevronsLeft size={16}/></Button>

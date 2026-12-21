@@ -31,6 +31,7 @@ import {
 import { AdminSortSelect } from '../../components/admin-sort-select';
 import { AdminTablePagination } from '../../components/admin-table-pagination';
 import { EducationBreadcrumb } from '../../components/education-breadcrumb';
+import { EducationTable } from '../../components/education-table';
 import {
 	type Course,
 	type CourseListResponse,
@@ -223,8 +224,8 @@ export function CourseDetailPage() {
 	}, [id]);
 
 	return (
-		<section className="page-content" aria-labelledby="page-title">
-			<Link className="back-link" state={back?.state} to={back?.path ?? (course ? '/institutions/' + course.institution.id : '/institutions')}><ArrowLeft size={15}/> {back ? 'Back' : 'Institution'}</Link>
+		<section className="page-content education-page" aria-labelledby="page-title">
+			{(back || !course) && <Link className="back-link" state={back?.state} to={back?.path ?? '/institutions'}><ArrowLeft size={15}/> {back ? 'Back' : 'Institutions'}</Link>}
 			{error && <div className="detail-error" role="alert"><AlertCircle size={18}/>{error}</div>}
 			{!error && !course && <div className="detail-loading" role="status">Loading course...</div>}
 			{course && <CourseDetails key={course.id} course={course} onCourseUpdate={setCourse}/>}
@@ -265,7 +266,7 @@ function CourseDetails({
 
 	return (
 		<>
-			<header className="detail-heading section-listing-detail-heading">
+			<header className="detail-heading section-listing-detail-heading education-record-heading">
 				<div className="detail-mark"><BookOpen aria-hidden="true" size={22}/></div>
 				<div>
 					<EducationBreadcrumb current={course.name} items={[{ label: course.institution.name, path: '/institutions/' + course.institution.id }]}/>
@@ -313,35 +314,40 @@ function CourseSections({ course }: { course: Course }) {
 	const { fromHere } = useEducationNavigation();
 	const navigate = useNavigate();
 	const [creatingSection, setCreatingSection] = useEducationCreate();
-	const { search, setSearch, offset, setOffset, statusFilter, setStatusFilter, sort, setSort } = useEducationListFilters('sections-');
+	const { search, setSearch, offset, setOffset, limit, setLimit, statusFilter, setStatusFilter, sort, setSort, clearFilters } = useEducationListFilters('sections-');
 	const sortOrder = getAdminSort(sort, scopedCourseAndSectionSortOptions);
 	const debouncedSearch = useDebouncedSearch(search);
 	const searchPending = search.trim() !== debouncedSearch;
 	const [result, setResult] = useState<SectionListResponse>();
 	const [error, setError] = useState<string>();
+	const [isLoading, setLoading] = useState(true);
 	const [attempt, setAttempt] = useState(0);
 	const institutionId = course.institution.id;
 
 	useEffect(() => {
 		if (searchPending) return;
 		const controller = new AbortController();
-		setResult(undefined);
+		setLoading(true);
 		setError(undefined);
-		getSectionList(debouncedSearch, offset, statusFilter, institutionId, controller.signal, pageSize, course.id, sortOrder)
+		getSectionList(debouncedSearch, offset, statusFilter, institutionId, controller.signal, limit, course.id, sortOrder)
 			.then((value) => {
 				if (!controller.signal.aborted) setResult(value);
 			})
 			.catch((requestError: unknown) => {
 				if (!controller.signal.aborted) setError(requestError instanceof Error ? requestError.message : 'Linked sections could not be loaded.');
+			})
+			.finally(() => {
+				if (!controller.signal.aborted) setLoading(false);
 			});
 		return () => controller.abort();
-	}, [attempt, course.id, institutionId, offset, debouncedSearch, searchPending, sortOrder, statusFilter]);
+	}, [attempt, course.id, institutionId, offset, limit, debouncedSearch, searchPending, sortOrder, statusFilter]);
 
 	const total = result?.totalItemCount ?? 0;
 	const canCreate = course.status === 'active' && course.institution.status === 'active';
-	return <section className="detail-section section-listing-panel" aria-labelledby="course-sections-title">
-		<div className="admin-panel-heading">
-			<h2 id="course-sections-title">Sections {result && <span className="section-listing-count">{total}</span>}</h2>
+	const loading = searchPending || isLoading;
+	return <section className="education-tabpanel" aria-labelledby="course-sections-title">
+		<div className="education-list-heading">
+			<h2 id="course-sections-title">Sections</h2>
 			{canCreate && <Button onClick={() => setCreatingSection(true)} size="sm"><Plus size={15}/> Create section</Button>}
 		</div>
 		{canCreate && creatingSection && <SectionForm fixedCourse={course} onCancel={() => setCreatingSection(false)}
@@ -352,7 +358,7 @@ function CourseSections({ course }: { course: Course }) {
 			}}
 			submitLabel="Create section"
 		/>}
-		<div className="table-toolbar">
+		<div className="table-toolbar education-table-toolbar">
 			<label className="search-field"><Search aria-hidden="true" size={17}/>
 				<input aria-label="Search linked sections" onChange={(event) => setSearch(event.target.value)} placeholder="Search by section name or code" type="search" value={search}/>
 			</label>
@@ -362,18 +368,26 @@ function CourseSections({ course }: { course: Course }) {
 				<option value="inactive">Inactive</option>
 			</select></label>
 			<AdminSortSelect options={scopedCourseAndSectionSortOptions} value={sortOrder} onChange={setSort}/>
+			{(search || statusFilter) && <Button onClick={clearFilters} size="sm" type="button" variant="ghost">Clear filters</Button>}
 		</div>
-		{!searchPending && error && <div className="inline-error" role="alert">{error}<Button onClick={() => setAttempt((current) => current + 1)} size="sm" type="button" variant="outline">Try again</Button></div>}
-		{(searchPending || (!result && !error)) && <p className="section-listing-empty" role="status">Loading linked sections…</p>}
-		{!searchPending && result?.sectionList.length === 0 && <p className="section-listing-empty">{search || statusFilter ? 'No matching sections.' : 'No sections are linked to this course.'}</p>}
-		{!searchPending && Boolean(result?.sectionList.length) && <ul aria-label="Linked sections" className="course-linked-sections">{result?.sectionList.map((section) => <li key={section.id}>
-			<div>
-				<Link state={fromHere} to={sectionGamesPath(section.id, course.id)}>{section.name}</Link>
-				<small>{section.code} · {section.language}</small>
-			</div>
-			<span className={'status-badge status-' + section.status}>{section.status}</span>
-		</li>)}</ul>}
-		{(total > pageSize || offset > 0) && <AdminTablePagination offset={offset} limit={pageSize} total={total} onOffset={setOffset} loading={searchPending || !result}/>}
+		{(total > 0 || offset > 0) && <AdminTablePagination offset={offset} limit={limit} total={total} onOffset={setOffset} onLimit={setLimit} loading={loading}/>}
+		<div className="table-frame">
+			{!loading && error && <div className="inline-error" role="alert">{error}<Button onClick={() => setAttempt((current) => current + 1)} size="sm" type="button" variant="outline">Try again</Button></div>}
+			{loading && <div className="table-loading" role="status" aria-label="Loading linked sections"><span/><span/><span/><span/></div>}
+			{!loading && !error && result?.sectionList.length === 0 && <div className="empty-state">
+				<strong>{search || statusFilter ? 'No matching sections' : 'No sections linked to this course'}</strong>
+				{canCreate && !search && !statusFilter && <p>Create a section to assign games for this course.</p>}
+			</div>}
+			{!loading && !error && result && result.sectionList.length > 0 && <EducationTable label="Linked sections" records={result.sectionList}
+				getId={(section) => section.id} sort={sortOrder} setSort={setSort}
+				columns={[
+					{ label: 'Section', sort: ['', 'name-desc'], cell: (section) => <Link className="education-record-link" state={fromHere} to={sectionGamesPath(section.id, course.id)}>{section.name}</Link> },
+					{ label: 'Code', sort: ['code-asc', 'code-desc'], cell: (section) => section.code },
+					{ label: 'Language', cell: (section) => section.language.toUpperCase() },
+					{ label: 'Status', cell: (section) => <span className={'status-badge status-' + section.status}>{section.status}</span> },
+				]}
+			/>}
+		</div>
 	</section>;
 }
 
