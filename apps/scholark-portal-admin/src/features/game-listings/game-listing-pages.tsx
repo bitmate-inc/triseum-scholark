@@ -1,6 +1,5 @@
 import { Button } from '@repo/ui/button';
 import {
-	AlertCircle,
 	ChevronLeft,
 	ChevronRight,
 	ExternalLink,
@@ -11,6 +10,7 @@ import {
 import { useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 
+import { type AdminListPage, AdminListStatus } from '../../components/admin-list-status';
 import {
 	type AdminGameListing,
 	type AdminGameListingListResponse,
@@ -57,7 +57,7 @@ export function GameListingListPage() {
 	const debouncedSearch = useDebouncedSearch(search);
 	const isSearchPending = search.trim() !== debouncedSearch;
 	const [reloadKey, setReloadKey] = useState(0);
-	const [result, setResult] = useState<AdminGameListingListResponse>();
+	const [result, setResult] = useState<AdminListPage<AdminGameListingListResponse>>();
 	const [error, setError] = useState<string>();
 	const [isLoading, setLoading] = useState(true);
 
@@ -73,7 +73,7 @@ export function GameListingListPage() {
 		setError(undefined);
 		getAdminGameListingList('public', debouncedSearch, offset, controller.signal, listingState)
 			.then((value) => {
-				if (!controller.signal.aborted) setResult(value);
+				if (!controller.signal.aborted) setResult({ ...value, offset, limit: pageSize });
 			})
 			.catch((requestError: unknown) => {
 				if (controller.signal.aborted) {
@@ -89,8 +89,8 @@ export function GameListingListPage() {
 	}, [legacySectionList, listingState, offset, reloadKey, isSearchPending, debouncedSearch]);
 
 	const totalItemCount = result?.totalItemCount ?? 0;
-	const firstItem = totalItemCount === 0 ? 0 : offset + 1;
-	const lastItem = Math.min(offset + pageSize, totalItemCount);
+	const firstItem = totalItemCount === 0 ? 0 : (result?.offset ?? offset) + 1;
+	const lastItem = Math.min((result?.offset ?? offset) + pageSize, totalItemCount);
 
 	if (legacySectionList) {
 		const next = new URLSearchParams(params);
@@ -99,7 +99,7 @@ export function GameListingListPage() {
 	}
 
 	return (
-		<section className="page-content" aria-labelledby="page-title">
+		<section className="page-content game-admin-page public-listings-page" aria-labelledby="page-title">
 			<div className="page-heading">
 				<div>
 					<p className="eyebrow">Catalog</p>
@@ -123,16 +123,15 @@ export function GameListingListPage() {
 			</div>
 			<div className="table-frame">
 				<div className="institution-table-header listing-table-header"><span>Game</span><span>Configuration</span><span>Price</span><span>Availability</span><span/></div>
-				{error && <div className="inline-error" role="alert"><AlertCircle size={17}/><span>{error}</span><Button onClick={() => setReloadKey(reloadKey + 1)} size="sm" variant="outline">Try again</Button></div>}
-				{isLoading && <div aria-label="Loading game listings" className="table-loading" role="status"><span/><span/><span/><span/></div>}
+				<AdminListStatus loading={isLoading} rowCount={result?.listingList.length} label="game listings" error={error} onRetry={() => setReloadKey(reloadKey + 1)}/>
 				{!isLoading && !error && result?.listingList.length === 0 && <div className="empty-state"><div className="empty-mark"><Tags size={20}/></div><strong>No public listings found</strong><p>Try a different game or publisher search.</p></div>}
-				{!isLoading && !error && result && result.listingList.length > 0 && <div className="institution-rows">{result.listingList.map((listing) => <GameListingRow gameListing={listing} key={listing.id}/>)}</div>}
+				{result && result.listingList.length > 0 && <div className="institution-rows">{result.listingList.map((listing) => <GameListingRow gameListing={listing} key={listing.id}/>)}</div>}
 			</div>
 			<div className="table-pagination">
 				<span>{totalItemCount === 0 ? 'No listings' : `Showing ${firstItem}–${lastItem} of ${totalItemCount}`}</span>
 				<div>
-					<Button aria-label="Previous page" disabled={offset === 0 || isLoading} onClick={() => update({ offset: String(Math.max(0, offset - pageSize)) })} size="icon" variant="outline"><ChevronLeft size={16}/></Button>
-					<Button aria-label="Next page" disabled={offset + pageSize >= totalItemCount || isLoading} onClick={() => update({ offset: String(offset + pageSize) })} size="icon" variant="outline"><ChevronRight size={16}/></Button>
+					<Button aria-label="Previous page" disabled={offset === 0 || isLoading || Boolean(error)} onClick={() => update({ offset: String(Math.max(0, offset - pageSize)) })} size="icon" variant="outline"><ChevronLeft size={16}/></Button>
+					<Button aria-label="Next page" disabled={offset + pageSize >= totalItemCount || isLoading || Boolean(error)} onClick={() => update({ offset: String(offset + pageSize) })} size="icon" variant="outline"><ChevronRight size={16}/></Button>
 				</div>
 			</div>
 		</section>

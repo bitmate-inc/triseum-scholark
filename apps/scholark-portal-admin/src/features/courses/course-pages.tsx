@@ -28,6 +28,7 @@ import {
 	useSearchParams
 } from 'react-router-dom';
 
+import { type AdminListPage, AdminListStatus } from '../../components/admin-list-status';
 import { AdminSortSelect } from '../../components/admin-sort-select';
 import { AdminTablePagination } from '../../components/admin-table-pagination';
 import { EducationBreadcrumb } from '../../components/education-breadcrumb';
@@ -74,7 +75,7 @@ export function CourseListPage() {
 	const isSearchPending = search.trim() !== debouncedSearch;
 	const [reloadKey, setReloadKey] = useState(0);
 	const [isCreateOpen, setCreateOpen] = useEducationCreate();
-	const [result, setResult] = useState<CourseListResponse>();
+	const [result, setResult] = useState<AdminListPage<CourseListResponse>>();
 	const [error, setError] = useState<string>();
 	const [isLoading, setLoading] = useState(true);
 
@@ -89,7 +90,7 @@ export function CourseListPage() {
 		setError(undefined);
 		getCourseList(debouncedSearch, offset, statusFilter, institutionId, controller.signal, pageSize, sortOrder)
 			.then((value) => {
-				if (!controller.signal.aborted) setResult(value);
+				if (!controller.signal.aborted) setResult({ ...value, offset, limit: pageSize });
 			})
 			.catch((requestError: unknown) => {
 				if (controller.signal.aborted) {
@@ -105,8 +106,8 @@ export function CourseListPage() {
 	}, [institutionId, offset, reloadKey, isSearchPending, statusFilter, debouncedSearch, sortOrder]);
 
 	const totalItemCount = result?.totalItemCount ?? 0;
-	const firstItem = totalItemCount === 0 ? 0 : offset + 1;
-	const lastItem = Math.min(offset + pageSize, totalItemCount);
+	const firstItem = totalItemCount === 0 ? 0 : (result?.offset ?? offset) + 1;
+	const lastItem = Math.min((result?.offset ?? offset) + pageSize, totalItemCount);
 
 	const hasFilters = Boolean(search || statusFilter || institutionId);
 	function clearFilters() {
@@ -161,14 +162,13 @@ export function CourseListPage() {
 				{institutionId && <div className="assignment-list-scope"><Link to={'/institutions/' + institutionId}>Filtered institution <ExternalLink aria-hidden="true" size={13}/></Link></div>}
 			</div>
 			<div className="table-frame course-list-frame">
-				{error && <div className="inline-error" role="alert"><AlertCircle size={17}/><span>{error}</span><Button onClick={() => setReloadKey((current) => current + 1)} size="sm" type="button" variant="outline">Try again</Button></div>}
-				{isLoading && <div aria-label="Loading courses" className="table-loading" role="status"><span/><span/><span/><span/></div>}
+				<AdminListStatus loading={isLoading} rowCount={result?.courseList.length} label="courses" error={error} onRetry={() => setReloadKey((current) => current + 1)}/>
 				{!isLoading && !error && result?.courseList.length === 0 && <div className="empty-state">
 					<div className="empty-mark"><BookOpen aria-hidden="true" size={20}/></div>
 					<strong>{hasFilters ? 'No matching courses' : 'No courses yet'}</strong>
 					<p>{hasFilters ? 'Try another search or clear the filters.' : 'Add a course to start organizing sections.'}</p>
 				</div>}
-				{!isLoading && !error && result && result.courseList.length > 0 && <>
+				{result && result.courseList.length > 0 && <>
 					<div aria-hidden="true" className="assignment-list-columns course-list-columns"><span>Course</span><span>Institution</span><span>Type</span><span>Status</span></div>
 					<ul aria-label="Courses" className="assignment-list">{result.courseList.map((course) => <CourseRow course={course} key={course.id}/>)}</ul>
 				</>}
@@ -176,8 +176,8 @@ export function CourseListPage() {
 			{(totalItemCount > 0 || offset > 0) && <div className="table-pagination">
 				<span>{firstItem > lastItem ? 'No courses on this page' : 'Showing ' + firstItem + '–' + lastItem + ' of ' + totalItemCount}</span>
 				<div>
-					<Button aria-label="Previous page" disabled={offset === 0 || isLoading} onClick={() => setOffset(Math.max(0, offset - pageSize))} size="icon" variant="outline"><ChevronLeft size={16}/></Button>
-					<Button aria-label="Next page" disabled={offset + pageSize >= totalItemCount || isLoading} onClick={() => setOffset(offset + pageSize)} size="icon" variant="outline"><ChevronRight size={16}/></Button>
+					<Button aria-label="Previous page" disabled={offset === 0 || isLoading || Boolean(error)} onClick={() => setOffset(Math.max(0, offset - pageSize))} size="icon" variant="outline"><ChevronLeft size={16}/></Button>
+					<Button aria-label="Next page" disabled={offset + pageSize >= totalItemCount || isLoading || Boolean(error)} onClick={() => setOffset(offset + pageSize)} size="icon" variant="outline"><ChevronRight size={16}/></Button>
 				</div>
 			</div>}
 		</section>
@@ -318,7 +318,7 @@ function CourseSections({ course }: { course: Course }) {
 	const sortOrder = getAdminSort(sort, scopedCourseAndSectionSortOptions);
 	const debouncedSearch = useDebouncedSearch(search);
 	const searchPending = search.trim() !== debouncedSearch;
-	const [result, setResult] = useState<SectionListResponse>();
+	const [result, setResult] = useState<AdminListPage<SectionListResponse>>();
 	const [error, setError] = useState<string>();
 	const [isLoading, setLoading] = useState(true);
 	const [attempt, setAttempt] = useState(0);
@@ -331,7 +331,7 @@ function CourseSections({ course }: { course: Course }) {
 		setError(undefined);
 		getSectionList(debouncedSearch, offset, statusFilter, institutionId, controller.signal, limit, course.id, sortOrder)
 			.then((value) => {
-				if (!controller.signal.aborted) setResult(value);
+				if (!controller.signal.aborted) setResult({ ...value, offset, limit });
 			})
 			.catch((requestError: unknown) => {
 				if (!controller.signal.aborted) setError(requestError instanceof Error ? requestError.message : 'Linked sections could not be loaded.');
@@ -370,15 +370,14 @@ function CourseSections({ course }: { course: Course }) {
 			<AdminSortSelect options={scopedCourseAndSectionSortOptions} value={sortOrder} onChange={setSort}/>
 			{(search || statusFilter) && <Button onClick={clearFilters} size="sm" type="button" variant="ghost">Clear filters</Button>}
 		</div>
-		{(total > 0 || offset > 0) && <AdminTablePagination offset={offset} limit={limit} total={total} onOffset={setOffset} onLimit={setLimit} loading={loading}/>}
+		{(total > 0 || offset > 0) && <AdminTablePagination offset={result?.offset ?? offset} limit={result?.limit ?? limit} requestedLimit={limit} total={total} onOffset={setOffset} onLimit={setLimit} loading={loading || Boolean(error)}/>}
 		<div className="table-frame">
-			{!loading && error && <div className="inline-error" role="alert">{error}<Button onClick={() => setAttempt((current) => current + 1)} size="sm" type="button" variant="outline">Try again</Button></div>}
-			{loading && <div className="table-loading" role="status" aria-label="Loading linked sections"><span/><span/><span/><span/></div>}
+			<AdminListStatus loading={loading} rowCount={result?.sectionList.length} label="linked sections" error={error} onRetry={() => setAttempt((current) => current + 1)}/>
 			{!loading && !error && result?.sectionList.length === 0 && <div className="empty-state">
 				<strong>{search || statusFilter ? 'No matching sections' : 'No sections linked to this course'}</strong>
 				{canCreate && !search && !statusFilter && <p>Create a section to assign games for this course.</p>}
 			</div>}
-			{!loading && !error && result && result.sectionList.length > 0 && <EducationTable label="Linked sections" records={result.sectionList}
+			{result && result.sectionList.length > 0 && <EducationTable label="Linked sections" records={result.sectionList}
 				getId={(section) => section.id} sort={sortOrder} setSort={setSort}
 				columns={[
 					{ label: 'Section', sort: ['', 'name-desc'], cell: (section) => <Link className="education-record-link" state={fromHere} to={sectionGamesPath(section.id, course.id)}>{section.name}</Link> },

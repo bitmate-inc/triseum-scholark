@@ -28,6 +28,7 @@ import {
 	useSearchParams
 } from 'react-router-dom';
 
+import { type AdminListPage, AdminListStatus } from '../../components/admin-list-status';
 import { AdminRecordPicker } from '../../components/admin-record-search';
 import { AdminSortSelect } from '../../components/admin-sort-select';
 import { adminTablePageSizes,AdminTablePagination } from '../../components/admin-table-pagination';
@@ -102,7 +103,7 @@ export function SectionListPage() {
 	const isSearchPending = search.trim() !== debouncedSearch;
 	const [reloadKey, setReloadKey] = useState(0);
 	const [isCreateOpen, setCreateOpen] = useEducationCreate();
-	const [result, setResult] = useState<SectionListResponse>();
+	const [result, setResult] = useState<AdminListPage<SectionListResponse>>();
 	const [error, setError] = useState<string>();
 	const [isLoading, setLoading] = useState(true);
 
@@ -113,7 +114,7 @@ export function SectionListPage() {
 		setError(undefined);
 		getSectionList(debouncedSearch, offset, statusFilter, institutionId, controller.signal, limit, courseId, sortOrder)
 			.then((value) => {
-				if (!controller.signal.aborted) setResult(value);
+				if (!controller.signal.aborted) setResult({ ...value, offset, limit });
 			})
 			.catch((requestError: unknown) => {
 				if (!controller.signal.aborted) setError(requestError instanceof Error ? requestError.message : 'Sections could not be loaded.');
@@ -184,18 +185,15 @@ export function SectionListPage() {
 						onChange={(record) => update({ courseId: record?.id ?? '', offset: '' })}/>
 				</div>
 			</div>
-			{(total > 0 || offset > 0) && <AdminTablePagination offset={offset} limit={limit} total={total} onOffset={setOffset} onLimit={setLimit} loading={loading}/>}
+			{(total > 0 || offset > 0) && <AdminTablePagination offset={result?.offset ?? offset} limit={result?.limit ?? limit} requestedLimit={limit} total={total} onOffset={setOffset} onLimit={setLimit} loading={loading || Boolean(error)}/>}
 			<div className="table-frame">
-				{!loading && error && <div className="inline-error" role="alert">
-					<AlertCircle size={17}/><span>{error}</span><Button onClick={() => setReloadKey((key) => key + 1)} size="sm" variant="outline">Try again</Button>
-				</div>}
-				{loading && <div aria-label="Loading sections" className="table-loading" role="status"><span/><span/><span/><span/></div>}
+				<AdminListStatus loading={loading} rowCount={result?.sectionList.length} label="sections" error={error} onRetry={() => setReloadKey((key) => key + 1)}/>
 				{!loading && !error && result?.sectionList.length === 0 && <div className="empty-state">
 					<div className="empty-mark"><GraduationCap size={20}/></div>
 					<strong>{hasFilters ? 'No matching sections' : 'No sections yet'}</strong>
 					{hasFilters && <p>Try another search or clear the filters.</p>}
 				</div>}
-				{!loading && !error && result && result.sectionList.length > 0 && <EducationTable label="Sections" records={result.sectionList}
+				{result && result.sectionList.length > 0 && <EducationTable label="Sections" records={result.sectionList}
 					getId={(section) => section.id} sort={sortOrder} setSort={setSort}
 					columns={[
 						{ label: 'Section', sort: ['', 'name-desc'], cell: (section) => <Link className="education-record-link" state={fromHere} to={sectionGamesPath(section.id, courseId || undefined)}>{section.name}</Link> },
@@ -377,7 +375,7 @@ function SectionDetails({
 					{section.instructorList.length > 0 ? <ul className="related-record-list">{section.instructorList.map((instructor) => <li key={instructor.id}><Link state={fromHere} to={`/instructors/${instructor.id}`}>{instructor.name}</Link><small>{instructor.slug}</small></li>)}</ul> : <p className="section-related-empty">No instructors are linked to this section.</p>}
 				</div>}
 				{activeTab === 'people' && <SectionLearnerRoster key={section.id} sectionId={section.id}/>}
-				{activeTab === 'games' && <SectionGameListingTab key={parentCourse?.id ?? 'all'} section={section} course={parentCourse} staleCourse={staleCourse}/>}
+				{activeTab === 'games' && <SectionGameListingTab section={section} course={parentCourse} staleCourse={staleCourse}/>}
 				{activeTab === 'overview' && <div className="institution-related-panel">
 					<div className="institution-related-heading"><div><h3>Taxonomy</h3><p>{section.taxonomyTermList.length} assigned {section.taxonomyTermList.length === 1 ? 'term' : 'terms'}</p></div></div>
 					{section.taxonomyTermList.length > 0 ? <ul className="related-record-list">{section.taxonomyTermList.map((term) => <li key={term.id}><span>{term.label}</span><small>{term.type} · {term.slug}</small></li>)}</ul> : <p className="section-related-empty">No taxonomy terms are assigned to this section.</p>}
@@ -452,6 +450,7 @@ function SectionGameListingTab({ section, course, staleCourse }: {
 		else next.delete('courseId');
 		next.delete('games-offset');
 		next.delete('assign');
+		setCreatedListing(undefined);
 		setParams(next, { state });
 	}
 
@@ -471,7 +470,7 @@ function SectionGameListingTab({ section, course, staleCourse }: {
 	const debouncedSearch = useDebouncedSearch(search);
 	const isSearchPending = search.trim() !== debouncedSearch;
 	const [reloadKey, setReloadKey] = useState(0);
-	const [result, setResult] = useState<SectionGameListingListResponse>();
+	const [result, setResult] = useState<AdminListPage<SectionGameListingListResponse> & { courseId?: string }>();
 	const [error, setError] = useState<string>();
 	const [isLoading, setLoading] = useState(true);
 
@@ -491,7 +490,7 @@ function SectionGameListingTab({ section, course, staleCourse }: {
 			sort: sortOrder,
 		})
 			.then((value) => {
-				if (!controller.signal.aborted) setResult(value);
+				if (!controller.signal.aborted) setResult({ ...value, offset, limit, courseId: course?.id });
 			})
 			.catch((requestError: unknown) => {
 				if (controller.signal.aborted) {
@@ -571,13 +570,12 @@ function SectionGameListingTab({ section, course, staleCourse }: {
 					setParams(next, { state });
 				}} size="sm" type="button" variant="ghost">Clear filters</Button>}
 			</div>
-			{(totalItemCount > 0 || offset > 0) && <AdminTablePagination offset={offset} limit={limit} total={totalItemCount} onOffset={setOffset}
-				onLimit={(value) => changePricingOrPageSize('games-limit', String(value))} loading={loading}/>}
+			{(totalItemCount > 0 || offset > 0) && <AdminTablePagination offset={result?.offset ?? offset} limit={result?.limit ?? limit} requestedLimit={limit} total={totalItemCount} onOffset={setOffset}
+				onLimit={(value) => changePricingOrPageSize('games-limit', String(value))} loading={loading || Boolean(error)}/>}
 			<div className="table-frame section-assignment-list">
-				{!loading && error && <div className="inline-error" role="alert"><AlertCircle size={17}/><span>{error}</span><Button onClick={() => setReloadKey((current) => current + 1)} size="sm" variant="outline">Try again</Button></div>}
-				{loading && <div aria-label="Loading section games" className="table-loading" role="status"><span/><span/><span/><span/></div>}
+				<AdminListStatus loading={loading} rowCount={result?.sectionGameListingList.length} label="section games" error={error} onRetry={() => setReloadKey((current) => current + 1)}/>
 				{!loading && !error && result?.sectionGameListingList.length === 0 && <div className="empty-state"><div className="empty-mark"><Gamepad2 size={20}/></div><strong>No matching game listings</strong><p>{course ? 'No listings match this course and the current filters.' : 'No listings match the current filters.'}</p></div>}
-				{!loading && !error && result && result.sectionGameListingList.length > 0 && <>
+				{result && result.sectionGameListingList.length > 0 && <>
 					<div className="assignment-list-columns">
 						<button className="education-sort-heading" type="button" onClick={() => setSort(sortOrder === 'game-asc' ? 'game-desc' : 'game-asc')}>
 							Game {sortOrder === 'game-asc' ? '↑' : sortOrder === 'game-desc' ? '↓' : '↕'}
@@ -586,7 +584,7 @@ function SectionGameListingTab({ section, course, staleCourse }: {
 					</div>
 					<ul aria-label="Section game listings" className="assignment-list">
 						{result.sectionGameListingList.map((listing) => <SectionGameListingRow key={listing.id} sectionGameListing={listing}
-							sectionContext={{ courseName: course ? undefined : section.courseList.find(({ id }) => id === listing.courseId)?.name ?? 'No linked course' }}/>)}
+							sectionContext={{ courseName: result.courseId ? undefined : section.courseList.find(({ id }) => id === listing.courseId)?.name ?? 'No linked course' }}/>)}
 					</ul>
 				</>}
 			</div>

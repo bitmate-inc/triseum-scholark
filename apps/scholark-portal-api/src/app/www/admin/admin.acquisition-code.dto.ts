@@ -76,6 +76,15 @@ export class AdminAcquisitionCodeListItemResponseDto {
 	@ApiProperty()
 	code!: string;
 
+	@ApiProperty()
+	codeSuffix!: string;
+
+	@ApiProperty()
+	fullCodeAvailable!: boolean;
+
+	@ApiProperty()
+	isEmailInvitation!: boolean;
+
 	@ApiProperty({ enum: ['active', 'expired', 'revoked'] })
 	status!: 'active' | 'expired' | 'revoked';
 
@@ -140,10 +149,15 @@ export class AdminAcquisitionCodeListItemResponseDto {
 	): AdminAcquisitionCodeListItemResponseDto {
 		const sectionGameListing = code.sectionGameListing;
 		const gameVersion = sectionGameListing?.gameVersion;
+		const fullCode = decryptAcquisitionCode(code.encryptedCode);
+		const isEmailInvitation = Boolean(code.recipientEmailDigest);
 		const now = new Date();
 		const status = code.revokedAt ? 'revoked' : code.expiresAt <= now ? 'expired' : 'active';
 		return {
-			code: decryptAcquisitionCode(code.encryptedCode) ?? `${code.recipientEmailDigest ? 'Email invitation' : 'Legacy code'} ending in ${code.codeSuffix}`,
+			code: fullCode ?? `${isEmailInvitation ? 'Email invitation' : 'Code'} ending in ${code.codeSuffix}`,
+			codeSuffix: code.codeSuffix,
+			fullCodeAvailable: Boolean(fullCode),
+			isEmailInvitation,
 			sectionId: sectionGameListing?.section.id,
 			sectionGameListingId: sectionGameListing?.id,
 			sectionName: sectionGameListing?.section.name,

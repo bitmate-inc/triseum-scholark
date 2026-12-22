@@ -9,7 +9,7 @@ import {
 export const adminTablePageSizes = [25, 50, 100] as const;
 
 export function AdminTablePagination({
-	offset, limit, total, onOffset, onLimit, loading,
+	offset, limit, total, onOffset, onLimit, loading, requestedLimit = limit,
 }: {
 	offset: number;
 	limit: number;
@@ -17,6 +17,7 @@ export function AdminTablePagination({
 	onOffset: (offset: number) => void;
 	onLimit?: (limit: number) => void;
 	loading?: boolean;
+	requestedLimit?: number;
 }) {
 	const page = Math.floor(offset / limit) + 1;
 	const lastPage = Math.max(1, Math.ceil(total / limit));
@@ -26,7 +27,7 @@ export function AdminTablePagination({
 		: 'No results on this page';
 	return <div className="table-pagination admin-table-pager">
 		<span>{displayedRange}</span>
-		{onLimit && <label>Rows per page<select onChange={(event) => onLimit(Number(event.target.value))} value={limit}>
+		{onLimit && <label>Rows per page<select onChange={(event) => onLimit(Number(event.target.value))} value={requestedLimit}>
 			{adminTablePageSizes.map((size) => <option key={size}>{size}</option>)}
 		</select></label>}
 		<div aria-label="Pagination">

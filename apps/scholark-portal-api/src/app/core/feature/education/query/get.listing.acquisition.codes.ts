@@ -19,6 +19,7 @@ export async function getListingAcquisitionCodes(entityManager: EntityManager, l
 		id: code.id!,
 		code: decryptAcquisitionCode(code.encryptedCode),
 		codeSuffix: code.codeSuffix,
+		...(!activeOnly && { isEmailInvitation: Boolean(code.recipientEmailDigest) }),
 		expiresAt: code.expiresAt,
 		revokedAt: code.revokedAt,
 		usedCount: counts.get(code.id!) ?? 0,

@@ -1,10 +1,10 @@
 import { Button } from '@repo/ui/button';
+import { Modal } from '@repo/ui/modal';
 import {
 	AlertCircle,
 	ArrowLeft,
+	Building2,
 	Check,
-	ChevronLeft,
-	ChevronRight,
 	ExternalLink,
 	GraduationCap,
 	Mail,
@@ -16,34 +16,37 @@ import {
 	X,
 } from 'lucide-react';
 import {
-	type ChangeEvent,
 	type FormEvent,
 	useEffect,
+	useRef,
 	useState
 } from 'react';
 import {
 	Link,
+	useLocation,
 	useNavigate,
-	useParams,
-	useSearchParams
+	useParams
 } from 'react-router-dom';
 
+import { type AdminListPage, AdminListStatus } from '../../components/admin-list-status';
+import { AdminRecordPicker } from '../../components/admin-record-search';
+import { AdminTablePagination } from '../../components/admin-table-pagination';
+import { EducationTable } from '../../components/education-table';
 import {
 	createInstructor,
 	type CreateInstructorInput,
-	getAllInstitutions,
-	getAllSections,
+	getInstitution,
 	getInstructor,
 	getInstructorList,
-	type Institution,
-	type InstructorListItem,
+	type InstructorInvitationDeliveryResult,
 	type InstructorListResponse,
 	type InstructorProfile,
 	linkInstructorAccount,
-	type Section,
 	sendInstructorInvitation,
 	updateInstructor,
 } from '../../lib/admin-api';
+import { useAdminFilters, useAdminNavigation } from '../../lib/admin-navigation';
+import type { AdminRecord } from '../../lib/admin-record-search';
 import {
 	useEducationCreate,
 	useEducationListFilters,
@@ -51,19 +54,18 @@ import {
 } from '../../lib/education-navigation';
 import { useDebouncedSearch } from '../../lib/use-debounced-search';
 
-const pageSize = 10;
-
 export function InstructorListPage() {
-	const [searchParams] = useSearchParams();
+	const { params, update } = useAdminFilters();
 	const navigate = useNavigate();
 	const { back, fromHere } = useEducationNavigation();
-	const institutionId = searchParams.get('institutionId') ?? '';
-	const { search, setSearch, offset, setOffset } = useEducationListFilters();
+	const institutionId = params.get('institutionId') ?? '';
+	const { search, setSearch, offset, setOffset, limit, setLimit } = useEducationListFilters();
 	const debouncedSearch = useDebouncedSearch(search);
 	const isSearchPending = search.trim() !== debouncedSearch;
 	const [reloadKey, setReloadKey] = useState(0);
 	const [isCreateOpen, setCreateOpen] = useEducationCreate();
-	const [result, setResult] = useState<InstructorListResponse>();
+	const [openedFromInstitution] = useState(Boolean(back && isCreateOpen));
+	const [result, setResult] = useState<AdminListPage<InstructorListResponse>>();
 	const [error, setError] = useState<string>();
 	const [isLoading, setLoading] = useState(true);
 
@@ -76,9 +78,9 @@ export function InstructorListPage() {
 		const controller = new AbortController();
 		setLoading(true);
 		setError(undefined);
-		getInstructorList(debouncedSearch, offset, institutionId, controller.signal)
+		getInstructorList(debouncedSearch, offset, institutionId, controller.signal, limit)
 			.then((value) => {
-				if (!controller.signal.aborted) setResult(value);
+				if (!controller.signal.aborted) setResult({ ...value, offset, limit });
 			})
 			.catch((requestError: unknown) => {
 				if (controller.signal.aborted) {
@@ -91,92 +93,59 @@ export function InstructorListPage() {
 			});
 
 		return () => controller.abort();
-	}, [institutionId, offset, reloadKey, isSearchPending, debouncedSearch]);
+	}, [institutionId, offset, limit, reloadKey, isSearchPending, debouncedSearch]);
 
 	const totalItemCount = result?.totalItemCount ?? 0;
-	const firstItem = totalItemCount === 0 ? 0 : offset + 1;
-	const lastItem = Math.min(offset + pageSize, totalItemCount);
-
-	return (
-		<section className="page-content" aria-labelledby="page-title">
-			{back && <Link className="back-link" state={back.state} to={back.path}><ArrowLeft size={15}/> Back</Link>}
-			<div className="page-heading">
-				<div>
-					<p className="eyebrow">Education</p>
-					<h1 id="page-title">Instructors</h1>
-					<p className="page-description">Review instructor records and their institution and section memberships.</p>
-				</div>
-				<div className="institution-heading-actions">
-					<Button className="refresh-button" onClick={() => setCreateOpen(!isCreateOpen)} size="sm" type="button" variant={isCreateOpen ? 'outline' : 'default'}>
-						{isCreateOpen ? <X size={15}/> : <Plus size={15}/>} {isCreateOpen ? 'Cancel' : 'Add instructor'}
-					</Button>
-					<Button className="refresh-button" onClick={() => setReloadKey(reloadKey + 1)} size="sm" type="button" variant="outline">
-						<RefreshCw size={15}/> Refresh
-					</Button>
-				</div>
+	return <section className="page-content education-page instructor-admin-page" aria-labelledby="page-title">
+		{back && <Link className="back-link" state={back.state} to={back.path}><ArrowLeft aria-hidden="true" size={15}/> Back</Link>}
+		<div className="page-heading">
+			<div><h1 id="page-title">Instructors</h1><p className="page-description">Manage instructor memberships and portal access.</p></div>
+			<div className="institution-heading-actions">
+				<Button onClick={() => setCreateOpen(true)} size="sm" type="button"><Plus aria-hidden="true" size={15}/> Add instructor</Button>
+				<Button onClick={() => setReloadKey((key) => key + 1)} size="sm" type="button" variant="outline"><RefreshCw aria-hidden="true" size={15}/> Refresh</Button>
 			</div>
-			{isCreateOpen && (
-				<InstructorForm
-					initialInstitutionId={institutionId || undefined}
-					onCancel={() => back && searchParams.get('create') === '1'
-						? navigate(back.path, { replace: true, state: back.state })
-						: setCreateOpen(false)}
-					onSubmit={async (input) => {
-						const instructor = await createInstructor(input);
-						navigate(`/instructors/${instructor.id}`, { replace: true, state: back ? { educationBack: back } : fromHere });
-					}}
-					submitLabel="Create instructor"
-				/>
-			)}
-			{institutionId && <p className="filter-context">Filtered by institution <Link to={`/institutions/${institutionId}`}>view institution <ExternalLink size={13}/></Link></p>}
-			<div className="table-toolbar">
-				<label className="search-field">
-					<Search aria-hidden="true" size={17}/>
-					<input aria-label="Search instructors" onChange={(event) => {
-						setSearch(event.target.value);
-					}} placeholder="Search instructors" value={search}/>
-				</label>
-			</div>
-			<div className="table-frame">
-				<div className="institution-table-header section-table-header instructor-table-header">
-					<span>Instructor</span><span>Slug</span><span>Account</span><span/>
-				</div>
-				{error && <div className="inline-error" role="alert"><AlertCircle size={17}/><span>{error}</span><Button onClick={() => setReloadKey(reloadKey + 1)} size="sm" variant="outline">Try again</Button></div>}
-				{isLoading && <div aria-label="Loading instructors" className="table-loading" role="status"><span/><span/><span/><span/></div>}
-				{!isLoading && !error && result?.instructorList.length === 0 && <div className="empty-state"><div className="empty-mark"><Users size={20}/></div><strong>No instructors found</strong><p>Try a different search or institution.</p></div>}
-				{!isLoading && !error && result && result.instructorList.length > 0 && <div className="institution-rows">{result.instructorList.map((instructor) => <InstructorRow instructor={instructor} key={instructor.id}/>)}</div>}
-			</div>
-			<div className="table-pagination">
-				<span>{totalItemCount === 0 ? 'No instructors' : `Showing ${firstItem}–${lastItem} of ${totalItemCount}`}</span>
-				<div>
-					<Button aria-label="Previous page" disabled={offset === 0 || isLoading} onClick={() => setOffset(Math.max(0, offset - pageSize))} size="icon" variant="outline"><ChevronLeft size={16}/></Button>
-					<Button aria-label="Next page" disabled={offset + pageSize >= totalItemCount || isLoading} onClick={() => setOffset(offset + pageSize)} size="icon" variant="outline"><ChevronRight size={16}/></Button>
-				</div>
-			</div>
-		</section>
-	);
+		</div>
+		<div className="table-toolbar education-table-toolbar assignment-list-record-filters">
+			<label className="search-field"><Search aria-hidden="true" size={17}/>
+				<input aria-label="Search instructors" onChange={(event) => setSearch(event.target.value)} placeholder="Search instructors" type="search" value={search}/>
+			</label>
+			<AdminRecordPicker clearable emptyLabel="All institutions" kind="institutions" label="Institution" value={institutionId}
+				onChange={(value) => update({ institutionId: value?.id ?? '', offset: '' })}/>
+			{search && <Button onClick={() => setSearch('')} size="sm" type="button" variant="ghost">Clear search</Button>}
+		</div>
+		<div className="table-frame">
+			<AdminListStatus loading={isLoading} rowCount={result?.instructorList.length} label="instructors" error={error} onRetry={() => setReloadKey((key) => key + 1)}/>
+			{!isLoading && !error && result?.instructorList.length === 0 && <div className="empty-state"><div className="empty-mark"><Users aria-hidden="true" size={20}/></div>
+				<strong>{search || institutionId ? 'No matching instructors' : 'No instructors yet'}</strong>
+			</div>}
+			{result && result.instructorList.length > 0 && <EducationTable label="Instructors" records={result.instructorList} getId={(item) => item.id} columns={[
+				{
+					label: 'Instructor', cell: (item) => <div className="instructor-table-identity">
+						<span className="institution-row-mark"><Users aria-hidden="true" size={16}/></span>
+						<Link className="education-record-link" state={fromHere} to={`/instructors/${item.id}`}>{item.name}</Link>
+					</div>
+				},
+				{ label: 'Slug', cell: (item) => <span className="education-muted">{item.slug}</span> },
+				{ label: 'Portal account', cell: (item) => <InstructorAccountStatus linked={item.hasAccount}/> },
+			]}/>}
+		</div>
+		{result && (totalItemCount > limit || result.offset > 0 || offset > 0) && <AdminTablePagination offset={result.offset} limit={result.limit}
+			requestedLimit={limit} total={totalItemCount} onOffset={setOffset} onLimit={setLimit} loading={isLoading || Boolean(error)}/>}
+		{isCreateOpen && <InstructorForm initialInstitutionId={institutionId || undefined}
+			onCancel={() => openedFromInstitution && back ? navigate(back.path, { replace: true, state: back.state }) : setCreateOpen(false)}
+			onSubmit={async (input) => {
+				const instructor = await createInstructor(input);
+				navigate(`/instructors/${instructor.id}`, { replace: true, state: openedFromInstitution && back ? { educationBack: back } : fromHere });
+			}}
+		/>}
+	</section>;
 }
 
-function InstructorRow({ instructor }: { instructor: InstructorListItem }) {
-	const { fromHere } = useEducationNavigation();
-	return (
-		<div className="institution-row section-row instructor-row">
-			<div className="institution-name-cell">
-				<div className="institution-row-mark"><Users size={17}/></div>
-				<div><Link state={fromHere} to={`/instructors/${instructor.id}`}>{instructor.name}</Link><span>{instructor.slug}</span></div>
-			</div>
-			<span className="institution-slug">{instructor.slug}</span>
-			<span
-				aria-label={instructor.hasAccount ? 'Portal account linked' : 'No portal account'}
-				className={`instructor-account-status ${instructor.hasAccount ? 'is-linked' : ''}`}
-				title={instructor.hasAccount ? 'Portal account linked' : 'No portal account'}
-			>
-				{instructor.hasAccount ? <Check aria-hidden="true" size={13}/> : <Mail aria-hidden="true" size={13}/>}
-				{instructor.hasAccount ? 'Linked' : 'No account'}
-			</span>
-			<Link aria-label={`Open ${instructor.name}`} className="row-open" state={fromHere} to={`/instructors/${instructor.id}`}><ExternalLink size={15}/></Link>
-		</div>
-	);
+function InstructorAccountStatus({ linked }: { linked: boolean }) {
+	return <span className={`instructor-account-status${linked ? ' is-linked' : ''}`}>
+		{linked ? <Check aria-hidden="true" size={14}/> : <Mail aria-hidden="true" size={14}/>}
+		{linked ? 'Linked' : 'No account'}
+	</span>;
 }
 
 export function InstructorDetailPage() {
@@ -184,6 +153,7 @@ export function InstructorDetailPage() {
 	const { back } = useEducationNavigation();
 	const [instructor, setInstructor] = useState<InstructorProfile>();
 	const [error, setError] = useState<string>();
+	const [reloadKey, setReloadKey] = useState(0);
 
 	useEffect(() => {
 		const controller = new AbortController();
@@ -201,126 +171,207 @@ export function InstructorDetailPage() {
 			});
 
 		return () => controller.abort();
-	}, [id]);
+	}, [id, reloadKey]);
 
 	return (
-		<section className="page-content" aria-labelledby="page-title">
-			<Link className="back-link" state={back?.state} to={back?.path ?? '/instructors'}><ArrowLeft size={15}/> {back ? 'Back' : 'Instructors'}</Link>
-			{error && <div className="detail-error" role="alert"><AlertCircle size={18}/>{error}</div>}
+		<section className="page-content education-page instructor-admin-page" aria-labelledby="page-title">
+			<Link className="back-link" state={back?.state} to={back?.path ?? '/instructors'}><ArrowLeft aria-hidden="true" size={15}/> {back ? 'Back' : 'Back to instructors'}</Link>
+			{error && <div className="detail-error" role="alert"><AlertCircle aria-hidden="true" size={18}/><span>{error}</span><Button onClick={() => setReloadKey((key) => key + 1)} size="sm" type="button" variant="outline">Try again</Button></div>}
 			{!error && !instructor && <div className="detail-loading" role="status">Loading instructor...</div>}
 			{instructor && <InstructorDetails instructor={instructor}/>}
 		</section>
 	);
 }
 
+const instructorTabs = [
+	['overview', 'Overview'],
+	['institutions', 'Institutions'],
+	['sections', 'Sections'],
+	['account', 'Portal account'],
+] as const;
+
 function InstructorDetails({ instructor }: { instructor: InstructorProfile }) {
 	const [isEditing, setEditing] = useState(false);
 	const [currentInstructor, setCurrentInstructor] = useState(instructor);
-	const [accountEmail, setAccountEmail] = useState('');
-	const [accountError, setAccountError] = useState<string>();
-	const [accountMessage, setAccountMessage] = useState<string>();
-	const [invitationUrl, setInvitationUrl] = useState<string>();
-	const [isLinkingAccount, setLinkingAccount] = useState(false);
-	const [isSendingInvitation, setSendingInvitation] = useState(false);
+	const { search, state } = useLocation();
+	const requestedTab = new URLSearchParams(search).get('tab');
+	const tab = instructorTabs.find(([value]) => value === requestedTab)?.[0] ?? 'overview';
 
-	async function handleLinkAccount(): Promise<void> {
-		setAccountError(undefined);
-		setAccountMessage(undefined);
-		setInvitationUrl(undefined);
-		setLinkingAccount(true);
-		try {
-			setCurrentInstructor(await linkInstructorAccount(currentInstructor.id, accountEmail.trim()));
-			setAccountEmail('');
-		} catch (requestError) {
-			setAccountError(requestError instanceof Error ? requestError.message : 'Instructor account could not be linked.');
-		} finally {
-			setLinkingAccount(false);
-		}
+	return <>
+		<header className="detail-heading education-record-heading">
+			<div className="detail-mark"><Users aria-hidden="true" size={22}/></div>
+			<div><h1 id="page-title">{currentInstructor.name}</h1><p className="page-description">{currentInstructor.slug}</p></div>
+			<Button onClick={() => setEditing(true)} size="sm" type="button" variant="outline"><Pencil aria-hidden="true" size={14}/> Edit instructor</Button>
+		</header>
+		<nav aria-label="Instructor workspace" className="institution-detail-tabs">
+			{instructorTabs.map(([value, label]) => <Link aria-current={tab === value ? 'page' : undefined} key={value} state={state} to={`?tab=${value}`}>{label}</Link>)}
+		</nav>
+		<div className="education-tabpanel">
+			{tab === 'overview' && <div className="game-overview-metrics instructor-overview">
+				<Link state={state} to="?tab=institutions"><span><Building2 aria-hidden="true" size={17}/> Institutions</span><strong>{currentInstructor.institutionList.length.toLocaleString()}</strong></Link>
+				<Link state={state} to="?tab=sections"><span><GraduationCap aria-hidden="true" size={17}/> Sections</span><strong>{currentInstructor.sectionList.length.toLocaleString()}</strong></Link>
+				<Link state={state} to="?tab=account"><span><Mail aria-hidden="true" size={17}/> Portal account</span>
+					<strong className="instructor-overview-account">{currentInstructor.accountUser ? 'Linked' : 'No account'}</strong>
+					{currentInstructor.accountUser && <small>{currentInstructor.accountUser.email}</small>}
+				</Link>
+			</div>}
+			{(tab === 'institutions' || tab === 'sections') && <InstructorMemberships instructor={currentInstructor} tab={tab} onEdit={() => setEditing(true)}/>}
+			<div hidden={tab !== 'account'}><InstructorPortalAccount instructor={currentInstructor} onSaved={setCurrentInstructor}/></div>
+		</div>
+		{isEditing && <InstructorForm instructor={currentInstructor} onCancel={() => setEditing(false)} onSubmit={async (input) => {
+			setCurrentInstructor(await updateInstructor(currentInstructor.id, input));
+			setEditing(false);
+		}}/>}
+	</>;
+}
+
+function InstructorMemberships({ instructor, tab, onEdit }: {
+	instructor: InstructorProfile;
+	tab: 'institutions' | 'sections';
+	onEdit: () => void;
+}) {
+	const { fromHere } = useEducationNavigation();
+	const { params, update } = useAdminFilters();
+	const search = params.get('q') ?? '';
+	const query = search.trim().toLowerCase();
+	const isSections = tab === 'sections';
+	const title = isSections ? 'Sections' : 'Institutions';
+	const total = isSections ? instructor.sectionList.length : instructor.institutionList.length;
+	const sections = isSections ? instructor.sectionList.filter(({ name, code, institution }) =>
+		[name, code, institution.name].some((value) => value.toLowerCase().includes(query))) : [];
+	const institutions = isSections ? [] : instructor.institutionList.filter(({ name, slug }) =>
+		[name, slug].some((value) => value.toLowerCase().includes(query)));
+	return <section aria-labelledby="instructor-membership-title">
+		<div className="education-list-heading">
+			<h2 id="instructor-membership-title">{title}</h2>
+			<Button onClick={onEdit} size="sm" type="button" variant="outline"><Pencil aria-hidden="true" size={14}/> Edit memberships</Button>
+		</div>
+		{(total > 5 || search) && <div className="table-toolbar education-table-toolbar">
+			<label className="search-field"><Search aria-hidden="true" size={16}/>
+				<input aria-label={`Search ${tab}`} onChange={(event) => update({ q: event.target.value }, true)}
+					placeholder={`Search ${tab}`} type="search" value={search}/>
+			</label>
+		</div>}
+		<div className="table-frame">
+			{sections.length > 0 && <EducationTable label="Instructor sections" records={sections} getId={(section) => section.id} columns={[
+				{ label: 'Section', cell: (section) => <Link className="education-record-link" state={fromHere} to={`/sections/${section.id}`}>{section.name}</Link> },
+				{ label: 'Code', cell: (section) => section.code },
+				{ label: 'Institution', cell: (section) => <Link className="education-record-link" state={fromHere} to={`/institutions/${section.institution.id}`}>{section.institution.name}</Link> },
+			]}/>}
+			{institutions.length > 0 && <EducationTable label="Instructor institutions" records={institutions} getId={(institution) => institution.id} columns={[
+				{ label: 'Institution', cell: (institution) => <Link className="education-record-link" state={fromHere} to={`/institutions/${institution.id}`}>{institution.name}</Link> },
+				{ label: 'Slug', cell: (institution) => <span className="education-muted">{institution.slug}</span> },
+			]}/>}
+			{!sections.length && !institutions.length && <div className="empty-state"><div className="empty-mark">
+				{isSections ? <GraduationCap aria-hidden="true" size={20}/> : <Building2 aria-hidden="true" size={20}/>}
+			</div><strong>{search ? `No matching ${tab}` : `No ${isSections ? 'section' : 'institution'} memberships`}</strong></div>}
+		</div>
+	</section>;
+}
+
+function InstructorPortalAccount({ instructor, onSaved }: { instructor: InstructorProfile; onSaved: (profile: InstructorProfile) => void }) {
+	const { fromHere } = useAdminNavigation();
+	const [action, setAction] = useState<'invite' | 'link'>();
+	const [email, setEmail] = useState('');
+	const [error, setError] = useState<string>();
+	const [isSaving, setSaving] = useState(false);
+	const [delivery, setDelivery] = useState<InstructorInvitationDeliveryResult>();
+	const emailRef = useRef<HTMLInputElement>(null);
+	const user = instructor.accountUser;
+	const title = action === 'invite' ? 'Send invitation' : 'Link existing account';
+
+	useEffect(() => {
+		if (action) emailRef.current?.focus();
+	}, [action]);
+
+	function open(next: 'invite' | 'link') {
+		setEmail('');
+		setError(undefined);
+		setAction(next);
 	}
 
-	async function handleSendInvitation(event: FormEvent<HTMLFormElement>): Promise<void> {
+	async function save(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
-		setAccountError(undefined);
-		setAccountMessage(undefined);
-		setInvitationUrl(undefined);
-		setSendingInvitation(true);
+		if (!action || isSaving) return;
+		setSaving(true);
+		setError(undefined);
 		try {
-			const result = await sendInstructorInvitation(currentInstructor.id, accountEmail.trim());
-			setAccountMessage(result.message);
-			setInvitationUrl(result.invitationUrl);
-			setAccountEmail('');
-		} catch (requestError) {
-			setAccountError(requestError instanceof Error ? requestError.message : 'Instructor invitation could not be sent.');
+			if (action === 'invite') {
+				setDelivery(await sendInstructorInvitation(instructor.id, email.trim()));
+			} else {
+				onSaved(await linkInstructorAccount(instructor.id, email.trim()));
+				setDelivery(undefined);
+			}
+			setAction(undefined);
+		} catch (cause) {
+			setError(cause instanceof Error ? cause.message : 'The account request failed.');
 		} finally {
-			setSendingInvitation(false);
+			setSaving(false);
 		}
 	}
 
-	return (
-		<>
-			<div className="detail-heading">
-				<div className="detail-mark"><Users size={22}/></div>
-				<div>
-					<p className="eyebrow">Education / Instructors</p>
-					<h1 id="page-title">{currentInstructor.name}</h1>
-					<p className="page-description">{currentInstructor.slug}</p>
+	return <section aria-labelledby="instructor-account-title">
+		<div className="education-list-heading">
+			<h2 id="instructor-account-title">Portal account</h2>
+			{!user && <div className="institution-heading-actions">
+				<Button onClick={() => open('link')} size="sm" type="button" variant="outline"><Users aria-hidden="true" size={14}/> Link existing account</Button>
+				<Button onClick={() => open('invite')} size="sm" type="button"><Mail aria-hidden="true" size={14}/> Send invitation</Button>
+			</div>}
+		</div>
+		{delivery && <div className="instructor-invitation-notice" role="status">
+			<span>{delivery.message}</span>
+			{delivery.invitationUrl && <a className="education-secondary-link" href={delivery.invitationUrl} rel="noreferrer" target="_blank">Open local invitation <ExternalLink aria-hidden="true" size={13}/></a>}
+		</div>}
+		<div className="table-frame">
+			{user ? <EducationTable label="Linked instructor account" records={[user]} getId={(account) => account.id} columns={[
+				{ label: 'Email', cell: (account) => <Link className="education-record-link" state={fromHere} to={`/users/${account.id}`}>{account.email}</Link> },
+				{ label: 'Account name', cell: (account) => [account.firstName, account.lastName].filter(Boolean).join(' ') || <span className="education-muted">Not provided</span> },
+			]}/> : <div className="empty-state"><div className="empty-mark"><Mail aria-hidden="true" size={20}/></div><strong>No linked account</strong></div>}
+		</div>
+		{action && <Modal title={title} description={instructor.name} className="instructor-editor-modal" closeLabel="Close account editor"
+			busy={isSaving} onClose={() => setAction(undefined)}>
+			<form className="institution-form" onSubmit={(event) => void save(event)}>
+				<fieldset disabled={isSaving} className="institution-form-fields">
+					<label className="institution-form-description">Instructor email<input aria-describedby="instructor-account-help" autoComplete="email" ref={emailRef}
+						required type="email" value={email} onChange={(event) => setEmail(event.target.value)}/></label>
+				</fieldset>
+				<p id="instructor-account-help" className="instructor-field-help">{action === 'invite'
+					? 'Send a sign-up link that connects the recipient to this instructor record.'
+					: 'Use an existing ScholArk account with a confirmed email address.'}</p>
+				{error && <p className="institution-form-error" role="alert"><AlertCircle aria-hidden="true" size={16}/>{error}</p>}
+				<div className="institution-form-actions">
+					<Button disabled={isSaving} onClick={() => setAction(undefined)} size="sm" type="button" variant="outline">Cancel</Button>
+					<Button disabled={isSaving} size="sm" type="submit">{isSaving ? (action === 'invite' ? 'Sending…' : 'Linking…') : title}</Button>
 				</div>
-				{!isEditing && <Button className="refresh-button" onClick={() => setEditing(true)} size="sm" type="button" variant="outline"><Pencil size={14}/> Edit</Button>}
-			</div>
-			{isEditing && (
-				<InstructorForm
-					instructor={currentInstructor}
-					onCancel={() => setEditing(false)}
-					onSubmit={async (input) => {
-						setCurrentInstructor(await updateInstructor(currentInstructor.id, input));
-						setEditing(false);
-					}}
-					submitLabel="Save changes"
-				/>
-			)}
-			<div className="detail-section">
-				<h2>Instructor profile</h2>
-				<dl className="detail-grid">
-					<div><dt>Name</dt><dd>{currentInstructor.name}</dd></div>
-					<div><dt>Slug</dt><dd>{currentInstructor.slug}</dd></div>
-				</dl>
-			</div>
-			<div className="detail-section">
-				<h2>
-					<Mail size={15}/> Portal account
-					{currentInstructor.accountUser && <span className="instructor-account-linked"><Check aria-hidden="true" size={13}/>Linked</span>}
-				</h2>
-				{currentInstructor.accountUser ? (
-					<dl className="detail-grid">
-						<div><dt>Email</dt><dd>{currentInstructor.accountUser.email}</dd></div>
-						<div><dt>Account name</dt><dd>{[currentInstructor.accountUser.firstName, currentInstructor.accountUser.lastName].filter(Boolean).join(' ') || 'Not provided'}</dd></div>
-					</dl>
-				) : (
-					<form className="institution-form" onSubmit={handleSendInvitation}>
-						<div className="institution-form-fields">
-							<label>Instructor email<input autoComplete="email" onChange={(event) => setAccountEmail(event.target.value)} required type="email" value={accountEmail}/></label>
-							<p className="institution-form-description">Send an invitation, or link an existing confirmed account directly.</p>
-						</div>
-						{accountError && <div className="institution-form-error" role="alert"><AlertCircle size={16}/>{accountError}</div>}
-						{accountMessage && <p className="institution-form-description" role="status">{accountMessage}</p>}
-						{invitationUrl && <p className="institution-form-description"><a href={invitationUrl} rel="noreferrer" target="_blank">Open local invitation <ExternalLink size={13}/></a></p>}
-						<div className="institution-form-actions">
-							<Button disabled={isSendingInvitation || isLinkingAccount} size="sm" type="submit"><Mail size={14}/>{isSendingInvitation ? 'Sending...' : 'Send invitation'}</Button>
-							<Button disabled={isSendingInvitation || isLinkingAccount} onClick={() => void handleLinkAccount()} size="sm" type="button" variant="outline"><Users size={14}/>{isLinkingAccount ? 'Linking...' : 'Link existing account'}</Button>
-						</div>
-					</form>
-				)}
-			</div>
-			<div className="detail-section">
-				<h2><GraduationCap size={15}/> Institutions</h2>
-				{currentInstructor.institutionList.length > 0 ? <ul className="related-record-list">{currentInstructor.institutionList.map((institution) => <li key={institution.id}><Link to={`/institutions/${institution.id}`}>{institution.name}</Link><small>{institution.slug}</small></li>)}</ul> : <p>No institution memberships.</p>}
-			</div>
-			<div className="detail-section">
-				<h2><GraduationCap size={15}/> Sections</h2>
-				{currentInstructor.sectionList.length > 0 ? <ul className="related-record-list">{currentInstructor.sectionList.map((section) => <li key={section.id}><Link to={`/sections/${section.id}`}>{section.name}</Link><small>{section.code} · {section.institution.name}</small></li>)}</ul> : <p>No section memberships.</p>}
-			</div>
-		</>
-	);
+			</form>
+		</Modal>}
+	</section>;
+}
+
+type Membership = Pick<AdminRecord, 'id' | 'label' | 'detail'>;
+
+function InstructorMembershipPicker({ kind, records, onChange }: {
+	kind: 'institutions' | 'sections';
+	records: Membership[];
+	onChange: (records: Membership[]) => void;
+}) {
+	const isSections = kind === 'sections';
+	const singular = isSections ? 'section' : 'institution';
+
+	return <section className="instructor-membership-picker" aria-label={isSections ? 'Sections' : 'Institutions'}>
+		<h3>{isSections ? 'Sections' : 'Institutions'} <small>{records.length}</small></h3>
+		{records.length ? <ul>
+			{records.map((record) => <li key={record.id}>
+				<div><strong>{record.label}</strong>{record.detail && <small>{record.detail}</small>}</div>
+				<Button aria-label={`Remove ${record.label}${record.detail ? `, ${record.detail}` : ''}`} onClick={() => onChange(records.filter((item) => item.id !== record.id))}
+					size="icon" type="button" variant="ghost"><X aria-hidden="true" size={15}/></Button>
+			</li>)}
+		</ul> : <p>No {kind} selected.</p>}
+		<AdminRecordPicker kind={kind} label={`Add ${singular}`} emptyLabel={isSections ? 'Find a section' : 'Find an institution'} value=""
+			onChange={(record) => {
+				if (record && !records.some(({ id }) => id === record.id)) onChange([...records, record]);
+			}}/>
+	</section>;
 }
 
 function InstructorForm({
@@ -328,58 +379,43 @@ function InstructorForm({
 	initialInstitutionId,
 	onCancel,
 	onSubmit,
-	submitLabel,
 }: {
 	instructor?: InstructorProfile;
 	initialInstitutionId?: string;
 	onCancel: () => void;
 	onSubmit: (input: CreateInstructorInput) => Promise<void>;
-	submitLabel: string;
 }) {
-	const [institutions, setInstitutions] = useState<Institution[]>([]);
-	const [sections, setSections] = useState<Section[]>([]);
-	const [institutionIdList, setInstitutionIdList] = useState(instructor?.institutionList.map(({ id }) => id) ?? (initialInstitutionId ? [initialInstitutionId] : []));
-	const [sectionIdList, setSectionIdList] = useState(instructor?.sectionList.map(({ id }) => id) ?? []);
+	const [institutions, setInstitutions] = useState<Membership[]>(() => instructor?.institutionList.map(({ id, name, slug }) => ({ id, label: name, detail: slug }))
+		?? (initialInstitutionId ? [{ id: initialInstitutionId, label: 'Selected institution', detail: '' }] : []));
+	const [sections, setSections] = useState<Membership[]>(() => instructor?.sectionList.map(({ id, name, code, institution }) =>
+		({ id, label: name, detail: `${institution.name} · ${code}` })) ?? []);
 	const [name, setName] = useState(instructor?.name ?? '');
 	const [slug, setSlug] = useState(instructor?.slug ?? '');
 	const [slugEdited, setSlugEdited] = useState(Boolean(instructor));
+	const [dirty, setDirty] = useState(false);
 	const [error, setError] = useState<string>();
-	const [isLoadingReferences, setLoadingReferences] = useState(true);
 	const [isSaving, setSaving] = useState(false);
 
 	useEffect(() => {
+		if (!initialInstitutionId) return;
 		const controller = new AbortController();
-		Promise.all([getAllInstitutions(controller.signal), getAllSections(controller.signal)])
-			.then(([institutionList, sectionList]) => {
-				if (controller.signal.aborted) return;
-				setInstitutions(institutionList);
-				setSections(sectionList);
-			})
-			.catch((requestError: unknown) => {
-				if (controller.signal.aborted) {
-					return;
-				}
-				setError(requestError instanceof Error ? requestError.message : 'Instructor memberships could not be loaded.');
-			})
-			.finally(() => {
-				if (!controller.signal.aborted) setLoadingReferences(false);
-			});
-
+		void getInstitution(initialInstitutionId, controller.signal).then(({ id, name, slug }) => {
+			if (!controller.signal.aborted) {
+				setInstitutions((current) => current.map((record) => record.id === id ? { id, label: name, detail: slug } : record));
+			}
+		}).catch(() => undefined);
 		return () => controller.abort();
-	}, []);
-
-	function selectedIds(event: ChangeEvent<HTMLSelectElement>): string[] {
-		return Array.from(event.target.selectedOptions, (option) => option.value);
-	}
+	}, [initialInstitutionId]);
 
 	async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
 		event.preventDefault();
+		if (isSaving) return;
 		setError(undefined);
 		setSaving(true);
 		try {
 			await onSubmit({
-				sectionIdList,
-				institutionIdList,
+				sectionIdList: sections.map(({ id }) => id),
+				institutionIdList: institutions.map(({ id }) => id),
 				name: name.trim(),
 				slug: slug.trim(),
 			});
@@ -390,32 +426,30 @@ function InstructorForm({
 		}
 	}
 
-	return (
-		<form className="institution-form" onSubmit={handleSubmit}>
-			<div className="institution-form-fields">
+	return <Modal title={instructor ? 'Edit instructor' : 'Add instructor'} description={instructor?.name} className="instructor-editor-modal instructor-profile-editor"
+		closeLabel="Close instructor editor" busy={isSaving} onClose={onCancel}
+		discard={dirty ? { message: 'Discard your unsaved instructor changes?', keepLabel: 'Keep editing', discardLabel: 'Discard changes' } : undefined}>
+		<form className="institution-form" onSubmit={(event) => void handleSubmit(event)}>
+			<fieldset disabled={isSaving} className="institution-form-fields">
 				<label>Name<input autoComplete="off" maxLength={160} onChange={(event) => {
 					const value = event.target.value;
 					setName(value);
-					if (!slugEdited) {
-						setSlug(value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''));
-					}
+					setDirty(true);
+					if (!slugEdited) setSlug(value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''));
 				}} required value={name}/></label>
 				<label>Slug<input aria-label="Instructor slug" maxLength={160} onChange={(event) => {
 					setSlugEdited(true);
+					setDirty(true);
 					setSlug(event.target.value.toLowerCase().trim().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, ''));
 				}} pattern="[a-z0-9]+(-[a-z0-9]+)*" required value={slug}/></label>
-				<label>Institutions<select aria-label="Institutions" disabled={isLoadingReferences} multiple onChange={(event) => setInstitutionIdList(selectedIds(event))} size={5} value={institutionIdList}>
-					{institutions.map((institution) => <option key={institution.id} value={institution.id}>{institution.name}{institution.status === 'inactive' ? ' (inactive)' : ''}</option>)}
-				</select></label>
-				<label>Sections<select aria-label="Sections" disabled={isLoadingReferences} multiple onChange={(event) => setSectionIdList(selectedIds(event))} size={5} value={sectionIdList}>
-					{sections.map((section) => <option key={section.id} value={section.id}>{section.name} ({section.institution.name})</option>)}
-				</select></label>
-			</div>
-			{error && <div className="institution-form-error" role="alert"><AlertCircle size={16}/>{error}</div>}
-			<div className="institution-form-actions">
-				<Button disabled={isSaving} onClick={onCancel} size="sm" type="button" variant="outline"><X size={14}/> Cancel</Button>
-				<Button disabled={isSaving || isLoadingReferences} size="sm" type="submit"><Check size={14}/>{isSaving ? 'Saving...' : submitLabel}</Button>
+				<InstructorMembershipPicker kind="institutions" records={institutions} onChange={(value) => { setInstitutions(value); setDirty(true); }}/>
+				<InstructorMembershipPicker kind="sections" records={sections} onChange={(value) => { setSections(value); setDirty(true); }}/>
+			</fieldset>
+			{error && <p className="institution-form-error" role="alert"><AlertCircle aria-hidden="true" size={16}/>{error}</p>}
+			<div className="institution-form-actions instructor-form-footer">
+				<Button disabled={isSaving} onClick={(event) => event.currentTarget.closest('dialog')?.requestClose()} size="sm" type="button" variant="outline">Cancel</Button>
+				<Button disabled={isSaving} size="sm" type="submit"><Check aria-hidden="true" size={14}/>{isSaving ? 'Saving…' : instructor ? 'Save changes' : 'Create instructor'}</Button>
 			</div>
 		</form>
-	);
+	</Modal>;
 }

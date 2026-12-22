@@ -32,6 +32,7 @@ import {
 	useSearchParams
 } from 'react-router-dom';
 
+import { type AdminListPage, AdminListStatus } from '../../components/admin-list-status';
 import { AdminSortSelect } from '../../components/admin-sort-select';
 import { AdminTablePagination } from '../../components/admin-table-pagination';
 import { EducationBreadcrumb } from '../../components/education-breadcrumb';
@@ -152,7 +153,7 @@ export function InstitutionListPage() {
 	const isSearchPending = search.trim() !== debouncedSearch;
 	const [reloadKey, setReloadKey] = useState(0);
 	const [isCreateOpen, setCreateOpen] = useState(false);
-	const [result, setResult] = useState<InstitutionListResponse>();
+	const [result, setResult] = useState<AdminListPage<InstitutionListResponse>>();
 	const [error, setError] = useState<string>();
 	const [isLoading, setLoading] = useState(true);
 
@@ -163,7 +164,7 @@ export function InstitutionListPage() {
 		setError(undefined);
 		getInstitutionList(debouncedSearch, offset, statusFilter, controller.signal, limit, sortOrder)
 			.then((value) => {
-				if (!controller.signal.aborted) setResult(value);
+				if (!controller.signal.aborted) setResult({ ...value, offset, limit });
 			})
 			.catch((requestError: unknown) => {
 				if (!controller.signal.aborted) setError(requestError instanceof Error ? requestError.message : 'Institutions could not be loaded.');
@@ -229,19 +230,15 @@ export function InstitutionListPage() {
 					{hasFilters && <Button onClick={clearFilters} size="sm" type="button" variant="ghost">Clear filters</Button>}
 				</div>
 			</div>
-			{(total > 0 || offset > 0) && <AdminTablePagination offset={offset} limit={limit} total={total} onOffset={setOffset} onLimit={setLimit} loading={loading}/>}
+			{(total > 0 || offset > 0) && <AdminTablePagination offset={result?.offset ?? offset} limit={result?.limit ?? limit} requestedLimit={limit} total={total} onOffset={setOffset} onLimit={setLimit} loading={loading || Boolean(error)}/>}
 			<div className="table-frame">
-				{!loading && error && <div className="inline-error" role="alert">
-					<AlertCircle aria-hidden="true" size={17}/><span>{error}</span>
-					<Button onClick={() => setReloadKey((current) => current + 1)} size="sm" variant="outline">Try again</Button>
-				</div>}
-				{loading && <div aria-label="Loading institutions" className="table-loading" role="status"><span/><span/><span/><span/></div>}
+				<AdminListStatus loading={loading} rowCount={result?.institutionList.length} label="institutions" error={error} onRetry={() => setReloadKey((current) => current + 1)}/>
 				{!loading && !error && result?.institutionList.length === 0 && <div className="empty-state">
 					<div className="empty-mark"><Building2 aria-hidden="true" size={20}/></div>
 					<strong>{hasFilters ? 'No matching institutions' : 'No institutions yet'}</strong>
 					<p>{hasFilters ? 'Try another search or clear the filters.' : 'Add an institution to start organizing courses and sections.'}</p>
 				</div>}
-				{!loading && !error && result && result.institutionList.length > 0 && <EducationTable label="Institutions"
+				{result && result.institutionList.length > 0 && <EducationTable label="Institutions"
 					records={result.institutionList} getId={(institution) => institution.id} sort={sortOrder} setSort={setSort}
 					columns={[
 						{ label: 'Institution', sort: ['', 'name-desc'], cell: (institution) => <Link className="education-record-link" state={fromHere} to={'/institutions/' + institution.id}>{institution.name}</Link> },
@@ -515,7 +512,7 @@ function InstitutionRelatedList<TItem>({
 	const debouncedSearch = useDebouncedSearch(search);
 	const isSearchPending = search.trim() !== debouncedSearch;
 	const [reloadKey, setReloadKey] = useState(0);
-	const [result, setResult] = useState<InstitutionRelatedPage<TItem>>();
+	const [result, setResult] = useState<AdminListPage<InstitutionRelatedPage<TItem>>>();
 	const [error, setError] = useState<string>();
 	const [isLoading, setLoading] = useState(true);
 
@@ -526,7 +523,7 @@ function InstitutionRelatedList<TItem>({
 		setError(undefined);
 		loadPage(institutionId, debouncedSearch, offset, statusFilter, controller.signal, limit, sortOrder)
 			.then((value) => {
-				if (!controller.signal.aborted) setResult(value);
+				if (!controller.signal.aborted) setResult({ ...value, offset, limit });
 			})
 			.catch((requestError: unknown) => {
 				if (!controller.signal.aborted) setError(requestError instanceof Error ? requestError.message : `${title} could not be loaded.`);
@@ -570,16 +567,15 @@ function InstitutionRelatedList<TItem>({
 				</>}
 				{hasFilters && <Button onClick={clearFilters} size="sm" type="button" variant="ghost">Clear filters</Button>}
 			</div>
-			{(total > 0 || offset > 0) && <AdminTablePagination offset={offset} limit={limit} total={total} onOffset={setOffset} onLimit={setLimit} loading={loading}/>}
+			{(total > 0 || offset > 0) && <AdminTablePagination offset={result?.offset ?? offset} limit={result?.limit ?? limit} requestedLimit={limit} total={total} onOffset={setOffset} onLimit={setLimit} loading={loading || Boolean(error)}/>}
 			<div className="table-frame">
-				{!loading && error && <div className="inline-error" role="alert"><AlertCircle size={17}/><span>{error}</span><Button onClick={() => setReloadKey((current) => current + 1)} size="sm" variant="outline">Try again</Button></div>}
-				{loading && <div aria-label={`Loading ${tableTitle}`} className="table-loading" role="status"><span/><span/><span/><span/></div>}
+				<AdminListStatus loading={loading} rowCount={result?.itemList.length} label={tableTitle} error={error} onRetry={() => setReloadKey((current) => current + 1)}/>
 				{!loading && !error && result?.itemList.length === 0 && <div className="empty-state">
 					<div className="empty-mark">{emptyIcon}</div>
 					<strong>{hasFilters ? `No matching ${tableTitle}` : `No ${tableTitle} yet`}</strong>
 					{hasFilters && <p>Try another search or clear the filters.</p>}
 				</div>}
-				{!loading && !error && result && result.itemList.length > 0 && <EducationTable label={title} columns={columns} records={result.itemList}
+				{result && result.itemList.length > 0 && <EducationTable label={title} columns={columns} records={result.itemList}
 					getId={getItemId} sort={sortOrder} setSort={setSort}/>}
 			</div>
 		</section>

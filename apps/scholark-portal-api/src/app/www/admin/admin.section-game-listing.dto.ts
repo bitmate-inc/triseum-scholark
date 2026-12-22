@@ -333,6 +333,9 @@ class AdminSectionGameListingCodeResponseDto {
 	@ApiProperty()
 	codeSuffix!: string;
 
+	@ApiPropertyOptional()
+	isEmailInvitation?: boolean;
+
 	@ApiProperty({ format: 'date-time' })
 	expiresAt!: Date;
 

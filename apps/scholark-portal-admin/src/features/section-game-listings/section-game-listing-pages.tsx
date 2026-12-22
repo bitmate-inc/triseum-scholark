@@ -28,11 +28,14 @@ import {
 } from 'react-router-dom';
 
 import { ActionConfirmation } from '../../components/action-confirmation';
+import { type AdminListPage, AdminListStatus } from '../../components/admin-list-status';
 import { AdminRecordPicker } from '../../components/admin-record-search';
 import { AdminSortSelect } from '../../components/admin-sort-select';
 import { adminTablePageSizes,AdminTablePagination } from '../../components/admin-table-pagination';
 import { DateField } from '../../components/date-field';
 import { EducationBreadcrumb } from '../../components/education-breadcrumb';
+import { EducationTable } from '../../components/education-table';
+import { getAcquisitionCodeDisplay } from '../../lib/acquisition-code-display';
 import {
 	type AdminGameListingPrice,
 	type AdminGameProfile,
@@ -149,7 +152,7 @@ export function SectionGameListingList({ institutionScope }: { institutionScope?
 	const debouncedSearch = useDebouncedSearch(search);
 	const isSearchPending = search.trim() !== debouncedSearch;
 	const [reloadKey, setReloadKey] = useState(0);
-	const [result, setResult] = useState<SectionGameListingListResponse>();
+	const [result, setResult] = useState<AdminListPage<SectionGameListingListResponse>>();
 	const [isCreateOpen, setCreateOpen] = useState(false);
 	const [error, setError] = useState<string>();
 	const [isLoading, setLoading] = useState(true);
@@ -176,7 +179,7 @@ export function SectionGameListingList({ institutionScope }: { institutionScope?
 			gameVersionId, designatedPayor, availability, pricing: pricingFilter, sort,
 		})
 			.then((value) => {
-				if (!controller.signal.aborted) setResult(value);
+				if (!controller.signal.aborted) setResult({ ...value, offset, limit: pageSize });
 			})
 			.catch((requestError: unknown) => {
 				if (controller.signal.aborted) {
@@ -271,18 +274,17 @@ export function SectionGameListingList({ institutionScope }: { institutionScope?
 					{sectionId && <Link to={'/sections/' + sectionId}>Filtered section <ExternalLink aria-hidden="true" size={13}/></Link>}
 				</div>}
 			</div>
-			{(totalItemCount > 0 || offset > 0) && <AdminTablePagination offset={offset} limit={pageSize} total={totalItemCount} loading={isLoading}
+			{(totalItemCount > 0 || offset > 0) && <AdminTablePagination offset={result?.offset ?? offset} limit={result?.limit ?? pageSize} requestedLimit={pageSize} total={totalItemCount} loading={isLoading || Boolean(error)}
 				onOffset={(value) => update({ offset: value ? String(value) : '' })}
 				onLimit={(value) => update({ limit: String(value), offset: '' })}/>}
 			<div className="table-frame">
-				{error && <div className="inline-error" role="alert"><AlertCircle size={17}/><span>{error}</span><Button onClick={() => setReloadKey((current) => current + 1)} size="sm" variant="outline">Try again</Button></div>}
-				{isLoading && <div aria-label="Loading section games" className="table-loading" role="status"><span/><span/><span/><span/></div>}
+				<AdminListStatus loading={isLoading} rowCount={result?.sectionGameListingList.length} label="section games" error={error} onRetry={() => setReloadKey((current) => current + 1)}/>
 				{!isLoading && !error && result?.sectionGameListingList.length === 0 && <div className="empty-state">
 					<div className="empty-mark"><Gamepad2 aria-hidden="true" size={20}/></div>
 					<strong>{hasFilters ? 'No matching section games' : 'No section games'}</strong>
 					<p>{hasFilters ? 'Try another search or clear the filters.' : 'Add a game to make it available to a section.'}</p>
 				</div>}
-				{!isLoading && !error && result && result.sectionGameListingList.length > 0 && <>
+				{result && result.sectionGameListingList.length > 0 && <>
 					<div className="assignment-list-columns">
 						<button className="education-sort-heading" type="button" onClick={() => update({ sort: sort === 'game-asc' ? 'game-desc' : 'game-asc', offset: '' })}>
 							Game {sort === 'game-asc' ? '↑' : sort === 'game-desc' ? '↓' : '↕'}
@@ -705,6 +707,7 @@ export function SectionGameListingDetailPage() {
 const discardEdits = { message: 'Discard your unsaved changes?', keepLabel: 'Keep editing', discardLabel: 'Discard changes' };
 
 function SectionGameListingDetails({ sectionGameListing: initialSectionGameListing, userList: initialUsers, acquisitionCodeList: initialCodes }: SectionGameListingDetail) {
+	const { fromHere } = useAdminNavigation();
 	const [sectionGameListing, setSectionGameListing] = useState(initialSectionGameListing);
 	const [section, setSection] = useState<Section>();
 	const { sectionId, courseId } = sectionGameListing;
@@ -870,23 +873,36 @@ function SectionGameListingDetails({ sectionGameListing: initialSectionGameListi
 				<div className="admin-panel-heading">
 					<h2 id="section-game-acquisition-code-title" tabIndex={-1}>Acquisition codes <span className="section-listing-count">{codeList.length}</span></h2>
 				</div>
-				<p className="section-listing-detail-note">{sectionGameListing.revisionOf
+				{!canGenerateCode && <p className="section-listing-detail-note">{sectionGameListing.revisionOf
 					? 'This listing shows previous terms and their existing codes.'
-					: 'Single-code generation is available for institution-paid listings.'}</p>
-				{canGenerateCode && <GenerateListingAcquisitionCode sectionGameListingId={sectionGameListing.id} onGenerated={async () => {
-					const detail = await getSectionGameListing(sectionGameListing.id);
-					setCodes(detail.acquisitionCodeList);
-				}}/>}
-				{codeList.length ? <ul className="section-listing-code-list">{codeList.map((code) => {
-					const expiry = Date.parse(code.expiresAt);
-					const codeState = code.revokedAt ? 'Revoked' : expiry <= now ? 'Expired' : 'Active';
-					return <li key={code.id}>
-						<Link to={'/acquisition-codes/' + code.id}><code>{code.code ?? 'Legacy code ending in ' + code.codeSuffix}</code></Link>
-						<span>{code.usedCount} redeemed</span>
-						<span>{code.revokedAt ? 'Revoked ' + formatDate(code.revokedAt) : (expiry <= now ? 'Expired ' : 'Expires ') + formatDate(code.expiresAt)}</span>
-						<span className={'section-listing-code-status is-' + codeState.toLowerCase()}>{codeState}</span>
-					</li>;
-				})}</ul> : <p className="section-listing-empty">No codes assigned.</p>}
+					: 'Code generation is available for institution-funded listings.'}</p>}
+				{canGenerateCode && <GenerateListingAcquisitionCode sectionGameListingId={sectionGameListing.id}
+					description={`${sectionGameListing.gameTitle} · ${sectionGameListing.sectionName}`} onGenerated={async () => {
+						const detail = await getSectionGameListing(sectionGameListing.id);
+						setCodes(detail.acquisitionCodeList);
+					}}/>}
+				{codeList.length ? <div className="table-frame acquisition-code-table-frame">
+					<EducationTable label="Listing acquisition codes" records={codeList} getId={(code) => code.id} columns={[
+						{
+							label: 'Code', cell: (code) => {
+								const display = getAcquisitionCodeDisplay(code);
+								return <div className="acquisition-table-cell">
+									<Link className="education-record-link" state={{ adminBack: { ...fromHere.adminBack, path: `${fromHere.adminBack.path}#section-game-acquisition-code-title` } }}
+										to={`/acquisition-codes/${code.id}`}>{display.fullCode ? <code>{display.fullCode}</code> : display.label}</Link>
+									{!display.fullCode && <small>{display.invitation ? 'Recipient-specific link' : 'Full code unavailable'}</small>}
+								</div>;
+							},
+						},
+						{
+							label: 'Status', cell: (code) => {
+								const status = code.revokedAt ? 'revoked' : Date.parse(code.expiresAt) <= now ? 'expired' : 'active';
+								return <span className={`acquisition-status is-${status}`}>{status}</span>;
+							},
+						},
+						{ label: 'Valid through', cell: (code) => <time dateTime={code.expiresAt}>{formatDate(code.expiresAt)}</time> },
+						{ label: 'Redeemed', cell: (code) => code.usedCount.toLocaleString() },
+					]}/>
+				</div> : <p className="section-listing-empty">No codes assigned.</p>}
 			</section>
 		</>
 	);

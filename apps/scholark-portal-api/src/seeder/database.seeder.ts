@@ -2,7 +2,11 @@ import type { EntityManager } from '@mikro-orm/core';
 import { Seeder } from '@mikro-orm/seeder';
 
 import { AcquisitionCode } from '../app/core/feature/education/model/acquisition.code.entity';
-import { digestAcquisitionCode, getAcquisitionCodeSuffix } from '../app/core/feature/education/model/acquisition.code.util';
+import {
+	digestAcquisitionCode,
+	encryptAcquisitionCode,
+	getAcquisitionCodeSuffix,
+} from '../app/core/feature/education/model/acquisition.code.util';
 import { Course } from '../app/core/feature/education/model/course.entity';
 import { Institution } from '../app/core/feature/education/model/institution.entity';
 import { Instructor } from '../app/core/feature/education/model/instructor.entity';
@@ -532,6 +536,7 @@ export class DatabaseSeeder extends Seeder {
 					transactionalEm.create(AcquisitionCode, {
 						codeDigest,
 						codeSuffix: getAcquisitionCodeSuffix(acquisitionCodeSeed.code),
+						encryptedCode: encryptAcquisitionCode(acquisitionCodeSeed.code),
 						sectionGameListing,
 						expiresAt: acquisitionCodeSeed.expiresAt,
 					});
@@ -540,6 +545,9 @@ export class DatabaseSeeder extends Seeder {
 						sectionGameListing,
 						expiresAt: acquisitionCodeSeed.expiresAt,
 					});
+					if (!acquisitionCode.recipientEmailDigest) {
+						acquisitionCode.encryptedCode ??= encryptAcquisitionCode(acquisitionCodeSeed.code);
+					}
 				}
 			}
 

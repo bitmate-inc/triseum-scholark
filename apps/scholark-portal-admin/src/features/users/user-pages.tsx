@@ -1,16 +1,25 @@
 import { Button } from '@repo/ui/button';
 import {
 	AlertCircle,
-	ChevronLeft,
-	ChevronRight,
+	ArrowLeft,
+	Gamepad2,
+	History,
 	RefreshCw,
 	Search,
 	ShieldCheck,
 	UserRound,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import {
+	Link,
+	useLocation,
+	useParams
+} from 'react-router-dom';
 
+import { type AdminListPage, AdminListStatus } from '../../components/admin-list-status';
+import { AdminRecordPicker } from '../../components/admin-record-search';
+import { adminTablePageSizes, AdminTablePagination } from '../../components/admin-table-pagination';
+import { EducationTable } from '../../components/education-table';
 import {
 	type AdminAccountUser,
 	type AdminAccountUserListResponse,
@@ -22,182 +31,259 @@ import {
 import { useAdminFilters, useAdminNavigation } from '../../lib/admin-navigation';
 import { useDebouncedSearch } from '../../lib/use-debounced-search';
 
-const pageSize = 10;
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
+const acquisitionLabels: Record<AdminBillingAcquisition['mechanism'], string> = {
+	user_paid: 'User paid',
+	institution_funded: 'Institution funded',
+	complimentary: 'Complimentary',
+};
+
+function getUserName(user: AdminAccountUser) {
+	return [user.firstName, user.lastName].filter(Boolean).join(' ');
+}
+
+function UserDate({ value }: { value?: string }) {
+	return value ? <time dateTime={value}>{dateFormat.format(new Date(value))}</time> : <span className="education-muted">Unknown</span>;
+}
+
+function UserStatus({ status }: { status: AdminAccountUser['status'] }) {
+	return <span className={`status-badge status-${status}`}>{status === 'active' ? 'Active' : 'Pending'}</span>;
+}
+
+function UserRole({ isAdmin }: { isAdmin: boolean }) {
+	return <span className={`user-access${isAdmin ? ' is-admin' : ''}`}>
+		{isAdmin && <ShieldCheck aria-hidden="true" size={14}/>}
+		{isAdmin ? 'Administrator' : 'Standard account'}
+	</span>;
+}
 
 export function UserListPage() {
 	const { params, update, offset } = useAdminFilters();
+	const { fromHere } = useAdminNavigation();
+	const limit = adminTablePageSizes.find((size) => size === Number(params.get('limit'))) ?? adminTablePageSizes[0];
 	const search = params.get('q') ?? '';
 	const debouncedSearch = useDebouncedSearch(search);
 	const isSearchPending = search.trim() !== debouncedSearch;
 	const status = params.get('status') ?? '';
 	const [reloadKey, setReloadKey] = useState(0);
-	const [result, setResult] = useState<AdminAccountUserListResponse>();
+	const [result, setResult] = useState<AdminListPage<AdminAccountUserListResponse>>();
 	const [error, setError] = useState<string>();
 	const [isLoading, setLoading] = useState(true);
 
 	useEffect(() => {
-		if (isSearchPending) {
-			setLoading(true);
-			setError(undefined);
-			return;
-		}
-		const controller = new AbortController();
 		setLoading(true);
 		setError(undefined);
-		getAdminAccountUserList(debouncedSearch, offset, status, controller.signal)
+		if (isSearchPending) return;
+
+		const controller = new AbortController();
+		void getAdminAccountUserList(debouncedSearch, offset, status, controller.signal, limit)
 			.then((value) => {
-				if (!controller.signal.aborted) setResult(value);
+				if (!controller.signal.aborted) setResult({ ...value, offset, limit });
 			})
-			.catch((requestError: unknown) => {
-				if (controller.signal.aborted) {
-					return;
-				}
-				setError(requestError instanceof Error ? requestError.message : 'Users could not be loaded.');
+			.catch((cause) => {
+				if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Users could not be loaded.');
 			})
 			.finally(() => {
 				if (!controller.signal.aborted) setLoading(false);
 			});
 
 		return () => controller.abort();
-	}, [offset, reloadKey, isSearchPending, status, debouncedSearch]);
+	}, [offset, limit, reloadKey, isSearchPending, status, debouncedSearch]);
 
-	const totalItemCount = result?.totalItemCount ?? 0;
-	const firstItem = totalItemCount === 0 ? 0 : offset + 1;
-	const lastItem = Math.min(offset + pageSize, totalItemCount);
-
-	return (
-		<section className="page-content" aria-labelledby="page-title">
-			<div className="page-heading">
-				<div>
-					<p className="eyebrow">Platform</p>
-					<h1 id="page-title">Users</h1>
-					<p className="page-description">Review portal accounts and administrator access.</p>
-				</div>
-				<Button className="refresh-button" onClick={() => setReloadKey(reloadKey + 1)} size="sm" type="button" variant="outline">
-					<RefreshCw size={15}/> Refresh
-				</Button>
-			</div>
-			<div className="table-toolbar">
-				<label className="search-field">
-					<Search aria-hidden="true" size={17}/>
-					<input aria-label="Search users" onChange={(event) => {
-						update({ q: event.target.value, offset: '' }, true);
-					}} placeholder="Search name or email" value={search}/>
-				</label>
-				<label className="status-filter"><span>Account</span><select aria-label="Filter users by account status" onChange={(event) => {
-					update({ status: event.target.value, offset: '' });
-				}} value={status}>
-					<option value="">All statuses</option>
-					<option value="active">Active</option>
-					<option value="pending">Pending</option>
-				</select></label>
-			</div>
-			<div className="table-frame">
-
-				{error && <div className="inline-error" role="alert"><AlertCircle size={17}/><span>{error}</span><Button onClick={() => setReloadKey(reloadKey + 1)} size="sm" variant="outline">Try again</Button></div>}
-				{isLoading && <div aria-label="Loading users" className="table-loading" role="status"><span/><span/><span/><span/></div>}
-				{!isLoading && !error && result?.userList.length === 0 && <div className="empty-state"><div className="empty-mark"><UserRound size={20}/></div><strong>No users found</strong><p>Try another name, email, or account status.</p></div>}
-				{!isLoading && !error && result && result.userList.length > 0 && <div aria-label="Users" role="table"><div className="institution-table-header users-table-header" role="row"><span role="columnheader">User</span><span role="columnheader">Account</span><span role="columnheader">Access</span><span role="columnheader">Created</span></div><div className="institution-rows" role="rowgroup">{result.userList.map((user) => <UserRow key={user.id} user={user}/>)}</div></div>}
-			</div>
-			<div className="table-pagination">
-				<span>{totalItemCount === 0 ? 'No users' : `Showing ${firstItem}–${lastItem} of ${totalItemCount}`}</span>
-				<div>
-					<Button aria-label="Previous page" disabled={offset === 0 || isLoading} onClick={() => update({ offset: String(Math.max(0, offset - pageSize)) })} size="icon" variant="outline"><ChevronLeft size={16}/></Button>
-					<Button aria-label="Next page" disabled={offset + pageSize >= totalItemCount || isLoading} onClick={() => update({ offset: String(offset + pageSize) })} size="icon" variant="outline"><ChevronRight size={16}/></Button>
-				</div>
-			</div>
-		</section>
-	);
-}
-
-function UserRow({ user }: { user: AdminAccountUser }) {
-	const { fromHere } = useAdminNavigation();
-	const displayName = [user.firstName, user.lastName].filter(Boolean).join(' ') || 'Name not provided';
-	const createdAt = user.createdAt ? dateFormat.format(new Date(user.createdAt)) : 'Unknown';
-	return (
-		<div className="institution-row users-row" role="row">
-			<div className="institution-name-cell" role="cell">
-				<div className="institution-row-mark"><UserRound size={16}/></div>
-				<div><Link state={fromHere} to={`/users/${user.id}`}>{displayName}</Link><span>{user.email}</span></div>
-			</div>
-			<span role="cell" className={`status-badge status-${user.status === 'active' ? 'active' : 'pending'}`}>{user.status}</span>
-			<span role="cell" className={`user-access${user.isAdmin ? ' is-admin' : ''}`}>{user.isAdmin && <ShieldCheck size={14}/>} {user.isAdmin ? 'Administrator' : 'Standard account'}</span>
-			<span className="user-created-date" role="cell">{createdAt}</span>
+	const total = result?.totalItemCount ?? 0;
+	return <section className="page-content user-admin-page" aria-labelledby="page-title">
+		<div className="page-heading">
+			<div><h1 id="page-title">Users</h1><p className="page-description">Review portal accounts, game access, and acquisition activity.</p></div>
+			<Button onClick={() => setReloadKey((key) => key + 1)} size="sm" type="button" variant="outline"><RefreshCw aria-hidden="true" size={15}/> Refresh</Button>
 		</div>
-	);
+		<div className="table-toolbar education-table-toolbar">
+			<label className="search-field"><Search aria-hidden="true" size={17}/>
+				<input aria-label="Search users" onChange={(event) => update({ q: event.target.value, offset: '' }, true)}
+					placeholder="Search name or email" type="search" value={search}/>
+			</label>
+			<label className="status-filter">Account<select aria-label="Filter users by account status" onChange={(event) => update({ status: event.target.value, offset: '' })} value={status}>
+				<option value="">All statuses</option><option value="active">Active</option><option value="pending">Pending</option>
+			</select></label>
+			{(search || status) && <Button onClick={() => update({ q: '', status: '', offset: '' })} size="sm" type="button" variant="ghost">Clear filters</Button>}
+		</div>
+		<div className="table-frame user-admin-table">
+			<AdminListStatus loading={isLoading} rowCount={result?.userList.length} label="users" error={error} onRetry={() => setReloadKey((key) => key + 1)}/>
+			{!isLoading && !error && result?.userList.length === 0 && <div className="empty-state"><div className="empty-mark"><UserRound aria-hidden="true" size={20}/></div>
+				<strong>{search || status ? 'No matching users' : 'No users yet'}</strong>
+			</div>}
+			{result && result.userList.length > 0 && <EducationTable label="Users" records={result.userList} getId={(user) => user.id} columns={[
+				{
+					label: 'User', cell: (user) => {
+						const name = getUserName(user);
+						return <div className="user-table-identity">
+							<span className="institution-row-mark"><UserRound aria-hidden="true" size={16}/></span>
+							<div><Link className="education-record-link" state={fromHere} to={`/users/${user.id}`}>{name || user.email}</Link>
+								{name && <small>{user.email}</small>}
+							</div>
+						</div>;
+					},
+				},
+				{ label: 'Account', cell: (user) => <UserStatus status={user.status}/> },
+				{ label: 'Portal role', cell: (user) => <UserRole isAdmin={user.isAdmin}/> },
+				{ label: 'Created', cell: (user) => <UserDate value={user.createdAt}/> },
+			]}/>}
+		</div>
+		{result && (total > limit || result.offset > 0 || offset > 0) && <AdminTablePagination offset={result.offset} limit={result.limit}
+			requestedLimit={limit} total={total} onOffset={(next) => update({ offset: next ? String(next) : '' })}
+			onLimit={(next) => update({ limit: String(next), offset: '' })} loading={isLoading || Boolean(error)}/>}
+	</section>;
 }
+
 export function UserDetailPage() {
 	const { id = '' } = useParams();
-	const { back, fromHere } = useAdminNavigation();
-	const { params, update, offset } = useAdminFilters();
-	const tab = params.get('tab') ?? 'overview';
-	const gameQuery = params.get('q') ?? '';
-	const gameId = tab === 'access' ? params.get('gameId') ?? undefined : undefined;
-	const debouncedGameQuery = useDebouncedSearch(gameQuery);
+	return <UserAccountPage id={id} key={id}/>;
+}
+
+function UserAccountPage({ id }: { id: string }) {
+	const { back } = useAdminNavigation();
 	const [user, setUser] = useState<AdminAccountUser>();
 	const [error, setError] = useState<string>();
-	const [acquisitions, setAcquisitions] = useState<{ acquisitionList: AdminBillingAcquisition[]; totalItemCount: number }>();
-	const [accessError, setAccessError] = useState<string>();
+	const [reload, setReload] = useState(0);
 
 	useEffect(() => {
 		const controller = new AbortController();
-		setUser(undefined);
 		setError(undefined);
-		getAdminAccountUser(id, controller.signal).then((value) => {
+		void getAdminAccountUser(id, controller.signal).then((value) => {
 			if (!controller.signal.aborted) setUser(value);
-		}).catch((requestError: Error) => {
-			if (!controller.signal.aborted) setError(requestError.message);
+		}).catch((cause) => {
+			if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'The account could not be loaded.');
 		});
 		return () => controller.abort();
-	}, [id]);
+	}, [id, reload]);
+
+	return <section aria-labelledby="page-title" className="page-content user-admin-page">
+		<Link className="back-link" state={back?.state} to={back?.path ?? '/users'}><ArrowLeft aria-hidden="true" size={15}/> {back ? 'Back' : 'Back to users'}</Link>
+		{error && <div className="detail-error" role="alert"><AlertCircle aria-hidden="true" size={18}/><span>{error}</span><Button onClick={() => setReload((key) => key + 1)} size="sm" type="button" variant="outline">Try again</Button></div>}
+		{!user && !error && <div className="detail-loading" role="status">Loading account…</div>}
+		{user && <UserDetails user={user}/>}
+	</section>;
+}
+
+const userTabs = [
+	['overview', 'Overview'],
+	['access', 'Game access'],
+	['activity', 'Activity'],
+] as const;
+
+function UserDetails({ user }: { user: AdminAccountUser }) {
+	const { search, state } = useLocation();
+	const requestedTab = new URLSearchParams(search).get('tab');
+	const tab = userTabs.find(([value]) => value === requestedTab)?.[0] ?? 'overview';
+	const name = getUserName(user);
+
+	return <>
+		<header className="detail-heading user-profile-heading">
+			<div className="detail-mark"><UserRound aria-hidden="true" size={22}/></div>
+			<div><h1 id="page-title">{name || user.email}</h1>{name && <p className="page-description">{user.email}</p>}</div>
+			<UserStatus status={user.status}/>
+		</header>
+		<nav aria-label="User workspace" className="game-workflow-tabs">
+			{userTabs.map(([value, label]) => <Link aria-current={tab === value ? 'page' : undefined} key={value} state={state} to={`?tab=${value}`}>{label}</Link>)}
+		</nav>
+		{tab === 'overview' ? <section className="detail-section" aria-labelledby="user-account-title">
+			<h2 id="user-account-title">Account details</h2>
+			<dl className="detail-grid">
+				<div><dt>Portal role</dt><dd><UserRole isAdmin={user.isAdmin}/></dd></div>
+				<div><dt>Created</dt><dd><UserDate value={user.createdAt}/></dd></div>
+			</dl>
+		</section> : <UserAcquisitions key={tab} userId={user.id} view={tab}/>}
+	</>;
+}
+
+function LicenseStatus({ acquisition }: { acquisition: AdminBillingAcquisition }) {
+	const now = Date.now();
+	const { licenseStartAt, licenseEndAt } = acquisition;
+	const status = licenseEndAt && Date.parse(licenseEndAt) <= now ? 'expired'
+		: licenseStartAt && Date.parse(licenseStartAt) > now ? 'scheduled'
+			: licenseEndAt ? 'active' : 'unknown';
+	return <span className={`user-license-status is-${status}`}>{status}</span>;
+}
+
+type UserAcquisitionPage = { acquisitionList: AdminBillingAcquisition[]; totalItemCount: number };
+
+function UserAcquisitions({ userId, view }: { userId: string; view: 'access' | 'activity' }) {
+	const { fromHere } = useAdminNavigation();
+	const { params, update, offset } = useAdminFilters();
+	const isAccess = view === 'access';
+	const gameId = isAccess ? params.get('gameId') ?? '' : '';
+	const query = params.get('q') ?? '';
+	const mechanism = isAccess ? '' : params.get('mechanism') ?? '';
+	const limit = adminTablePageSizes.find((size) => size === Number(params.get('limit'))) ?? adminTablePageSizes[0];
+	const debouncedQuery = useDebouncedSearch(query);
+	const searchPending = query.trim() !== debouncedQuery;
+	const [result, setResult] = useState<AdminListPage<UserAcquisitionPage>>();
+	const [error, setError] = useState<string>();
+	const [loading, setLoading] = useState(true);
+	const [reload, setReload] = useState(0);
 
 	useEffect(() => {
-		const controller = new AbortController();
-		setAcquisitions(undefined);
-		setAccessError(undefined);
-		if (tab === 'overview') return;
-		getAdminAcquisitionList(tab === 'access' ? debouncedGameQuery : '', offset, '', controller.signal, { userId: id, gameId }).then((value) => {
-			if (!controller.signal.aborted) setAcquisitions(value);
-		}).catch((requestError: Error) => {
-			if (!controller.signal.aborted) setAccessError(requestError.message);
-		});
-		return () => controller.abort();
-	}, [debouncedGameQuery, gameId, id, offset, tab]);
+		setLoading(true);
+		setError(undefined);
+		if (searchPending) return;
 
-	const name = user && [user.firstName, user.lastName].filter(Boolean).join(' ');
-	return <section aria-labelledby="page-title" className="page-content">
-		<Link className="back-link" state={back?.state} to={back?.path ?? '/users'}><ChevronLeft size={15}/> {back ? 'Back' : 'Users'}</Link>
-		{error && <div className="detail-error" role="alert">{error}</div>}
-		{!user && !error && <p role="status">Loading account…</p>}
-		{user && <>
-			<div className="page-heading"><div><h1 id="page-title">{name || user.email}</h1>{name && <p>{user.email}</p>}</div><span className={`status-badge status-${user.status}`}>{user.status}</span></div>
-			<div aria-label="User workspace" className="billing-tabs" role="group">
-				{[['overview', 'Overview'], ['access', 'Game access'], ['activity', 'Activity']].map(([value, label]) => <button aria-pressed={tab === value} key={value} onClick={() => update({ tab: value, offset: '', q: '', gameId: '' })} type="button">{label}</button>)}
-			</div>
-			{tab === 'overview' ? <section className="detail-section">
-				<h2>Account details</h2>
-				<dl className="detail-grid"><div><dt>Email</dt><dd>{user.email}</dd></div><div><dt>Portal role</dt><dd>{user.isAdmin ? 'Administrator' : 'Standard account'}</dd></div><div><dt>Created</dt><dd>{user.createdAt ? dateFormat.format(new Date(user.createdAt)) : 'Unknown'}</dd></div></dl>
-			</section> : <section className="detail-section">
-				<h2>{tab === 'access' ? 'Game licenses' : 'Acquisition activity'}</h2>
-				{gameId && <Button onClick={() => update({ gameId: '', offset: '', q: '' })} size="sm" type="button" variant="outline">Show all games</Button>}
-				{tab === 'access' && !gameId && <label className="search-field"><Search aria-hidden="true" size={16}/><input aria-label="Filter game access" onChange={(event) => update({ q: event.target.value, offset: '' }, true)} placeholder="Search by game" value={gameQuery}/></label>}
-				{accessError && <p role="alert">{accessError}</p>}
-				{!acquisitions && !accessError && <p role="status">Loading acquisitions…</p>}
-				{acquisitions?.acquisitionList.length === 0 && <p>No matching acquisitions.</p>}
-				{acquisitions && <ul className="related-record-list">{acquisitions.acquisitionList.map((item) => {
-					const now = Date.now();
-					const status = item.licenseEndAt && Date.parse(item.licenseEndAt) <= now ? 'Expired' : item.licenseStartAt && Date.parse(item.licenseStartAt) > now ? 'Scheduled' : item.licenseEndAt ? 'Active' : 'Unknown';
-					return <li key={item.id}>
-						<Link state={fromHere} to={`/billing/acquisitions/${item.id}`}>{item.gameTitle}</Link>
-						<small>{item.mechanism.replaceAll('_', ' ')} · {tab === 'access' ? `${status}${item.licenseEndAt ? ` · Ends ${dateFormat.format(new Date(item.licenseEndAt))}` : ''}` : item.createdAt ? dateFormat.format(new Date(item.createdAt)) : 'Date unavailable'}</small>
-					</li>;
-				})}</ul>}
-				{acquisitions && (offset > 0 || acquisitions.totalItemCount > pageSize) && <div className="table-pagination">
-					<Button disabled={!offset} onClick={() => update({ offset: String(Math.max(0, offset - pageSize)) })} size="sm" type="button" variant="outline">Previous</Button>
-					<Button disabled={offset + pageSize >= acquisitions.totalItemCount} onClick={() => update({ offset: String(offset + pageSize) })} size="sm" type="button" variant="outline">Next</Button>
-				</div>}
-			</section>}
-		</>}
+		const controller = new AbortController();
+		void getAdminAcquisitionList(debouncedQuery, offset, mechanism, controller.signal, { userId, gameId }, limit)
+			.then((value) => {
+				if (!controller.signal.aborted) setResult({ ...value, offset, limit });
+			})
+			.catch((cause) => {
+				if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Acquisitions could not be loaded.');
+			})
+			.finally(() => {
+				if (!controller.signal.aborted) setLoading(false);
+			});
+
+		return () => controller.abort();
+	}, [debouncedQuery, gameId, limit, mechanism, offset, reload, searchPending, userId]);
+
+	const title = isAccess ? 'Game licenses' : 'Acquisition activity';
+	const hasFilters = Boolean(query || gameId || mechanism);
+	const records = result?.acquisitionList ?? [];
+	const total = result?.totalItemCount ?? 0;
+	const gameColumn = {
+		label: 'Game', cell: (item: AdminBillingAcquisition) => <Link className="education-record-link" state={fromHere} to={`/billing/acquisitions/${item.id}`}>{item.gameTitle}</Link>,
+	};
+	const methodColumn = { label: 'Acquisition method', cell: (item: AdminBillingAcquisition) => acquisitionLabels[item.mechanism] };
+
+	return <section aria-labelledby="user-acquisition-title">
+		<div className="education-list-heading"><h2 id="user-acquisition-title">{title}</h2></div>
+		<div className="table-toolbar education-table-toolbar assignment-list-record-filters">
+			<label className="search-field"><Search aria-hidden="true" size={16}/>
+				<input aria-label={isAccess ? 'Filter game access' : 'Search acquisition activity'} onChange={(event) => update({ q: event.target.value, offset: '' }, true)}
+					placeholder="Search by game" type="search" value={query}/>
+			</label>
+			{isAccess ? <AdminRecordPicker clearable emptyLabel="All games" kind="games" label="Game" value={gameId}
+				onChange={(record) => update({ gameId: record?.id ?? '', q: '', offset: '' })}/>
+				: <label className="status-filter">Method<select aria-label="Filter acquisition method" value={mechanism} onChange={(event) => update({ mechanism: event.target.value, offset: '' })}>
+					<option value="">All methods</option>
+					{Object.entries(acquisitionLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+				</select></label>}
+			{hasFilters && <Button onClick={() => update({ q: '', gameId: '', mechanism: '', offset: '' })} size="sm" type="button" variant="ghost">Clear filters</Button>}
+		</div>
+		<div className="table-frame user-admin-table">
+			<AdminListStatus loading={loading} rowCount={records.length} label={isAccess ? 'game licenses' : 'acquisitions'} error={error} onRetry={() => setReload((key) => key + 1)}/>
+			{!loading && !error && result && !records.length && <div className="empty-state"><div className="empty-mark">
+				{isAccess ? <Gamepad2 aria-hidden="true" size={20}/> : <History aria-hidden="true" size={20}/>}
+			</div><strong>{hasFilters ? (isAccess ? 'No matching game licenses' : 'No matching acquisitions') : isAccess ? 'No game licenses yet' : 'No acquisitions yet'}</strong></div>}
+			{records.length > 0 && <EducationTable label={title} records={records} getId={(item) => item.id} columns={isAccess ? [
+				gameColumn,
+				{ label: 'License status', cell: (item) => <LicenseStatus acquisition={item}/> },
+				{ label: 'Starts', cell: (item) => <UserDate value={item.licenseStartAt}/> },
+				{ label: 'Ends', cell: (item) => <UserDate value={item.licenseEndAt}/> },
+				methodColumn,
+			] : [
+				gameColumn,
+				methodColumn,
+				{ label: 'Acquired', cell: (item) => <UserDate value={item.createdAt}/> },
+			]}/>}
+		</div>
+		{result && (total > limit || result.offset > 0 || offset > 0) && <AdminTablePagination offset={result.offset} limit={result.limit}
+			requestedLimit={limit} total={total} onOffset={(next) => update({ offset: next ? String(next) : '' })}
+			onLimit={(next) => update({ limit: String(next), offset: '' })} loading={loading || Boolean(error)}/>}
 	</section>;
 }
