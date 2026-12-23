@@ -3,6 +3,7 @@ import { Modal } from '@repo/ui/modal';
 import {
 	AlertCircle,
 	ArrowLeft,
+	Building2,
 	Check,
 	ExternalLink,
 	Gamepad2,
@@ -34,6 +35,7 @@ import { AdminSortSelect } from '../../components/admin-sort-select';
 import { adminTablePageSizes,AdminTablePagination } from '../../components/admin-table-pagination';
 import { DateField } from '../../components/date-field';
 import { EducationBreadcrumb } from '../../components/education-breadcrumb';
+import { EducationDirectoryHeading } from '../../components/education-directory-heading';
 import { EducationTable } from '../../components/education-table';
 import { getAcquisitionCodeDisplay } from '../../lib/acquisition-code-display';
 import {
@@ -56,7 +58,12 @@ import {
 } from '../../lib/admin-api';
 import { useAdminFilters, useAdminNavigation } from '../../lib/admin-navigation';
 import { getAdminSort, sectionGameSortOptions } from '../../lib/admin-sort';
-import { sectionGamesPath, useEducationNavigation } from '../../lib/education-navigation';
+import {
+	institutionGameListingsPath,
+	isEducationDirectoryPath,
+	sectionGamesPath,
+	useEducationNavigation
+} from '../../lib/education-navigation';
 import { formatLicenseTerms } from '../../lib/format-license-terms';
 import { gameVersionSupportSuffix } from '../../lib/game-version-support';
 import { listingFilterOptions } from '../../lib/listing-filters';
@@ -133,7 +140,9 @@ export function SectionGameListingListPage() {
 
 export function SectionGameListingList({ institutionScope }: { institutionScope?: string }) {
 	const { params: searchParams, update, offset: requestedOffset } = useAdminFilters();
-	const { back, fromHere } = useAdminNavigation();
+	const { back: adminBack } = useAdminNavigation();
+	const { back: educationBack, fromHere } = useEducationNavigation();
+	const back = adminBack ?? educationBack;
 	const navigate = useNavigate();
 	const institutionId = institutionScope ?? searchParams.get('institutionId') ?? '';
 	const sectionId = searchParams.get('sectionId') ?? '';
@@ -195,22 +204,28 @@ export function SectionGameListingList({ institutionScope }: { institutionScope?
 	}, [sectionId, institutionId, listingFilter, offset, pageSize, reloadKey, isSearchPending, debouncedSearch, gameId, gameVersionId, designatedPayor, availability, pricingFilter, sort]);
 
 	const totalItemCount = result?.totalItemCount ?? 0;
+	const returnLink = back && !isEducationDirectoryPath(back.path) ? back : undefined;
 	const hasFilters = Boolean(search || listingFilter || availability || (!institutionScope && institutionId) || sectionId || gameId || gameVersionId || designatedPayor || pricingFilter);
 
+	const listingActions = <>
+		<Button aria-label="Refresh game listings" disabled={isLoading} onClick={() => setReloadKey((current) => current + 1)}
+			size="icon" type="button" variant="outline"><RefreshCw aria-hidden="true" size={15}/></Button>
+		<Button onClick={() => setCreateOpen(true)} size="sm" type="button"><Plus aria-hidden="true" size={14}/> {institutionScope ? 'Assign a game' : 'Add listing'}</Button>
+	</>;
+
 	return (
-		<section className={institutionScope ? 'assignment-list-page' : 'page-content assignment-list-page'} aria-labelledby={institutionScope ? 'institution-listings-title' : 'page-title'}>
-			{!institutionScope && back && <Link className="back-link" state={back.state} to={back.path}><ArrowLeft size={15}/> Back</Link>}
-			<div className={institutionScope ? 'education-list-heading' : 'page-heading'}>
-				{institutionScope ? <h2 id="institution-listings-title">Game listings</h2> : <div>
-					<p className="eyebrow">Education</p>
-					<h1 id="page-title">Section games</h1>
-				</div>}
-				<div className="institution-heading-actions">
-					<Button aria-label="Refresh section games" disabled={isLoading} onClick={() => setReloadKey((current) => current + 1)} size="icon" type="button" variant="outline"><RefreshCw size={15}/></Button>
-					<Button onClick={() => setCreateOpen(true)} size="sm" type="button"><Plus size={14}/> {institutionScope ? 'Assign a game' : 'Add section game'}</Button>
-				</div>
-			</div>
-			{isCreateOpen && <Modal title={institutionScope ? 'Assign a game' : 'Add section game'} className="section-listing-modal" closeLabel="Close section game editor" onClose={() => setCreateOpen(false)}>
+		<section className={institutionScope ? 'assignment-list-page' : 'page-content assignment-list-page education-page'} aria-labelledby={institutionScope ? 'institution-listings-title' : 'page-title'}>
+			{institutionScope ? <div className="education-list-heading">
+				<h2 id="institution-listings-title">Game listings</h2>
+				<div className="institution-heading-actions">{listingActions}</div>
+			</div> : <EducationDirectoryHeading path="/section-game-listings">{listingActions}</EducationDirectoryHeading>}
+			{!institutionScope && (returnLink || institutionId) && <nav aria-label="Education navigation" className="education-return-links">
+				{returnLink && <Link className="back-link" state={returnLink.state} to={returnLink.path}>
+					<ArrowLeft aria-hidden="true" size={15}/> {returnLink.path.startsWith('/games/') ? 'Back to availability' : 'Back to previous view'}
+				</Link>}
+				{institutionId && <Link className="back-link" to={institutionGameListingsPath(institutionId)}><Building2 aria-hidden="true" size={15}/> Back to institution</Link>}
+			</nav>}
+			{isCreateOpen && <Modal title={institutionScope ? 'Assign a game' : 'Add game listing'} className="section-listing-modal" closeLabel="Close section game editor" onClose={() => setCreateOpen(false)}>
 				<SectionGameListingForm
 					initialSectionId={sectionId}
 					initialGameVersionId={gameVersionId}
@@ -268,10 +283,9 @@ export function SectionGameListingList({ institutionScope }: { institutionScope?
 						{gameVersions?.map((version) => <option key={version.id} value={version.id}>{version.publisherVersion}</option>)}
 					</select></label>}
 				</div>
-				{((!institutionScope && institutionId) || sectionId || gameId) && <div className="assignment-list-scope">
+				{(sectionId || gameId) && <div className="assignment-list-scope">
 					{gameId && <Link to={'/games/' + gameId + '?tab=availability'}>Game availability <ExternalLink aria-hidden="true" size={13}/></Link>}
-					{!institutionScope && institutionId && <Link to={'/institutions/' + institutionId}>Filtered institution <ExternalLink aria-hidden="true" size={13}/></Link>}
-					{sectionId && <Link to={'/sections/' + sectionId}>Filtered section <ExternalLink aria-hidden="true" size={13}/></Link>}
+					{sectionId && <Link state={fromHere} to={sectionGamesPath(sectionId)}>Open section listings <ExternalLink aria-hidden="true" size={13}/></Link>}
 				</div>}
 			</div>
 			{(totalItemCount > 0 || offset > 0) && <AdminTablePagination offset={result?.offset ?? offset} limit={result?.limit ?? pageSize} requestedLimit={pageSize} total={totalItemCount} loading={isLoading || Boolean(error)}
@@ -611,9 +625,7 @@ export function SectionGameListingRow({ sectionGameListing: listing, sectionCont
 	sectionContext?: { courseName?: string };
 	hideInstitution?: boolean;
 }) {
-	const { fromHere: adminFromHere } = useAdminNavigation();
-	const { fromHere: educationFromHere } = useEducationNavigation();
-	const fromHere = sectionContext ? educationFromHere : adminFromHere;
+	const { fromHere } = useEducationNavigation();
 	const href = '/section-game-listings/' + listing.id;
 	const state = listingState(listing);
 	const statusLabel = listing.revisionOf ? 'Previous terms' : state === 'unpublished' ? 'Draft' : state === 'active' ? 'Published' : state;
@@ -634,8 +646,8 @@ export function SectionGameListingRow({ sectionGameListing: listing, sectionCont
 				{sectionContext?.courseName && <small>{sectionContext.courseName}</small>}
 			</div>
 			{!sectionContext && <div className="assignment-list-section">
-				<Link state={educationFromHere} to={'/sections/' + listing.sectionId}>{listing.sectionName}</Link>
-				{!hideInstitution && <Link className="assignment-institution" state={educationFromHere} to={'/institutions/' + listing.institution.id}>{listing.institution.name}</Link>}
+				<Link state={fromHere} to={sectionGamesPath(listing.sectionId, listing.courseId)}>{listing.sectionName}</Link>
+				{!hideInstitution && <Link className="assignment-institution" state={fromHere} to={institutionGameListingsPath(listing.institution.id)}>{listing.institution.name}</Link>}
 			</div>}
 			<div className="assignment-list-access">
 				<strong>{institutionPays ? 'Institution pays' : 'Student pays'}</strong>
@@ -661,7 +673,7 @@ export function SectionGameListingRow({ sectionGameListing: listing, sectionCont
 export function SectionGameListingDetailPage() {
 	const { id = '' } = useParams();
 	const { hash, state } = useLocation();
-	const { back: educationBack } = useEducationNavigation();
+	const { back: educationBack, ancestorTo } = useEducationNavigation();
 	const { back: adminBack } = useAdminNavigation();
 	const back = adminBack ?? educationBack;
 	const returnPath = state?.availabilityPath;
@@ -694,9 +706,28 @@ export function SectionGameListingDetailPage() {
 		target?.scrollIntoView({ block: 'start' });
 	}, [detail, hash]);
 
+	const listing = detail?.sectionGameListing;
+	const institutionPath = listing && institutionGameListingsPath(listing.institution.id);
+	const savedInstitution = institutionPath ? ancestorTo(institutionPath) : undefined;
+	const institutionTarget = savedInstitution && new URLSearchParams(savedInstitution.path.split('?')[1]).get('tab') === 'section-games'
+		? savedInstitution.path : institutionPath;
+	const [backPathname, backQuery] = back?.path.split('?') ?? [];
+	const returnsToInstitution = Boolean(institutionPath && backPathname === institutionPath.split('?')[0] && new URLSearchParams(backQuery).get('tab') === 'section-games');
+	const backPath = back?.path ?? availabilityPath ?? (listing ? sectionGamesPath(listing.sectionId, listing.courseId) : '/section-game-listings');
+	let backLabel = 'Back to section game listings';
+	if (returnsToInstitution) backLabel = 'Back to institution';
+	else if (backPath === availabilityPath) backLabel = 'Back to availability';
+	else if (backPath.startsWith('/sections/')) backLabel = 'Back to section listings';
+	else if (backPath.startsWith('/billing/reports')) backLabel = 'Back to acquisition reports';
+	else if (backPath.startsWith('/billing/acquisitions/')) backLabel = 'Back to acquisition';
+
 	return (
-		<section className="page-content" aria-labelledby="page-title">
-			<Link className="back-link" state={back?.state ?? state?.gameNavigationState} to={back?.path ?? availabilityPath ?? (detail ? sectionGamesPath(detail.sectionGameListing.sectionId) : '/section-game-listings')}><ArrowLeft size={15}/> {back ? 'Back' : availabilityPath ? 'Back to availability' : 'Game listings'}</Link>
+		<section className="page-content education-page" aria-labelledby="page-title">
+			<nav aria-label="Education navigation" className="education-return-links">
+				<Link className="back-link" state={back?.state ?? state?.gameNavigationState} to={backPath}><ArrowLeft aria-hidden="true" size={15}/> {backLabel}</Link>
+				{institutionTarget && !returnsToInstitution && <Link className="back-link" state={savedInstitution?.state}
+					to={institutionTarget}><Building2 aria-hidden="true" size={15}/> Back to institution</Link>}
+			</nav>
 			{error && <div className="detail-error" role="alert"><AlertCircle size={18}/>{error}</div>}
 			{!error && !detail && <div className="detail-loading" role="status">Loading section game...</div>}
 			{detail && <SectionGameListingDetails key={detail.sectionGameListing.id} {...detail}/>}
@@ -760,11 +791,11 @@ function SectionGameListingDetails({ sectionGameListing: initialSectionGameListi
 	const now = Date.now();
 	return (
 		<>
-			<header className="detail-heading section-listing-detail-heading">
+			<header className="detail-heading section-listing-detail-heading education-record-heading">
 				<div className="detail-mark"><Gamepad2 aria-hidden="true" size={22}/></div>
 				<div>
 					<EducationBreadcrumb current={sectionGameListing.gameTitle} items={[
-						{ label: sectionGameListing.institution.name, path: '/institutions/' + sectionGameListing.institution.id },
+						{ label: sectionGameListing.institution.name, path: institutionGameListingsPath(sectionGameListing.institution.id) },
 						...(linkedCourse ? [{ label: linkedCourse.name, path: '/courses/' + linkedCourse.id }] : []),
 						{ label: sectionGameListing.sectionName, path: sectionGamesPath(sectionId, linkedCourse?.id) },
 					]}/>

@@ -33,6 +33,7 @@ import { AdminRecordPicker } from '../../components/admin-record-search';
 import { AdminSortSelect } from '../../components/admin-sort-select';
 import { adminTablePageSizes,AdminTablePagination } from '../../components/admin-table-pagination';
 import { EducationBreadcrumb } from '../../components/education-breadcrumb';
+import { EducationDirectoryHeading } from '../../components/education-directory-heading';
 import { EducationTable } from '../../components/education-table';
 import {
 	type Course,
@@ -64,6 +65,7 @@ import {
 	scopedSectionGameSortOptions
 } from '../../lib/admin-sort';
 import {
+	isEducationDirectoryPath,
 	sectionGamesPath,
 	useEducationCreate,
 	useEducationListFilters,
@@ -142,16 +144,14 @@ export function SectionListPage() {
 
 	return (
 		<section className="page-content assignment-list-page education-page" aria-labelledby="page-title">
-			{back && <Link className="back-link" state={back.state} to={back.path}><ArrowLeft size={15}/> Back</Link>}
-			<div className="page-heading">
-				<h1 id="page-title">Sections</h1>
-				<div className="institution-heading-actions">
-					<Link className="education-secondary-link" to="/institutions">Institutions</Link>
-					<Button aria-label="Refresh sections" disabled={loading} onClick={() => setReloadKey((key) => key + 1)}
-						size="icon" type="button" variant="outline"><RefreshCw size={15}/></Button>
-					<Button onClick={() => setCreateOpen(true)} size="sm" type="button"><Plus size={15}/> Add section</Button>
-				</div>
-			</div>
+			<EducationDirectoryHeading path="/sections">
+				<Button aria-label="Refresh sections" disabled={loading} onClick={() => setReloadKey((key) => key + 1)}
+					size="icon" variant="outline"><RefreshCw aria-hidden="true" size={15}/></Button>
+				<Button onClick={() => setCreateOpen(true)} size="sm" type="button"><Plus aria-hidden="true" size={15}/> Add section</Button>
+			</EducationDirectoryHeading>
+			{back && !isEducationDirectoryPath(back.path) && <nav aria-label="Education navigation" className="education-return-links">
+				<Link className="back-link" state={back.state} to={back.path}><ArrowLeft aria-hidden="true" size={15}/> Back to previous view</Link>
+			</nav>}
 			{isCreateOpen && <SectionForm
 				initialInstitutionId={institutionId || undefined}
 				initialCourseId={courseId || undefined}
@@ -209,7 +209,7 @@ export function SectionListPage() {
 
 export function SectionDetailPage() {
 	const { id = '' } = useParams();
-	const { back: educationBack } = useEducationNavigation();
+	const { back: educationBack, ancestorTo } = useEducationNavigation();
 	const { back: adminBack } = useAdminNavigation();
 	const back = adminBack ?? educationBack;
 	const [section, setSection] = useState<Section>();
@@ -233,9 +233,21 @@ export function SectionDetailPage() {
 		return () => controller.abort();
 	}, [id]);
 
+	const institution = section && ancestorTo(`/institutions/${section.institution.id}?tab=sections`);
+	const returnsToInstitution = institution && back?.path === institution.path;
+	const returnLink = returnsToInstitution ? undefined : back;
+	let returnLabel = 'Back to previous view';
+	if (returnLink?.path.startsWith('/courses/')) returnLabel = 'Back to course';
+	else if (returnLink?.path.startsWith('/section-game-listings')) returnLabel = 'Back to game listings';
+	else if (returnLink?.path.startsWith('/sections?') || returnLink?.path === '/sections') returnLabel = 'Back to sections';
+
 	return (
 		<section className="page-content education-page" aria-labelledby="page-title">
-			{(back || !section) && <Link className="back-link" state={back?.state} to={back?.path ?? '/institutions'}><ArrowLeft size={15}/> {back ? 'Back' : 'Institutions'}</Link>}
+			<nav aria-label="Education navigation" className="education-return-links">
+				{returnLink && <Link className="back-link" state={returnLink.state} to={returnLink.path}><ArrowLeft aria-hidden="true" size={15}/> {returnLabel}</Link>}
+				{institution && <Link className="back-link" state={institution.state} to={institution.path}><ArrowLeft aria-hidden="true" size={15}/> Back to institution</Link>}
+				{!returnLink && !institution && <Link className="back-link" to="/institutions"><ArrowLeft aria-hidden="true" size={15}/> Institutions</Link>}
+			</nav>
 			{error && <div className="detail-error" role="alert"><AlertCircle size={18}/>{error}</div>}
 			{!error && !section && <div className="detail-loading" role="status">Loading section...</div>}
 			{section && <div className="institution-selected-detail section-detail-page-card">

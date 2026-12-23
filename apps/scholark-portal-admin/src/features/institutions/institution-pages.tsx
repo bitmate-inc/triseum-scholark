@@ -36,6 +36,7 @@ import { type AdminListPage, AdminListStatus } from '../../components/admin-list
 import { AdminSortSelect } from '../../components/admin-sort-select';
 import { AdminTablePagination } from '../../components/admin-table-pagination';
 import { EducationBreadcrumb } from '../../components/education-breadcrumb';
+import { EducationDirectoryHeading } from '../../components/education-directory-heading';
 import { type EducationColumn, EducationTable } from '../../components/education-table';
 import {
 	type Course,
@@ -198,15 +199,10 @@ export function InstitutionListPage() {
 
 	return (
 		<section className="page-content education-page assignment-list-page" aria-labelledby="page-title">
-			<div className="page-heading">
-				<h1 id="page-title">Institutions</h1>
-				<div className="institution-heading-actions">
-					<Link className="education-secondary-link" to="/sections">All sections</Link>
-					<Link className="education-secondary-link" to="/section-game-listings">Game listings</Link>
-					<Button aria-label="Refresh institutions" disabled={loading} onClick={() => setReloadKey((current) => current + 1)} size="icon" variant="outline"><RefreshCw size={15}/></Button>
-					<Button onClick={() => setCreateOpen(true)} size="sm"><Plus size={14}/> Add institution</Button>
-				</div>
-			</div>
+			<EducationDirectoryHeading path="/institutions">
+				<Button aria-label="Refresh institutions" disabled={loading} onClick={() => setReloadKey((current) => current + 1)} size="icon" variant="outline"><RefreshCw aria-hidden="true" size={15}/></Button>
+				<Button onClick={() => setCreateOpen(true)} size="sm"><Plus aria-hidden="true" size={14}/> Add institution</Button>
+			</EducationDirectoryHeading>
 			{isCreateOpen && <Modal title="Create institution" className="institution-editor-modal" closeLabel="Close institution editor" onClose={() => setCreateOpen(false)}>
 				<InstitutionForm
 					onCancel={() => setCreateOpen(false)}
@@ -433,10 +429,18 @@ function InstitutionDetails({
 					searchPlaceholder="Search by section name or code"
 					title="Sections"
 					columns={[
-						{ label: 'Section', sort: ['', 'name-desc'], cell: (section) => <Link className="education-record-link" state={fromHere} to={'/sections/' + section.id}>{section.name}</Link> },
+						{ label: 'Section', sort: ['', 'name-desc'], cell: (section) => <Link className="education-record-link" state={fromHere} to={sectionGamesPath(section.id)}>{section.name}</Link> },
 						{ label: 'Code', sort: ['code-asc', 'code-desc'], cell: (section) => section.code },
 						{ label: 'Courses', cell: (section) => section.courseList.map((course) => course.name).join(', ') || 'No linked courses' },
 						{ label: 'Status', cell: (section) => <span className={`status-badge status-${section.status}`}>{section.status}</span> },
+						{
+							label: 'Actions',
+							cell: (section) => institution.status === 'active' && section.status === 'active' && <Link className="education-assign-link"
+								aria-label={'Assign a game to ' + section.name} state={fromHere}
+								to={sectionGamesPath(section.id, section.courseList.length === 1 ? section.courseList[0]?.id : undefined, true)}>
+								<Plus aria-hidden="true" size={14}/> Assign a game
+							</Link>,
+						},
 					]}
 					sortable
 				/>}

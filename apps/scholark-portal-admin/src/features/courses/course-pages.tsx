@@ -384,6 +384,13 @@ function CourseSections({ course }: { course: Course }) {
 					{ label: 'Code', sort: ['code-asc', 'code-desc'], cell: (section) => section.code },
 					{ label: 'Language', cell: (section) => section.language.toUpperCase() },
 					{ label: 'Status', cell: (section) => <span className={'status-badge status-' + section.status}>{section.status}</span> },
+					{
+						label: 'Actions',
+						cell: (section) => canCreate && section.status === 'active' && <Link className="education-assign-link"
+							aria-label={'Assign a game to ' + section.name} state={fromHere} to={sectionGamesPath(section.id, course.id, true)}>
+							<Plus aria-hidden="true" size={14}/> Assign a game
+						</Link>,
+					},
 				]}
 			/>}
 		</div>

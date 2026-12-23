@@ -2,6 +2,16 @@ import { useLocation, useSearchParams } from 'react-router-dom';
 
 import { adminTablePageSizes } from '../components/admin-table-pagination';
 
+export const educationDirectoryTitles = {
+	'/institutions': 'Institutions',
+	'/sections': 'Sections',
+	'/section-game-listings': 'Game listings',
+};
+
+export function isEducationDirectoryPath(path: string): boolean {
+	return Object.hasOwn(educationDirectoryTitles, path.split('?')[0]);
+}
+
 type EducationNavigationState = {
 	educationBack?: { path: string; state: EducationNavigationState | null };
 };
@@ -16,21 +26,26 @@ export function useEducationNavigation() {
 	return {
 		back: navigation?.educationBack,
 		fromHere: { educationBack: { path, state: navigation } } satisfies EducationNavigationState,
-		ancestorTo(target: string) {
+		ancestorTo(target: string, fallbackState: EducationNavigationState | null = null) {
 			const targetPathname = target.split('?')[0];
 			let ancestor = navigation?.educationBack;
 			while (ancestor) {
 				if (ancestor.path.split('?')[0] === targetPathname) return ancestor;
 				ancestor = ancestor.state?.educationBack;
 			}
-			return { path: target, state: null };
+			return { path: target, state: fallbackState };
 		},
 	};
 }
 
-export function sectionGamesPath(sectionId: string, courseId?: string): string {
+export function institutionGameListingsPath(institutionId: string): string {
+	return `/institutions/${institutionId}?tab=section-games`;
+}
+
+export function sectionGamesPath(sectionId: string, courseId?: string, assign = false): string {
 	const params = new URLSearchParams({ tab: 'games' });
 	if (courseId) params.set('courseId', courseId);
+	if (assign) params.set('assign', '1');
 	return `/sections/${sectionId}?${params}`;
 }
 

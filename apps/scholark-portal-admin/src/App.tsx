@@ -48,6 +48,7 @@ import {
 	getAdminSupportTicketList,
 	getSectionGameListingList
 } from './lib/admin-api';
+import { educationDirectoryTitles } from './lib/education-navigation';
 
 function lazyPage<T extends Record<K, ComponentType>, K extends keyof T>(
 	load: () => Promise<T>,
@@ -122,9 +123,9 @@ function isEducationWorkflow(pathname: string) {
 
 const pageDescriptions: Record<string, { title: string; detail: string }> = {
 	'/': { title: 'Administration overview', detail: 'Operational tools for the ScholArk portal.' },
-	'/institutions': { title: 'Institutions', detail: 'Review institution records and their portal status.' },
-	'/sections': { title: 'Sections', detail: 'Manage section records across institutions.' },
-	'/section-game-listings': { title: 'Section games', detail: 'Manage games assigned to sections.' },
+	'/institutions': { title: educationDirectoryTitles['/institutions'], detail: 'Review institution records and their portal status.' },
+	'/sections': { title: educationDirectoryTitles['/sections'], detail: 'Manage section records across institutions.' },
+	'/section-game-listings': { title: educationDirectoryTitles['/section-game-listings'], detail: 'Manage games assigned to sections.' },
 	'/courses': { title: 'Courses', detail: 'Manage course records and institutional associations.' },
 	'/instructors': { title: 'Instructors', detail: 'Review instructor accounts and institutional access.' },
 	'/acquisition-codes': { title: 'Acquisition codes', detail: 'Generate institution-funded access codes and review their redemptions.' },
