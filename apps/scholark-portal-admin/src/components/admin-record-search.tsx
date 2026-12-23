@@ -75,7 +75,7 @@ function RecordSearch({
 			<label className="search-field">
 				<Search aria-hidden="true" size={17}/>
 				<input aria-label={kind ? 'Search ' + adminRecordLabels[kind].toLowerCase() : 'Search admin records'}
-					maxLength={200} onChange={(event) => setSearch(event.target.value)} placeholder={kind ? 'Search by name or code' : 'Find an institution, course, section, or game'}
+					maxLength={200} onChange={(event) => setSearch(event.target.value)} placeholder={kind ? 'Search by name or code' : 'Search by name, email, ticket reference, or code'}
 					ref={inputRef} type="search" value={search}/>
 			</label>
 			{!kind && <div aria-label="Record type" className="admin-search-kinds" role="group">

@@ -8,10 +8,12 @@ import {
 
 import { GetListRequestQueryParamsDto } from '../../../lib/http/request-query.dto';
 import type { AdminLicenseStatus } from '../../core/feature/admin/query/get.admin.billing.query';
+import { parseBrowserRuntimeUrl } from '../../core/feature/game/model/browser.runtime.url';
 import { GameAcquisition, GameAcquisitionMechanism } from '../../core/feature/game/model/game.acquisition.entity';
 import { GameAcquisitionEvent } from '../../core/feature/game/model/game.acquisition.event.entity';
 import { GameLicense } from '../../core/feature/game/model/game.license.entity';
 import { GamePaymentAttempt, GamePaymentAttemptStatus } from '../../core/feature/game/model/game.payment.attempt.entity';
+import { isGameVersionSupported } from '../../core/feature/game/model/game.version.entity';
 
 export class GetAdminAcquisitionListQueryDto extends GetListRequestQueryParamsDto {
 
@@ -83,9 +85,33 @@ export class AdminAcquisitionListItemResponseDto extends BillingListItemResponse
 	@ApiPropertyOptional({ type: String, format: 'date-time' })
 	licenseEndAt?: Date;
 
+	@ApiPropertyOptional()
+	publisherVersion?: string;
+
+	@ApiPropertyOptional()
+	sectionGameListingId?: string;
+
+	@ApiPropertyOptional()
+	sectionName?: string;
+
+	@ApiPropertyOptional()
+	institutionName?: string;
+
+	@ApiPropertyOptional()
+	launchBlocker?: string;
+
 	static fromEntity(acquisition: GameAcquisition): AdminAcquisitionListItemResponseDto {
 		const userName = [acquisition.user.firstName, acquisition.user.lastName].filter(Boolean).join(' ');
+		const { gameVersion, sectionGameListing } = acquisition.license;
+		const launchBlocker = !gameVersion.runUrl ? 'Browser runtime missing'
+			: !parseBrowserRuntimeUrl(gameVersion.runUrl) ? 'Browser runtime URL is invalid'
+				: !isGameVersionSupported(gameVersion) ? 'Version support ended' : undefined;
 		return {
+			publisherVersion: gameVersion.publisherVersion,
+			sectionGameListingId: sectionGameListing?.id,
+			sectionName: sectionGameListing?.section.name,
+			institutionName: sectionGameListing?.section.institution.name,
+			launchBlocker,
 			createdAt: acquisition.createdAt,
 			gameTitle: acquisition.license.gameVersion.game.title,
 			id: acquisition.id!,
@@ -328,6 +354,40 @@ export class AdminPaymentAttemptListItemResponseDto extends BillingListItemRespo
 			status: attempt.status,
 			userEmail: attempt.user.email,
 			userName: userName || attempt.user.email,
+		};
+	}
+
+}
+
+export class AdminPaymentAttemptDetailResponseDto extends AdminPaymentAttemptListItemResponseDto {
+
+	@ApiProperty()
+	userId!: string;
+
+	@ApiPropertyOptional()
+	sectionGameListingId?: string;
+
+	@ApiPropertyOptional()
+	publicListingId?: string;
+
+	@ApiPropertyOptional()
+	gameId?: string;
+
+	@ApiPropertyOptional()
+	stripeCheckoutSessionId?: string;
+
+	@ApiPropertyOptional()
+	stripePaymentIntentId?: string;
+
+	static fromAttempt(attempt: GamePaymentAttempt, acquisitionId?: string): AdminPaymentAttemptDetailResponseDto {
+		return {
+			...AdminPaymentAttemptListItemResponseDto.fromEntity(attempt, acquisitionId),
+			userId: attempt.user.id!,
+			sectionGameListingId: attempt.sectionGameListing?.id,
+			publicListingId: attempt.publicListing?.id,
+			gameId: (attempt.publicListing ?? attempt.sectionGameListing)?.gameVersion.game.id,
+			stripeCheckoutSessionId: attempt.stripeCheckoutSessionId,
+			stripePaymentIntentId: attempt.stripePaymentIntentId,
 		};
 	}
 

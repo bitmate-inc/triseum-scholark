@@ -163,9 +163,6 @@ h1 { margin: 0; font-size: 25px; font-weight: 650; line-height: 1.2; }
 .listing-variant small, .listing-terms small { overflow: hidden; color: var(--muted); font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
 .listing-price { color: #364139; font-size: 10px; font-variant-numeric: tabular-nums; }
 .listing-publisher-link { color: inherit !important; font-size: inherit !important; font-weight: 500 !important; }
-.billing-tabs { display: inline-flex; gap: 2px; margin: -8px 0 16px; padding: 3px; border: 1px solid var(--line); border-radius: 6px; background: #f4f6f3; }
-.billing-tabs button { display: inline-flex; min-height: 30px; align-items: center; gap: 6px; padding: 0 10px; border: 0; border-radius: 4px; color: #6d7970; background: transparent; font-size: 10px; font-weight: 600; }
-.billing-tabs button[aria-pressed="true"] { color: #294b38; background: #fff; box-shadow: 0 1px 3px rgb(30 48 36 / 12%); }
 .billing-heading-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .billing-state { display: inline-flex; width: fit-content; max-width: 100%; align-items: center; padding: 3px 7px; border-radius: 4px; color: #526157; background: #eef1ed; font-size: 12px; font-weight: 650; text-transform: capitalize; }
 .billing-state-user_paid, .billing-state-fulfilled, .billing-state-active { color: #306b4e; background: #e8f3eb; }
@@ -756,8 +753,6 @@ h1 { font-size: var(--text-title); }
 	.listing-table-header span:not(:first-child) { display: none; }
 	.listing-row > .listing-variant, .listing-row > .listing-price, .listing-row > .listing-terms { grid-column: 1; }
 	.listing-row > .row-open { grid-column: 2; grid-row: 4; }
-	.billing-tabs { display: flex; width: fit-content; max-width: 100%; overflow-x: auto; }
-	.billing-tabs button { padding: 0 8px; white-space: nowrap; }
 	.institution-row { min-height: auto; padding-top: 12px; padding-bottom: 12px; }
 	.institution-row-mark { display: none; }
 	.institution-table-header { font-size: 11px; }
@@ -899,17 +894,6 @@ body:has(.mobile-navigation[open]) { overflow: hidden; }
 	margin-inline-end: 0.65rem;
 }
 
-
-.billing-tabs {
-	flex-wrap: wrap;
-}
-
-.billing-tabs > a {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.4rem;
-	padding-inline: 0.65rem;
-}
 
 #issued-license:target {
 	outline: 2px solid currentColor;
@@ -1111,7 +1095,7 @@ body:has(.mobile-navigation[open]) { overflow: hidden; }
 	.assignment-list-record-filters > .admin-record-picker { flex-basis: 100%; }
 }
 
-.education-page .education-record-heading {
+:is(.education-record-heading, .game-profile-heading, .publisher-profile-heading, .user-profile-heading, .billing-profile-heading) {
 	align-items: center;
 	gap: 12px;
 	margin-bottom: 14px;
@@ -1120,13 +1104,13 @@ body:has(.mobile-navigation[open]) { overflow: hidden; }
 	border-radius: 10px;
 	background: linear-gradient(110deg, #f8fbf9, var(--paper) 60%);
 }
-.education-page .education-record-heading > div:nth-child(2) { min-width: min(230px, 100%); }
-.education-page .education-record-heading h1 { font-size: clamp(22px, 2.2vw, 29px); overflow-wrap: anywhere; }
+:is(.education-record-heading, .game-profile-heading, .publisher-profile-heading, .user-profile-heading, .billing-profile-heading) > div:nth-child(2) { min-width: 0; }
+:is(.education-record-heading, .game-profile-heading, .publisher-profile-heading, .user-profile-heading, .billing-profile-heading) h1 { margin: 0; font-size: clamp(22px, 2.2vw, 29px); overflow-wrap: anywhere; }
 .education-page .section-detail-page-card > .education-record-heading { margin: 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 8px 8px 0 0; }
 .education-page .status-badge, .education-page .listing-state { font-size: 11px; }
-.education-page .institution-detail-tabs { gap: 5px; padding: 5px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
-.education-page .institution-detail-tabs :is(button, a) { min-height: 38px; padding: 0 12px; border-radius: 5px; font-size: 13px; }
-.education-page .institution-detail-tabs :is(button, a):is([aria-selected="true"], [aria-current="page"]) { color: var(--forest-dark); background: var(--mint); }
+:is(.education-page .institution-detail-tabs, .game-workflow-tabs) { gap: 5px; padding: 5px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
+:is(.education-page .institution-detail-tabs, .game-workflow-tabs) :is(button, a) { min-height: 38px; padding: 0 12px; border: 0; border-radius: 5px; font-size: 13px; }
+:is(.education-page .institution-detail-tabs, .game-workflow-tabs) :is(button, a):is([aria-selected="true"], [aria-current="page"]) { color: var(--forest-dark); background: var(--mint); }
 .education-page .institution-detail-tabs :is(button, a)::after { display: none; }
 .education-page .section-detail-page-card .institution-detail-tabs { border-width: 0 0 1px; border-radius: 0; }
 .education-tabpanel { min-width: 0; padding: 16px 0 0; }
@@ -1203,19 +1187,8 @@ body:has(.mobile-navigation[open]) { overflow: hidden; }
 	.education-table td:not(:first-child) .education-cell-caption { display: block; color: var(--muted); font-size: 12px; }
 }
 
-:is(.game-admin-page .game-profile-heading, .publisher-admin-page .publisher-profile-heading, .user-admin-page .user-profile-heading, .billing-admin-page .billing-profile-heading) {
-	margin-bottom: 12px;
-	padding: 15px 18px;
-	border: 1px solid var(--line);
-	border-radius: 10px;
-	background: linear-gradient(110deg, #f8fbf9, var(--paper) 60%);
-}
-:is(.game-profile-heading, .publisher-profile-heading, .user-profile-heading, .billing-profile-heading) h1 { margin: 0; font-size: clamp(22px, 2.2vw, 29px); overflow-wrap: anywhere; }
 .game-profile-heading .page-description { margin-top: 4px; }
-:is(.game-admin-page, .publisher-admin-page, .user-admin-page) .game-workflow-tabs { gap: 5px; padding: 5px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
-:is(.game-admin-page, .publisher-admin-page, .user-admin-page) .game-workflow-tabs a { min-height: 38px; padding: 0 12px; border: 0; border-radius: 5px; font-size: 13px; }
 .game-workflow-tabs a:hover { background: #f3f7f3; color: var(--forest-dark); }
-.game-workflow-tabs a[aria-current="page"] { background: var(--mint); }
 
 .game-admin-page :is(.game-table-header, .listing-table-header) { background: #f0f5f1; }
 .game-admin-page :is(.game-row, .listing-row) { padding-block: 10px; font-size: 14px; }
@@ -1956,3 +1929,26 @@ body:has(.mobile-navigation[open]) { overflow: hidden; }
 }
 .education-return-links .back-link:hover, .education-assign-link:hover { border-color: #b8cdbf; background: var(--mint); }
 .education-return-links svg, .education-assign-link svg { flex: 0 0 auto; }
+
+.admin-page-heading { align-items: center; }
+.admin-page-heading h1 { margin: 0; }
+.admin-page-heading .institution-heading-actions { flex-wrap: wrap; }
+.admin-cell-stack, .listing-availability { display: grid; min-width: 0; gap: 3px; }
+.admin-cell-stack small, .listing-availability small { color: var(--muted); font-size: var(--text-caption); }
+.listing-availability .game-availability-state { justify-self: start; }
+.listing-availability a { color: var(--forest-dark); text-decoration: underline; text-underline-offset: 2px; }
+.admin-secondary-filters, .admin-secondary-filter-fields { min-width: 0; }
+.admin-secondary-filter-fields { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.admin-secondary-filters > .admin-filter-toggle { display: none; }
+@media (max-width: 760px) {
+	.admin-page-heading { align-items: flex-start; }
+	.admin-secondary-filters { flex: 0 1 auto; }
+	.admin-secondary-filters[data-expanded="true"] { flex: 1 1 100%; }
+	.admin-secondary-filters > .admin-filter-toggle { display: inline-flex; }
+	.admin-secondary-filters[data-expanded="false"] .admin-secondary-filter-fields { display: none; }
+	.admin-secondary-filter-fields { margin-top: 8px; }
+}
+
+.assignment-list-filters .admin-secondary-filter-fields > .assignment-list-filter-controls { flex-basis: 100%; }
+#section-game-users-title, #section-game-acquisition-code-title, #version-agreement { scroll-margin-top: 85px; }
+.billing-profile-heading + .detail-section .detail-grid dd { overflow-wrap: anywhere; }

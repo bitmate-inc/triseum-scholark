@@ -30,6 +30,7 @@ import {
 
 import { type AdminListPage, AdminListStatus } from '../../components/admin-list-status';
 import { AdminRecordPicker } from '../../components/admin-record-search';
+import { AdminSecondaryFilters } from '../../components/admin-secondary-filters';
 import { AdminSortSelect } from '../../components/admin-sort-select';
 import { adminTablePageSizes,AdminTablePagination } from '../../components/admin-table-pagination';
 import { EducationBreadcrumb } from '../../components/education-breadcrumb';
@@ -169,21 +170,25 @@ export function SectionListPage() {
 					<label className="search-field"><Search aria-hidden="true" size={17}/>
 						<input aria-label="Search sections" onChange={(event) => setSearch(event.target.value)} placeholder="Search by section name or code" type="search" value={search}/>
 					</label>
-					<label className="status-filter">Status<select aria-label="Filter by status" onChange={(event) => setStatusFilter(event.target.value)} value={statusFilter}>
-						<option value="">All statuses</option>
-						<option value="active">Active</option>
-						<option value="inactive">Inactive</option>
-					</select></label>
-					<AdminSortSelect options={courseAndSectionSortOptions} value={sortOrder} onChange={setSort}/>
-					{hasFilters && <Button onClick={() => update({ institutionId: '', courseId: '', q: '', status: '', offset: '' })}
-						size="sm" type="button" variant="ghost">Clear filters</Button>}
 				</div>
-				<div className="assignment-list-filter-controls assignment-list-record-filters">
-					<AdminRecordPicker clearable emptyLabel="All institutions" kind="institutions" label="Institution" value={institutionId}
-						onChange={(record) => update({ institutionId: record?.id ?? '', courseId: '', offset: '' })}/>
-					<AdminRecordPicker clearable emptyLabel="All courses" institutionId={institutionId} kind="courses" label="Course" value={courseId}
-						onChange={(record) => update({ courseId: record?.id ?? '', offset: '' })}/>
-				</div>
+				<AdminSecondaryFilters count={[statusFilter, institutionId, courseId].filter(Boolean).length}>
+					<div className="assignment-list-filter-controls">
+						<label className="status-filter">Status<select aria-label="Filter by status" onChange={(event) => setStatusFilter(event.target.value)} value={statusFilter}>
+							<option value="">All statuses</option>
+							<option value="active">Active</option>
+							<option value="inactive">Inactive</option>
+						</select></label>
+						<AdminSortSelect options={courseAndSectionSortOptions} value={sortOrder} onChange={setSort}/>
+						{hasFilters && <Button onClick={() => update({ institutionId: '', courseId: '', q: '', status: '', offset: '' })}
+							size="sm" type="button" variant="ghost">Clear filters</Button>}
+					</div>
+					<div className="assignment-list-filter-controls assignment-list-record-filters">
+						<AdminRecordPicker clearable emptyLabel="All institutions" kind="institutions" label="Institution" value={institutionId}
+							onChange={(record) => update({ institutionId: record?.id ?? '', courseId: '', offset: '' })}/>
+						<AdminRecordPicker clearable emptyLabel="All courses" institutionId={institutionId} kind="courses" label="Course" value={courseId}
+							onChange={(record) => update({ courseId: record?.id ?? '', offset: '' })}/>
+					</div>
+				</AdminSecondaryFilters>
 			</div>
 			{(total > 0 || offset > 0) && <AdminTablePagination offset={result?.offset ?? offset} limit={result?.limit ?? limit} requestedLimit={limit} total={total} onOffset={setOffset} onLimit={setLimit} loading={loading || Boolean(error)}/>}
 			<div className="table-frame">
@@ -197,7 +202,7 @@ export function SectionListPage() {
 					getId={(section) => section.id} sort={sortOrder} setSort={setSort}
 					columns={[
 						{ label: 'Section', sort: ['', 'name-desc'], cell: (section) => <Link className="education-record-link" state={fromHere} to={sectionGamesPath(section.id, courseId || undefined)}>{section.name}</Link> },
-						{ label: 'Code', sort: ['code-asc', 'code-desc'], cell: (section) => section.code },
+						{ label: 'Courses', cell: (section) => section.courseList.map(({ name }) => name).join(', ') || '—' },
 						{ label: 'Institution', cell: (section) => <Link state={fromHere} to={`/institutions/${section.institution.id}?tab=sections`}>{section.institution.name}</Link> },
 						{ label: 'Status', cell: (section) => <span className={`status-badge status-${section.status}`}>{section.status}</span> },
 					]}
@@ -535,52 +540,52 @@ function SectionGameListingTab({ section, course, staleCourse }: {
 			</div>
 			{staleCourse && <p role="status">This course is no longer linked to the section. Showing listings for all courses.</p>}
 			{createdListing && <p role="status"><Link state={fromHere} to={'/section-game-listings/' + createdListing.id}>{createdListing.gameTitle}</Link> was assigned.</p>}
-			{isAssigning && <Modal title="Assign a game" description={section.name} className="section-listing-modal" closeLabel="Close section game editor" onClose={() => toggleAssign(false)}>
-				<SectionGameListingForm
-					fixedSection={section}
-					fixedCourseId={course?.id}
-					overlapHelp={course && <Link to={sectionGamesPath(section.id)} state={state}>View all game listings for this section</Link>}
-					initialSectionId={section.id}
-					initialGameVersionId=""
-					institutionId={section.institution.id}
-					onCancel={() => toggleAssign(false)}
-					onSubmit={async (input) => {
-						const listing = await createAdminSectionGameListing(toCreateSectionGameListingInput(input));
-						toggleAssign(false);
-						setCreatedListing(listing);
-						setReloadKey((current) => current + 1);
-					}}
-				/>
-			</Modal>}
+			{isAssigning && <SectionGameListingForm description={section.name}
+				fixedSection={section}
+				fixedCourseId={course?.id}
+				overlapHelp={course && <Link to={sectionGamesPath(section.id)} state={state}>View all game listings for this section</Link>}
+				initialSectionId={section.id}
+				initialGameVersionId=""
+				institutionId={section.institution.id}
+				onCancel={() => toggleAssign(false)}
+				onSubmit={async (input) => {
+					const listing = await createAdminSectionGameListing(toCreateSectionGameListingInput(input));
+					toggleAssign(false);
+					setCreatedListing(listing);
+					setReloadKey((current) => current + 1);
+				}}
+			/>}
 			<div className="table-toolbar education-table-toolbar">
 				<label className="search-field"><Search aria-hidden="true" size={17}/><input aria-label="Search section games" onChange={(event) => {
 					setSearch(event.target.value);
 				}} placeholder="Search games" type="search" value={search}/></label>
-				{(course || section.courseList.length > 1) && <label className="status-filter">Course<select aria-label="Filter game listings by course"
-					value={course?.id ?? ''} onChange={(event) => changeCourse(event.target.value)}>
-					<option value="">All courses</option>
-					{section.courseList.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-				</select></label>}
-				<label className="status-filter">Availability<select aria-label="Filter game listing availability" onChange={(event) => setStatusFilter(event.target.value)} value={statusFilter}>
-					<option value="">All statuses</option>
-					<option value="live">Available now</option>
-					<option value="draft">Draft with open window</option>
-					<option value="scheduled">Scheduled</option>
-					<option value="blocked">Blocked</option>
-					<option value="closed">Window closed</option>
-				</select></label>
-				<label className="status-filter">Pricing<select aria-label="Filter game listing pricing" value={pricingFilter}
-					onChange={(event) => changePricingOrPageSize('games-pricing', event.target.value)}>
-					<option value="">All pricing</option>
-					<option value="missing">Needs pricing</option>
-					<option value="complete">Price set</option>
-				</select></label>
-				<AdminSortSelect options={scopedSectionGameSortOptions} value={sortOrder} onChange={setSort}/>
-				{hasFilters && <Button onClick={() => {
-					const next = new URLSearchParams(params);
-					for (const key of ['games-q', 'games-status', 'games-pricing', 'games-offset']) next.delete(key);
-					setParams(next, { state });
-				}} size="sm" type="button" variant="ghost">Clear filters</Button>}
+				<AdminSecondaryFilters count={[course?.id, statusFilter, pricingFilter].filter(Boolean).length}>
+					{(course || section.courseList.length > 1) && <label className="status-filter">Course<select aria-label="Filter game listings by course"
+						value={course?.id ?? ''} onChange={(event) => changeCourse(event.target.value)}>
+						<option value="">All courses</option>
+						{section.courseList.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+					</select></label>}
+					<label className="status-filter">Availability<select aria-label="Filter game listing availability" onChange={(event) => setStatusFilter(event.target.value)} value={statusFilter}>
+						<option value="">All statuses</option>
+						<option value="live">Available now</option>
+						<option value="draft">Draft with open window</option>
+						<option value="scheduled">Scheduled</option>
+						<option value="blocked">Blocked</option>
+						<option value="closed">Window closed</option>
+					</select></label>
+					<label className="status-filter">Pricing<select aria-label="Filter game listing pricing" value={pricingFilter}
+						onChange={(event) => changePricingOrPageSize('games-pricing', event.target.value)}>
+						<option value="">All pricing</option>
+						<option value="missing">Needs pricing</option>
+						<option value="complete">Price set</option>
+					</select></label>
+					<AdminSortSelect options={scopedSectionGameSortOptions} value={sortOrder} onChange={setSort}/>
+					{hasFilters && <Button onClick={() => {
+						const next = new URLSearchParams(params);
+						for (const key of ['games-q', 'games-status', 'games-pricing', 'games-offset']) next.delete(key);
+						setParams(next, { state });
+					}} size="sm" type="button" variant="ghost">Clear filters</Button>}
+				</AdminSecondaryFilters>
 			</div>
 			{(totalItemCount > 0 || offset > 0) && <AdminTablePagination offset={result?.offset ?? offset} limit={result?.limit ?? limit} requestedLimit={limit} total={totalItemCount} onOffset={setOffset}
 				onLimit={(value) => changePricingOrPageSize('games-limit', String(value))} loading={loading || Boolean(error)}/>}
@@ -592,7 +597,7 @@ function SectionGameListingTab({ section, course, staleCourse }: {
 						<button className="education-sort-heading" type="button" onClick={() => setSort(sortOrder === 'game-asc' ? 'game-desc' : 'game-asc')}>
 							Game {sortOrder === 'game-asc' ? '↑' : sortOrder === 'game-desc' ? '↓' : '↕'}
 						</button>
-						<span>Price and license</span><span>Status and dates</span><span>Actions</span>
+						<span>Price and license</span><span>Publication and availability</span><span>Actions</span>
 					</div>
 					<ul aria-label="Section game listings" className="assignment-list">
 						{result.sectionGameListingList.map((listing) => <SectionGameListingRow key={listing.id} sectionGameListing={listing}

@@ -6,6 +6,7 @@ import {
 } from 'class-validator';
 
 import { GetListRequestQueryParamsDto } from '../../../lib/http/request-query.dto';
+import { getAdminListingAvailability } from '../../core/feature/admin/query/admin.section.game.availability';
 import type { GetAdminGameListQueryData } from '../../core/feature/admin/query/get.admin.game.query';
 import { GameCustomization } from '../../core/feature/game/model/game.customization.entity';
 import { Game } from '../../core/feature/game/model/game.entity';
@@ -99,6 +100,9 @@ export class AdminGamePublicListingPriceGroupResponseDto {
 
 export class AdminGamePublicListingResponseDto {
 
+	@ApiProperty({ type: Object })
+	availability!: ReturnType<typeof getAdminListingAvailability>;
+
 	@ApiProperty()
 	editRevision!: number;
 
@@ -123,6 +127,7 @@ export class AdminGamePublicListingResponseDto {
 	static fromEntity(listing: PublicGameListing): AdminGamePublicListingResponseDto {
 		return {
 			editRevision: listing.editRevision,
+			availability: getAdminListingAvailability(listing),
 			available: listing.isAvailable,
 			endAt: listing.endAt,
 			id: listing.id!,

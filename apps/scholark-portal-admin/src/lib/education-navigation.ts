@@ -1,4 +1,8 @@
-import { useLocation, useSearchParams } from 'react-router-dom';
+import {
+	useLocation,
+	useNavigate,
+	useSearchParams
+} from 'react-router-dom';
 
 import { adminTablePageSizes } from '../components/admin-table-pagination';
 
@@ -16,16 +20,24 @@ type EducationNavigationState = {
 	educationBack?: { path: string; state: EducationNavigationState | null };
 };
 
-export function useEducationNavigation() {
-	const { pathname, search, state } = useLocation();
-	const navigation = state as EducationNavigationState | null;
+function educationReturnPath(pathname: string, search: string): string {
 	const params = new URLSearchParams(search);
 	params.delete('create');
 	params.delete('assign');
-	const path = params.size ? `${pathname}?${params}` : pathname;
+	return params.size ? `${pathname}?${params}` : pathname;
+}
+
+export function useEducationNavigation() {
+	const { pathname, search, state } = useLocation();
+	const navigation = state as EducationNavigationState | null;
+	const path = educationReturnPath(pathname, search);
 	return {
 		back: navigation?.educationBack,
 		fromHere: { educationBack: { path, state: navigation } } satisfies EducationNavigationState,
+		currentReturnState() {
+			const currentPath = window.location.pathname === pathname ? educationReturnPath(pathname, window.location.search) : path;
+			return { educationBack: { path: currentPath, state: navigation } } satisfies EducationNavigationState;
+		},
 		ancestorTo(target: string, fallbackState: EducationNavigationState | null = null) {
 			const targetPathname = target.split('?')[0];
 			let ancestor = navigation?.educationBack;
@@ -50,8 +62,9 @@ export function sectionGamesPath(sectionId: string, courseId?: string, assign = 
 }
 
 export function useEducationListFilters(prefix = '') {
-	const [params, setParams] = useSearchParams();
-	const { state } = useLocation();
+	const [params] = useSearchParams();
+	const { state, hash } = useLocation();
+	const navigate = useNavigate();
 	const searchKey = `${prefix}q`;
 	const statusKey = `${prefix}status`;
 	const offsetKey = `${prefix}offset`;
@@ -64,7 +77,7 @@ export function useEducationListFilters(prefix = '') {
 			if (value) next.set(key, value);
 			else next.delete(key);
 		}
-		setParams(next, { replace, state });
+		navigate({ search: next.toString(), hash }, { replace, state });
 	}
 
 	const offset = Number(params.get(offsetKey));

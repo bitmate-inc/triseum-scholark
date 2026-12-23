@@ -24,7 +24,9 @@ import {
 } from 'react-router-dom';
 
 import { type AdminListPage, AdminListStatus } from '../../components/admin-list-status';
+import { AdminPageHeading } from '../../components/admin-page-heading';
 import { AdminRecordPicker } from '../../components/admin-record-search';
+import { AdminSecondaryFilters } from '../../components/admin-secondary-filters';
 import { adminTablePageSizes, AdminTablePagination } from '../../components/admin-table-pagination';
 import { EducationTable } from '../../components/education-table';
 import { getAcquisitionCodeDisplay } from '../../lib/acquisition-code-display';
@@ -35,7 +37,11 @@ import {
 	getAdminAcquisitionCodeList,
 	revokeAdminAcquisitionCode,
 } from '../../lib/admin-api';
-import { useAdminFilters, useAdminNavigation } from '../../lib/admin-navigation';
+import {
+	adminReturnLabel,
+	useAdminFilters,
+	useAdminNavigation
+} from '../../lib/admin-navigation';
 import { useEducationNavigation } from '../../lib/education-navigation';
 import { formatLicenseTerms } from '../../lib/format-license-terms';
 import { gameVersionSupportSuffix } from '../../lib/game-version-support';
@@ -108,25 +114,24 @@ export function AcquisitionCodeListPage() {
 	const hasFilters = Boolean(search || institutionId || status);
 	const total = result?.totalItemCount ?? 0;
 	return <section className="page-content education-page acquisition-admin-page" aria-labelledby="page-title">
-		<div className="page-heading">
-			<div><h1 id="page-title">Acquisition codes</h1><p className="page-description">Generate institution-funded codes and track redemptions.</p></div>
-			<div className="institution-heading-actions">
-				<Button onClick={() => update({ tab: 'generate' }, true)} size="sm" type="button"><Plus aria-hidden="true" size={15}/> Generate batch</Button>
-				<Button onClick={() => setReloadKey((key) => key + 1)} size="sm" type="button" variant="outline"><RefreshCw aria-hidden="true" size={15}/> Refresh</Button>
-			</div>
-		</div>
+		<AdminPageHeading title="Acquisition codes" description="Generate institution-funded codes and track redemptions.">
+			<Button onClick={() => update({ tab: 'generate' }, true)} size="sm" type="button"><Plus aria-hidden="true" size={15}/> Generate batch</Button>
+			<Button onClick={() => setReloadKey((key) => key + 1)} size="sm" type="button" variant="outline"><RefreshCw aria-hidden="true" size={15}/> Refresh</Button>
+		</AdminPageHeading>
 		{generated.length > 0 && <GeneratedAcquisitionCodes codeList={generated} onDismiss={() => setGenerated([])}/>}
 		<div className="table-toolbar education-table-toolbar assignment-list-record-filters">
 			<label className="search-field"><Search aria-hidden="true" size={17}/>
 				<input aria-label="Search acquisition codes" onChange={(event) => update({ q: event.target.value, offset: '' }, true)}
 					placeholder="Search codes or games" type="search" value={search}/>
 			</label>
-			<AdminRecordPicker clearable emptyLabel="All institutions" kind="institutions" label="Institution" value={institutionId}
-				onChange={(record) => update({ institutionId: record?.id ?? '', offset: '' })}/>
-			<label className="status-filter">Status<select aria-label="Filter code status" onChange={(event) => update({ status: event.target.value, offset: '' })} value={status}>
-				<option value="">All statuses</option>
-				{Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-			</select></label>
+			<AdminSecondaryFilters count={[institutionId, status].filter(Boolean).length}>
+				<AdminRecordPicker clearable emptyLabel="All institutions" kind="institutions" label="Institution" value={institutionId}
+					onChange={(record) => update({ institutionId: record?.id ?? '', offset: '' })}/>
+				<label className="status-filter">Status<select aria-label="Filter code status" onChange={(event) => update({ status: event.target.value, offset: '' })} value={status}>
+					<option value="">All statuses</option>
+					{Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+				</select></label>
+			</AdminSecondaryFilters>
 			{hasFilters && <Button onClick={() => update({ q: '', institutionId: '', status: '', offset: '' })} size="sm" type="button" variant="ghost">Clear filters</Button>}
 		</div>
 		<div className="table-frame acquisition-code-table-frame">
@@ -192,7 +197,7 @@ export function AcquisitionCodeDetailPage() {
 	}, [id, reload]);
 
 	return <section className="page-content education-page acquisition-admin-page" aria-labelledby="page-title">
-		<Link className="back-link" state={back?.state} to={back?.path ?? '/acquisition-codes'}><ArrowLeft aria-hidden="true" size={15}/> {back ? 'Back' : 'Back to acquisition codes'}</Link>
+		<Link className="back-link" state={back?.state} to={back?.path ?? '/acquisition-codes'}><ArrowLeft aria-hidden="true" size={15}/> {adminReturnLabel(back?.path, 'Back to acquisition codes')}</Link>
 		{error && <div className="detail-error" role="alert"><AlertCircle aria-hidden="true" size={18}/><span>{error}</span><Button onClick={() => setReload((key) => key + 1)} size="sm" type="button" variant="outline">Try again</Button></div>}
 		{!error && !code && <div className="detail-loading" role="status">Loading acquisition code…</div>}
 		{code && <AcquisitionCodeDetails code={code} key={code.id} onUpdate={setCode}/>}

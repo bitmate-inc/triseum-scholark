@@ -1,3 +1,4 @@
+import { raw } from '@mikro-orm/core';
 import { InjectRepository } from '@mikro-orm/nestjs';
 import { EntityManager, EntityRepository } from '@mikro-orm/postgresql';
 import { Injectable } from '@nestjs/common';
@@ -10,7 +11,7 @@ import {
 	normalizeCatalogSearchQuery,
 } from '../../catalog/query/catalog.search';
 import { SectionGameListing, type SectionGameListingDesignatedPayor } from '../../education/model/section.game.listing.entity';
-import { getListingAcquisitionCodes } from '../../education/query/get.listing.acquisition.codes';
+import { getListingAcquisitionCodePage, getListingAcquisitionCodes } from '../../education/query/get.listing.acquisition.codes';
 import { GameLicense } from '../../game/model/game.license.entity';
 import type { User } from '../../user/model/user.entity';
 import { type AdminListingState, adminListingStateFilter } from './admin.listing.state';
@@ -33,6 +34,7 @@ export const adminSectionGameSorts = Object.keys(sectionGameOrderBy);
 export interface GetAdminSectionGameListingListQueryData {
 	filterBy?: {
 		state?: AdminListingState;
+		openWindow?: boolean;
 		availability?: AdminSectionGameAvailability;
 		designatedPayor?: SectionGameListingDesignatedPayor;
 		pricing?: 'complete' | 'missing';
@@ -91,6 +93,9 @@ export class GetAdminSectionGameListingListQuery {
 		if (data.filterBy?.gameVersionId) queryBuilder.andWhere({ gameVersion: data.filterBy.gameVersionId });
 		if (data.filterBy?.designatedPayor) queryBuilder.andWhere({ designatedPayor: data.filterBy.designatedPayor });
 		if (data.filterBy?.state) queryBuilder.andWhere(adminListingStateFilter(data.filterBy.state));
+		if (data.filterBy?.openWindow) {
+			queryBuilder.andWhere(`(${adminSectionGameAvailabilitySql}) <> 'closed'`);
+		}
 		if (data.filterBy?.availability) {
 			queryBuilder.andWhere(`(${adminSectionGameAvailabilitySql}) = ?`, [data.filterBy.availability]);
 		}
@@ -147,11 +152,26 @@ export class GetAdminSectionGameListingQuery {
 		return getListingAcquisitionCodes(this.entityManager, listingId);
 	}
 
+	getAcquisitionCodePage(listingId: string, query: string, offset: number, limit: number) {
+		return getListingAcquisitionCodePage(this.entityManager, listingId, query, offset, limit);
+	}
+
 	async getUserList(listingId: string) {
-		const licenses = await this.entityManager.find(GameLicense, { sectionGameListing: listingId }, {
-			populate: ['user'], orderBy: { user: { email: 'ASC' }, endAt: 'DESC' },
-		});
-		return licenses.map((license) => ({
+		return (await this.getLicensePage(listingId, '')).userList;
+	}
+
+	async getLicensePage(listingId: string, query: string, offset?: number, limit?: number) {
+		const qb = this.entityManager.createQueryBuilder(GameLicense, 'license')
+			.leftJoinAndSelect('license.user', 'user')
+			.where({ sectionGameListing: listingId })
+			.orderBy({ 'user.email': 'ASC', endAt: 'DESC', id: 'ASC' });
+		if (query.trim()) {
+			const pattern = `%${query.trim()}%`;
+			qb.andWhere({ [raw(() => `concat_ws(' ', "user".first_name, "user".last_name, "user".email)`)]: { $ilike: pattern } });
+		}
+		if (limit !== undefined) qb.limit(limit, offset);
+		const [licenses, totalItemCount] = await qb.getResultAndCount();
+		const userList = licenses.map((license) => ({
 			id: license.user.id!,
 			email: license.user.email,
 			firstName: license.user.firstName,
@@ -160,6 +180,7 @@ export class GetAdminSectionGameListingQuery {
 			licenseStartAt: license.startAt,
 			licenseEndAt: license.endAt,
 		}));
+		return { userList, totalItemCount };
 	}
 
 	getSectionUserList(sectionId: string): Promise<Pick<User, 'id' | 'email' | 'firstName' | 'lastName'>[]> {

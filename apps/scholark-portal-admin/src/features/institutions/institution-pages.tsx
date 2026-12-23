@@ -33,6 +33,7 @@ import {
 } from 'react-router-dom';
 
 import { type AdminListPage, AdminListStatus } from '../../components/admin-list-status';
+import { AdminSecondaryFilters } from '../../components/admin-secondary-filters';
 import { AdminSortSelect } from '../../components/admin-sort-select';
 import { AdminTablePagination } from '../../components/admin-table-pagination';
 import { EducationBreadcrumb } from '../../components/education-breadcrumb';
@@ -203,26 +204,26 @@ export function InstitutionListPage() {
 				<Button aria-label="Refresh institutions" disabled={loading} onClick={() => setReloadKey((current) => current + 1)} size="icon" variant="outline"><RefreshCw aria-hidden="true" size={15}/></Button>
 				<Button onClick={() => setCreateOpen(true)} size="sm"><Plus aria-hidden="true" size={14}/> Add institution</Button>
 			</EducationDirectoryHeading>
-			{isCreateOpen && <Modal title="Create institution" className="institution-editor-modal" closeLabel="Close institution editor" onClose={() => setCreateOpen(false)}>
-				<InstitutionForm
-					onCancel={() => setCreateOpen(false)}
-					onSubmit={async (input) => {
-						const institution = await createInstitution(input);
-						navigate('/institutions/' + institution.id, { state: fromHere });
-					}}
-					submitLabel="Create institution"
-				/>
-			</Modal>}
+			{isCreateOpen && <InstitutionForm
+				onCancel={() => setCreateOpen(false)}
+				onSubmit={async (input) => {
+					const institution = await createInstitution(input);
+					navigate('/institutions/' + institution.id, { state: fromHere });
+				}}
+				submitLabel="Create institution"
+			/>}
 			<div className="assignment-list-filters">
 				<div className="assignment-list-filter-controls">
 					<label className="search-field"><Search aria-hidden="true" size={17}/>
 						<input aria-label="Search institutions" onChange={(event) => setSearch(event.target.value)} placeholder="Search by name or slug" type="search" value={search}/>
 					</label>
-					<label className="status-filter">Status<select aria-label="Filter institutions by status" onChange={(event) => setStatusFilter(event.target.value)} value={statusFilter}>
-						<option value="">All statuses</option>
-						{educationStatusOptions.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-					</select></label>
-					<AdminSortSelect options={institutionSortOptions} value={sortOrder} onChange={setSort}/>
+					<AdminSecondaryFilters count={[statusFilter, sortOrder].filter(Boolean).length}>
+						<label className="status-filter">Status<select aria-label="Filter institutions by status" onChange={(event) => setStatusFilter(event.target.value)} value={statusFilter}>
+							<option value="">All statuses</option>
+							{educationStatusOptions.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+						</select></label>
+						<AdminSortSelect options={institutionSortOptions} value={sortOrder} onChange={setSort}/>
+					</AdminSecondaryFilters>
 					{hasFilters && <Button onClick={clearFilters} size="sm" type="button" variant="ghost">Clear filters</Button>}
 				</div>
 			</div>
@@ -430,7 +431,6 @@ function InstitutionDetails({
 					title="Sections"
 					columns={[
 						{ label: 'Section', sort: ['', 'name-desc'], cell: (section) => <Link className="education-record-link" state={fromHere} to={sectionGamesPath(section.id)}>{section.name}</Link> },
-						{ label: 'Code', sort: ['code-asc', 'code-desc'], cell: (section) => section.code },
 						{ label: 'Courses', cell: (section) => section.courseList.map((course) => course.name).join(', ') || 'No linked courses' },
 						{ label: 'Status', cell: (section) => <span className={`status-badge status-${section.status}`}>{section.status}</span> },
 						{
@@ -605,6 +605,7 @@ function InstitutionForm({
 	const [websiteUrl, setWebsiteUrl] = useState(institution?.websiteUrl ?? '');
 	const [error, setError] = useState<string>();
 	const [isSaving, setSaving] = useState(false);
+	const [dirty, setDirty] = useState(false);
 
 	async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
 		event.preventDefault();
@@ -626,28 +627,32 @@ function InstitutionForm({
 	}
 
 	return (
-		<form className="institution-form" onSubmit={handleSubmit}>
-			<div className="institution-form-fields">
-				<label>Name<input autoComplete="organization" maxLength={160} onChange={(event) => {
-					const value = event.target.value;
-					setName(value);
-					if (!slugEdited) {
-						setSlug(value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''));
-					}
-				}} required value={name}/></label>
-				<label>Slug<input aria-label="Institution slug" maxLength={160} onChange={(event) => {
-					setSlugEdited(true);
-					setSlug(event.target.value.toLowerCase().trim().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, ''));
-				}} pattern="[a-z0-9]+(-[a-z0-9]+)*" required value={slug}/></label>
-				<label>Website<input autoComplete="url" onChange={(event) => setWebsiteUrl(event.target.value)} placeholder="https://example.edu" type="url" value={websiteUrl}/></label>
-				<label>Summary<input maxLength={500} onChange={(event) => setSummary(event.target.value)} value={summary}/></label>
-				<label className="institution-form-description">Description<textarea maxLength={10000} onChange={(event) => setDescription(event.target.value)} rows={3} value={description}/></label>
-			</div>
-			{error && <div className="institution-form-error" role="alert"><AlertCircle size={16}/>{error}</div>}
-			<div className="institution-form-actions">
-				<Button disabled={isSaving} onClick={onCancel} size="sm" type="button" variant="outline"><X size={14}/> Cancel</Button>
-				<Button disabled={isSaving} size="sm" type="submit"><Check size={14}/>{isSaving ? 'Saving...' : submitLabel}</Button>
-			</div>
-		</form>
+		<Modal title={institution ? 'Edit institution' : 'Create institution'} description={institution?.name}
+			className="institution-editor-modal" closeLabel="Close institution editor" onClose={onCancel} busy={isSaving}
+			discard={dirty ? { message: 'Discard your unsaved institution changes?', keepLabel: 'Keep editing', discardLabel: 'Discard changes' } : undefined}>
+			<form className="institution-form" onChange={() => setDirty(true)} onSubmit={handleSubmit}>
+				<div className="institution-form-fields">
+					<label>Name<input autoComplete="organization" maxLength={160} onChange={(event) => {
+						const value = event.target.value;
+						setName(value);
+						if (!slugEdited) {
+							setSlug(value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''));
+						}
+					}} required value={name}/></label>
+					<label>Slug<input aria-label="Institution slug" maxLength={160} onChange={(event) => {
+						setSlugEdited(true);
+						setSlug(event.target.value.toLowerCase().trim().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, ''));
+					}} pattern="[a-z0-9]+(-[a-z0-9]+)*" required value={slug}/></label>
+					<label>Website<input autoComplete="url" onChange={(event) => setWebsiteUrl(event.target.value)} placeholder="https://example.edu" type="url" value={websiteUrl}/></label>
+					<label>Summary<input maxLength={500} onChange={(event) => setSummary(event.target.value)} value={summary}/></label>
+					<label className="institution-form-description">Description<textarea maxLength={10000} onChange={(event) => setDescription(event.target.value)} rows={3} value={description}/></label>
+				</div>
+				{error && <div className="institution-form-error" role="alert"><AlertCircle size={16}/>{error}</div>}
+				<div className="institution-form-actions">
+					<Button disabled={isSaving} onClick={(event) => event.currentTarget.closest('dialog')?.requestClose()} size="sm" type="button" variant="outline"><X size={14}/> Cancel</Button>
+					<Button disabled={isSaving} size="sm" type="submit"><Check size={14}/>{isSaving ? 'Saving...' : submitLabel}</Button>
+				</div>
+			</form>
+		</Modal>
 	);
 }

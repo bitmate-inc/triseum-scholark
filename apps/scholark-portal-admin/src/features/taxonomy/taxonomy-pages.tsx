@@ -21,6 +21,7 @@ import {
 import { Link } from 'react-router-dom';
 
 import { type AdminListPage, AdminListStatus } from '../../components/admin-list-status';
+import { AdminPageHeading } from '../../components/admin-page-heading';
 import { adminTablePageSizes, AdminTablePagination } from '../../components/admin-table-pagination';
 import { EducationTable } from '../../components/education-table';
 import {
@@ -58,6 +59,7 @@ export function TaxonomyListPage() {
 	const limit = adminTablePageSizes.find((size) => size === Number(params.get('limit'))) ?? adminTablePageSizes[0];
 	const [reloadKey, setReloadKey] = useState(0);
 	const [editor, setEditor] = useState<TermEditor>();
+	const usageId = params.get('usage') ?? '';
 	const [notice, setNotice] = useState('');
 	const [result, setResult] = useState<AdminListPage<TaxonomyTermListResponse>>();
 	const [error, setError] = useState<string>();
@@ -84,13 +86,10 @@ export function TaxonomyListPage() {
 
 	const total = result?.totalItemCount ?? 0;
 	return <section className="page-content taxonomy-admin-page" aria-labelledby="page-title">
-		<div className="page-heading">
-			<div><h1 id="page-title">Taxonomy</h1><p className="page-description">Manage terms used to organize games and sections.</p></div>
-			<div className="institution-heading-actions">
-				<Button onClick={() => setEditor({})} size="sm" type="button"><Plus aria-hidden="true" size={15}/> Add term</Button>
-				<Button onClick={() => setReloadKey((key) => key + 1)} size="sm" type="button" variant="outline"><RefreshCw aria-hidden="true" size={15}/> Refresh</Button>
-			</div>
-		</div>
+		<AdminPageHeading title="Taxonomy" description="Manage terms used to organize games and sections.">
+			<Button onClick={() => setEditor({})} size="sm" type="button"><Plus aria-hidden="true" size={15}/> Add term</Button>
+			<Button onClick={() => setReloadKey((key) => key + 1)} size="sm" type="button" variant="outline"><RefreshCw aria-hidden="true" size={15}/> Refresh</Button>
+		</AdminPageHeading>
 		<div aria-label="Taxonomy types" className="taxonomy-type-tabs" role="group">
 			<button aria-pressed={!type} onClick={() => update({ type: '', offset: '' })} type="button">All terms</button>
 			{taxonomyTypes.map(({ value, plural }) => <button aria-pressed={type === value} key={value}
@@ -118,13 +117,18 @@ export function TaxonomyListPage() {
 				{ label: 'Slug', cell: (term) => <code className="taxonomy-slug">{term.slug}</code> },
 				{
 					label: 'Actions',
-					cell: (term) => <button aria-label={`Edit ${term.label}`} onClick={() => setEditor({ term })} type="button"><Pencil aria-hidden="true" size={14}/> Edit</button>,
+					cell: (term) => <div className="game-workflow-actions">
+						<button aria-label={`View usage for ${term.label}`} onClick={() => update({ usage: term.id, usageKind: '', usageOffset: '' })} type="button">View usage</button>
+						<button aria-label={`Edit ${term.label}`} onClick={() => setEditor({ term })} type="button"><Pencil aria-hidden="true" size={14}/> Edit</button>
+					</div>,
 				},
 			]}/>}
 		</div>
 		{result && (total > limit || result.offset > 0 || offset > 0) && <AdminTablePagination offset={result.offset} limit={result.limit}
 			requestedLimit={limit} total={total} onOffset={(next) => update({ offset: next ? String(next) : '' })}
 			onLimit={(next) => update({ limit: String(next), offset: '' })} loading={isLoading || Boolean(error)}/>}
+		{usageId && <TaxonomyUsageDialog id={usageId} label={result?.taxonomyTermList.find((term) => term.id === usageId)?.label}
+			onClose={() => update({ usage: '', usageKind: '', usageOffset: '' }, true)}/>}
 		{editor && <TaxonomyTermForm term={editor.term} initialType={taxonomyType?.value} onCancel={() => setEditor(undefined)} onSubmit={async (input) => {
 			const saved = editor.term ? await updateTaxonomyTerm(editor.term.id, input) : await createTaxonomyTerm(input);
 			setNotice(editor.term ? `Saved “${saved.label}”.` : `Created “${saved.label}”.`);
@@ -238,4 +242,47 @@ function TaxonomyUsage({ usage }: { usage: AdminTaxonomyUsage }) {
 		</li>)}</ul> : <p>No {name.toLowerCase()} use this term.</p>}
 		{count > items.length && <p>Showing {items.length.toLocaleString()} of {count.toLocaleString()}</p>}
 	</section>)}</div>;
+}
+
+function TaxonomyUsageDialog({ id, label, onClose }: { id: string; label?: string; onClose: () => void }) {
+	const { params, update } = useAdminFilters();
+	const { fromHere } = useAdminNavigation();
+	const { fromHere: educationFromHere } = useEducationNavigation();
+	const kind = params.get('usageKind') === 'sections' ? 'sections' : 'games';
+	const limit = adminTablePageSizes[0];
+	const requestedOffset = Number(params.get('usageOffset'));
+	const offset = Number.isSafeInteger(requestedOffset) && requestedOffset >= 0 ? requestedOffset : 0;
+	const [page, setPage] = useState<(AdminTaxonomyUsage & { offset: number })>();
+	const [revision, setRevision] = useState(0);
+	const [loading, setLoading] = useState(true);
+	const [error, setError] = useState<string>();
+
+	useEffect(() => {
+		const controller = new AbortController();
+		setLoading(true);
+		setError(undefined);
+		void getAdminTaxonomyUsage(id, controller.signal, offset, limit)
+			.then((result) => { if (!controller.signal.aborted) setPage({ ...result, offset }); })
+			.catch((cause: Error) => { if (!controller.signal.aborted) setError(cause.message); })
+			.finally(() => { if (!controller.signal.aborted) setLoading(false); });
+		return () => controller.abort();
+	}, [id, limit, offset, revision]);
+
+	const records = page?.[kind] ?? [];
+	const count = (kind === 'games' ? page?.gameCount : page?.sectionCount) ?? 0;
+	return <Modal title="Taxonomy usage" description={label} className="taxonomy-editor-modal" closeLabel="Close usage" onClose={onClose}>
+		<div aria-label="Usage type" className="taxonomy-type-tabs" role="group">
+			<button aria-pressed={kind === 'games'} onClick={() => update({ usageKind: '', usageOffset: '' })} type="button">Games {page && `(${page.gameCount})`}</button>
+			<button aria-pressed={kind === 'sections'} onClick={() => update({ usageKind: 'sections', usageOffset: '' })} type="button">Sections {page && `(${page.sectionCount})`}</button>
+		</div>
+		<AdminListStatus loading={loading} rowCount={records.length} label={kind} error={error} onRetry={() => setRevision((value) => value + 1)}/>
+		{!loading && !error && !records.length && <p>No {kind} use this term.</p>}
+		{records.length > 0 && <EducationTable label={kind === 'games' ? 'Games using this term' : 'Sections using this term'}
+			records={records} getId={(record) => record.id} columns={[{
+				label: 'Name', cell: (record) =>
+					<Link className="education-record-link" state={kind === 'games' ? fromHere : educationFromHere} to={`/${kind}/${record.id}`}>{record.name}</Link>
+			}]}/>}
+		{page && count > 0 && <AdminTablePagination offset={page.offset} limit={limit} total={count} loading={loading || Boolean(error)}
+			onOffset={(value) => update({ usageOffset: value ? String(value) : '' })}/>}
+	</Modal>;
 }

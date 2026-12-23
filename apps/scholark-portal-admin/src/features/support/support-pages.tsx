@@ -25,6 +25,8 @@ import {
 import { Link, useParams } from 'react-router-dom';
 
 import { type AdminListPage, AdminListStatus } from '../../components/admin-list-status';
+import { AdminPageHeading } from '../../components/admin-page-heading';
+import { AdminSecondaryFilters } from '../../components/admin-secondary-filters';
 import { adminTablePageSizes, AdminTablePagination } from '../../components/admin-table-pagination';
 import { type EducationColumn, EducationTable } from '../../components/education-table';
 import {
@@ -92,9 +94,11 @@ export function SupportTicketListPage() {
 	const { params, update, offset } = useAdminFilters();
 	const limit = adminTablePageSizes.find((size) => size === Number(params.get('limit'))) ?? adminTablePageSizes[0];
 	const category = params.get('category') ?? '';
-	const status = params.get('status') ?? '';
 	const queue = params.get('queue') ?? '';
-	const urgency = params.get('urgency') ?? (queue === 'urgent' ? 'high' : '');
+	const isResolved = queue === 'resolved' || (!queue && params.get('status') === 'resolved');
+	const queueFilter = queue === 'needs-reply' || queue === 'urgent' ? queue : '';
+	const status = isResolved ? 'resolved' : queueFilter && params.get('status') === 'resolved' ? '' : params.get('status') ?? '';
+	const urgency = queue === 'urgent' ? 'high' : params.get('urgency') ?? '';
 	const searchText = params.get('q') ?? '';
 	const query = useDebouncedSearch(searchText);
 	const [reloadKey, setReloadKey] = useState(0);
@@ -110,7 +114,7 @@ export function SupportTicketListPage() {
 		const controller = new AbortController();
 		setLoading(true);
 		setError(undefined);
-		getAdminSupportTicketList({ category, limit, offset, q: query, queue, status, urgency }, controller.signal)
+		getAdminSupportTicketList({ category, limit, offset, q: query, queue: queueFilter, status, urgency }, controller.signal)
 			.then((result) => {
 				if (controller.signal.aborted) return;
 				setResult({ ...result, offset, limit });
@@ -124,53 +128,51 @@ export function SupportTicketListPage() {
 			});
 
 		return () => controller.abort();
-	}, [category, limit, offset, query, queue, reloadKey, searchText, status, urgency]);
+	}, [category, limit, offset, query, queueFilter, reloadKey, searchText, status, urgency]);
 
 	const ticketList = result?.itemList ?? [];
-	const hasFilters = Boolean(searchText || category || queue || status || urgency);
+	const hasFilters = Boolean(searchText || category || (!isResolved && status) || (queue !== 'urgent' && urgency));
 	const refresh = () => setReloadKey((key) => key + 1);
-	const clearFilters = () => update({ category: '', q: '', queue: '', status: '', urgency: '', offset: '' });
+	const clearFilters = () => update({ category: '', q: '', status: isResolved && !queue ? 'resolved' : '', urgency: '', offset: '' });
 
 	return (
 		<section className="page-content support-inbox" aria-labelledby="page-title">
-			<div className="page-heading">
-				<div>
-					<h1 id="page-title">Support inbox</h1>
-					<p className="page-description">Find requests, reply to users, and track resolutions.</p>
-				</div>
+			<AdminPageHeading title="Support inbox" description="Find requests, reply to users, and track resolutions.">
 				<Button onClick={refresh} size="sm" type="button" variant="outline"><RefreshCw aria-hidden="true" size={15}/> Refresh</Button>
-			</div>
+			</AdminPageHeading>
 			<div aria-label="Support queues" className="support-queues" role="group">
 				{queues.map(({ label, icon: Icon, queue: queueValue, status: queueStatus }) => <button
-					aria-pressed={status === queueStatus && queue === queueValue && (!urgency || queueValue === 'urgent')}
+					aria-pressed={queueStatus ? isResolved : !isResolved && queue === queueValue}
 					key={label}
-					onClick={() => update({ queue: queueValue, status: queueStatus, urgency: '', offset: '' })}
+					onClick={() => update({ queue: queueStatus ? 'resolved' : queueValue, status: '', urgency: '', offset: '' })}
 					type="button"><Icon aria-hidden="true" size={16}/>{label}</button>)}
 			</div>
 			<div className="table-toolbar education-table-toolbar support-toolbar">
 				<label className="search-field">
 					<Search aria-hidden="true" size={17}/>
 					<input aria-label="Search by subject or requester" maxLength={200} onChange={(event) => update({ q: event.target.value, offset: '' }, true)}
-						placeholder="Search subject or requester" type="search" value={searchText}/>
+						placeholder="Search subject, requester, or ticket reference" type="search" value={searchText}/>
 				</label>
-				<label className="status-filter">Category
-					<select onChange={(event) => update({ category: event.target.value, offset: '' })} value={category}>
-						<option value="">All categories</option>
-						{Object.entries(categoryLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-					</select>
-				</label>
-				<label className="status-filter">Status
-					<select onChange={(event) => update({ status: event.target.value, queue: '', offset: '' })} value={status}>
-						<option value="">All statuses</option>
-						{Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-					</select>
-				</label>
-				<label className="status-filter">Urgency
-					<select onChange={(event) => update({ urgency: event.target.value, queue: '', offset: '' })} value={urgency}>
-						<option value="">Any urgency</option>
-						{Object.entries(urgencyLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-					</select>
-				</label>
+				<AdminSecondaryFilters count={[category, !isResolved && status, queue !== 'urgent' && urgency].filter(Boolean).length}>
+					<label className="status-filter">Category
+						<select onChange={(event) => update({ category: event.target.value, offset: '' })} value={category}>
+							<option value="">All categories</option>
+							{Object.entries(categoryLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+						</select>
+					</label>
+					<label className="status-filter">Status
+						<select onChange={(event) => update({ status: event.target.value, offset: '' })} value={status} disabled={isResolved}>
+							<option value="">All statuses</option>
+							{Object.entries(statusLabels).filter(([value]) => !queueFilter || value !== 'resolved').map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+						</select>
+					</label>
+					<label className="status-filter">Urgency
+						<select onChange={(event) => update({ urgency: event.target.value, offset: '' })} value={urgency} disabled={queue === 'urgent'}>
+							<option value="">Any urgency</option>
+							{Object.entries(urgencyLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+						</select>
+					</label>
+				</AdminSecondaryFilters>
 				{hasFilters && <Button onClick={clearFilters} size="sm" type="button" variant="ghost">Clear filters</Button>}
 			</div>
 			<div className="table-frame support-table-frame">

@@ -7,6 +7,11 @@ import {
 
 import { GetListRequestQueryParamsDto } from '../../../lib/http/request-query.dto';
 import { type AdminListingState, adminListingStates } from '../../core/feature/admin/query/admin.listing.state';
+import {
+	type AdminSectionGameAvailability,
+	adminSectionGameAvailabilityStates,
+	getAdminListingAvailability
+} from '../../core/feature/admin/query/admin.section.game.availability';
 import type { GetAdminGameListingListQueryData } from '../../core/feature/admin/query/get.admin.game.listing.query';
 import { SectionGameListing, SectionGameListingDesignatedPayor } from '../../core/feature/education/model/section.game.listing.entity';
 import { PublicGameListing } from '../../core/feature/game/model/public.game.listing.entity';
@@ -28,8 +33,18 @@ export class GetAdminGameListingListQueryDto extends GetListRequestQueryParamsDt
 	@IsIn(adminListingStates)
 	state?: AdminListingState;
 
+	@ApiPropertyOptional({ enum: ['1'] })
+	@IsOptional()
+	@IsIn(['1'])
+	openWindow?: '1';
+
+	@ApiPropertyOptional({ enum: adminSectionGameAvailabilityStates })
+	@IsOptional()
+	@IsIn(adminSectionGameAvailabilityStates)
+	availability?: AdminSectionGameAvailability;
+
 	get adminFilterBy(): GetAdminGameListingListQueryData['filterBy'] {
-		return { q: this.q, state: this.state, type: this.type };
+		return { q: this.q, state: this.state, type: this.type, availability: this.availability, openWindow: this.openWindow === '1' };
 	}
 
 }
@@ -87,6 +102,9 @@ class AdminGameListingPriceGroupResponseDto {
 }
 
 export class AdminGameListingListItemResponseDto {
+
+	@ApiProperty({ type: Object })
+	availability!: ReturnType<typeof getAdminListingAvailability>;
 
 	@ApiProperty({ enum: ['public', 'section'] })
 	listingType!: 'public' | 'section';
@@ -146,6 +164,7 @@ export class AdminGameListingListItemResponseDto {
 		const version = listing.gameVersion;
 		const game = version.game;
 		const base = {
+			availability: getAdminListingAvailability(listing),
 			game: { id: game.id!, slug: game.slug, title: game.title },
 			gameVersion: { id: version.id!, publisherVersion: version.publisherVersion, supportedUntil: version.supportedUntil ?? undefined },
 			id: listing.id!,

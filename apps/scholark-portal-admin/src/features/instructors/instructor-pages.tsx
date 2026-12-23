@@ -29,6 +29,7 @@ import {
 } from 'react-router-dom';
 
 import { type AdminListPage, AdminListStatus } from '../../components/admin-list-status';
+import { AdminPageHeading } from '../../components/admin-page-heading';
 import { AdminRecordPicker } from '../../components/admin-record-search';
 import { AdminTablePagination } from '../../components/admin-table-pagination';
 import { EducationTable } from '../../components/education-table';
@@ -45,7 +46,11 @@ import {
 	sendInstructorInvitation,
 	updateInstructor,
 } from '../../lib/admin-api';
-import { useAdminFilters, useAdminNavigation } from '../../lib/admin-navigation';
+import {
+	adminReturnLabel,
+	useAdminFilters,
+	useAdminNavigation
+} from '../../lib/admin-navigation';
 import type { AdminRecord } from '../../lib/admin-record-search';
 import {
 	useEducationCreate,
@@ -98,13 +103,10 @@ export function InstructorListPage() {
 	const totalItemCount = result?.totalItemCount ?? 0;
 	return <section className="page-content education-page instructor-admin-page" aria-labelledby="page-title">
 		{back && <Link className="back-link" state={back.state} to={back.path}><ArrowLeft aria-hidden="true" size={15}/> Back</Link>}
-		<div className="page-heading">
-			<div><h1 id="page-title">Instructors</h1><p className="page-description">Manage instructor memberships and portal access.</p></div>
-			<div className="institution-heading-actions">
-				<Button onClick={() => setCreateOpen(true)} size="sm" type="button"><Plus aria-hidden="true" size={15}/> Add instructor</Button>
-				<Button onClick={() => setReloadKey((key) => key + 1)} size="sm" type="button" variant="outline"><RefreshCw aria-hidden="true" size={15}/> Refresh</Button>
-			</div>
-		</div>
+		<AdminPageHeading title="Instructors" description="Manage instructor memberships and portal access.">
+			<Button onClick={() => setCreateOpen(true)} size="sm" type="button"><Plus aria-hidden="true" size={15}/> Add instructor</Button>
+			<Button onClick={() => setReloadKey((key) => key + 1)} size="sm" type="button" variant="outline"><RefreshCw aria-hidden="true" size={15}/> Refresh</Button>
+		</AdminPageHeading>
 		<div className="table-toolbar education-table-toolbar assignment-list-record-filters">
 			<label className="search-field"><Search aria-hidden="true" size={17}/>
 				<input aria-label="Search instructors" onChange={(event) => setSearch(event.target.value)} placeholder="Search instructors" type="search" value={search}/>
@@ -175,7 +177,7 @@ export function InstructorDetailPage() {
 
 	return (
 		<section className="page-content education-page instructor-admin-page" aria-labelledby="page-title">
-			<Link className="back-link" state={back?.state} to={back?.path ?? '/instructors'}><ArrowLeft aria-hidden="true" size={15}/> {back ? 'Back' : 'Back to instructors'}</Link>
+			<Link className="back-link" state={back?.state} to={back?.path ?? '/instructors'}><ArrowLeft aria-hidden="true" size={15}/> {adminReturnLabel(back?.path, 'Back to instructors')}</Link>
 			{error && <div className="detail-error" role="alert"><AlertCircle aria-hidden="true" size={18}/><span>{error}</span><Button onClick={() => setReloadKey((key) => key + 1)} size="sm" type="button" variant="outline">Try again</Button></div>}
 			{!error && !instructor && <div className="detail-loading" role="status">Loading instructor...</div>}
 			{instructor && <InstructorDetails instructor={instructor}/>}

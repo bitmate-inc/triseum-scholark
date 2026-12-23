@@ -10,6 +10,19 @@ export async function getListingAcquisitionCodes(entityManager: EntityManager, l
 		sectionGameListing: listingId,
 		...(activeOnly && { expiresAt: { $gt: new Date() }, revokedAt: null, recipientEmailDigest: null }),
 	}, { orderBy: { createdAt: 'DESC' } });
+	return formatListingAcquisitionCodes(entityManager, codeList, !activeOnly);
+}
+
+export async function getListingAcquisitionCodePage(entityManager: EntityManager, listingId: string, query: string, offset: number, limit: number) {
+	const codeSuffix = query.trim().replace(/[\s-]/g, '').slice(-4).toLowerCase();
+	const [codes, totalItemCount] = await entityManager.findAndCount(AcquisitionCode, {
+		sectionGameListing: listingId,
+		...(codeSuffix && { codeSuffix: { $ilike: `%${codeSuffix}%` } }),
+	}, { orderBy: { createdAt: 'DESC', id: 'DESC' }, offset, limit });
+	return { acquisitionCodeList: await formatListingAcquisitionCodes(entityManager, codes, true), totalItemCount };
+}
+
+async function formatListingAcquisitionCodes(entityManager: EntityManager, codeList: AcquisitionCode[], includeInvitations: boolean) {
 	const usage = codeList.length ? await entityManager.createQueryBuilder(AcquisitionCodeRedemption, 'redemption')
 		.select(['acquisitionCode', raw('count(*) as used_count')])
 		.where({ acquisitionCode: { $in: codeList } }).groupBy('acquisitionCode')
@@ -19,7 +32,7 @@ export async function getListingAcquisitionCodes(entityManager: EntityManager, l
 		id: code.id!,
 		code: decryptAcquisitionCode(code.encryptedCode),
 		codeSuffix: code.codeSuffix,
-		...(!activeOnly && { isEmailInvitation: Boolean(code.recipientEmailDigest) }),
+		...(includeInvitations && { isEmailInvitation: Boolean(code.recipientEmailDigest) }),
 		expiresAt: code.expiresAt,
 		revokedAt: code.revokedAt,
 		usedCount: counts.get(code.id!) ?? 0,

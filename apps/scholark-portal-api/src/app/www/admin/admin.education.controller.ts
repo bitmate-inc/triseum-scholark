@@ -32,6 +32,7 @@ import {
 	IsUUID
 } from 'class-validator';
 
+import { GetListRequestQueryParamsDto } from '../../../lib/http/request-query.dto';
 import { CreateAdminCourseCommand } from '../../core/feature/admin/command/create.admin.course.command';
 import { CreateAdminInstitutionCommand } from '../../core/feature/admin/command/create.admin.institution.command';
 import { CreateAdminInstructorCommand } from '../../core/feature/admin/command/create.admin.instructor.command';
@@ -291,17 +292,34 @@ export class AdminEducationController {
 	@ApiNotFoundResponse({ description: 'Section game listing not found' })
 	async getSectionGameListingById(
 		@Param('id', ParseUUIDPipe) id: string,
+		@Query('includeRelated') includeRelated?: string,
 	): Promise<GetAdminSectionGameListingDetailResponseDto> {
 		const result = await this.getAdminSectionGameListingQuery.execute({ filterBy: { id } });
 		if (!result.sectionGameListing) {
 			throw new NotFoundException('Section game listing not found');
 		}
 
+		if (includeRelated === '0') {
+			return { ...GetAdminSectionGameListingResponseDto.fromEntity(result.sectionGameListing), userList: [], acquisitionCodeList: [] };
+		}
 		const [userList, acquisitionCodeList] = await Promise.all([
 			this.getAdminSectionGameListingQuery.getUserList(id),
 			this.getAdminSectionGameListingQuery.getAcquisitionCodes(id),
 		]);
 		return { ...GetAdminSectionGameListingResponseDto.fromEntity(result.sectionGameListing), userList, acquisitionCodeList };
+	}
+
+	@Get('section-game-listings/:id/licenses')
+	async getSectionGameLicensePage(@Param('id', ParseUUIDPipe) id: string, @Query() query: GetListRequestQueryParamsDto) {
+		const { userList, totalItemCount } = await this.getAdminSectionGameListingQuery.getLicensePage(id, query.q ?? '', query.pagination.offset, query.pagination.limit);
+		return { items: userList, totalItemCount };
+	}
+
+	@Get('section-game-listings/:id/codes')
+	@Header('Cache-Control', 'no-store')
+	async getSectionGameCodePage(@Param('id', ParseUUIDPipe) id: string, @Query() query: GetListRequestQueryParamsDto) {
+		const { acquisitionCodeList, totalItemCount } = await this.getAdminSectionGameListingQuery.getAcquisitionCodePage(id, query.q ?? '', query.pagination.offset ?? 0, query.pagination.limit ?? 50);
+		return { items: acquisitionCodeList, totalItemCount };
 	}
 
 	@Patch('section-game-listings/:id/licenses')

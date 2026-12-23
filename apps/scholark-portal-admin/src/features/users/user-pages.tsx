@@ -17,6 +17,7 @@ import {
 } from 'react-router-dom';
 
 import { type AdminListPage, AdminListStatus } from '../../components/admin-list-status';
+import { AdminPageHeading } from '../../components/admin-page-heading';
 import { AdminRecordPicker } from '../../components/admin-record-search';
 import { adminTablePageSizes, AdminTablePagination } from '../../components/admin-table-pagination';
 import { EducationTable } from '../../components/education-table';
@@ -28,7 +29,11 @@ import {
 	getAdminAccountUserList,
 	getAdminAcquisitionList,
 } from '../../lib/admin-api';
-import { useAdminFilters, useAdminNavigation } from '../../lib/admin-navigation';
+import {
+	adminReturnLabel,
+	useAdminFilters,
+	useAdminNavigation
+} from '../../lib/admin-navigation';
 import { useDebouncedSearch } from '../../lib/use-debounced-search';
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
@@ -92,10 +97,9 @@ export function UserListPage() {
 
 	const total = result?.totalItemCount ?? 0;
 	return <section className="page-content user-admin-page" aria-labelledby="page-title">
-		<div className="page-heading">
-			<div><h1 id="page-title">Users</h1><p className="page-description">Review portal accounts, game access, and acquisition activity.</p></div>
+		<AdminPageHeading title="Users" description="Review portal accounts, game access, and acquisition activity.">
 			<Button onClick={() => setReloadKey((key) => key + 1)} size="sm" type="button" variant="outline"><RefreshCw aria-hidden="true" size={15}/> Refresh</Button>
-		</div>
+		</AdminPageHeading>
 		<div className="table-toolbar education-table-toolbar">
 			<label className="search-field"><Search aria-hidden="true" size={17}/>
 				<input aria-label="Search users" onChange={(event) => update({ q: event.target.value, offset: '' }, true)}
@@ -157,7 +161,7 @@ function UserAccountPage({ id }: { id: string }) {
 	}, [id, reload]);
 
 	return <section aria-labelledby="page-title" className="page-content user-admin-page">
-		<Link className="back-link" state={back?.state} to={back?.path ?? '/users'}><ArrowLeft aria-hidden="true" size={15}/> {back ? 'Back' : 'Back to users'}</Link>
+		<Link className="back-link" state={back?.state} to={back?.path ?? '/users'}><ArrowLeft aria-hidden="true" size={15}/> {adminReturnLabel(back?.path, 'Back to users')}</Link>
 		{error && <div className="detail-error" role="alert"><AlertCircle aria-hidden="true" size={18}/><span>{error}</span><Button onClick={() => setReload((key) => key + 1)} size="sm" type="button" variant="outline">Try again</Button></div>}
 		{!user && !error && <div className="detail-loading" role="status">Loading account…</div>}
 		{user && <UserDetails user={user}/>}
@@ -246,7 +250,10 @@ function UserAcquisitions({ userId, view }: { userId: string; view: 'access' | '
 	const records = result?.acquisitionList ?? [];
 	const total = result?.totalItemCount ?? 0;
 	const gameColumn = {
-		label: 'Game', cell: (item: AdminBillingAcquisition) => <Link className="education-record-link" state={fromHere} to={`/billing/acquisitions/${item.id}`}>{item.gameTitle}</Link>,
+		label: 'Game', cell: (item: AdminBillingAcquisition) => <div className="admin-cell-stack">
+			<Link className="education-record-link" state={fromHere} to={`/billing/acquisitions/${item.id}`}>{item.gameTitle}</Link>
+			{item.publisherVersion && <small>Version {item.publisherVersion}</small>}
+		</div>,
 	};
 	const methodColumn = { label: 'Acquisition method', cell: (item: AdminBillingAcquisition) => acquisitionLabels[item.mechanism] };
 
@@ -275,7 +282,14 @@ function UserAcquisitions({ userId, view }: { userId: string; view: 'access' | '
 				{ label: 'License status', cell: (item) => <LicenseStatus acquisition={item}/> },
 				{ label: 'Starts', cell: (item) => <UserDate value={item.licenseStartAt}/> },
 				{ label: 'Ends', cell: (item) => <UserDate value={item.licenseEndAt}/> },
-				methodColumn,
+				{
+					label: 'Access source', cell: (item) => <div className="admin-cell-stack">
+						<span>{acquisitionLabels[item.mechanism]}</span>
+						{item.sectionGameListingId && <Link state={fromHere} to={`/section-game-listings/${item.sectionGameListingId}`}>{item.sectionName || 'Section listing'}</Link>}
+						{item.institutionName && <small>{item.institutionName}</small>}
+					</div>
+				},
+				{ label: 'Launch', cell: (item) => item.launchBlocker ? <span className="support-urgency support-urgency-high">{item.launchBlocker}</span> : <span className="education-muted">—</span> },
 			] : [
 				gameColumn,
 				methodColumn,

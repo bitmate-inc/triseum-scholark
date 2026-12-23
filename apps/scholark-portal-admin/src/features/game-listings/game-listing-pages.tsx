@@ -1,96 +1,54 @@
 import { Button } from '@repo/ui/button';
 import {
-	ChevronLeft,
-	ChevronRight,
-	ExternalLink,
 	RefreshCw,
 	Search,
-	Tags,
+	Tags
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 
 import { type AdminListPage, AdminListStatus } from '../../components/admin-list-status';
-import {
-	type AdminGameListing,
-	type AdminGameListingListResponse,
-	getAdminGameListingList,
-} from '../../lib/admin-api';
+import { AdminPageHeading } from '../../components/admin-page-heading';
+import { AdminSecondaryFilters } from '../../components/admin-secondary-filters';
+import { adminTablePageSizes, AdminTablePagination } from '../../components/admin-table-pagination';
+import { EducationTable } from '../../components/education-table';
+import { availabilityLabels,ListingAvailability } from '../../components/listing-availability';
+import { type AdminGameListingListResponse, getAdminGameListingList } from '../../lib/admin-api';
 import { useAdminFilters, useAdminNavigation } from '../../lib/admin-navigation';
 import { gameVersionSupportSuffix } from '../../lib/game-version-support';
 import { listingFilterOptions } from '../../lib/listing-filters';
 import { useDebouncedSearch } from '../../lib/use-debounced-search';
 
-const pageSize = 10;
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
-function publicationLabel(publishedAt?: string): string {
-	if (!publishedAt) {
-		return 'Unpublished';
-	}
-	const publicationDate = new Date(publishedAt);
-	return publicationDate.getTime() > Date.now() ? `Scheduled ${dateFormat.format(publicationDate)}` : `Published ${dateFormat.format(publicationDate)}`;
-}
-
-function publicationState(publishedAt?: string): string {
-	if (!publishedAt) {
-		return 'unpublished';
-	}
-	return new Date(publishedAt).getTime() > Date.now() ? 'scheduled' : 'published';
-}
-
-function formatPrice(price?: { currency: string; minorUnitAmount: number }): string {
-	if (!price) {
-		return 'No student price';
-	}
-	return new Intl.NumberFormat(undefined, {
-		currency: price.currency,
-		style: 'currency',
-	}).format(price.minorUnitAmount / 100);
-}
-
 export function GameListingListPage() {
-	const { params, update, offset } = useAdminFilters();
+	const { params, update, offset: requestedOffset } = useAdminFilters();
+	const { fromHere } = useAdminNavigation();
 	const legacySectionList = ['section', 'institution'].includes(params.get('type') ?? '');
 	const search = params.get('q') ?? '';
 	const listingState = params.get('state') ?? '';
-	const debouncedSearch = useDebouncedSearch(search);
-	const isSearchPending = search.trim() !== debouncedSearch;
-	const [reloadKey, setReloadKey] = useState(0);
+	const availability = params.get('availability') ?? '';
+	const openWindow = params.get('openWindow') ?? '';
+	const limit = adminTablePageSizes.find((size) => size === Number(params.get('limit'))) ?? adminTablePageSizes[0];
+	const offset = Math.floor(requestedOffset / limit) * limit;
+	const query = useDebouncedSearch(search);
+	const pendingSearch = query !== search.trim();
+	const [reload, setReload] = useState(0);
 	const [result, setResult] = useState<AdminListPage<AdminGameListingListResponse>>();
 	const [error, setError] = useState<string>();
-	const [isLoading, setLoading] = useState(true);
+	const [loading, setLoading] = useState(true);
 
 	useEffect(() => {
-		if (legacySectionList) return;
-		if (isSearchPending) {
-			setLoading(true);
-			setError(undefined);
-			return;
-		}
+		if (legacySectionList || pendingSearch) return;
 		const controller = new AbortController();
 		setLoading(true);
 		setError(undefined);
-		getAdminGameListingList('public', debouncedSearch, offset, controller.signal, listingState)
-			.then((value) => {
-				if (!controller.signal.aborted) setResult({ ...value, offset, limit: pageSize });
-			})
-			.catch((requestError: unknown) => {
-				if (controller.signal.aborted) {
-					return;
-				}
-				setError(requestError instanceof Error ? requestError.message : 'Game listings could not be loaded.');
-			})
-			.finally(() => {
-				if (!controller.signal.aborted) setLoading(false);
-			});
-
+		void getAdminGameListingList('public', query, offset, controller.signal, listingState, limit, { availability, openWindow })
+			.then((value) => { if (!controller.signal.aborted) setResult({ ...value, offset, limit }); })
+			.catch((cause: unknown) => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Public listings could not be loaded.'); })
+			.finally(() => { if (!controller.signal.aborted) setLoading(false); });
 		return () => controller.abort();
-	}, [legacySectionList, listingState, offset, reloadKey, isSearchPending, debouncedSearch]);
-
-	const totalItemCount = result?.totalItemCount ?? 0;
-	const firstItem = totalItemCount === 0 ? 0 : (result?.offset ?? offset) + 1;
-	const lastItem = Math.min((result?.offset ?? offset) + pageSize, totalItemCount);
+	}, [availability, legacySectionList, limit, listingState, offset, openWindow, pendingSearch, query, reload]);
 
 	if (legacySectionList) {
 		const next = new URLSearchParams(params);
@@ -98,69 +56,62 @@ export function GameListingListPage() {
 		return <Navigate replace to={`/section-game-listings?${next}`}/>;
 	}
 
-	return (
-		<section className="page-content game-admin-page public-listings-page" aria-labelledby="page-title">
-			<div className="page-heading">
-				<div>
-					<p className="eyebrow">Catalog</p>
-					<h1 id="page-title">Public listings</h1>
-					<p className="page-description">Find public offers and manage them from the game’s Availability tab.</p>
-				</div>
-				<Button className="refresh-button" onClick={() => setReloadKey(reloadKey + 1)} size="sm" type="button" variant="outline">
-					<RefreshCw size={15}/> Refresh
-				</Button>
-			</div>
-			<div className="table-toolbar">
-				<label className="search-field">
-					<Search aria-hidden="true" size={17}/>
-					<input aria-label="Search game listings" onChange={(event) => {
-						update({ q: event.target.value, offset: '' }, true);
-					}} placeholder="Search games or publishers" value={search}/>
-				</label>
-				<label className="status-filter">State<select aria-label="Filter public listing state" onChange={(event) => update({ state: event.target.value, offset: '' })} value={listingState}>
+	const isLoading = loading || pendingSearch;
+	const activeFilters = [listingState, availability, openWindow].filter(Boolean).length;
+	const refresh = () => setReload((value) => value + 1);
+	return <section className="page-content public-listings-page" aria-labelledby="page-title">
+		<AdminPageHeading title="Public listings" description="Find public offers and manage them from the game’s Availability tab.">
+			<Button onClick={refresh} size="sm" type="button" variant="outline"><RefreshCw aria-hidden="true" size={15}/> Refresh</Button>
+		</AdminPageHeading>
+		<div className="table-toolbar education-table-toolbar">
+			<label className="search-field"><Search aria-hidden="true" size={17}/>
+				<input aria-label="Search public listings" onChange={(event) => update({ q: event.target.value, offset: '' }, true)}
+					placeholder="Search games or publishers" type="search" value={search}/>
+			</label>
+			<AdminSecondaryFilters count={activeFilters}>
+				<label className="status-filter">Listing state<select onChange={(event) => update({ state: event.target.value, offset: '' })} value={listingState}>
 					{listingFilterOptions.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
 				</select></label>
-			</div>
-			<div className="table-frame">
-				<div className="institution-table-header listing-table-header"><span>Game</span><span>Configuration</span><span>Price</span><span>Availability</span><span/></div>
-				<AdminListStatus loading={isLoading} rowCount={result?.listingList.length} label="game listings" error={error} onRetry={() => setReloadKey(reloadKey + 1)}/>
-				{!isLoading && !error && result?.listingList.length === 0 && <div className="empty-state"><div className="empty-mark"><Tags size={20}/></div><strong>No public listings found</strong><p>Try a different game or publisher search.</p></div>}
-				{result && result.listingList.length > 0 && <div className="institution-rows">{result.listingList.map((listing) => <GameListingRow gameListing={listing} key={listing.id}/>)}</div>}
-			</div>
-			<div className="table-pagination">
-				<span>{totalItemCount === 0 ? 'No listings' : `Showing ${firstItem}–${lastItem} of ${totalItemCount}`}</span>
-				<div>
-					<Button aria-label="Previous page" disabled={offset === 0 || isLoading || Boolean(error)} onClick={() => update({ offset: String(Math.max(0, offset - pageSize)) })} size="icon" variant="outline"><ChevronLeft size={16}/></Button>
-					<Button aria-label="Next page" disabled={offset + pageSize >= totalItemCount || isLoading || Boolean(error)} onClick={() => update({ offset: String(offset + pageSize) })} size="icon" variant="outline"><ChevronRight size={16}/></Button>
-				</div>
-			</div>
-		</section>
-	);
+				<label className="status-filter">Availability<select onChange={(event) => update({ availability: event.target.value, offset: '' })} value={availability}>
+					<option value="">Any availability</option>
+					{Object.entries(availabilityLabels).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+				</select></label>
+				{openWindow && <Button onClick={() => update({ openWindow: '', offset: '' })} size="sm" type="button" variant="outline">Open or upcoming windows ×</Button>}
+			</AdminSecondaryFilters>
+			{(search || activeFilters > 0) && <Button onClick={() => update({ q: '', state: '', availability: '', openWindow: '', offset: '' })} size="sm" type="button" variant="ghost">Clear filters</Button>}
+		</div>
+		<div className="table-frame">
+			<AdminListStatus loading={isLoading} rowCount={result?.listingList.length} label="public listings" error={error} onRetry={refresh}/>
+			{!isLoading && !error && !result?.listingList.length && <div className="empty-state"><div className="empty-mark"><Tags aria-hidden="true" size={20}/></div><strong>No matching public listings</strong></div>}
+			{result && result.listingList.length > 0 && <EducationTable label="Public listings" records={result.listingList} getId={(listing) => listing.id} columns={[
+				{
+					label: 'Game', cell: (listing) => <div className="admin-cell-stack">
+						<Link className="education-record-link" state={fromHere} to={listingPath(listing.game.id, listing.id)}>{listing.game.title}</Link>
+						<Link state={fromHere} to={`/publishers/${listing.publisher.id}`}>{listing.publisher.name}</Link>
+					</div>
+				},
+				{ label: 'Version', cell: (listing) => listing.gameVersion.publisherVersion + gameVersionSupportSuffix(listing.gameVersion) },
+				{
+					label: 'Price', cell: (listing) => listing.priceGroupList?.length ? listing.priceGroupList.map(({ id, price, languageList }) => <div key={id}>
+						{new Intl.NumberFormat(undefined, { style: 'currency', currency: price.currency }).format(price.minorUnitAmount / 100)} · {languageList.join(', ')}
+					</div>) : 'No pricing'
+				},
+				{ label: 'Publication', cell: ({ publishedAt }) => !publishedAt ? 'Draft' : `${Date.parse(publishedAt) > Date.now() ? 'Scheduled' : 'Published'} ${dateFormat.format(new Date(publishedAt))}` },
+				{
+					label: 'Availability', cell: (listing) => <div className="admin-cell-stack">
+						<ListingAvailability availability={listing.availability} gameId={listing.game.id} versionId={listing.gameVersion.id} listingPath={listingPath(listing.game.id, listing.id)}/>
+						{listing.startAt && <small>Starts {dateFormat.format(new Date(listing.startAt))}</small>}
+						{listing.endAt && <small>Ends {dateFormat.format(new Date(listing.endAt))}</small>}
+					</div>
+				},
+			]}/>}
+		</div>
+		{result && (result.totalItemCount > 0 || result.offset > 0) && <AdminTablePagination offset={result.offset} limit={result.limit} requestedLimit={limit}
+			total={result.totalItemCount} onOffset={(value) => update({ offset: value ? String(value) : '' })}
+			onLimit={(value) => update({ limit: String(value), offset: '' })} loading={isLoading || Boolean(error)}/>}
+	</section>;
 }
 
-function GameListingRow({ gameListing }: { gameListing: AdminGameListing }) {
-	const { fromHere } = useAdminNavigation();
-	const version = gameListing.gameVersion;
-	const priceGroups = gameListing.priceGroupList ?? [];
-	const languages = [...new Set(priceGroups.flatMap(({ languageList }) => languageList))];
-	const priceDescription = priceGroups.map((group) => `${formatPrice(group.price)} · ${group.languageList.join(', ')}`).join(' / ');
-	const detailHref = `/games/${gameListing.game.id}?tab=availability&kind=public#public-listing-${gameListing.id}`;
-
-	return (
-		<div className="institution-row listing-row">
-			<div className="institution-name-cell">
-				<div className="institution-row-mark"><Tags size={16}/></div>
-				<div><Link state={fromHere} to={detailHref}>{gameListing.game.title}</Link><span><Link className="listing-publisher-link" state={fromHere} to={`/publishers/${gameListing.publisher.id}`}>{gameListing.publisher.name}</Link></span></div>
-			</div>
-			<div className="listing-variant"><span>Version {version.publisherVersion}{gameVersionSupportSuffix(version)}</span><small>{languages.join(', ') || 'No language configuration'}</small></div>
-			<span className="listing-price">{priceDescription || 'No language prices'}</span>
-			<div className="listing-terms">
-				<span className={`publication-state state-${publicationState(gameListing.publishedAt)}`}>{publicationLabel(gameListing.publishedAt)}</span>
-				{gameListing.startAt && <small>Starts {dateFormat.format(new Date(gameListing.startAt))}</small>}
-				{gameListing.endAt && <small>Ends {dateFormat.format(new Date(gameListing.endAt))}</small>}
-				{!gameListing.available && <small>Disabled</small>}
-			</div>
-			<Link aria-label={`Open ${gameListing.game.title}`} className="row-open" state={fromHere} to={detailHref}><ExternalLink size={15}/></Link>
-		</div>
-	);
+function listingPath(gameId: string, listingId: string): string {
+	return `/games/${gameId}?tab=availability&kind=public#public-listing-${listingId}`;
 }

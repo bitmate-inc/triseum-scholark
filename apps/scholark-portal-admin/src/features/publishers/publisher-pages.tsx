@@ -30,6 +30,7 @@ import {
 } from 'react-router-dom';
 
 import { type AdminListPage, AdminListStatus } from '../../components/admin-list-status';
+import { AdminPageHeading } from '../../components/admin-page-heading';
 import { adminTablePageSizes, AdminTablePagination } from '../../components/admin-table-pagination';
 import { EducationTable } from '../../components/education-table';
 import {
@@ -42,7 +43,11 @@ import {
 	type PublisherProfile,
 	updatePublisher,
 } from '../../lib/admin-api';
-import { useAdminFilters, useAdminNavigation } from '../../lib/admin-navigation';
+import {
+	adminReturnLabel,
+	useAdminFilters,
+	useAdminNavigation
+} from '../../lib/admin-navigation';
 import { gameVersionSupportSuffix } from '../../lib/game-version-support';
 import { useDebouncedSearch } from '../../lib/use-debounced-search';
 import { PublisherAgreements } from '../games/game-documents';
@@ -108,13 +113,10 @@ export function PublisherListPage() {
 	const totalItemCount = result?.totalItemCount ?? 0;
 	return (
 		<section className="page-content publisher-admin-page" aria-labelledby="page-title">
-			<div className="page-heading">
-				<div><h1 id="page-title">Publishers</h1><p className="page-description">Manage publisher profiles, game catalogs, and portal access.</p></div>
-				<div className="institution-heading-actions">
-					<Button onClick={() => setCreateOpen(true)} size="sm" type="button"><Plus aria-hidden="true" size={15}/> Add publisher</Button>
-					<Button onClick={() => setReloadKey((key) => key + 1)} size="sm" type="button" variant="outline"><RefreshCw aria-hidden="true" size={15}/> Refresh</Button>
-				</div>
-			</div>
+			<AdminPageHeading title="Publishers" description="Manage publisher profiles, game catalogs, and portal access.">
+				<Button onClick={() => setCreateOpen(true)} size="sm" type="button"><Plus aria-hidden="true" size={15}/> Add publisher</Button>
+				<Button onClick={() => setReloadKey((key) => key + 1)} size="sm" type="button" variant="outline"><RefreshCw aria-hidden="true" size={15}/> Refresh</Button>
+			</AdminPageHeading>
 			<div className="table-toolbar education-table-toolbar">
 				<label className="search-field"><Search aria-hidden="true" size={17}/>
 					<input aria-label="Search publishers" onChange={(event) => update({ q: event.target.value, offset: '' }, true)}
@@ -184,7 +186,7 @@ export function PublisherDetailPage() {
 
 	return (
 		<section className="page-content publisher-admin-page" aria-labelledby="page-title">
-			<Link className="back-link" state={back?.state} to={back?.path ?? '/publishers'}><ArrowLeft aria-hidden="true" size={15}/> {back ? 'Back' : 'Back to publishers'}</Link>
+			<Link className="back-link" state={back?.state} to={back?.path ?? '/publishers'}><ArrowLeft aria-hidden="true" size={15}/> {adminReturnLabel(back?.path, 'Back to publishers')}</Link>
 			{error && <div className="detail-error" role="alert"><AlertCircle aria-hidden="true" size={18}/><span>{error}</span><Button onClick={() => setReload((key) => key + 1)} size="sm" type="button" variant="outline">Try again</Button></div>}
 			{!error && !publisher && <div className="detail-loading" role="status">Loading publisher...</div>}
 			{publisher && <PublisherDetails publisher={publisher}/>}

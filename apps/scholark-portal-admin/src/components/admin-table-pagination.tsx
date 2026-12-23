@@ -19,6 +19,7 @@ export function AdminTablePagination({
 	loading?: boolean;
 	requestedLimit?: number;
 }) {
+	const pendingPageSize = requestedLimit !== limit;
 	const page = Math.floor(offset / limit) + 1;
 	const lastPage = Math.max(1, Math.ceil(total / limit));
 	const lastOffset = (lastPage - 1) * limit;
@@ -31,11 +32,11 @@ export function AdminTablePagination({
 			{adminTablePageSizes.map((size) => <option key={size}>{size}</option>)}
 		</select></label>}
 		<div aria-label="Pagination">
-			<Button aria-label="First page" disabled={loading || offset === 0} onClick={() => onOffset(0)} size="icon" type="button" variant="outline"><ChevronsLeft size={16}/></Button>
-			<Button aria-label="Previous page" disabled={loading || offset === 0} onClick={() => onOffset(Math.max(0, offset - limit))} size="icon" type="button" variant="outline"><ChevronLeft size={16}/></Button>
+			<Button aria-label="First page" disabled={loading || pendingPageSize || offset === 0} onClick={() => onOffset(0)} size="icon" type="button" variant="outline"><ChevronsLeft size={16}/></Button>
+			<Button aria-label="Previous page" disabled={loading || pendingPageSize || offset === 0} onClick={() => onOffset(Math.max(0, offset - limit))} size="icon" type="button" variant="outline"><ChevronLeft size={16}/></Button>
 			<span>Page {page} of {lastPage}</span>
-			<Button aria-label="Next page" disabled={loading || offset >= lastOffset} onClick={() => onOffset(offset + limit)} size="icon" type="button" variant="outline"><ChevronRight size={16}/></Button>
-			<Button aria-label="Last page" disabled={loading || offset >= lastOffset} onClick={() => onOffset(lastOffset)} size="icon" type="button" variant="outline"><ChevronsRight size={16}/></Button>
+			<Button aria-label="Next page" disabled={loading || pendingPageSize || offset >= lastOffset} onClick={() => onOffset(offset + limit)} size="icon" type="button" variant="outline"><ChevronRight size={16}/></Button>
+			<Button aria-label="Last page" disabled={loading || pendingPageSize || offset >= lastOffset} onClick={() => onOffset(lastOffset)} size="icon" type="button" variant="outline"><ChevronsRight size={16}/></Button>
 		</div>
 	</div>;
 }

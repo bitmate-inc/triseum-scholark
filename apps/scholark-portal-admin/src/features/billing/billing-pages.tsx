@@ -23,6 +23,7 @@ import {
 } from 'react-router-dom';
 
 import { type AdminListPage, AdminListStatus } from '../../components/admin-list-status';
+import { AdminPageHeading } from '../../components/admin-page-heading';
 import { adminTablePageSizes, AdminTablePagination } from '../../components/admin-table-pagination';
 import { DateField } from '../../components/date-field';
 import { type EducationColumn, EducationTable } from '../../components/education-table';
@@ -32,15 +33,21 @@ import {
 	type AdminBillingAcquisitionDetail,
 	type AdminBillingLicense,
 	type AdminBillingPaymentAttempt,
+	type AdminBillingPaymentDetail,
 	type AdminInstitutionLicenseReport,
 	type AdminPublisherAcquisitionReport,
 	getAdminAcquisition,
 	getAdminAcquisitionList,
 	getAdminAcquisitionReport,
 	getAdminLicenseList,
+	getAdminPaymentAttempt,
 	getAdminPaymentAttemptList,
 } from '../../lib/admin-api';
-import { useAdminFilters, useAdminNavigation } from '../../lib/admin-navigation';
+import {
+	adminReturnLabel,
+	useAdminFilters,
+	useAdminNavigation
+} from '../../lib/admin-navigation';
 import { formatLicenseTerms } from '../../lib/format-license-terms';
 import { gameVersionSupportSuffix } from '../../lib/game-version-support';
 import { useDebouncedSearch } from '../../lib/use-debounced-search';
@@ -106,7 +113,7 @@ function acquisitionRows(acquisitions: AdminBillingAcquisition[]): BillingRecord
 function paymentRows(payments: AdminBillingPaymentAttempt[]): BillingRecord[] {
 	return payments.map((item) => ({
 		createdAt: item.createdAt,
-		detailPath: item.acquisitionId ? `/billing/acquisitions/${item.acquisitionId}` : undefined,
+		detailPath: `/billing/payment-attempts/${item.id}`,
 		gameTitle: item.gameTitle,
 		id: item.id,
 		fulfilledAt: item.fulfilledAt,
@@ -186,13 +193,10 @@ export function BillingListPage() {
 	const filterConfig = recordFilters[recordType];
 
 	return <section className="page-content billing-admin-page" aria-labelledby="page-title">
-		<div className="page-heading">
-			<div><h1 id="page-title">Billing &amp; acquisitions</h1><p className="page-description">Review purchases, payment outcomes, and issued game licenses.</p></div>
-			<div className="billing-heading-actions">
-				<Link className={buttonVariants({ variant: 'outline', size: 'sm' })} state={fromHere} to="/billing/reports"><BarChart3 aria-hidden="true" size={15}/> Reports</Link>
-				<Button onClick={() => setReloadKey((key) => key + 1)} size="sm" type="button" variant="outline"><RefreshCw aria-hidden="true" size={15}/> Refresh</Button>
-			</div>
-		</div>
+		<AdminPageHeading title="Billing &amp; acquisitions" description="Review purchases, payment outcomes, and issued game licenses.">
+			<Link className={buttonVariants({ variant: 'outline', size: 'sm' })} state={fromHere} to="/billing/reports"><BarChart3 aria-hidden="true" size={15}/> Reports</Link>
+			<Button onClick={() => setReloadKey((key) => key + 1)} size="sm" type="button" variant="outline"><RefreshCw aria-hidden="true" size={15}/> Refresh</Button>
+		</AdminPageHeading>
 		<div aria-label="Billing record type" className="billing-workspace-tabs" role="group">
 			{recordTypes.map(({ icon: Icon, label, value }) => <button aria-pressed={recordType === value} key={value}
 				onClick={() => update({ tab: value, filter: '', offset: '' })} type="button"><Icon aria-hidden="true" size={15}/>{label}</button>)}
@@ -352,15 +356,12 @@ export function AcquisitionReportPage() {
 
 	return <section className="page-content billing-admin-page" aria-labelledby="page-title">
 		<Link className="back-link" state={back?.state} to={back?.path ?? '/billing'}><ArrowLeft aria-hidden="true" size={15}/> Billing &amp; acquisitions</Link>
-		<div className="page-heading">
-			<div><h1 id="page-title">Acquisition reports</h1><p className="page-description">Review publisher sales and institution-funded licenses.</p></div>
-			<div className="billing-heading-actions">
-				<Button disabled={!canExport} onClick={exportReport} size="sm" type="button" variant="outline"><Download aria-hidden="true" size={15}/>
-					{publisherView ? 'Export publisher sales CSV' : 'Export institution licenses CSV'}
-				</Button>
-				<Button disabled={isLoading} onClick={() => setReloadKey((key) => key + 1)} size="sm" type="button" variant="outline"><RefreshCw aria-hidden="true" size={15}/> Refresh</Button>
-			</div>
-		</div>
+		<AdminPageHeading title="Acquisition reports" description="Review publisher sales and institution-funded licenses.">
+			<Button disabled={!canExport} onClick={exportReport} size="sm" type="button" variant="outline"><Download aria-hidden="true" size={15}/>
+				{publisherView ? 'Export publisher sales CSV' : 'Export institution licenses CSV'}
+			</Button>
+			<Button disabled={isLoading} onClick={() => setReloadKey((key) => key + 1)} size="sm" type="button" variant="outline"><RefreshCw aria-hidden="true" size={15}/> Refresh</Button>
+		</AdminPageHeading>
 		<div aria-label="Acquisition report type" className="billing-workspace-tabs" role="group">
 			<button aria-pressed={publisherView} onClick={() => update({ view: 'publisher', offset: '' })} type="button"><ShoppingBag aria-hidden="true" size={15}/> Publisher sales</button>
 			<button aria-pressed={!publisherView} onClick={() => update({ view: 'institution', offset: '' })} type="button"><KeyRound aria-hidden="true" size={15}/> Institution licenses</button>
@@ -482,7 +483,7 @@ function BillingAcquisitionPage({ id }: { id: string }) {
 
 	return <section className="page-content billing-admin-page" aria-labelledby="page-title">
 		<Link className="back-link" state={back?.state} to={back?.path ?? '/billing'}><ArrowLeft aria-hidden="true" size={15}/>
-			{back?.path.startsWith('/users/') ? 'Back to user' : 'Billing & acquisitions'}
+			{adminReturnLabel(back?.path, 'Billing & acquisitions')}
 		</Link>
 		{error && <div className="detail-error" role="alert"><AlertCircle aria-hidden="true" size={18}/><span>{error}</span><Button onClick={() => setReload((key) => key + 1)} size="sm" type="button" variant="outline">Try again</Button></div>}
 		{!error && !acquisition && <div className="detail-loading" role="status">Loading acquisition…</div>}
@@ -579,7 +580,7 @@ function BillingAcquisitionSource({ acquisition }: { acquisition: AdminBillingAc
 		{paymentAttempt ? <dl className="detail-grid">
 			<div><dt>Status</dt><dd><BillingStatus value={paymentAttempt.status}/></dd></div>
 			<div><dt>Fulfilled</dt><dd><BillingDate value={paymentAttempt.fulfilledAt} withTime/></dd></div>
-			<div><dt>Attempt ID</dt><dd><code>{paymentAttempt.id}</code></dd></div>
+			<div><dt>Attempt ID</dt><dd><Link state={fromHere} to={`/billing/payment-attempts/${paymentAttempt.id}`}><code>{paymentAttempt.id}</code></Link></dd></div>
 			<div><dt>Checkout session</dt><dd><code>{paymentAttempt.stripeCheckoutSessionId ?? 'Unavailable'}</code></dd></div>
 			<div><dt>Payment intent</dt><dd><code>{paymentAttempt.stripePaymentIntentId ?? 'Unavailable'}</code></dd></div>
 		</dl> : codeRedemption ? <dl className="detail-grid">
@@ -587,5 +588,59 @@ function BillingAcquisitionSource({ acquisition }: { acquisition: AdminBillingAc
 			<div><dt>Redeemed</dt><dd><BillingDate value={codeRedemption.redeemedAt} withTime/></dd></div>
 			<div><dt>Code expiry</dt><dd><BillingDate value={codeRedemption.expiresAt} withTime/></dd></div>
 		</dl> : <p className="billing-caption">No direct source record is available for this acquisition.</p>}
+	</section>;
+}
+
+export function PaymentAttemptDetailPage() {
+	const { id = '' } = useParams();
+	const { back, fromHere } = useAdminNavigation();
+	const [attempt, setAttempt] = useState<AdminBillingPaymentDetail>();
+	const [error, setError] = useState<string>();
+	const [reload, setReload] = useState(0);
+
+	useEffect(() => {
+		const controller = new AbortController();
+		setError(undefined);
+		setAttempt(undefined);
+		void getAdminPaymentAttempt(id, controller.signal)
+			.then((result) => { if (!controller.signal.aborted) setAttempt(result); })
+			.catch((cause: Error) => { if (!controller.signal.aborted) setError(cause.message); });
+		return () => controller.abort();
+	}, [id, reload]);
+
+	return <section className="page-content billing-admin-page" aria-labelledby="page-title">
+		<Link className="back-link" state={back?.state} to={back?.path ?? '/billing?tab=payment-attempts'}>
+			<ArrowLeft aria-hidden="true" size={15}/> {back?.path.includes('tab=orders') ? 'Back to orders' : back?.path.startsWith('/billing/acquisitions/') ? 'Back to acquisition' : 'Back to payments'}
+		</Link>
+		{!attempt && <h1 className="sr-only" id="page-title">Payment attempt</h1>}
+		<AdminListStatus loading={!attempt && !error} label="payment attempt" error={error} onRetry={() => setReload((value) => value + 1)}/>
+		{attempt && <>
+			<header className="detail-heading billing-profile-heading">
+				<div className="detail-mark"><CreditCard aria-hidden="true" size={22}/></div>
+				<div><h1 id="page-title">{attempt.gameTitle}</h1><p className="page-description">Payment attempt</p></div>
+				<BillingStatus value={attempt.status}/>
+			</header>
+			<section className="detail-section" aria-labelledby="payment-details-title">
+				<h2 id="payment-details-title">Payment details</h2>
+				<dl className="detail-grid">
+					<div><dt>User</dt><dd><Link state={fromHere} to={`/users/${attempt.userId}`}>{attempt.userName}</Link></dd></div>
+					<div><dt>Amount</dt><dd>{formatPrice(attempt.price.currency, attempt.price.minorUnitAmount)}</dd></div>
+					<div><dt>Recorded</dt><dd><BillingDate value={attempt.createdAt} withTime/></dd></div>
+					{attempt.fulfilledAt && <div><dt>Fulfilled</dt><dd><BillingDate value={attempt.fulfilledAt} withTime/></dd></div>}
+					<div><dt>License terms</dt><dd>{formatLicenseTerms(attempt)}</dd></div>
+					{attempt.acquisitionId && <div><dt>Acquisition</dt><dd><Link state={fromHere} to={`/billing/acquisitions/${attempt.acquisitionId}`}>View issued license</Link></dd></div>}
+					{attempt.sectionGameListingId && <div><dt>Source</dt><dd><Link state={fromHere} to={`/section-game-listings/${attempt.sectionGameListingId}`}>Section listing</Link></dd></div>}
+					{attempt.gameId && attempt.publicListingId && <div><dt>Source</dt><dd><Link state={fromHere} to={`/games/${attempt.gameId}?tab=availability&kind=public#public-listing-${attempt.publicListingId}`}>Public listing</Link></dd></div>}
+				</dl>
+			</section>
+			<section className="detail-section" aria-labelledby="payment-reference-title">
+				<h2 id="payment-reference-title">References</h2>
+				<dl className="detail-grid">
+					<div><dt>Payment attempt ID</dt><dd>{attempt.id}</dd></div>
+					{attempt.stripeCheckoutSessionId && <div><dt>Checkout session</dt><dd>{attempt.stripeCheckoutSessionId}</dd></div>}
+					{attempt.stripePaymentIntentId && <div><dt>Payment intent</dt><dd>{attempt.stripePaymentIntentId}</dd></div>}
+				</dl>
+			</section>
+		</>}
 	</section>;
 }

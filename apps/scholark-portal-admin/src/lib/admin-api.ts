@@ -114,7 +114,11 @@ export interface CreateCourseInput {
 
 export type UpdateCourseInput = Partial<CreateCourseInput> & { status?: Course['status'] };
 
+export type ListingAvailabilityState = 'draft' | 'scheduled' | 'live' | 'closed' | 'blocked';
+export type AdminListingAvailability = { state: ListingAvailabilityState; reason?: string };
+
 export interface SectionGameListing {
+	availability?: AdminListingAvailability;
 	editRevision: number;
 	revisionOf?: string;
 	courseId?: string;
@@ -161,10 +165,20 @@ export interface SectionGameListingLicense extends SectionGameListingUser {
 	licenseEndAt: string;
 }
 
+export interface SectionGameListingCode {
+	id: string;
+	code?: string;
+	codeSuffix: string;
+	isEmailInvitation?: boolean;
+	expiresAt: string;
+	revokedAt?: string;
+	usedCount: number;
+}
+
 export interface SectionGameListingDetail {
 	sectionGameListing: SectionGameListing;
 	userList: SectionGameListingLicense[];
-	acquisitionCodeList: { id: string; code?: string; codeSuffix: string; isEmailInvitation?: boolean; expiresAt: string; revokedAt?: string; usedCount: number }[];
+	acquisitionCodeList: SectionGameListingCode[];
 }
 
 export interface SectionGameListingListResponse {
@@ -310,6 +324,7 @@ export interface AdminGameProfile extends AdminGame {
 		supportedUntil?: string;
 		runUrl?: string | null;
 		publicListingList: {
+			availability?: AdminListingAvailability;
 			editRevision: number;
 			available: boolean;
 			endAt?: string;
@@ -431,6 +446,7 @@ export type UpdateAdminGameVersionInput = Partial<Omit<CreateAdminGameVersionInp
 };
 
 export interface AdminGameListing {
+	availability?: AdminListingAvailability;
 	section?: { id: string; name: string; slug: string; institutionName: string };
 	available?: boolean;
 	designatedPayor?: 'student' | 'institution';
@@ -494,6 +510,11 @@ export interface AdminAccountUserListResponse {
 }
 
 export interface AdminBillingAcquisition {
+	publisherVersion?: string;
+	sectionGameListingId?: string;
+	sectionName?: string;
+	institutionName?: string;
+	launchBlocker?: string;
 	createdAt?: string;
 	gameTitle: string;
 	id: string;
@@ -592,6 +613,21 @@ export interface AdminBillingPaymentAttempt {
 	status: 'pending' | 'fulfilled' | 'failed';
 	userEmail: string;
 	userName: string;
+}
+
+export interface AdminBillingPaymentDetail extends AdminBillingPaymentAttempt {
+	userId: string;
+	sectionGameListingId?: string;
+	publicListingId?: string;
+	gameId?: string;
+	stripeCheckoutSessionId?: string;
+	stripePaymentIntentId?: string;
+}
+
+export async function getAdminPaymentAttempt(id: string, signal?: AbortSignal): Promise<AdminBillingPaymentDetail> {
+	const response = await adminFetch(`${apiBase}/admin/billing/payment-attempts/${encodeURIComponent(id)}`, { credentials: 'include', signal });
+	if (!response.ok) throw new Error(response.status === 404 ? 'Payment attempt not found.' : 'Payment attempt could not be loaded.');
+	return await response.json() as AdminBillingPaymentDetail;
 }
 
 export interface AdminBillingLicense {
@@ -879,7 +915,7 @@ export async function getSectionGameListingList(
 	limit = 10,
 	gameId?: string,
 	state?: string,
-	filters?: { courseId?: string; gameVersionId?: string; designatedPayor?: string; availability?: string; pricing?: string; sort?: string },
+	filters?: { courseId?: string; gameVersionId?: string; designatedPayor?: string; availability?: string; pricing?: string; sort?: string; openWindow?: string },
 ): Promise<SectionGameListingListResponse> {
 	const searchParams = new URLSearchParams({ limit: String(limit), offset: String(offset) });
 	if (query.trim()) {
@@ -917,8 +953,8 @@ export async function getAllAdminSectionGameListings(signal?: AbortSignal, gameI
 	});
 }
 
-export async function getSectionGameListing(id: string, signal?: AbortSignal): Promise<SectionGameListingDetail> {
-	const response = await adminFetch(`${apiBase}/admin/section-game-listings/${encodeURIComponent(id)}`, {
+export async function getSectionGameListing(id: string, signal?: AbortSignal, includeRelated = true): Promise<SectionGameListingDetail> {
+	const response = await adminFetch(`${apiBase}/admin/section-game-listings/${encodeURIComponent(id)}${includeRelated ? '' : '?includeRelated=0'}`, {
 		credentials: 'include',
 		signal,
 	});
@@ -927,6 +963,15 @@ export async function getSectionGameListing(id: string, signal?: AbortSignal): P
 	}
 
 	return await response.json() as SectionGameListingDetail;
+}
+
+export async function getSectionListingRecords<Kind extends 'licenses' | 'codes'>(
+	id: string, kind: Kind, q: string, offset: number, limit: number, signal: AbortSignal,
+): Promise<{ items: (Kind extends 'licenses' ? SectionGameListingLicense : SectionGameListingCode)[]; totalItemCount: number }> {
+	const params = new URLSearchParams({ q, offset: String(offset), limit: String(limit) });
+	const response = await adminFetch(`${apiBase}/admin/section-game-listings/${encodeURIComponent(id)}/${kind}?${params}`, { credentials: 'include', signal });
+	if (!response.ok) throw new Error(`The listing’s ${kind} could not be loaded.`);
+	return await response.json();
 }
 
 export async function createAdminSectionGameListing(input: CreateAdminSectionGameListingInput): Promise<SectionGameListing> {
@@ -1211,6 +1256,7 @@ export async function getAdminGameListingList(
 	signal?: AbortSignal,
 	state?: string,
 	limit = 10,
+	filters?: { availability?: string; openWindow?: string },
 ): Promise<AdminGameListingListResponse> {
 	const searchParams = new URLSearchParams({ limit: String(limit), offset: String(offset), type });
 	if (query.trim()) {
@@ -1218,6 +1264,8 @@ export async function getAdminGameListingList(
 	}
 
 	if (state) searchParams.set('state', state);
+	if (filters?.availability) searchParams.set('availability', filters.availability);
+	if (filters?.openWindow) searchParams.set('openWindow', filters.openWindow);
 
 	const response = await adminFetch(`${apiBase}/admin/game-listings?${searchParams}`, {
 		credentials: 'include',
@@ -1270,8 +1318,8 @@ export interface AdminTaxonomyUsage {
 	sectionCount: number;
 }
 
-export async function getAdminTaxonomyUsage(id: string, signal?: AbortSignal): Promise<AdminTaxonomyUsage> {
-	const response = await adminFetch(`${apiBase}/admin/taxonomy/${encodeURIComponent(id)}/usage`, { credentials: 'include', signal });
+export async function getAdminTaxonomyUsage(id: string, signal?: AbortSignal, offset = 0, limit = 15): Promise<AdminTaxonomyUsage> {
+	const response = await adminFetch(`${apiBase}/admin/taxonomy/${encodeURIComponent(id)}/usage?offset=${offset}&limit=${limit}`, { credentials: 'include', signal });
 	if (!response.ok) throw new Error('Term usage could not be loaded.');
 	return await response.json() as AdminTaxonomyUsage;
 }

@@ -5,7 +5,6 @@ import {
 	ArrowLeft,
 	Check,
 	ChevronDown,
-	ChevronLeft,
 	ChevronRight,
 	ChevronUp,
 	ExternalLink,
@@ -36,11 +35,13 @@ import {
 } from 'react-router-dom';
 
 import { type AdminListPage, AdminListStatus } from '../../components/admin-list-status';
+import { AdminPageHeading } from '../../components/admin-page-heading';
 import { AdminSortSelect } from '../../components/admin-sort-select';
 import { adminTablePageSizes,AdminTablePagination } from '../../components/admin-table-pagination';
 import { DateField } from '../../components/date-field';
+import { EducationTable } from '../../components/education-table';
+import { availabilityLabels,ListingAvailability } from '../../components/listing-availability';
 import {
-	type AdminGame,
 	type AdminGameListResponse,
 	type AdminGameProfile,
 	type AdminGameProgressStructure,
@@ -63,7 +64,11 @@ import {
 	updateAdminPublicGameListing,
 	type UpdateAdminPublicGameListingInput,
 } from '../../lib/admin-api';
-import { useAdminFilters, useAdminNavigation } from '../../lib/admin-navigation';
+import {
+	adminReturnLabel,
+	useAdminFilters,
+	useAdminNavigation
+} from '../../lib/admin-navigation';
 import { gameAvailabilitySortOptions, getAdminSort } from '../../lib/admin-sort';
 import { useEducationCreate } from '../../lib/education-navigation';
 import { gameVersionSupportSuffix } from '../../lib/game-version-support';
@@ -72,7 +77,6 @@ import { SectionGameListingForm, toCreateSectionGameListingInput } from '../sect
 import { EventMappingFields, type MappingDraft } from './event-mapping-fields';
 import { GameResources, GameVersionAgreement } from './game-documents';
 
-const pageSize = 10;
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 const dateTimeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -117,9 +121,11 @@ export function GameListPage() {
 	const debouncedSearch = useDebouncedSearch(search);
 	const isSearchPending = search.trim() !== debouncedSearch;
 	const publication = searchParams.get('publication') ?? '';
+	const limit = adminTablePageSizes.find((size) => size === Number(searchParams.get('limit'))) ?? adminTablePageSizes[0];
 	const requestedPage = Number(searchParams.get('page'));
-	const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 && requestedPage <= Math.floor(Number.MAX_SAFE_INTEGER / pageSize) ? requestedPage : 1;
-	const offset = (page - 1) * pageSize;
+	const requestedOffset = Number(searchParams.get('offset'));
+	const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 && requestedPage <= Math.floor(Number.MAX_SAFE_INTEGER / 10) ? requestedPage : 1;
+	const offset = searchParams.has('offset') && Number.isSafeInteger(requestedOffset) && requestedOffset >= 0 ? requestedOffset : (page - 1) * 10;
 	const returnParams = new URLSearchParams(searchParams);
 	returnParams.delete('create');
 	const listPath = returnParams.size ? `/games?${returnParams}` : '/games';
@@ -163,9 +169,9 @@ export function GameListPage() {
 		const controller = new AbortController();
 		setLoading(true);
 		setError(undefined);
-		getAdminGameList(debouncedSearch, offset, publication, publisherId, controller.signal)
+		getAdminGameList(debouncedSearch, offset, publication, publisherId, controller.signal, limit)
 			.then((value) => {
-				if (!controller.signal.aborted) setResult({ ...value, offset, limit: pageSize });
+				if (!controller.signal.aborted) setResult({ ...value, offset, limit });
 			})
 			.catch((requestError: unknown) => {
 				if (controller.signal.aborted) {
@@ -178,29 +184,17 @@ export function GameListPage() {
 			});
 
 		return () => controller.abort();
-	}, [offset, publication, publisherId, reloadKey, isSearchPending, debouncedSearch]);
+	}, [offset, limit, publication, publisherId, reloadKey, isSearchPending, debouncedSearch]);
 
 	const totalItemCount = result?.totalItemCount ?? 0;
-	const firstItem = totalItemCount === 0 ? 0 : (result?.offset ?? offset) + 1;
-	const lastItem = Math.min((result?.offset ?? offset) + pageSize, totalItemCount);
 
 	return (
 		<section className="page-content game-admin-page" aria-labelledby="page-title">
 			{back && <Link className="back-link" state={back.state} to={back.path}><ArrowLeft size={15}/> Back</Link>}
-			<div className="page-heading">
-				<div>
-					<h1 id="page-title">Games</h1>
-					<p className="page-description">Manage game versions, availability, and resources.</p>
-				</div>
-				<div className="institution-heading-actions">
-					<Button className="refresh-button" onClick={() => setCreateOpen(!isCreateOpen)} size="sm" type="button" variant={isCreateOpen ? 'outline' : 'default'}>
-						{isCreateOpen ? <X size={15}/> : <Plus size={15}/>} {isCreateOpen ? 'Cancel' : 'Add game'}
-					</Button>
-					<Button className="refresh-button" onClick={() => setReloadKey(reloadKey + 1)} size="sm" type="button" variant="outline">
-						<RefreshCw size={15}/> Refresh
-					</Button>
-				</div>
-			</div>
+			<AdminPageHeading title="Games" description="Manage game versions, availability, and resources.">
+				<Button onClick={() => setReloadKey((value) => value + 1)} size="sm" type="button" variant="outline"><RefreshCw aria-hidden="true" size={15}/> Refresh</Button>
+				<Button onClick={() => setCreateOpen(true)} size="sm" type="button"><Plus aria-hidden="true" size={15}/> Add game</Button>
+			</AdminPageHeading>
 			{isCreateOpen && (
 				<GameForm
 					initialPublisherId={publisherId || undefined}
@@ -213,50 +207,41 @@ export function GameListPage() {
 					submitLabel="Create game"
 				/>
 			)}
-			{publisherId && <p className="filter-context">Publisher: {publisher ? <Link to={`/publishers/${publisher.id}`}>{publisher.name}</Link> : 'filtered'} <button onClick={() => updateListParams({ publisherId: '', page: '' })} type="button">Clear filter</button></p>}
+			{publisherId && <p className="filter-context">Publisher: {publisher ? <Link to={`/publishers/${publisher.id}`}>{publisher.name}</Link> : 'filtered'} <button onClick={() => updateListParams({ publisherId: '', page: '', offset: '' })} type="button">Clear filter</button></p>}
 			<div className="table-toolbar">
 				<label className="search-field">
 					<Search aria-hidden="true" size={17}/>
-					<input aria-label="Search games" onChange={(event) => updateListParams({ q: event.target.value, page: '' }, true)} type="search" placeholder="Search games or slugs" value={search}/>
+					<input aria-label="Search games" onChange={(event) => updateListParams({ q: event.target.value, page: '', offset: '' }, true)} type="search" placeholder="Search games or slugs" value={search}/>
 				</label>
-				<label className="status-filter"><span>Publication</span><select aria-label="Filter games by publication" onChange={(event) => updateListParams({ publication: event.target.value, page: '' })} value={publication}>
+				<label className="status-filter"><span>Publication</span><select aria-label="Filter games by publication" onChange={(event) => updateListParams({ publication: event.target.value, page: '', offset: '' })} value={publication}>
 					<option value="">All states</option>
 					<option value="published">Published</option>
 					<option value="scheduled">Scheduled</option>
 					<option value="unpublished">Draft</option>
 				</select></label>
-				{(search || publication || publisherId) && <Button onClick={() => updateListParams({ q: '', publication: '', publisherId: '', page: '' })} size="sm" type="button" variant="ghost">Reset filters</Button>}
+				{(search || publication || publisherId) && <Button onClick={() => updateListParams({ q: '', publication: '', publisherId: '', page: '', offset: '' })} size="sm" type="button" variant="ghost">Reset filters</Button>}
 			</div>
 			<div className="table-frame">
 				<AdminListStatus loading={isLoading} rowCount={result?.gameList.length} label="games" error={error} onRetry={() => setReloadKey(reloadKey + 1)}/>
 				{!isLoading && !error && result?.gameList.length === 0 && <div className="empty-state"><div className="empty-mark"><Gamepad2 size={20}/></div><strong>No games found</strong><p>{search || publication || publisherId ? 'Try another search or reset the filters.' : 'Add a game to start building the catalog.'}</p></div>}
-				{result && result.gameList.length > 0 && <div aria-label="Game catalog" role="table">
-					<div className="institution-table-header game-table-header" role="row"><span role="columnheader">Game</span><span role="columnheader">Publisher</span><span role="columnheader">Publication</span></div>
-					<div className="institution-rows" role="rowgroup">{result.gameList.map((game) => <GameRow game={game} key={game.id} listPath={listPath}/>)}</div>
-				</div>}
+				{result && result.gameList.length > 0 && <EducationTable label="Game catalog" records={result.gameList} getId={(game) => game.id} columns={[
+					{
+						label: 'Game', cell: (game) => <div className="admin-cell-stack">
+							<Link className="education-record-link" state={{ listPath, gameListState: navigationState }} to={`/games/${game.id}`}>{game.title}</Link>
+							<small>{game.slug}{game.featured ? ' · Featured' : ''}</small>
+						</div>
+					},
+					{
+						label: 'Publisher', cell: (game) => <Link state={{ adminBack: { path: listPath, state: navigationState } }}
+							to={`/publishers/${game.publisher.id}`}>{game.publisher.name}</Link>
+					},
+					{ label: 'Publication', cell: (game) => <span className={`publication-state state-${publicationState(game.publishedAt)}`}>{publicationLabel(game.publishedAt)}</span> },
+				]}/>}
 			</div>
-			<div className="table-pagination">
-				<span aria-live="polite">{isLoading && !result ? 'Loading games…' : totalItemCount === 0 ? 'No games' : `Showing ${firstItem}–${lastItem} of ${totalItemCount}`}</span>
-				<div>
-					<Button aria-label="Previous page" disabled={offset === 0 || isLoading || Boolean(error)} onClick={() => updateListParams({ page: page > 2 ? String(page - 1) : '' })} size="icon" variant="outline"><ChevronLeft size={16}/></Button>
-					<Button aria-label="Next page" disabled={offset + pageSize >= totalItemCount || isLoading || Boolean(error)} onClick={() => updateListParams({ page: String(page + 1) })} size="icon" variant="outline"><ChevronRight size={16}/></Button>
-				</div>
-			</div>
+			{result && (totalItemCount > 0 || offset > 0) && <AdminTablePagination offset={result.offset} limit={result.limit} requestedLimit={limit}
+				total={totalItemCount} onOffset={(value) => updateListParams({ page: '', offset: String(value) })}
+				onLimit={(value) => updateListParams({ limit: String(value), page: '', offset: '' })} loading={isLoading || Boolean(error)}/>}
 		</section>
-	);
-}
-
-function GameRow({ game, listPath }: { game: AdminGame; listPath: string }) {
-	const { state: gameListState } = useLocation();
-	return (
-		<div className="institution-row game-row" role="row">
-			<div className="institution-name-cell" role="cell">
-				<div className="institution-row-mark"><Gamepad2 size={17}/></div>
-				<div><Link className="game-manage-link" state={{ listPath, gameListState }} to={`/games/${game.id}`}>{game.title}<ChevronRight aria-hidden="true" size={15}/></Link><span>{game.slug}{game.featured ? ' · Featured' : ''}</span></div>
-			</div>
-			<div role="cell"><Link className="game-publisher-link" to={`/publishers/${game.publisher.id}`}>{game.publisher.name}</Link></div>
-			<div role="cell"><span className={`publication-state state-${publicationState(game.publishedAt)}`}>{publicationLabel(game.publishedAt)}</span></div>
-		</div>
 	);
 }
 
@@ -290,7 +275,7 @@ export function GameDetailPage() {
 
 	return (
 		<section className="page-content game-admin-page" aria-labelledby="page-title">
-			<Link className="back-link" state={back?.state ?? state?.gameListState} to={back?.path ?? listPath}><ArrowLeft aria-hidden="true" size={15}/> {back ? 'Back' : 'Back to games'}</Link>
+			<Link className="back-link" state={back?.state ?? state?.gameListState} to={back?.path ?? listPath}><ArrowLeft aria-hidden="true" size={15}/> {adminReturnLabel(back?.path, 'Back to games')}</Link>
 			{error && <div className="detail-error" role="alert"><AlertCircle aria-hidden="true" size={18}/><span>{error}</span><Button onClick={() => setReloadKey((key) => key + 1)} size="sm" type="button" variant="outline">Try again</Button></div>}
 			{!error && !game && <div className="detail-loading" role="status">Loading game...</div>}
 			{game && <GameDetails game={game}/>}
@@ -496,7 +481,8 @@ function GameDetails({ game }: { game: AdminGameProfile }) {
 							</div>
 						</div>
 						<div className="game-version-workflow-actions">
-							<Link className="back-link" state={gameNavState} to={tabPath('availability', selectedVersion.id)}><Globe aria-hidden="true" size={15}/> Availability</Link>
+							<Link className="back-link" state={gameNavState} to={tabPath('availability', selectedVersion.id)}><Globe aria-hidden="true" size={15}/> Listings</Link>
+							<Button onClick={() => document.getElementById('version-agreement')?.focus()} size="sm" type="button" variant="outline">License agreement</Button>
 							<Button aria-controls="version-resources" onClick={() => {
 								const panel = document.getElementById('version-resources');
 								panel?.focus({ preventScroll: true });
@@ -509,8 +495,10 @@ function GameDetails({ game }: { game: AdminGameProfile }) {
 							{isPublished(selectedVersion.publishedAt) && <Button onClick={() => setVersionEditor({ mode: 'create', template: selectedVersion })} size="sm" type="button" variant="outline">Create replacement version</Button>}
 						</div>
 						<div className="game-version-metadata">
+							<div><span>Public listings</span><strong>{selectedVersion.publicListingList.length || 'None'}</strong></div>
 							<div><span>Supported through (UTC)</span><strong>{selectedVersion.supportedUntil ?? 'No end date set'}</strong></div>
-							<div><span>Runtime</span>{selectedVersion.runUrl ? <a href={selectedVersion.runUrl} rel="noreferrer" target="_blank">Open runtime <ExternalLink size={13}/></a> : <strong className="game-runtime-missing">No browser runtime</strong>}</div>
+							<div><span>Runtime</span>{selectedVersion.runUrl ? <a href={selectedVersion.runUrl} rel="noreferrer" target="_blank">Open runtime <ExternalLink size={13}/></a> : <Button className="game-runtime-missing" onClick={() => setVersionEditor({ mode: 'edit', version: selectedVersion })}
+								size="sm" type="button" variant="outline">Add browser runtime</Button>}</div>
 						</div>
 						{tab === 'versions' && <GameVersionAgreement game={currentGame} key={selectedVersion.id} versionId={selectedVersion.id}/>}
 						{selectedVersion.description && <p className="game-version-description">{selectedVersion.description}</p>}
@@ -1036,29 +1024,6 @@ function GameVersionForm({
 type AdminGameVersionProfile = AdminGameProfile['versionList'][number];
 type AdminGamePublicListingProfile = AdminGameVersionProfile['publicListingList'][number];
 
-type AvailabilityState = 'draft' | 'scheduled' | 'live' | 'closed' | 'blocked';
-
-const availabilityLabel: Record<AvailabilityState, string> = {
-	draft: 'Draft',
-	scheduled: 'Scheduled',
-	live: 'Live',
-	closed: 'Closed',
-	blocked: 'Unavailable',
-};
-
-function availabilityState(
-	listing: { startAt: string; endAt?: string; publishedAt?: string; available?: boolean; licenseEndAt?: string },
-	game: AdminGameProfile,
-	version?: AdminGameVersionProfile,
-): AvailabilityState {
-	const now = Date.now();
-	if ((listing.endAt && Date.parse(listing.endAt) <= now) || (listing.licenseEndAt && Date.parse(listing.licenseEndAt) <= now)) return 'closed';
-	if (!listing.publishedAt) return 'draft';
-	if (Date.parse(listing.publishedAt) > now || Date.parse(listing.startAt) > now) return 'scheduled';
-	if (listing.available === false || !isPublished(game.publishedAt) || !isPublished(version?.publishedAt) || !version?.runUrl || gameVersionSupportSuffix(version)) return 'blocked';
-	return 'live';
-}
-
 function GameReleaseOverview({
 	game,
 	openNewVersion,
@@ -1080,7 +1045,7 @@ function GameReleaseOverview({
 	const browserVersions = game.versionList.filter((version) => version.runUrl).length;
 	const publicTotal = game.versionList.reduce((total, version) => total + version.publicListingList.length, 0);
 	const publicListingCount = game.versionList.reduce((total, version) =>
-		total + version.publicListingList.filter((listing) => availabilityState(listing, game, version) === 'live').length, 0);
+		total + version.publicListingList.filter((listing) => listing.availability?.state === 'live').length, 0);
 
 	return (
 		<section className="detail-section game-release-overview" aria-labelledby="game-release-heading">
@@ -1154,15 +1119,11 @@ function GameAvailability({
 	const selectedVersion = game.versionList.find(({ id }) => id === versionId);
 	const creationVersion = selectedVersion ?? game.versionList[0];
 	const backToAvailability = { availabilityPath: location.pathname + location.search, gameNavigationState: location.state };
-	const versionById = new Map(game.versionList.map((version) => [version.id, version]));
-	const matches = (id: string, state: AvailabilityState) => (!versionId || versionId === id) && (!status || status === state);
+	const matches = (id: string, state?: string) => (!versionId || versionId === id) && (!status || status === state);
 	const publicRows = kind === 'section' || sectionQuery.trim() ? [] : game.versionList.flatMap((version) => version.publicListingList
-		.map((listing) => ({ listing, version, state: availabilityState(listing, game, version) }))
+		.map((listing) => ({ listing, version, state: listing.availability?.state }))
 		.filter(({ state }) => matches(version.id, state)));
-	const sectionRows = kind === 'public' ? [] : (sectionResult?.sectionGameListingList ?? []).map((listing) => ({
-		listing,
-		state: availabilityState(listing, game, versionById.get(listing.gameVersionId)),
-	}));
+	const sectionRows = kind === 'public' ? [] : sectionResult?.sectionGameListingList ?? [];
 	const sectionListParams = new URLSearchParams({ gameId: game.id });
 	if (versionId) sectionListParams.set('gameVersionId', versionId);
 	if (status) sectionListParams.set('availability', status);
@@ -1224,7 +1185,7 @@ function GameAvailability({
 					<option value="">All versions</option>{game.versionList.map((version) => <option key={version.id} value={version.id}>Version {version.publisherVersion}</option>)}
 				</select></label>
 				<label>Status<select aria-label="Status" value={status} onChange={(event) => update({ status: event.target.value, sectionOffset: '' })}>
-					<option value="">All statuses</option>{Object.entries(availabilityLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+					<option value="">All statuses</option>{Object.entries(availabilityLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
 				</select></label>
 				{kind !== 'public' && <label>Find a section<input type="search" value={sectionQuery} onChange={(event) => update({ section: event.target.value, sectionOffset: '' }, true)} placeholder="Section or institution"/></label>}
 				{kind !== 'public' && <AdminSortSelect className="" label="Sort sections" options={gameAvailabilitySortOptions} value={sectionSort}
@@ -1238,9 +1199,9 @@ function GameAvailability({
 				</div>
 				{publicRows.length === 0 && <p className="game-panel-empty">No public listings match these filters.</p>}
 				{publicRows.length > 0 && <ul aria-label="Public listings" className="game-availability-rows">
-					{publicRows.map(({ listing, version, state }) => <li id={`public-listing-${listing.id}`} className={location.hash === `#public-listing-${listing.id}` ? 'is-targeted' : undefined} key={listing.id} tabIndex={-1}>
+					{publicRows.map(({ listing, version }) => <li id={`public-listing-${listing.id}`} className={location.hash === `#public-listing-${listing.id}` ? 'is-targeted' : undefined} key={listing.id} tabIndex={-1}>
 						<div><strong>Version {version.publisherVersion}</strong><small>{publicationLabel(listing.publishedAt)}</small></div>
-						<div><span className={`game-availability-state state-${state}`}>{availabilityLabel[state]}</span><small>{formatDateTime(listing.startAt)} – {formatDateTime(listing.endAt)}</small></div>
+						<div><ListingAvailability availability={listing.availability} gameId={game.id} versionId={version.id}/><small>{formatDateTime(listing.startAt)} – {formatDateTime(listing.endAt)}</small></div>
 						<div>{listing.priceGroupList.map(({ languageList, price }) => <span className="game-availability-price" key={languageList.join(',')}>
 							<strong>{formatPrice(price)}</strong> <small>{languageList.join(', ')}</small>
 						</span>)}{listing.priceGroupList.length === 0 && <small>No language pricing</small>}</div>
@@ -1259,9 +1220,9 @@ function GameAvailability({
 				{sectionResult && !sectionRows.length && !sectionError && !loadingSections && !sectionSearchPending &&
 					<p className="game-panel-empty">No section assignments match these filters.</p>}
 				{sectionRows.length > 0 && <ul aria-label="Section assignments" className="game-availability-rows">
-					{sectionRows.map(({ listing, state }) => <li key={listing.id}>
-						<div><strong>{listing.sectionName}</strong><small>{listing.institution.name} · Version {listing.publisherVersion}</small></div>
-						<div><span className={`game-availability-state state-${state}`}>{availabilityLabel[state]}</span><small>{formatDateTime(listing.startAt)} – {formatDateTime(listing.endAt)}</small></div>
+					{sectionRows.map((listing) => <li key={listing.id}>
+						<div><strong>{listing.sectionName}</strong><small>{listing.institution.name} · Version {listing.publisherVersion}</small><small>{publicationLabel(listing.publishedAt)}</small></div>
+						<div><ListingAvailability availability={listing.availability} gameId={game.id} versionId={listing.gameVersionId} listingPath={`/section-game-listings/${listing.id}`}/><small>{formatDateTime(listing.startAt)} – {formatDateTime(listing.endAt)}</small></div>
 						<div>{listing.price && <strong>{formatPrice(listing.price)}</strong>}<small>{listing.designatedPayor === 'institution' ? 'Institution pays' : 'Student pays'}</small></div>
 						<Link className="back-link" state={backToAvailability} to={`/section-game-listings/${listing.id}`}>Manage assignment <ChevronRight aria-hidden="true" size={15}/></Link>
 					</li>)}
@@ -1494,6 +1455,7 @@ function GameForm({
 	const [error, setError] = useState<string>();
 	const [isLoadingPublishers, setLoadingPublishers] = useState(!game);
 	const [isSaving, setSaving] = useState(false);
+	const [dirty, setDirty] = useState(false);
 
 	useEffect(() => {
 		if (game) {
@@ -1541,33 +1503,36 @@ function GameForm({
 	}
 
 	return (
-		<form className="institution-form" onSubmit={handleSubmit}>
-			<div className="institution-form-fields">
-				<label>Title<input autoComplete="off" maxLength={160} onChange={(event) => {
-					const value = event.target.value;
-					setTitle(value);
-					if (!slugEdited) {
-						setSlug(value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''));
-					}
-				}} required value={title}/></label>
-				<label>Slug<input aria-label="Game slug" maxLength={160} onChange={(event) => {
-					setSlugEdited(true);
-					setSlug(event.target.value.toLowerCase().trim().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, ''));
-				}} pattern="[a-z0-9]+(-[a-z0-9]+)*" required value={slug}/></label>
-				{!game && <label>Publisher<select disabled={isLoadingPublishers} onChange={(event) => setPublisherId(event.target.value)} required value={publisherId}>
-					<option disabled value="">Select a publisher</option>
-					{publishers.map((publisher) => <option key={publisher.id} value={publisher.id}>{publisher.name}</option>)}
-				</select></label>}
-				<label>Summary<input maxLength={500} onChange={(event) => setSummary(event.target.value)} value={summary}/></label>
-				<label className="institution-form-description">Description<textarea maxLength={10000} onChange={(event) => setDescription(event.target.value)} rows={3} value={description}/></label>
-				<label className="game-featured-toggle"><input checked={featured} onChange={(event) => setFeatured(event.target.checked)} type="checkbox"/><span>Featured game</span></label>
-				<DateField label="Publish at" value={publishedAt} onChange={setPublishedAt} clearable/>
-			</div>
-			{error && <div className="institution-form-error" role="alert"><AlertCircle size={16}/>{error}</div>}
-			<div className="institution-form-actions">
-				<Button disabled={isSaving} onClick={onCancel} size="sm" type="button" variant="outline"><X size={14}/> Cancel</Button>
-				<Button disabled={isSaving || isLoadingPublishers || (!game && !publisherId)} size="sm" type="submit"><Check size={14}/>{isSaving ? 'Saving...' : publishedAt ? (Date.parse(publishedAt) > Date.now() ? 'Schedule game' : 'Publish game') : submitLabel}</Button>
-			</div>
-		</form>
+		<Modal title={game ? 'Edit game' : 'Add game'} closeLabel="Close game editor" onClose={onCancel} busy={isSaving}
+			className="course-editor-modal" discard={dirty ? { message: 'Discard your unsaved game changes?', keepLabel: 'Keep editing', discardLabel: 'Discard changes' } : undefined}>
+			<form className="institution-form" onChange={() => setDirty(true)} onSubmit={handleSubmit}>
+				<div className="institution-form-fields">
+					<label>Title<input autoComplete="off" maxLength={160} onChange={(event) => {
+						const value = event.target.value;
+						setTitle(value);
+						if (!slugEdited) {
+							setSlug(value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''));
+						}
+					}} required value={title}/></label>
+					<label>Slug<input aria-label="Game slug" maxLength={160} onChange={(event) => {
+						setSlugEdited(true);
+						setSlug(event.target.value.toLowerCase().trim().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, ''));
+					}} pattern="[a-z0-9]+(-[a-z0-9]+)*" required value={slug}/></label>
+					{!game && <label>Publisher<select disabled={isLoadingPublishers} onChange={(event) => setPublisherId(event.target.value)} required value={publisherId}>
+						<option disabled value="">Select a publisher</option>
+						{publishers.map((publisher) => <option key={publisher.id} value={publisher.id}>{publisher.name}</option>)}
+					</select></label>}
+					<label>Summary<input maxLength={500} onChange={(event) => setSummary(event.target.value)} value={summary}/></label>
+					<label className="institution-form-description">Description<textarea maxLength={10000} onChange={(event) => setDescription(event.target.value)} rows={3} value={description}/></label>
+					<label className="game-featured-toggle"><input checked={featured} onChange={(event) => setFeatured(event.target.checked)} type="checkbox"/><span>Featured game</span></label>
+					<DateField label="Publish at" value={publishedAt} onChange={(value) => { setPublishedAt(value); setDirty(true); }} clearable/>
+				</div>
+				{error && <div className="institution-form-error" role="alert"><AlertCircle size={16}/>{error}</div>}
+				<div className="institution-form-actions">
+					<Button disabled={isSaving} onClick={(event) => event.currentTarget.closest('dialog')?.requestClose()} size="sm" type="button" variant="outline"><X size={14}/> Cancel</Button>
+					<Button disabled={isSaving || isLoadingPublishers || (!game && !publisherId)} size="sm" type="submit"><Check size={14}/>{isSaving ? 'Saving...' : publishedAt ? (Date.parse(publishedAt) > Date.now() ? 'Schedule game' : 'Publish game') : submitLabel}</Button>
+				</div>
+			</form>
+		</Modal>
 	);
 }

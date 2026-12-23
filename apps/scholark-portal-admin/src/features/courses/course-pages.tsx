@@ -5,8 +5,6 @@ import {
 	ArrowLeft,
 	BookOpen,
 	Check,
-	ChevronLeft,
-	ChevronRight,
 	ExternalLink,
 	Pencil,
 	Plus,
@@ -29,6 +27,8 @@ import {
 } from 'react-router-dom';
 
 import { type AdminListPage, AdminListStatus } from '../../components/admin-list-status';
+import { AdminPageHeading } from '../../components/admin-page-heading';
+import { AdminSecondaryFilters } from '../../components/admin-secondary-filters';
 import { AdminSortSelect } from '../../components/admin-sort-select';
 import { AdminTablePagination } from '../../components/admin-table-pagination';
 import { EducationBreadcrumb } from '../../components/education-breadcrumb';
@@ -47,6 +47,7 @@ import {
 	type SectionListResponse,
 	updateCourse,
 } from '../../lib/admin-api';
+import { adminReturnLabel } from '../../lib/admin-navigation';
 import {
 	courseAndSectionSortOptions,
 	getAdminSort,
@@ -61,7 +62,6 @@ import {
 import { useDebouncedSearch } from '../../lib/use-debounced-search';
 import { SectionForm } from '../sections/section-pages';
 
-const pageSize = 10;
 
 export function CourseListPage() {
 	const [searchParams, setSearchParams] = useSearchParams();
@@ -69,7 +69,7 @@ export function CourseListPage() {
 	const navigate = useNavigate();
 	const { back, fromHere } = useEducationNavigation();
 	const institutionId = searchParams.get('institutionId') ?? '';
-	const { search, setSearch, offset, setOffset, statusFilter, setStatusFilter, sort, setSort } = useEducationListFilters();
+	const { search, setSearch, offset, setOffset, limit, setLimit, statusFilter, setStatusFilter, sort, setSort } = useEducationListFilters();
 	const sortOrder = getAdminSort(sort, courseAndSectionSortOptions);
 	const debouncedSearch = useDebouncedSearch(search);
 	const isSearchPending = search.trim() !== debouncedSearch;
@@ -88,9 +88,9 @@ export function CourseListPage() {
 		const controller = new AbortController();
 		setLoading(true);
 		setError(undefined);
-		getCourseList(debouncedSearch, offset, statusFilter, institutionId, controller.signal, pageSize, sortOrder)
+		getCourseList(debouncedSearch, offset, statusFilter, institutionId, controller.signal, limit, sortOrder)
 			.then((value) => {
-				if (!controller.signal.aborted) setResult({ ...value, offset, limit: pageSize });
+				if (!controller.signal.aborted) setResult({ ...value, offset, limit });
 			})
 			.catch((requestError: unknown) => {
 				if (controller.signal.aborted) {
@@ -103,11 +103,9 @@ export function CourseListPage() {
 			});
 
 		return () => controller.abort();
-	}, [institutionId, offset, reloadKey, isSearchPending, statusFilter, debouncedSearch, sortOrder]);
+	}, [institutionId, offset, limit, reloadKey, isSearchPending, statusFilter, debouncedSearch, sortOrder]);
 
 	const totalItemCount = result?.totalItemCount ?? 0;
-	const firstItem = totalItemCount === 0 ? 0 : (result?.offset ?? offset) + 1;
-	const lastItem = Math.min((result?.offset ?? offset) + pageSize, totalItemCount);
 
 	const hasFilters = Boolean(search || statusFilter || institutionId);
 	function clearFilters() {
@@ -126,16 +124,10 @@ export function CourseListPage() {
 	return (
 		<section className="page-content assignment-list-page" aria-labelledby="page-title">
 			{back && <Link className="back-link" state={back.state} to={back.path}><ArrowLeft size={15}/> Back</Link>}
-			<div className="page-heading">
-				<div>
-					<p className="eyebrow">Education</p>
-					<h1 id="page-title">Courses</h1>
-				</div>
-				<div className="institution-heading-actions">
-					<Button aria-label="Refresh courses" disabled={isLoading} onClick={() => setReloadKey((current) => current + 1)} size="icon" type="button" variant="outline"><RefreshCw size={15}/></Button>
-					<Button onClick={() => setCreateOpen(true)} size="sm" type="button"><Plus size={15}/> Add course</Button>
-				</div>
-			</div>
+			<AdminPageHeading title="Courses">
+				<Button aria-label="Refresh courses" disabled={isLoading} onClick={() => setReloadKey((current) => current + 1)} size="icon" type="button" variant="outline"><RefreshCw aria-hidden="true" size={15}/></Button>
+				<Button onClick={() => setCreateOpen(true)} size="sm" type="button"><Plus aria-hidden="true" size={15}/> Add course</Button>
+			</AdminPageHeading>
 			{isCreateOpen && <CourseForm
 				initialInstitutionId={institutionId || undefined}
 				onCancel={closeCreate}
@@ -151,12 +143,14 @@ export function CourseListPage() {
 						<Search aria-hidden="true" size={17}/>
 						<input aria-label="Search courses" onChange={(event) => setSearch(event.target.value)} placeholder="Search by course name or code" type="search" value={search}/>
 					</label>
-					<label className="status-filter">Status<select onChange={(event) => setStatusFilter(event.target.value)} value={statusFilter}>
-						<option value="">All statuses</option>
-						<option value="active">Active</option>
-						<option value="inactive">Inactive</option>
-					</select></label>
-					<AdminSortSelect options={courseAndSectionSortOptions} value={sortOrder} onChange={setSort}/>
+					<AdminSecondaryFilters count={[statusFilter, sortOrder, institutionId].filter(Boolean).length}>
+						<label className="status-filter">Status<select onChange={(event) => setStatusFilter(event.target.value)} value={statusFilter}>
+							<option value="">All statuses</option>
+							<option value="active">Active</option>
+							<option value="inactive">Inactive</option>
+						</select></label>
+						<AdminSortSelect options={courseAndSectionSortOptions} value={sortOrder} onChange={setSort}/>
+					</AdminSecondaryFilters>
 					{hasFilters && <Button onClick={clearFilters} size="sm" type="button" variant="ghost">Clear filters</Button>}
 				</div>
 				{institutionId && <div className="assignment-list-scope"><Link to={'/institutions/' + institutionId}>Filtered institution <ExternalLink aria-hidden="true" size={13}/></Link></div>}
@@ -168,34 +162,21 @@ export function CourseListPage() {
 					<strong>{hasFilters ? 'No matching courses' : 'No courses yet'}</strong>
 					<p>{hasFilters ? 'Try another search or clear the filters.' : 'Add a course to start organizing sections.'}</p>
 				</div>}
-				{result && result.courseList.length > 0 && <>
-					<div aria-hidden="true" className="assignment-list-columns course-list-columns"><span>Course</span><span>Institution</span><span>Type</span><span>Status</span></div>
-					<ul aria-label="Courses" className="assignment-list">{result.courseList.map((course) => <CourseRow course={course} key={course.id}/>)}</ul>
-				</>}
+				{result && result.courseList.length > 0 && <EducationTable label="Courses" records={result.courseList} getId={(course) => course.id}
+					sort={sortOrder} setSort={setSort} columns={[
+						{
+							label: 'Course', sort: ['', 'name-desc'], cell: (course) => <div className="admin-cell-stack">
+								<Link className="education-record-link" state={fromHere} to={`/courses/${course.id}`}>{course.name}</Link><small>{course.code}</small>
+							</div>
+						},
+						{ label: 'Institution', cell: (course) => <Link state={fromHere} to={`/institutions/${course.institution.id}?tab=courses`}>{course.institution.name}</Link> },
+						{ label: 'Type', cell: (course) => course.courseType === 'game-based' ? 'Game-based' : 'Standard' },
+						{ label: 'Status', cell: (course) => <span className={`status-badge status-${course.status}`}>{course.status}</span> },
+					]}/>}
 			</div>
-			{(totalItemCount > 0 || offset > 0) && <div className="table-pagination">
-				<span>{firstItem > lastItem ? 'No courses on this page' : 'Showing ' + firstItem + '–' + lastItem + ' of ' + totalItemCount}</span>
-				<div>
-					<Button aria-label="Previous page" disabled={offset === 0 || isLoading || Boolean(error)} onClick={() => setOffset(Math.max(0, offset - pageSize))} size="icon" variant="outline"><ChevronLeft size={16}/></Button>
-					<Button aria-label="Next page" disabled={offset + pageSize >= totalItemCount || isLoading || Boolean(error)} onClick={() => setOffset(offset + pageSize)} size="icon" variant="outline"><ChevronRight size={16}/></Button>
-				</div>
-			</div>}
+			{result && (totalItemCount > 0 || offset > 0) && <AdminTablePagination offset={result.offset} limit={result.limit} requestedLimit={limit}
+				total={totalItemCount} onOffset={setOffset} onLimit={setLimit} loading={isLoading || Boolean(error)}/>}
 		</section>
-	);
-}
-
-function CourseRow({ course }: { course: Course }) {
-	const { fromHere } = useEducationNavigation();
-	return (
-		<li className="assignment-list-row course-list-row">
-			<div>
-				<Link className="course-list-name" state={fromHere} to={'/courses/' + course.id}>{course.name}</Link>
-				<small>{course.code}</small>
-			</div>
-			<div><Link to={'/institutions/' + course.institution.id + '?tab=courses'}>{course.institution.name}</Link></div>
-			<div><strong className="course-list-type">{course.courseType === 'game-based' ? 'Game-based' : 'Standard'}</strong></div>
-			<div><span className={'status-badge status-' + course.status}>{course.status}</span></div>
-		</li>
 	);
 }
 
@@ -225,7 +206,7 @@ export function CourseDetailPage() {
 
 	return (
 		<section className="page-content education-page" aria-labelledby="page-title">
-			{(back || !course) && <Link className="back-link" state={back?.state} to={back?.path ?? '/institutions'}><ArrowLeft size={15}/> {back ? 'Back' : 'Institutions'}</Link>}
+			{(back || !course) && <Link className="back-link" state={back?.state} to={back?.path ?? '/institutions'}><ArrowLeft size={15}/> {adminReturnLabel(back?.path, 'Institutions')}</Link>}
 			{error && <div className="detail-error" role="alert"><AlertCircle size={18}/>{error}</div>}
 			{!error && !course && <div className="detail-loading" role="status">Loading course...</div>}
 			{course && <CourseDetails key={course.id} course={course} onCourseUpdate={setCourse}/>}
@@ -381,7 +362,6 @@ function CourseSections({ course }: { course: Course }) {
 				getId={(section) => section.id} sort={sortOrder} setSort={setSort}
 				columns={[
 					{ label: 'Section', sort: ['', 'name-desc'], cell: (section) => <Link className="education-record-link" state={fromHere} to={sectionGamesPath(section.id, course.id)}>{section.name}</Link> },
-					{ label: 'Code', sort: ['code-asc', 'code-desc'], cell: (section) => section.code },
 					{ label: 'Language', cell: (section) => section.language.toUpperCase() },
 					{ label: 'Status', cell: (section) => <span className={'status-badge status-' + section.status}>{section.status}</span> },
 					{
@@ -423,6 +403,7 @@ export function CourseForm({
 	const [description, setDescription] = useState(course?.description ?? '');
 	const [error, setError] = useState<string>();
 	const [isSaving, setSaving] = useState(false);
+	const [dirty, setDirty] = useState(false);
 
 	useEffect(() => {
 		if (fixedInstitution) return;
@@ -470,8 +451,9 @@ export function CourseForm({
 
 	return (
 		<Modal title={course ? 'Edit course' : 'Create course'} description={course?.name} className="course-editor-modal"
-			closeLabel="Close course editor" onClose={onCancel} busy={isSaving}>
-			<form className="institution-form" onSubmit={handleSubmit}>
+			closeLabel="Close course editor" onClose={onCancel} busy={isSaving}
+			discard={dirty ? { message: 'Discard your unsaved course changes?', keepLabel: 'Keep editing', discardLabel: 'Discard changes' } : undefined}>
+			<form className="institution-form" onChange={() => setDirty(true)} onSubmit={handleSubmit}>
 				<div className="institution-form-fields">
 					<label>Course type<select onChange={(event) => setCourseType(event.target.value === 'game-based' ? 'game-based' : 'standard')} value={courseType}>
 						<option value="standard">Standard</option>
@@ -498,7 +480,7 @@ export function CourseForm({
 				</div>
 				{error && <div className="institution-form-error" role="alert"><AlertCircle size={16}/>{error}</div>}
 				<div className="institution-form-actions">
-					<Button disabled={isSaving} onClick={onCancel} size="sm" type="button" variant="outline"><X size={14}/> Cancel</Button>
+					<Button disabled={isSaving} onClick={(event) => event.currentTarget.closest('dialog')?.requestClose()} size="sm" type="button" variant="outline"><X size={14}/> Cancel</Button>
 					<Button disabled={isSaving || !institutionId} size="sm" type="submit"><Check size={14}/>{isSaving ? 'Saving...' : submitLabel}</Button>
 				</div>
 			</form>

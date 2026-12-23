@@ -1,8 +1,17 @@
 import {
+	type AdminAccountUser,
+	type AdminAcquisitionCode,
 	type AdminGame,
+	type AdminSupportTicket,
 	type Course,
+	getAdminAccountUser,
+	getAdminAccountUserList,
+	getAdminAcquisitionCode,
+	getAdminAcquisitionCodeList,
 	getAdminGame,
 	getAdminGameList,
+	getAdminSupportTicket,
+	getAdminSupportTicketList,
 	getCourse,
 	getCourseList,
 	getInstitution,
@@ -13,7 +22,7 @@ import {
 	type Section,
 } from './admin-api';
 
-export const adminRecordKinds = ['institutions', 'courses', 'sections', 'games'] as const;
+export const adminRecordKinds = ['institutions', 'courses', 'sections', 'games', 'users', 'support', 'acquisition-codes'] as const;
 export type AdminRecordKind = typeof adminRecordKinds[number];
 
 export const adminRecordLabels: Record<AdminRecordKind, string> = {
@@ -21,6 +30,9 @@ export const adminRecordLabels: Record<AdminRecordKind, string> = {
 	courses: 'Courses',
 	sections: 'Sections',
 	games: 'Games',
+	users: 'Users',
+	support: 'Support tickets',
+	'acquisition-codes': 'Acquisition codes',
 };
 
 export type AdminRecord = { id: string; label: string; detail: string; path: string; section?: Section };
@@ -44,6 +56,18 @@ function gameRecord(game: AdminGame): AdminRecord {
 	return { id: game.id, label: game.title, detail: game.publisher.name, path: `/games/${game.id}` };
 }
 
+function userRecord(user: AdminAccountUser): AdminRecord {
+	return { id: user.id, label: [user.firstName, user.lastName].filter(Boolean).join(' ') || user.email, detail: user.email, path: `/users/${user.id}` };
+}
+
+function ticketRecord(ticket: AdminSupportTicket): AdminRecord {
+	return { id: ticket.id, label: ticket.subject, detail: `Ticket ${ticket.id.slice(0, 8)} · ${ticket.status.replaceAll('_', ' ')}`, path: `/support/${ticket.id}` };
+}
+
+function codeRecord(code: AdminAcquisitionCode): AdminRecord {
+	return { id: code.id, label: `Code ending in ${code.codeSuffix}`, detail: [code.gameTitle, code.sectionName].filter(Boolean).join(' · '), path: `/acquisition-codes/${code.id}` };
+}
+
 export async function searchAdminRecords(
 	kind: AdminRecordKind, query: string, limit: number, signal: AbortSignal, institutionId = '', activeOnly = false,
 ): Promise<{ records: AdminRecord[]; total: number }> {
@@ -61,6 +85,18 @@ export async function searchAdminRecords(
 			const result = await getCourseList(query, 0, status, institutionId, signal, limit);
 			return { records: result.courseList.map(courseRecord), total: result.totalItemCount };
 		}
+		case 'users': {
+			const result = await getAdminAccountUserList(query, 0, '', signal, limit);
+			return { records: result.userList.map(userRecord), total: result.totalItemCount };
+		}
+		case 'support': {
+			const result = await getAdminSupportTicketList({ q: query, limit, offset: 0 }, signal);
+			return { records: result.itemList.map(ticketRecord), total: result.total };
+		}
+		case 'acquisition-codes': {
+			const result = await getAdminAcquisitionCodeList(query, 0, institutionId, signal, '', limit);
+			return { records: result.acquisitionCodeList.map(codeRecord), total: result.totalItemCount };
+		}
 		case 'games': {
 			const result = await getAdminGameList(query, 0, activeOnly ? 'published' : '', '', signal, limit);
 			return { records: result.gameList.map(gameRecord), total: result.totalItemCount };
@@ -74,5 +110,8 @@ export async function getAdminRecord(kind: AdminRecordKind, id: string, signal: 
 		case 'sections': return sectionRecord(await getSection(id, signal));
 		case 'courses': return courseRecord(await getCourse(id, signal));
 		case 'games': return gameRecord(await getAdminGame(id, signal));
+		case 'users': return userRecord(await getAdminAccountUser(id, signal));
+		case 'support': return ticketRecord(await getAdminSupportTicket(id, signal));
+		case 'acquisition-codes': return codeRecord(await getAdminAcquisitionCode(id, signal));
 	}
 }

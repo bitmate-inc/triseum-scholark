@@ -26,14 +26,14 @@ export class GetAdminTaxonomyTermListQuery {
 		private readonly taxonomyTermRepository: EntityRepository<TaxonomyTerm>,
 	) {}
 
-	async getUsage(id: string) {
+	async getUsage(id: string, offset = 0, limit = 15) {
 		const entityManager = this.taxonomyTermRepository.getEntityManager();
 		const [games, sections] = await Promise.all([
 			entityManager.findAndCount(Game, { taxonomyList: { taxonomyTerm: id } }, {
-				fields: ['id', 'title'], limit: 15, orderBy: { title: 'ASC', id: 'ASC' },
+				fields: ['id', 'title'], limit, offset, orderBy: { title: 'ASC', id: 'ASC' },
 			}),
 			entityManager.findAndCount(Section, { taxonomyTermList: id }, {
-				fields: ['id', 'name'], limit: 15, orderBy: { name: 'ASC', id: 'ASC' },
+				fields: ['id', 'name'], limit, offset, orderBy: { name: 'ASC', id: 'ASC' },
 			}),
 		]);
 		return {

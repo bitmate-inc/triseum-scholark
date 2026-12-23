@@ -45,6 +45,7 @@ import { CreateAdminAcquisitionCodesRequestDto , RevokeAdminAcquisitionCodeReque
 import { GetAdminAcquisitionReportQueryDto, GetAdminAcquisitionReportResponseDto } from './admin.acquisition-report.dto';
 import { AdminAuthGuard } from './admin.auth.guard';
 import {
+	AdminPaymentAttemptDetailResponseDto,
 	GetAdminAcquisitionDetailResponseDto,
 	GetAdminAcquisitionListQueryDto,
 	GetAdminAcquisitionListResponseDto,
@@ -120,6 +121,16 @@ export class AdminBillingController {
 			pagination: query.pagination,
 		});
 		return GetAdminPaymentAttemptListResponseDto.fromQueryResult(result);
+	}
+
+	@Get('billing/payment-attempts/:id')
+	@ApiOkResponse({ type: AdminPaymentAttemptDetailResponseDto })
+	@ApiNotFoundResponse({ description: 'Payment attempt not found.' })
+	async getPaymentAttempt(@Param('id', ParseUUIDPipe) id: string): Promise<AdminPaymentAttemptDetailResponseDto> {
+		const { paymentAttemptList, acquisitionByAttemptId } = await this.getAdminPaymentAttemptListQuery.execute({ filterBy: { id } });
+		const attempt = paymentAttemptList[0];
+		if (!attempt) throw new NotFoundException('Payment attempt not found.');
+		return AdminPaymentAttemptDetailResponseDto.fromAttempt(attempt, acquisitionByAttemptId.get(id));
 	}
 
 	@Get('billing/licenses')

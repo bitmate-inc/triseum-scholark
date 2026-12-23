@@ -49,8 +49,8 @@ export class GetSupportTicketListQuery {
 		if (data.status) {
 			where.status = data.status;
 		}
-		if (data.urgency) {
-			where.urgency = data.urgency;
+		if (data.queue === 'urgent' || data.urgency) {
+			where.urgency = data.queue === 'urgent' ? SupportTicketUrgency.HIGH : data.urgency;
 		}
 		if (data.queue === 'needs-reply' || data.queue === 'urgent') {
 			where.status = data.status && data.status !== SupportTicketStatus.RESOLVED
@@ -77,6 +77,7 @@ export class GetSupportTicketListQuery {
 				{ requester: { email: { $ilike: searchPattern } } },
 				{ requester: { firstName: { $ilike: searchPattern } } },
 				{ requester: { lastName: { $ilike: searchPattern } } },
+				{ [raw((alias) => `cast(${alias}.id as text)`)]: { $like: `${query.toLowerCase()}%` } },
 			];
 		}
 

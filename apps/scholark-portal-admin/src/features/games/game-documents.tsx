@@ -212,7 +212,7 @@ export function GameResources({ game, initialVersion = '', versionId }: {
 	return <section aria-labelledby={headingId} id={versionId ? 'version-resources' : undefined} tabIndex={versionId ? -1 : undefined}
 		className={versionId ? 'game-documents game-version-resources' : 'game-documents'}>
 		<div className="education-list-heading game-resource-section-heading">
-			<Heading id={headingId}>Resources</Heading>
+			<Heading id={headingId}>Resources{versionId && list ? ` (${scopedList.length})` : ''}</Heading>
 			<Button disabled={!list || busy} onClick={() => {
 				if (versionId) openPicker();
 				else openWriter({ ...emptyResource, gameVersionId: version && version !== 'game-wide' ? version : undefined });
@@ -445,7 +445,7 @@ export function GameVersionAgreement({ game, versionId }: { game: AdminGameProfi
 	}
 
 	const assigned = list?.find((agreement) => agreement.id === saved);
-	return <section aria-label="License agreement" className="game-agreement-panel">
+	return <section aria-label="License agreement" className="game-agreement-panel" id="version-agreement" tabIndex={-1}>
 		<div className="game-agreement-heading">
 			<h3><ShieldCheck aria-hidden="true" size={17}/> License agreement</h3>
 			<Link className="game-document-link" state={fromHere} to={`/publishers/${game.publisher.id}?tab=agreements`}>Manage publisher agreements</Link>
@@ -454,7 +454,7 @@ export function GameVersionAgreement({ game, versionId }: { game: AdminGameProfi
 		{assigned && <p className="game-agreement-note">
 			Required: <a className="game-document-link" href={assigned.documentUrl} rel="noreferrer" target="_blank">{assigned.title} · {assigned.version} <ExternalLink aria-hidden="true" size={14}/></a>
 		</p>}
-		{list?.length === 0 && <p className="game-agreement-note">No published agreement revisions are available.</p>}
+		{list && !saved && <p className="game-agreement-note">{list.length ? 'No agreement is required for this version.' : 'No published agreement revisions are available.'}</p>}
 		{(Boolean(list?.length) || saved) && <form className="game-agreement-form" onSubmit={(event) => void save(event)}>
 			<label>Required revision<select aria-label="Required revision" disabled={!list || busy} value={selected} onChange={(event) => setSelected(event.target.value)}>
 				<option value="">No agreement required</option>

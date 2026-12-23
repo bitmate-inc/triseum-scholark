@@ -7,11 +7,12 @@ import type { PaginationDto } from '../../../../../lib/entity/query/query.dto';
 import { SectionGameListing } from '../../education/model/section.game.listing.entity';
 import { PublicGameListing } from '../../game/model/public.game.listing.entity';
 import { type AdminListingState, adminListingStateFilter } from './admin.listing.state';
+import { adminListingAvailabilitySql,type AdminSectionGameAvailability } from './admin.section.game.availability';
 
 export type AdminGameListingType = 'public' | 'section';
 
 export interface GetAdminGameListingListQueryData {
-	filterBy?: { q?: string; state?: AdminListingState; type: AdminGameListingType };
+	filterBy?: { q?: string; state?: AdminListingState; openWindow?: boolean; availability?: AdminSectionGameAvailability; type: AdminGameListingType };
 	pagination?: PaginationDto;
 }
 
@@ -44,6 +45,9 @@ export class GetAdminGameListingListQuery {
 				queryBuilder.andWhere(adminListingStateFilter(data.filterBy.state));
 				if (data.filterBy.state === 'active' || data.filterBy.state === 'expiring') queryBuilder.andWhere({ isAvailable: true });
 			}
+			const availabilitySql = adminListingAvailabilitySql('listing', true);
+			if (data.filterBy?.openWindow) queryBuilder.andWhere(`(${availabilitySql}) <> 'closed'`);
+			if (data.filterBy?.availability) queryBuilder.andWhere(`(${availabilitySql}) = ?`, [data.filterBy.availability]);
 			if (searchQuery) {
 				const searchPattern = `%${searchQuery}%`;
 				queryBuilder.andWhere({

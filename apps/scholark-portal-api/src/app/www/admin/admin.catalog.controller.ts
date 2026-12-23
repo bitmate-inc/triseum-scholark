@@ -349,8 +349,8 @@ export class AdminCatalogController {
 
 	@Get('taxonomy/:id/usage')
 	@ApiOperation({ operationId: 'admin_getTaxonomyUsage', summary: 'Preview games and sections using a taxonomy term' })
-	getTaxonomyUsage(@Param('id', ParseUUIDPipe) id: string) {
-		return this.getAdminTaxonomyTermListQuery.getUsage(id);
+	getTaxonomyUsage(@Param('id', ParseUUIDPipe) id: string, @Query() query: GetListRequestQueryParamsDto) {
+		return this.getAdminTaxonomyTermListQuery.getUsage(id, query.offset, query.limit);
 	}
 
 	@Post('taxonomy')

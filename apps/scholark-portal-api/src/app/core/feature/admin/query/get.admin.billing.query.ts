@@ -22,7 +22,7 @@ export interface GetAdminAcquisitionListQueryData {
 }
 
 export interface GetAdminPaymentAttemptListQueryData {
-	filterBy?: { q?: string; status?: GamePaymentAttemptStatus };
+	filterBy?: { id?: string; q?: string; status?: GamePaymentAttemptStatus };
 	pagination?: PaginationDto;
 }
 
@@ -45,7 +45,10 @@ export class GetAdminAcquisitionListQuery {
 			.leftJoinAndSelect('acquisition.user', 'user')
 			.leftJoinAndSelect('acquisition.license', 'license')
 			.leftJoinAndSelect('license.gameVersion', 'gameVersion')
-			.leftJoinAndSelect('gameVersion.game', 'game');
+			.leftJoinAndSelect('gameVersion.game', 'game')
+			.leftJoinAndSelect('license.sectionGameListing', 'sourceListing')
+			.leftJoinAndSelect('sourceListing.section', 'sourceSection')
+			.leftJoinAndSelect('sourceSection.institution', 'sourceInstitution');
 
 		if (data.filterBy?.userId) queryBuilder.andWhere({ user: data.filterBy.userId });
 		if (data.filterBy?.gameId) queryBuilder.andWhere({ license: { gameVersion: { game: data.filterBy.gameId } } });
@@ -114,6 +117,8 @@ export class GetAdminPaymentAttemptListQuery {
 			.leftJoinAndSelect('paymentAttempt.sectionGameListing', 'sectionGameListing')
 			.leftJoinAndSelect('sectionGameListing.gameVersion', 'sectionGameListingVersion')
 			.leftJoinAndSelect('sectionGameListingVersion.game', 'sectionGameListingTitle');
+
+		if (data.filterBy?.id) queryBuilder.andWhere({ id: data.filterBy.id });
 
 		if (data.filterBy?.status) {
 			queryBuilder.andWhere({ status: data.filterBy.status });

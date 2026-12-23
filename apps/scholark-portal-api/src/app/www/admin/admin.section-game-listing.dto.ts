@@ -8,7 +8,11 @@ import {
 
 import { GetListRequestQueryParamsDto } from '../../../lib/http/request-query.dto';
 import { type AdminListingState, adminListingStates } from '../../core/feature/admin/query/admin.listing.state';
-import { type AdminSectionGameAvailability, adminSectionGameAvailabilityStates } from '../../core/feature/admin/query/admin.section.game.availability';
+import {
+	type AdminSectionGameAvailability,
+	adminSectionGameAvailabilityStates,
+	getAdminListingAvailability
+} from '../../core/feature/admin/query/admin.section.game.availability';
 import {
 	type AdminSectionGameSort,
 	adminSectionGameSorts,
@@ -70,6 +74,11 @@ export class GetAdminSectionGameListingListQueryDto extends GetListRequestQueryP
 	@IsIn(adminSectionGameSorts)
 	sort?: AdminSectionGameSort;
 
+	@ApiPropertyOptional({ enum: ['1'] })
+	@IsOptional()
+	@IsIn(['1'])
+	openWindow?: '1';
+
 	get adminFilterBy(): GetAdminSectionGameListingListQueryData['filterBy'] {
 		return {
 			sectionId: this.sectionId,
@@ -82,6 +91,7 @@ export class GetAdminSectionGameListingListQueryDto extends GetListRequestQueryP
 			institutionId: this.institutionId,
 			q: this.q,
 			state: this.state,
+			openWindow: this.openWindow === '1',
 		};
 	}
 
@@ -114,6 +124,9 @@ class AdminSectionGameListingPublisherResponseDto {
 }
 
 export class AdminSectionGameListingResponseDto {
+
+	@ApiProperty({ type: Object })
+	availability!: ReturnType<typeof getAdminListingAvailability>;
 
 	@ApiProperty()
 	editRevision!: number;
@@ -212,6 +225,7 @@ export class AdminSectionGameListingResponseDto {
 		const game = sectionGameListing.gameVersion.game;
 		return {
 			editRevision: sectionGameListing.editRevision,
+			availability: getAdminListingAvailability(sectionGameListing),
 			revisionOf: sectionGameListing.revisionOf,
 			sectionId: sectionGameListing.section.id!,
 			sectionName: sectionGameListing.section.name,

@@ -71,6 +71,7 @@ const InstitutionDetailPage = lazyPage(() => import('./features/institutions/ins
 const InstitutionListPage = lazyPage(() => import('./features/institutions/institution-pages'), 'InstitutionListPage');
 const InstructorDetailPage = lazyPage(() => import('./features/instructors/instructor-pages'), 'InstructorDetailPage');
 const InstructorListPage = lazyPage(() => import('./features/instructors/instructor-pages'), 'InstructorListPage');
+const PaymentAttemptDetailPage = lazyPage(() => import('./features/billing/billing-pages'), 'PaymentAttemptDetailPage');
 const PublisherDetailPage = lazyPage(() => import('./features/publishers/publisher-pages'), 'PublisherDetailPage');
 const PublisherListPage = lazyPage(() => import('./features/publishers/publisher-pages'), 'PublisherListPage');
 const SectionGameListingDetailPage = lazyPage(() => import('./features/section-game-listings/section-game-listing-pages'), 'SectionGameListingDetailPage');
@@ -139,17 +140,24 @@ const pageDescriptions: Record<string, { title: string; detail: string }> = {
 	'/support': { title: 'Support inbox', detail: 'Review requester conversations, urgency, and resolution status.' },
 };
 
+function listingQueue(label: string, type: 'public' | 'section', filters: Record<string, string>) {
+	const { state, ...options } = filters;
+	const directory = type === 'public' ? '/game-listings' : '/section-game-listings';
+	return {
+		label, path: `${directory}?${new URLSearchParams(filters)}`,
+		count: (signal: AbortSignal) => (type === 'public'
+			? getAdminGameListingList('public', '', 0, signal, state, 1, options)
+			: getSectionGameListingList('', 0, '', '', signal, 1, undefined, state, options)).then(({ totalItemCount }) => totalItemCount),
+	};
+}
+
 const attentionQueues = [
 	{ label: 'Urgent support tickets', path: '/support?queue=urgent', count: (signal: AbortSignal) => getAdminSupportTicketList({ urgency: 'high', queue: 'urgent', limit: 1, offset: 0 }, signal).then(({ total }) => total) },
-	{ label: 'Public listing drafts', path: '/game-listings?state=draft', count: (signal: AbortSignal) => getAdminGameListingList('public', '', 0, signal, 'draft', 1).then(({ totalItemCount }) => totalItemCount) },
-	{ label: 'Expiring public listings', path: '/game-listings?state=expiring', count: (signal: AbortSignal) => getAdminGameListingList('public', '', 0, signal, 'expiring', 1).then(({ totalItemCount }) => totalItemCount) },
-	{ label: 'Draft section games', path: '/section-game-listings?state=draft', count: (signal: AbortSignal) => getSectionGameListingList('', 0, '', '', signal, 1, undefined, 'draft').then(({ totalItemCount }) => totalItemCount) },
-	{
-		label: 'Section games needing pricing', path: '/section-game-listings?pricing=missing',
-		count: (signal: AbortSignal) => getSectionGameListingList('', 0, '', '', signal, 1, undefined, undefined, { pricing: 'missing' })
-			.then(({ totalItemCount }) => totalItemCount)
-	},
-	{ label: 'Expiring section games', path: '/section-game-listings?state=expiring', count: (signal: AbortSignal) => getSectionGameListingList('', 0, '', '', signal, 1, undefined, 'expiring').then(({ totalItemCount }) => totalItemCount) },
+	listingQueue('Public listing drafts', 'public', { state: 'draft', openWindow: '1' }),
+	listingQueue('Expiring public listings', 'public', { state: 'expiring', openWindow: '1' }),
+	listingQueue('Draft section games', 'section', { state: 'draft', openWindow: '1' }),
+	listingQueue('Section games needing pricing', 'section', { pricing: 'missing', openWindow: '1' }),
+	listingQueue('Expiring section games', 'section', { state: 'expiring', openWindow: '1' }),
 ];
 
 function AdminDashboard() {
@@ -453,6 +461,7 @@ function AdminShell({ user }: { user: AdminUser }) {
 								<Route element={<BillingListPage/>} path="/billing"/>
 								<Route element={<AcquisitionReportPage/>} path="/billing/reports"/>
 								<Route element={<AcquisitionDetailPage/>} path="/billing/acquisitions/:id"/>
+								<Route element={<PaymentAttemptDetailPage/>} path="/billing/payment-attempts/:id"/>
 								<Route element={<SupportTicketListPage/>} path="/support"/>
 								<Route element={<SupportTicketDetailPage/>} path="/support/:id"/>
 								<Route element={<AdminDashboard/>} path="/"/>
