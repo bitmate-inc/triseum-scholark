@@ -24,6 +24,7 @@ import { type AdminListPage, AdminListStatus } from '../../components/admin-list
 import { AdminPageHeading } from '../../components/admin-page-heading';
 import { adminTablePageSizes, AdminTablePagination } from '../../components/admin-table-pagination';
 import { EducationTable } from '../../components/education-table';
+import { FormFieldLabel } from '../../components/form-field-label';
 import {
 	type AdminTaxonomyUsage,
 	createTaxonomyTerm,
@@ -174,6 +175,7 @@ function TaxonomyTermForm({ term, initialType = 'category', onCancel, onSubmit }
 	}, [termId, usageAttempt]);
 
 	const canSave = !isSaving && (!term || Boolean(usage));
+	const submitHelp = term && !usage ? usageError ? 'Retry loading term usage to save changes.' : 'Loading term usage…' : undefined;
 	async function handleSubmit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 		if (!canSave) return;
@@ -193,7 +195,7 @@ function TaxonomyTermForm({ term, initialType = 'category', onCancel, onSubmit }
 		discard={dirty ? { message: 'Discard your unsaved taxonomy changes?', keepLabel: 'Keep editing', discardLabel: 'Discard changes' } : undefined}>
 		<form className="institution-form taxonomy-editor-form" onSubmit={(event) => void handleSubmit(event)}>
 			<fieldset disabled={isSaving} className="institution-form-fields">
-				<label>Label<input autoComplete="off" maxLength={160} ref={inputRef} onChange={(event) => {
+				<label><FormFieldLabel>Label</FormFieldLabel><input autoComplete="off" maxLength={160} ref={inputRef} onChange={(event) => {
 					const value = event.target.value;
 					setLabel(value);
 					if (!slugEdited) setSlug(value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''));
@@ -202,7 +204,7 @@ function TaxonomyTermForm({ term, initialType = 'category', onCancel, onSubmit }
 					{taxonomyTypes.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
 				</select></label>
 				<div className="institution-form-description taxonomy-slug-field">
-					<label htmlFor="taxonomy-term-slug">Slug</label>
+					<label htmlFor="taxonomy-term-slug"><FormFieldLabel>Slug</FormFieldLabel></label>
 					<input aria-describedby="taxonomy-slug-help" id="taxonomy-term-slug" maxLength={160} onChange={(event) => {
 						setSlugEdited(true);
 						setSlug(event.target.value.toLowerCase().trim().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, ''));
@@ -216,13 +218,14 @@ function TaxonomyTermForm({ term, initialType = 'category', onCancel, onSubmit }
 				{usageError && <AdminListStatus loading={false} label="term usage" error={usageError} onRetry={() => setUsageAttempt((key) => key + 1)}/>}
 				{usage && <TaxonomyUsage usage={usage}/>}
 			</section>}
-			<div className="taxonomy-editor-footer">
+			<footer className="admin-editor-footer">
 				{error && <p className="institution-form-error" role="alert"><AlertCircle aria-hidden="true" size={16}/>{error}</p>}
+				{submitHelp && <p className="admin-editor-help" id="taxonomy-submit-help" role="status">{submitHelp}</p>}
 				<div className="institution-form-actions">
 					<Button disabled={isSaving} onClick={(event) => event.currentTarget.closest('dialog')?.requestClose()} size="sm" type="button" variant="outline">Cancel</Button>
-					<Button disabled={!canSave} size="sm" type="submit"><Check aria-hidden="true" size={14}/>{isSaving ? 'Saving…' : term ? 'Save changes' : 'Create term'}</Button>
+					<Button aria-describedby={submitHelp ? 'taxonomy-submit-help' : undefined} disabled={!canSave} size="sm" type="submit"><Check aria-hidden="true" size={14}/>{isSaving ? 'Saving…' : term ? 'Save changes' : 'Create term'}</Button>
 				</div>
-			</div>
+			</footer>
 		</form>
 	</Modal>;
 }

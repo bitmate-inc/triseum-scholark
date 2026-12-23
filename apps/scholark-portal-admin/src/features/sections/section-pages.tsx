@@ -23,23 +23,19 @@ import {
 	Link,
 	Navigate,
 	useLocation,
-	useNavigate,
 	useParams,
 	useSearchParams
 } from 'react-router-dom';
 
 import { type AdminListPage, AdminListStatus } from '../../components/admin-list-status';
-import { AdminRecordPicker } from '../../components/admin-record-search';
 import { AdminSecondaryFilters } from '../../components/admin-secondary-filters';
 import { AdminSortSelect } from '../../components/admin-sort-select';
 import { adminTablePageSizes,AdminTablePagination } from '../../components/admin-table-pagination';
 import { EducationBreadcrumb } from '../../components/education-breadcrumb';
-import { EducationDirectoryHeading } from '../../components/education-directory-heading';
-import { EducationTable } from '../../components/education-table';
+import { FormFieldLabel } from '../../components/form-field-label';
 import {
 	type Course,
 	createAdminSectionGameListing,
-	createSection,
 	type CreateSectionInput,
 	getAllCourses,
 	getAllInstitutions,
@@ -47,7 +43,6 @@ import {
 	getAllTaxonomyTerms,
 	getSection,
 	getSectionGameListingList,
-	getSectionList,
 	getSectionRoster,
 	type Institution,
 	type Instructor,
@@ -55,20 +50,13 @@ import {
 	type SectionGameListing,
 	type SectionGameListingListResponse,
 	type SectionGameListingUser,
-	type SectionListResponse,
 	type TaxonomyTerm,
 	updateSection,
 } from '../../lib/admin-api';
-import { useAdminFilters, useAdminNavigation } from '../../lib/admin-navigation';
+import { useAdminNavigation } from '../../lib/admin-navigation';
+import { getAdminSort, scopedSectionGameSortOptions } from '../../lib/admin-sort';
 import {
-	courseAndSectionSortOptions,
-	getAdminSort,
-	scopedSectionGameSortOptions
-} from '../../lib/admin-sort';
-import {
-	isEducationDirectoryPath,
 	sectionGamesPath,
-	useEducationCreate,
 	useEducationListFilters,
 	useEducationNavigation
 } from '../../lib/education-navigation';
@@ -94,122 +82,28 @@ function sectionTabFrom(value: string | null): SectionTab {
 	return sectionTabList.find((tab) => tab.id === value)?.id ?? 'overview';
 }
 
-export function SectionListPage() {
-	const { params, update } = useAdminFilters();
-	const institutionId = params.get('institutionId') ?? '';
-	const courseId = params.get('courseId') ?? '';
-	const navigate = useNavigate();
-	const { back, fromHere } = useEducationNavigation();
-	const { search, setSearch, offset, setOffset, limit, setLimit, statusFilter, setStatusFilter, sort, setSort } = useEducationListFilters();
-	const sortOrder = getAdminSort(sort, courseAndSectionSortOptions);
-	const debouncedSearch = useDebouncedSearch(search);
-	const isSearchPending = search.trim() !== debouncedSearch;
-	const [reloadKey, setReloadKey] = useState(0);
-	const [isCreateOpen, setCreateOpen] = useEducationCreate();
-	const [result, setResult] = useState<AdminListPage<SectionListResponse>>();
-	const [error, setError] = useState<string>();
-	const [isLoading, setLoading] = useState(true);
-
-	useEffect(() => {
-		if (isSearchPending) return;
-		const controller = new AbortController();
-		setLoading(true);
-		setError(undefined);
-		getSectionList(debouncedSearch, offset, statusFilter, institutionId, controller.signal, limit, courseId, sortOrder)
-			.then((value) => {
-				if (!controller.signal.aborted) setResult({ ...value, offset, limit });
-			})
-			.catch((requestError: unknown) => {
-				if (!controller.signal.aborted) setError(requestError instanceof Error ? requestError.message : 'Sections could not be loaded.');
-			})
-			.finally(() => {
-				if (!controller.signal.aborted) setLoading(false);
-			});
-		return () => controller.abort();
-	}, [courseId, institutionId, offset, limit, reloadKey, isSearchPending, statusFilter, debouncedSearch, sortOrder]);
-
-	const loading = isLoading || isSearchPending;
-	const total = result?.totalItemCount ?? 0;
-	const hasFilters = Boolean(search || statusFilter || institutionId || courseId);
+export function SectionDirectoryRedirect() {
+	const [params] = useSearchParams();
+	const { state } = useLocation();
 	const selectedId = params.get('selectedId');
+	const courseId = params.get('courseId');
+	const institutionId = params.get('institutionId');
 
-	if (selectedId && !isCreateOpen) {
-		const directory = new URLSearchParams(params);
-		directory.delete('selectedId');
-		directory.delete('tab');
-		fromHere.educationBack.path = directory.size ? '/sections?' + directory : '/sections';
-		const detail = new URLSearchParams({ tab: sectionTabFrom(params.get('tab')) });
+	if (selectedId) {
+		const detail = new URLSearchParams({ tab: sectionTabFrom(params.get('tab') ?? 'games') });
 		if (courseId) detail.set('courseId', courseId);
-		return <Navigate replace state={fromHere} to={'/sections/' + encodeURIComponent(selectedId) + '?' + detail}/>;
+		return <Navigate replace state={state} to={`/sections/${encodeURIComponent(selectedId)}?${detail}`}/>;
 	}
+	if (!courseId && !institutionId) return <Navigate replace state={state} to="/institutions"/>;
 
-	return (
-		<section className="page-content assignment-list-page education-page" aria-labelledby="page-title">
-			<EducationDirectoryHeading path="/sections">
-				<Button aria-label="Refresh sections" disabled={loading} onClick={() => setReloadKey((key) => key + 1)}
-					size="icon" variant="outline"><RefreshCw aria-hidden="true" size={15}/></Button>
-				<Button onClick={() => setCreateOpen(true)} size="sm" type="button"><Plus aria-hidden="true" size={15}/> Add section</Button>
-			</EducationDirectoryHeading>
-			{back && !isEducationDirectoryPath(back.path) && <nav aria-label="Education navigation" className="education-return-links">
-				<Link className="back-link" state={back.state} to={back.path}><ArrowLeft aria-hidden="true" size={15}/> Back to previous view</Link>
-			</nav>}
-			{isCreateOpen && <SectionForm
-				initialInstitutionId={institutionId || undefined}
-				initialCourseId={courseId || undefined}
-				onCancel={() => setCreateOpen(false)}
-				onSubmit={async (input) => {
-					const section = await createSection(input);
-					const scopedCourse = section.courseList.find((item) => item.id === courseId);
-					setCreateOpen(false);
-					navigate(sectionGamesPath(section.id, scopedCourse?.id), { state: fromHere });
-				}}
-				submitLabel="Create section"
-			/>}
-			<div className="assignment-list-filters">
-				<div className="assignment-list-filter-controls">
-					<label className="search-field"><Search aria-hidden="true" size={17}/>
-						<input aria-label="Search sections" onChange={(event) => setSearch(event.target.value)} placeholder="Search by section name or code" type="search" value={search}/>
-					</label>
-				</div>
-				<AdminSecondaryFilters count={[statusFilter, institutionId, courseId].filter(Boolean).length}>
-					<div className="assignment-list-filter-controls">
-						<label className="status-filter">Status<select aria-label="Filter by status" onChange={(event) => setStatusFilter(event.target.value)} value={statusFilter}>
-							<option value="">All statuses</option>
-							<option value="active">Active</option>
-							<option value="inactive">Inactive</option>
-						</select></label>
-						<AdminSortSelect options={courseAndSectionSortOptions} value={sortOrder} onChange={setSort}/>
-						{hasFilters && <Button onClick={() => update({ institutionId: '', courseId: '', q: '', status: '', offset: '' })}
-							size="sm" type="button" variant="ghost">Clear filters</Button>}
-					</div>
-					<div className="assignment-list-filter-controls assignment-list-record-filters">
-						<AdminRecordPicker clearable emptyLabel="All institutions" kind="institutions" label="Institution" value={institutionId}
-							onChange={(record) => update({ institutionId: record?.id ?? '', courseId: '', offset: '' })}/>
-						<AdminRecordPicker clearable emptyLabel="All courses" institutionId={institutionId} kind="courses" label="Course" value={courseId}
-							onChange={(record) => update({ courseId: record?.id ?? '', offset: '' })}/>
-					</div>
-				</AdminSecondaryFilters>
-			</div>
-			{(total > 0 || offset > 0) && <AdminTablePagination offset={result?.offset ?? offset} limit={result?.limit ?? limit} requestedLimit={limit} total={total} onOffset={setOffset} onLimit={setLimit} loading={loading || Boolean(error)}/>}
-			<div className="table-frame">
-				<AdminListStatus loading={loading} rowCount={result?.sectionList.length} label="sections" error={error} onRetry={() => setReloadKey((key) => key + 1)}/>
-				{!loading && !error && result?.sectionList.length === 0 && <div className="empty-state">
-					<div className="empty-mark"><GraduationCap size={20}/></div>
-					<strong>{hasFilters ? 'No matching sections' : 'No sections yet'}</strong>
-					{hasFilters && <p>Try another search or clear the filters.</p>}
-				</div>}
-				{result && result.sectionList.length > 0 && <EducationTable label="Sections" records={result.sectionList}
-					getId={(section) => section.id} sort={sortOrder} setSort={setSort}
-					columns={[
-						{ label: 'Section', sort: ['', 'name-desc'], cell: (section) => <Link className="education-record-link" state={fromHere} to={sectionGamesPath(section.id, courseId || undefined)}>{section.name}</Link> },
-						{ label: 'Courses', cell: (section) => section.courseList.map(({ name }) => name).join(', ') || '—' },
-						{ label: 'Institution', cell: (section) => <Link state={fromHere} to={`/institutions/${section.institution.id}?tab=sections`}>{section.institution.name}</Link> },
-						{ label: 'Status', cell: (section) => <span className={`status-badge status-${section.status}`}>{section.status}</span> },
-					]}
-				/>}
-			</div>
-		</section>
-	);
+	const detail = new URLSearchParams({ tab: 'sections' });
+	for (const key of ['q', 'status', 'offset', 'limit', 'sort']) {
+		const value = params.get(key);
+		if (value) detail.set(`sections-${key}`, value);
+	}
+	if (params.get('create') === '1') detail.set('create', '1');
+	const path = courseId ? `/courses/${encodeURIComponent(courseId)}` : `/institutions/${encodeURIComponent(institutionId ?? '')}`;
+	return <Navigate replace state={state} to={`${path}?${detail}`}/>;
 }
 
 export function SectionDetailPage() {
@@ -244,7 +138,6 @@ export function SectionDetailPage() {
 	let returnLabel = 'Back to previous view';
 	if (returnLink?.path.startsWith('/courses/')) returnLabel = 'Back to course';
 	else if (returnLink?.path.startsWith('/section-game-listings')) returnLabel = 'Back to game listings';
-	else if (returnLink?.path.startsWith('/sections?') || returnLink?.path === '/sections') returnLabel = 'Back to sections';
 
 	return (
 		<section className="page-content education-page" aria-labelledby="page-title">
@@ -609,12 +502,13 @@ function SectionGameListingTab({ section, course, staleCourse }: {
 	);
 }
 
-function SectionOptionList({ label, options, selection, onChange, unavailable }: {
+function SectionOptionList({ label, options, selection, onChange, unavailable, required = false }: {
 	label: string;
 	options: { id: string; label: string; detail?: string }[];
 	selection: string[];
 	onChange: (selection: string[]) => void;
 	unavailable?: string;
+	required?: boolean;
 }) {
 	const [query, setQuery] = useState('');
 	const search = query.trim().toLowerCase();
@@ -622,7 +516,7 @@ function SectionOptionList({ label, options, selection, onChange, unavailable }:
 
 	return (
 		<fieldset className="section-option-field">
-			<legend>{label}</legend>
+			<legend><FormFieldLabel required={required}>{label}</FormFieldLabel></legend>
 			{unavailable ? <p className="section-option-empty">{unavailable}</p> : <>
 				<div className="section-option-toolbar">
 					{options.length > 6 && <input aria-label={`Search ${label.toLowerCase()}`} type="search" placeholder="Search…" value={query} onChange={(event) => {
@@ -650,8 +544,6 @@ export function SectionForm({
 	section,
 	fixedCourse,
 	fixedInstitution,
-	initialInstitutionId,
-	initialCourseId,
 	onCancel,
 	onSubmit,
 	submitLabel,
@@ -659,8 +551,6 @@ export function SectionForm({
 	section?: Section;
 	fixedCourse?: Course;
 	fixedInstitution?: Institution;
-	initialInstitutionId?: string;
-	initialCourseId?: string;
 	onCancel: () => void;
 	onSubmit: (input: CreateSectionInput) => Promise<void>;
 	submitLabel: string;
@@ -670,8 +560,8 @@ export function SectionForm({
 	const [instructors, setInstructors] = useState<Instructor[]>([]);
 	const [taxonomyTerms, setTaxonomyTerms] = useState<TaxonomyTerm[]>([]);
 	const institutionScope = fixedCourse?.institution ?? fixedInstitution;
-	const [institutionId, setInstitutionId] = useState(institutionScope?.id ?? section?.institution.id ?? initialInstitutionId ?? '');
-	const [courseIdList, setCourseIdList] = useState(section?.courseList.map((course) => course.id) ?? (initialCourseId ? [initialCourseId] : []));
+	const [institutionId, setInstitutionId] = useState(institutionScope?.id ?? section?.institution.id ?? '');
+	const [courseIdList, setCourseIdList] = useState(section?.courseList.map((course) => course.id) ?? []);
 	const selectedCourseIds = fixedCourse ? [fixedCourse.id] : courseIdList;
 	const [instructorIdList, setInstructorIdList] = useState(section?.instructorList.map((instructor) => instructor.id) ?? []);
 	const [taxonomyTermIdList, setTaxonomyTermIdList] = useState(section?.taxonomyTermList.map((term) => term.id) ?? []);
@@ -700,7 +590,7 @@ export function SectionForm({
 				setInstitutions(institutionList);
 				setInstructors(instructorList);
 				setTaxonomyTerms(taxonomyTermList);
-				setInstitutionId((current) => current || initialInstitutionId || institutionList.find((institution) => institution.status === 'active')?.id || '');
+				setInstitutionId((current) => current || institutionList.find((institution) => institution.status === 'active')?.id || '');
 			})
 			.catch((requestError: unknown) => {
 				if (controller.signal.aborted) {
@@ -713,7 +603,7 @@ export function SectionForm({
 			});
 
 		return () => controller.abort();
-	}, [institutionScope, initialInstitutionId]);
+	}, [institutionScope]);
 
 	useEffect(() => {
 		if (fixedCourse) return;
@@ -779,6 +669,9 @@ export function SectionForm({
 	const courseUnavailable = !institutionId ? 'Select an institution to see its courses.'
 		: isLoadingCourses || isLoadingReferences ? 'Loading courses…'
 			: availableCourses.length === 0 ? 'This institution needs a course before you can save the section.' : undefined;
+	const submitHelp = isLoadingReferences || isLoadingCourses ? 'Loading section options…'
+		: !institutionId ? 'Select an institution to continue.'
+			: selectedCourseIds.length === 0 ? courseUnavailable ?? 'Select at least one course to continue.' : undefined;
 
 	return (
 		<Modal title={section ? 'Edit section' : 'Create section'} description={section?.name} closeLabel="Close section editor"
@@ -788,19 +681,19 @@ export function SectionForm({
 				<fieldset className="section-editor-group" disabled={isSaving}>
 					<legend>Section details</legend>
 					<div className="institution-form-fields">
-						<label>Name<input autoComplete="off" maxLength={160} onChange={(event) => {
+						<label><FormFieldLabel>Name</FormFieldLabel><input autoComplete="off" maxLength={160} onChange={(event) => {
 							const value = event.target.value;
 							setName(value);
 							if (!slugEdited) {
 								setSlug(value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''));
 							}
 						}} required value={name}/></label>
-						<label>Section code<input maxLength={100} onChange={(event) => setCode(event.target.value)} required value={code}/></label>
-						<label>Slug<input aria-label="Section slug" maxLength={160} onChange={(event) => {
+						<label><FormFieldLabel>Section code</FormFieldLabel><input maxLength={100} onChange={(event) => setCode(event.target.value)} required value={code}/></label>
+						<label><FormFieldLabel>Slug</FormFieldLabel><input aria-label="Section slug" maxLength={160} onChange={(event) => {
 							setSlugEdited(true);
 							setSlug(event.target.value.toLowerCase().trim().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, ''));
 						}} pattern="[a-z0-9]+(-[a-z0-9]+)*" required value={slug}/></label>
-						<label>Language<input autoComplete="off" maxLength={35} onChange={(event) => setLanguage(event.target.value)} required value={language}/></label>
+						<label><FormFieldLabel>Language</FormFieldLabel><input autoComplete="off" maxLength={35} onChange={(event) => setLanguage(event.target.value)} required value={language}/></label>
 					</div>
 				</fieldset>
 
@@ -813,7 +706,7 @@ export function SectionForm({
 						{institutionScope ? <dl className="section-listing-facts">
 							<div><dt>Institution</dt><dd>{institutionScope.name}</dd></div>
 						</dl> : <div className="institution-form-fields">
-							<label className="institution-form-description">Institution<select onChange={(event) => {
+							<label className="institution-form-description"><FormFieldLabel>Institution</FormFieldLabel><select onChange={(event) => {
 								setLoadingCourses(true);
 								setInstitutionId(event.target.value);
 								setCourseIdList([]);
@@ -822,9 +715,8 @@ export function SectionForm({
 								{availableInstitutions.map((institution) => <option key={institution.id} value={institution.id}>{institution.name}{institution.status === 'inactive' ? ' (inactive)' : ''}</option>)}
 							</select></label>
 						</div>}
-						<SectionOptionList key={institutionId} label="Courses" options={availableCourses.map((course) => ({ id: course.id, label: course.name, detail: course.code }))}
+						<SectionOptionList key={institutionId} label="Courses" required options={availableCourses.map((course) => ({ id: course.id, label: course.name, detail: course.code }))}
 							selection={courseIdList} onChange={setCourseIdList} unavailable={courseUnavailable}/>
-						{!courseUnavailable && <p className="section-editor-help">Select at least one course.</p>}
 					</>}
 				</fieldset>
 
@@ -847,10 +739,14 @@ export function SectionForm({
 						<label className="institution-form-description">Description<textarea maxLength={10000} onChange={(event) => setDescription(event.target.value)} rows={3} value={description}/></label>
 					</div>
 				</fieldset>
-				<div className="section-editor-footer">
+				<footer className="admin-editor-footer">
 					{error && <div className="institution-form-error" role="alert"><AlertCircle size={16}/>{error}</div>}
-					<Button disabled={isSaving || isLoadingReferences || isLoadingCourses || !institutionId || selectedCourseIds.length === 0} size="sm" type="submit"><Check size={14}/>{isSaving ? 'Saving…' : submitLabel}</Button>
-				</div>
+					{submitHelp && <p className="admin-editor-help" id="section-submit-help" role="status">{submitHelp}</p>}
+					<div className="institution-form-actions">
+						<Button disabled={isSaving} onClick={(event) => event.currentTarget.closest('dialog')?.requestClose()} size="sm" type="button" variant="outline">Cancel</Button>
+						<Button aria-describedby={submitHelp ? 'section-submit-help' : undefined} disabled={isSaving || Boolean(submitHelp)} size="sm" type="submit"><Check size={14}/>{isSaving ? 'Saving…' : submitLabel}</Button>
+					</div>
+				</footer>
 			</form>
 		</Modal>
 	);

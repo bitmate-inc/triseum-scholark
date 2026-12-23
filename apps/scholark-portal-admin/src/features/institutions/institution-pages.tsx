@@ -39,6 +39,7 @@ import { AdminTablePagination } from '../../components/admin-table-pagination';
 import { EducationBreadcrumb } from '../../components/education-breadcrumb';
 import { EducationDirectoryHeading } from '../../components/education-directory-heading';
 import { type EducationColumn, EducationTable } from '../../components/education-table';
+import { FormFieldLabel } from '../../components/form-field-label';
 import {
 	type Course,
 	createCourse,
@@ -632,14 +633,14 @@ function InstitutionForm({
 			discard={dirty ? { message: 'Discard your unsaved institution changes?', keepLabel: 'Keep editing', discardLabel: 'Discard changes' } : undefined}>
 			<form className="institution-form" onChange={() => setDirty(true)} onSubmit={handleSubmit}>
 				<div className="institution-form-fields">
-					<label>Name<input autoComplete="organization" maxLength={160} onChange={(event) => {
+					<label><FormFieldLabel>Name</FormFieldLabel><input autoComplete="organization" maxLength={160} onChange={(event) => {
 						const value = event.target.value;
 						setName(value);
 						if (!slugEdited) {
 							setSlug(value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''));
 						}
 					}} required value={name}/></label>
-					<label>Slug<input aria-label="Institution slug" maxLength={160} onChange={(event) => {
+					<label><FormFieldLabel>Slug</FormFieldLabel><input aria-label="Institution slug" maxLength={160} onChange={(event) => {
 						setSlugEdited(true);
 						setSlug(event.target.value.toLowerCase().trim().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, ''));
 					}} pattern="[a-z0-9]+(-[a-z0-9]+)*" required value={slug}/></label>

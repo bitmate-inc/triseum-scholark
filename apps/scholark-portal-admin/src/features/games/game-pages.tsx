@@ -18,7 +18,6 @@ import {
 	School,
 	Search,
 	Trash2,
-	X,
 } from 'lucide-react';
 import {
 	type FormEvent,
@@ -40,6 +39,7 @@ import { AdminSortSelect } from '../../components/admin-sort-select';
 import { adminTablePageSizes,AdminTablePagination } from '../../components/admin-table-pagination';
 import { DateField } from '../../components/date-field';
 import { EducationTable } from '../../components/education-table';
+import { FormFieldLabel } from '../../components/form-field-label';
 import { availabilityLabels,ListingAvailability } from '../../components/listing-availability';
 import {
 	type AdminGameListResponse,
@@ -694,7 +694,7 @@ function GameProgressSectionEditor({
 				<Button onClick={onAddSubsection} size="sm" type="button" variant="outline"><Plus aria-hidden="true" size={14}/> Add subsection</Button>
 			</div>
 		</header>
-		<label className="game-progress-section-label">Section label<input aria-label={`Label for section ${index}`} maxLength={200} required value={section.label}
+		<label className="game-progress-section-label"><FormFieldLabel>Section label</FormFieldLabel><input aria-label={`Label for section ${index}`} maxLength={200} required value={section.label}
 			onChange={(event) => onChange({ label: event.target.value })}/></label>
 		<div className="game-progress-metrics">
 			<div className="game-progress-metrics-heading">
@@ -705,9 +705,9 @@ function GameProgressSectionEditor({
 				? <p className="game-progress-empty">No metrics configured.</p>
 				: <div className="game-progress-metric-table">
 					{section.metricList.map((metric, metricIndex) => <div className="game-progress-metric-row" key={metric.id}>
-						<label>Key<input aria-label={`Metric key for section ${index}, row ${metricIndex + 1}`} autoComplete="off" maxLength={120} required value={metric.key}
+						<label><FormFieldLabel>Key</FormFieldLabel><input aria-label={`Metric key for section ${index}, row ${metricIndex + 1}`} autoComplete="off" maxLength={120} required value={metric.key}
 							onChange={(event) => updateMetric(metric.id, { key: event.target.value })}/></label>
-						<label>Label<input aria-label={`Metric label for section ${index}, row ${metricIndex + 1}`} maxLength={200} required value={metric.label}
+						<label><FormFieldLabel>Label</FormFieldLabel><input aria-label={`Metric label for section ${index}, row ${metricIndex + 1}`} maxLength={200} required value={metric.label}
 							onChange={(event) => updateMetric(metric.id, { label: event.target.value })}/></label>
 						<label className="game-progress-points">Possible points<input aria-label={`Possible points for section ${index}, row ${metricIndex + 1}`} min="0.01"
 							placeholder="Ungraded" step="any" type="number" value={metric.pointsPossible} onChange={(event) => updateMetric(metric.id, { pointsPossible: event.target.value })}/></label>
@@ -927,9 +927,9 @@ function GameVersionForm({
 						{template && <p className="game-version-copy-note">Runtime and progress settings were copied from version {template.publisherVersion}. Enter a new publisher version.</p>}
 						<section aria-labelledby="version-runtime-heading" className="game-version-editor-group institution-form-fields">
 							<h3 id="version-runtime-heading">Version and runtime</h3>
-							<label>Publisher version<input ref={publisherVersionRef} autoComplete="off" maxLength={120} required value={publisherVersion} onChange={(event) => setPublisherVersion(event.target.value)}/></label>
+							<label><FormFieldLabel>Publisher version</FormFieldLabel><input ref={publisherVersionRef} autoComplete="off" maxLength={120} required value={publisherVersion} onChange={(event) => setPublisherVersion(event.target.value)}/></label>
 							<div className="game-version-runtime-field">
-								<label>Runtime URL<input aria-describedby="version-runtime-help" autoComplete="url" placeholder="https://games.example.edu/play"
+								<label><FormFieldLabel required={Boolean(publishedAt)}>Runtime URL</FormFieldLabel><input aria-describedby="version-runtime-help" autoComplete="url" placeholder="https://games.example.edu/play"
 									required={Boolean(publishedAt)} type="url" value={runUrl} onChange={(event) => setRunUrl(event.target.value)}/></label>
 								<p id="version-runtime-help">HTTP or HTTPS play URL. Required for publication.</p>
 							</div>
@@ -941,15 +941,15 @@ function GameVersionForm({
 						<section aria-labelledby="version-release-heading" className="game-version-editor-group institution-form-fields">
 							<h3 id="version-release-heading">Publication and support</h3>
 							<DateField label="Publication date" value={publishedAt} onChange={(value) => { setPublishedAt(value); setDirty(true); }}
-								clearable compact help="Leave blank for a draft. Uses your local time."/>
+								clearable help="Leave blank for a draft."/>
 							<DateField label="Supported through (UTC)" value={supportedUntil} onChange={(value) => { setSupportedUntil(value); setDirty(true); }}
-								type="date" timeZone="utc" endDate clearable compact help="Leave blank if support has no end date."/>
+								type="date" timeZone="utc" endDate clearable help="Leave blank if support has no end date."/>
 						</section>
 					</div>
 					<section aria-label="Progress structure" data-version-view id="version-view-progress" className="game-version-editor-panel" hidden={view !== 'progress'}>
 						{isProgressStructureEnabled ? <>
 							<div className="game-progress-settings institution-form-fields">
-								<label>Schema version<input min={1} required step={1} type="number" value={progressSchemaVersion}
+								<label><FormFieldLabel>Schema version</FormFieldLabel><input min={1} required step={1} type="number" value={progressSchemaVersion}
 									onChange={(event) => setProgressSchemaVersion(Math.max(1, Number(event.target.value) || 1))}/></label>
 								<Button onClick={() => { setProgressStructureEnabled(false); setDirty(true); }} size="sm" type="button" variant="outline">Remove progress structure</Button>
 								<p>Section order sets the indices used by the game.</p>
@@ -994,7 +994,7 @@ function GameVersionForm({
 							</div>}
 					</section>
 				</fieldset>
-				<footer className="game-version-editor-footer">
+				<footer className="admin-editor-footer game-version-editor-footer">
 					{error && <p className="institution-form-error" role="alert"><AlertCircle aria-hidden="true" size={16}/>{error}</p>}
 					<div className="institution-form-actions">
 						<Button disabled={isSaving} onClick={(event) => event.currentTarget.closest('dialog')?.requestClose()} size="sm" type="button" variant="outline">Cancel</Button>
@@ -1287,7 +1287,10 @@ function GameListingForm({
 	const submitRef = useRef<HTMLButtonElement>(null);
 
 	useEffect(() => {
-		if (review) backToEditRef.current?.focus();
+		if (review) {
+			backToEditRef.current?.closest('.scholark-modal-content')?.scrollTo({ top: 0 });
+			backToEditRef.current?.focus({ preventScroll: true });
+		}
 	}, [review]);
 
 	function returnToEdit() {
@@ -1356,63 +1359,119 @@ function GameListingForm({
 		else await save();
 	}
 
+	function addPriceGroup() {
+		setDirty(true);
+		setPriceGroupFormList((current) => [...current, { key: crypto.randomUUID(), currency: 'USD', languages: '', price: '' }]);
+	}
+
+	function removePriceGroup(key: string) {
+		setDirty(true);
+		setPriceGroupFormList((current) => current.filter((group) => group.key !== key));
+	}
+
+	function updatePriceGroup(key: string, field: 'languages' | 'price', value: string) {
+		setPriceGroupFormList((current) => current.map((group) => group.key === key ? { ...group, [field]: value } : group));
+	}
+
+	function formatListingDate(value: string) {
+		return formatDateTime(new Date(value).toISOString());
+	}
+
+	const publication = !publishedAt ? 'Draft' : Date.parse(publishedAt) > Date.now() ? 'Scheduled' : 'Published';
+
 	return (
-		<Modal title={review ? reviewLabel : existingListing ? 'Edit public listing' : 'New public listing'}
-			closeLabel="Close listing editor" busy={isSaving}
+		<Modal title={review ? 'Review public listing' : existingListing ? 'Edit public listing' : 'New public listing'}
+			description={gameTitle} className="public-listing-modal" closeLabel="Close listing editor" busy={isSaving}
 			onClose={() => review ? returnToEdit() : onCancel()}
 			discard={dirty && !review ? { message: 'Discard your unsaved listing changes?', keepLabel: 'Keep editing', discardLabel: 'Discard changes' } : undefined}>
-			<div className="listing-editor-fields" hidden={Boolean(review)} onChange={() => setDirty(true)} onClick={(event) => {
-				if (event.target instanceof Element && event.target.closest('.game-listing-price-group-list button, .admin-date-shortcuts button')) setDirty(true);
-			}}>
-				<div className="game-listing-version-reference">
-					<label>Game version<select value={versionId} onChange={(event) => setVersionId(event.target.value)}>
-						{versionOptions.map((option) => <option key={option.id} value={option.id}>Version {option.publisherVersion}{gameVersionSupportSuffix(option)}</option>)}
-					</select></label>
-				</div>
-				<form className="institution-form game-listing-form" onSubmit={handleSubmit}>
-					<div className="game-listing-form-intro">
-						<strong>Language pricing</strong>
-						<p>Group languages that share a price. Each language can belong to one group only.</p>
+			<form className="public-listing-editor" hidden={Boolean(review)} onSubmit={handleSubmit} onChange={() => setDirty(true)}>
+				<div className="public-listing-editor-body">
+					<div className="public-listing-version">
+						<label>Game version<select value={versionId} onChange={(event) => setVersionId(event.target.value)}>
+							{versionOptions.map((option) => <option key={option.id} value={option.id}>Version {option.publisherVersion}{gameVersionSupportSuffix(option)}</option>)}
+						</select></label>
 					</div>
-					<div className="game-listing-price-group-list">
-						{priceGroupFormList.map((priceGroup, index) => <div className="game-listing-price-group" key={priceGroup.key}>
-							<div className="game-listing-price-group-heading">
-								<strong>Price group {index + 1}</strong>
-								{priceGroupFormList.length > 1 && <Button aria-label={`Remove price group ${index + 1}`} onClick={() => setPriceGroupFormList((current) => current.filter((_, itemIndex) => itemIndex !== index))} size="icon" type="button" variant="outline"><X aria-hidden="true"/></Button>}
+					<div className="public-listing-editor-grid">
+						<section className="admin-listing-panel" aria-labelledby="public-listing-pricing-title">
+							<div className="admin-listing-panel-heading">
+								<h3 id="public-listing-pricing-title">Language pricing</h3>
+								<Button onClick={addPriceGroup} size="sm" type="button" variant="outline"><Plus aria-hidden="true" size={14}/> Add price group</Button>
 							</div>
-							<label>Languages<input autoComplete="off" onChange={(event) => setPriceGroupFormList((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, languages: event.target.value } : item))} placeholder="en, en-CA, fr" required value={priceGroup.languages}/><span>Comma-separated language tags, for example en or fr-CA.</span></label>
-							<label>Price per learner ({priceGroup.currency})<input min="0" onChange={(event) => setPriceGroupFormList((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, price: event.target.value } : item))} required step="0.01" type="number" value={priceGroup.price}/></label>
-						</div>)}
-						<Button onClick={() => setPriceGroupFormList((current) => [...current, { key: crypto.randomUUID(), currency: 'USD', languages: '', price: '' }])} size="sm" type="button" variant="outline"><Plus size={14}/> Add price group</Button>
+							<p id="public-listing-language-help" className="public-listing-help">Enter comma-separated language tags. Each language can appear in one group.</p>
+							<div className="public-listing-price-groups">
+								{priceGroupFormList.map((priceGroup, index) => <div className="public-listing-price-group" key={priceGroup.key} role="group" aria-label={`Price group ${index + 1}`}>
+									<div className="admin-listing-panel-heading">
+										<strong>Price group {index + 1}</strong>
+										{priceGroupFormList.length > 1 && <Button aria-label={`Remove price group ${index + 1}`} onClick={() => removePriceGroup(priceGroup.key)}
+											size="icon" type="button" variant="ghost"><Trash2 aria-hidden="true" size={16}/></Button>}
+									</div>
+									<div className="public-listing-price-fields">
+										<label><FormFieldLabel>Languages</FormFieldLabel><input aria-describedby="public-listing-language-help" autoComplete="off" placeholder="en, en-CA, fr"
+											onChange={(event) => updatePriceGroup(priceGroup.key, 'languages', event.target.value)} required value={priceGroup.languages}/></label>
+										<label><FormFieldLabel>Price per learner ({priceGroup.currency})</FormFieldLabel><input min="0" onChange={(event) => updatePriceGroup(priceGroup.key, 'price', event.target.value)}
+											required step="0.01" type="number" value={priceGroup.price}/></label>
+									</div>
+								</div>)}
+							</div>
+							{existingListing && <p className="public-listing-help">Review price changes when ScholArk is connected to a billing or booking system.</p>}
+						</section>
+						<div className="public-listing-schedule">
+							<section className="admin-listing-panel" aria-labelledby="public-listing-window-title">
+								<h3 id="public-listing-window-title">Availability</h3>
+								<label className="public-listing-toggle"><input checked={available} onChange={(event) => setAvailable(event.target.checked)} type="checkbox"/>
+									<span>Available to acquire</span>
+								</label>
+								<DateField label="Starts" value={startAt} onChange={setStartAt} required/>
+								<DateField label="Ends" value={endAt} onChange={setEndAt} min={startAt} strictlyAfterMin endDate clearable help="Leave blank for no end date."/>
+							</section>
+							<section className="admin-listing-panel" aria-labelledby="public-listing-publication-title">
+								<h3 id="public-listing-publication-title">Publication</h3>
+								<DateField label="Publication date" value={publishedAt} onChange={setPublishedAt} clearable tomorrowMorning help="Leave blank for a draft."/>
+							</section>
+						</div>
 					</div>
-					{existingListing && <p className="game-empty-note">Review price changes when ScholArk is connected to a billing or booking system.</p>}
-					<div className="institution-form-fields">
-						<label className="game-featured-toggle"><input checked={available} onChange={(event) => setAvailable(event.target.checked)} type="checkbox"/><span>Available to acquire</span></label>
-						<DateField label="Starts" value={startAt} onChange={setStartAt} required/>
-						<DateField label="Ends" value={endAt} onChange={setEndAt} min={startAt} strictlyAfterMin endDate clearable help="Leave blank for no end date."/>
-					</div>
-					<DateField className="game-listing-publication-field" label="Publication date" value={publishedAt} onChange={setPublishedAt} clearable tomorrowMorning help="Leave blank for a draft. Dates use your local time."/>
-
-					{error && <div className="institution-form-error" role="alert"><AlertCircle size={16}/>{error}</div>}
-					<div className="institution-form-actions">
-						<Button ref={submitRef} disabled={isSaving} size="sm" type="submit"><Check size={14}/>{isSaving ? 'Saving...' : existingListing ? 'Review changes' : publishedAt ? 'Review publication' : 'Create draft'}</Button>
-					</div>
-				</form>
-			</div>
-			{review && <section className="listing-review">
-				<p><strong>{gameTitle} · Version {version.publisherVersion}</strong></p>
-				<p>{publishedAt ? `Publication: ${formatDateTime(new Date(publishedAt).toISOString())}.` : 'New purchases will be disabled.'} {publishedAt && available ? `Purchasing opens no earlier than ${formatDateTime(new Date(startAt).toISOString())}${endAt ? ` and closes on ${formatDateTime(new Date(endAt).toISOString())}` : ''}.` : ''}</p>
-				{existingListing && <p>Existing purchases and pending checkouts retain their original listing terms.</p>}
-				<div className="scholark-modal-actions">
-					<Button ref={backToEditRef} type="button" variant="outline" onClick={returnToEdit}>Back to edit</Button>
-					<Button type="button" onClick={() => void review()}>{reviewLabel}</Button>
 				</div>
+				<footer className="admin-editor-footer public-listing-actions">
+					{error && <div className="institution-form-error" role="alert"><AlertCircle aria-hidden="true" size={16}/>{error}</div>}
+					<div className="scholark-modal-actions">
+						<Button disabled={isSaving} onClick={(event) => event.currentTarget.closest('dialog')?.requestClose()} size="sm" type="button" variant="outline">Cancel</Button>
+						<Button ref={submitRef} disabled={isSaving} size="sm" type="submit"><Check aria-hidden="true" size={14}/>{isSaving ? 'Saving…' : existingListing ? 'Review changes' : publishedAt ? 'Review publication' : 'Create draft'}</Button>
+					</div>
+				</footer>
+			</form>
+			{review && <section aria-label="Public listing review" className="admin-listing-review">
+				<div className="public-listing-editor-body">
+					<section className="admin-listing-panel" aria-labelledby="public-listing-review-details">
+						<h3 id="public-listing-review-details">Listing details</h3>
+						<dl className="admin-listing-review-facts">
+							<div><dt>Game version</dt><dd>{version.publisherVersion}</dd></div>
+							<div><dt>Publication</dt><dd><span>{publication}</span>{publishedAt && <small>{formatListingDate(publishedAt)}</small>}</dd></div>
+							<div><dt>Available to acquire</dt><dd>{publishedAt && available ? 'Enabled' : 'Disabled'}</dd></div>
+							<div><dt>Starts</dt><dd>{formatListingDate(startAt)}</dd></div>
+							<div><dt>Ends</dt><dd>{endAt ? formatListingDate(endAt) : 'No end date'}</dd></div>
+						</dl>
+					</section>
+					<section className="admin-listing-panel" aria-labelledby="public-listing-review-pricing">
+						<h3 id="public-listing-review-pricing">Language pricing</h3>
+						<dl className="public-listing-review-prices">
+							{priceGroupFormList.map(({ key, languages, currency, price }) => <div key={key}>
+								<dt>{languages.split(',').map((language) => language.trim()).filter(Boolean).join(', ')}</dt>
+								<dd>{formatPrice({ currency, minorUnitAmount: Math.round(Number(price) * 100) })}</dd>
+							</div>)}
+						</dl>
+						{existingListing && <p className="public-listing-help">Existing purchases and pending checkouts retain their original listing terms.</p>}
+					</section>
+				</div>
+				<footer className="admin-editor-footer public-listing-actions">
+					<div className="scholark-modal-actions">
+						<Button ref={backToEditRef} size="sm" type="button" variant="outline" onClick={returnToEdit}>Back to edit</Button>
+						<Button size="sm" type="button" onClick={() => void review()}>{reviewLabel}</Button>
+					</div>
+				</footer>
 			</section>}
-
 		</Modal>
 	);
 }
-
 
 function toSavedDate(value: string, original?: string): string {
 	return original && toDateTimeInput(original) === value ? original : new Date(value).toISOString();
@@ -1502,24 +1561,27 @@ function GameForm({
 		}
 	}
 
+	const submitHelp = isLoadingPublishers ? 'Loading publishers…'
+		: !game && !publisherId && !error ? 'Select a publisher to continue.' : undefined;
+
 	return (
 		<Modal title={game ? 'Edit game' : 'Add game'} closeLabel="Close game editor" onClose={onCancel} busy={isSaving}
 			className="course-editor-modal" discard={dirty ? { message: 'Discard your unsaved game changes?', keepLabel: 'Keep editing', discardLabel: 'Discard changes' } : undefined}>
 			<form className="institution-form" onChange={() => setDirty(true)} onSubmit={handleSubmit}>
 				<div className="institution-form-fields">
-					<label>Title<input autoComplete="off" maxLength={160} onChange={(event) => {
+					<label><FormFieldLabel>Title</FormFieldLabel><input autoComplete="off" maxLength={160} onChange={(event) => {
 						const value = event.target.value;
 						setTitle(value);
 						if (!slugEdited) {
 							setSlug(value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''));
 						}
 					}} required value={title}/></label>
-					<label>Slug<input aria-label="Game slug" maxLength={160} onChange={(event) => {
+					<label><FormFieldLabel>Slug</FormFieldLabel><input aria-label="Game slug" maxLength={160} onChange={(event) => {
 						setSlugEdited(true);
 						setSlug(event.target.value.toLowerCase().trim().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, ''));
 					}} pattern="[a-z0-9]+(-[a-z0-9]+)*" required value={slug}/></label>
-					{!game && <label>Publisher<select disabled={isLoadingPublishers} onChange={(event) => setPublisherId(event.target.value)} required value={publisherId}>
-						<option disabled value="">Select a publisher</option>
+					{!game && <label><FormFieldLabel>Publisher</FormFieldLabel><select disabled={isLoadingPublishers} onChange={(event) => setPublisherId(event.target.value)} required value={publisherId}>
+						<option disabled value="">{isLoadingPublishers ? 'Loading publishers…' : 'Select a publisher'}</option>
 						{publishers.map((publisher) => <option key={publisher.id} value={publisher.id}>{publisher.name}</option>)}
 					</select></label>}
 					<label>Summary<input maxLength={500} onChange={(event) => setSummary(event.target.value)} value={summary}/></label>
@@ -1527,11 +1589,14 @@ function GameForm({
 					<label className="game-featured-toggle"><input checked={featured} onChange={(event) => setFeatured(event.target.checked)} type="checkbox"/><span>Featured game</span></label>
 					<DateField label="Publish at" value={publishedAt} onChange={(value) => { setPublishedAt(value); setDirty(true); }} clearable/>
 				</div>
-				{error && <div className="institution-form-error" role="alert"><AlertCircle size={16}/>{error}</div>}
-				<div className="institution-form-actions">
-					<Button disabled={isSaving} onClick={(event) => event.currentTarget.closest('dialog')?.requestClose()} size="sm" type="button" variant="outline"><X size={14}/> Cancel</Button>
-					<Button disabled={isSaving || isLoadingPublishers || (!game && !publisherId)} size="sm" type="submit"><Check size={14}/>{isSaving ? 'Saving...' : publishedAt ? (Date.parse(publishedAt) > Date.now() ? 'Schedule game' : 'Publish game') : submitLabel}</Button>
-				</div>
+				<footer className="admin-editor-footer">
+					{error && <div className="institution-form-error" role="alert"><AlertCircle size={16}/>{error}</div>}
+					{submitHelp && <p className="admin-editor-help" id="game-submit-help" role="status">{submitHelp}</p>}
+					<div className="institution-form-actions">
+						<Button disabled={isSaving} onClick={(event) => event.currentTarget.closest('dialog')?.requestClose()} size="sm" type="button" variant="outline">Cancel</Button>
+						<Button aria-describedby={submitHelp ? 'game-submit-help' : undefined} disabled={isSaving || isLoadingPublishers || (!game && !publisherId)} size="sm" type="submit"><Check size={14}/>{isSaving ? 'Saving...' : publishedAt ? (Date.parse(publishedAt) > Date.now() ? 'Schedule game' : 'Publish game') : submitLabel}</Button>
+					</div>
+				</footer>
 			</form>
 		</Modal>
 	);

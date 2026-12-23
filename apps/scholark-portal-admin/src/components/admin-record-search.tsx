@@ -24,6 +24,7 @@ import {
 import { useEducationNavigation } from '../lib/education-navigation';
 import { useDebouncedSearch } from '../lib/use-debounced-search';
 import { AdminListStatus } from './admin-list-status';
+import { FormFieldLabel } from './form-field-label';
 
 type SearchGroup = { kind: AdminRecordKind; records: AdminRecord[]; total: number; error?: boolean };
 
@@ -96,7 +97,7 @@ function RecordSearch({
 									: <Link className="admin-search-record" onClick={onClose} state={{ ...admin, ...education }} to={record.path}><RecordText record={record}/><ArrowUpRight aria-hidden="true" size={15}/></Link>}
 							</li>)}
 						</ul>}
-						{group.total > group.records.length && (onPick
+						{group.total > group.records.length && (onPick || group.kind === 'sections'
 							? <small>Refine your search to see other matches.</small>
 							: <Link className="admin-search-more" onClick={onClose} state={{ ...admin, ...education }}
 								to={`/${group.kind}?q=${encodeURIComponent(previousResult?.query ?? '')}`}>View all {group.total} matches</Link>)}
@@ -133,7 +134,7 @@ export function AdminQuickFind() {
 }
 
 export function AdminRecordPicker({
-	kind, label, value, selectedLabel, emptyLabel, institutionId, activeOnly, clearable, disabled, onChange,
+	kind, label, value, selectedLabel, emptyLabel, institutionId, activeOnly, clearable, disabled, required = false, onChange,
 }: {
 	kind: AdminRecordKind;
 	label: string;
@@ -144,6 +145,7 @@ export function AdminRecordPicker({
 	activeOnly?: boolean;
 	clearable?: boolean;
 	disabled?: boolean;
+	required?: boolean;
 	onChange: (record: AdminRecord | undefined) => void;
 }) {
 	const [open, setOpen] = useState(false);
@@ -158,7 +160,7 @@ export function AdminRecordPicker({
 	}, [kind, selectedLabel, value]);
 	const display = value ? selectedLabel ?? (record?.id === value ? record.label : 'Selected ' + label.toLowerCase()) : emptyLabel;
 	return <div className="admin-record-picker">
-		<span>{label}</span>
+		<FormFieldLabel required={required}>{label}</FormFieldLabel>
 		<div>
 			<Button aria-label={`${label}: ${display}`} className="admin-record-picker-open" disabled={disabled} onClick={() => setOpen(true)} size="sm" type="button" variant="outline">
 				<Search aria-hidden="true" size={14}/><span>{display}</span>

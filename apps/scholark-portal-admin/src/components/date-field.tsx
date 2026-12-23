@@ -1,5 +1,7 @@
 import { useId } from 'react';
 
+import { FormFieldLabel } from './form-field-label';
+
 const endDateOffsets = [30, 90, 180, 365];
 
 type DateFieldProps = {
@@ -17,15 +19,18 @@ type DateFieldProps = {
 	strictlyAfterMin?: boolean;
 	clearable?: boolean;
 	tomorrowMorning?: boolean;
-	compact?: boolean;
 };
 
 export function DateField({
 	label, value, onChange, type = 'datetime-local', timeZone = 'local', ariaLabel,
-	className, help, min, required, endDate, strictlyAfterMin, clearable, tomorrowMorning, compact,
+	className, help, min, required, endDate, strictlyAfterMin, clearable, tomorrowMorning,
 }: DateFieldProps) {
 	const inputId = useId();
 	const helpId = `${inputId}-help`;
+	const timeZoneNote = type === 'datetime-local'
+		? timeZone === 'utc' ? 'Time zone: UTC.' : `Local time (${Intl.DateTimeFormat().resolvedOptions().timeZone}).`
+		: undefined;
+	const description = [help, timeZoneNote].filter(Boolean).join(' ');
 	const now = new Date();
 	const shortcuts = [
 		{ label: type === 'date' ? 'Today' : 'Now', days: 0 },
@@ -56,12 +61,12 @@ export function DateField({
 	}
 
 	return <div className={className ? `admin-date-field ${className}` : 'admin-date-field'}>
-		<label htmlFor={inputId}>{label}
+		<label htmlFor={inputId}><FormFieldLabel required={Boolean(required)}>{label}</FormFieldLabel>
 			<input id={inputId} type={type} value={value} min={min} required={required}
-				aria-label={ariaLabel} aria-describedby={help ? helpId : undefined}
+				aria-label={ariaLabel} aria-describedby={description ? helpId : undefined}
 				onChange={(event) => onChange(event.target.value)}/>
 		</label>
-		{compact ? <select aria-label={'Shortcuts for ' + (ariaLabel ?? label)} className="admin-date-preset" value="" onChange={(event) => {
+		<select aria-label={'Shortcuts for ' + (ariaLabel ?? label)} className="admin-date-preset" value="" onChange={(event) => {
 			if (event.target.value === 'clear') {
 				onChange('');
 				return;
@@ -73,13 +78,7 @@ export function DateField({
 			{shortcuts.map((shortcut) => <option key={shortcut.label} value={shortcut.label}
 				disabled={!canUseShortcut(shortcutValue(now, shortcut.days, shortcut.hour))}>{shortcut.label}</option>)}
 			{clearable && <option value="clear" disabled={!value}>Clear</option>}
-		</select> : <div aria-label={`Shortcuts for ${ariaLabel ?? label}`} className="admin-date-shortcuts" role="group">
-			{shortcuts.map((shortcut) => <button key={shortcut.label} type="button"
-				aria-label={`${shortcut.label} for ${ariaLabel ?? label}`}
-				disabled={!canUseShortcut(shortcutValue(now, shortcut.days, shortcut.hour))}
-				onClick={() => applyShortcut(shortcut)}>{shortcut.label}</button>)}
-			{clearable && <button aria-label={`Clear ${ariaLabel ?? label}`} disabled={!value} onClick={() => onChange('')} type="button">Clear</button>}
-		</div>}
-		{help && <p className="admin-date-help" id={helpId}>{help}</p>}
+		</select>
+		{description && <p className="admin-date-help" id={helpId}>{description}</p>}
 	</div>;
 }

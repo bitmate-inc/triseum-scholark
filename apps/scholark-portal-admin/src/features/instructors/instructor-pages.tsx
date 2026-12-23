@@ -33,6 +33,7 @@ import { AdminPageHeading } from '../../components/admin-page-heading';
 import { AdminRecordPicker } from '../../components/admin-record-search';
 import { AdminTablePagination } from '../../components/admin-table-pagination';
 import { EducationTable } from '../../components/education-table';
+import { FormFieldLabel } from '../../components/form-field-label';
 import {
 	createInstructor,
 	type CreateInstructorInput,
@@ -334,7 +335,7 @@ function InstructorPortalAccount({ instructor, onSaved }: { instructor: Instruct
 			busy={isSaving} onClose={() => setAction(undefined)}>
 			<form className="institution-form" onSubmit={(event) => void save(event)}>
 				<fieldset disabled={isSaving} className="institution-form-fields">
-					<label className="institution-form-description">Instructor email<input aria-describedby="instructor-account-help" autoComplete="email" ref={emailRef}
+					<label className="institution-form-description"><FormFieldLabel>Instructor email</FormFieldLabel><input aria-describedby="instructor-account-help" autoComplete="email" ref={emailRef}
 						required type="email" value={email} onChange={(event) => setEmail(event.target.value)}/></label>
 				</fieldset>
 				<p id="instructor-account-help" className="instructor-field-help">{action === 'invite'
@@ -433,13 +434,13 @@ function InstructorForm({
 		discard={dirty ? { message: 'Discard your unsaved instructor changes?', keepLabel: 'Keep editing', discardLabel: 'Discard changes' } : undefined}>
 		<form className="institution-form" onSubmit={(event) => void handleSubmit(event)}>
 			<fieldset disabled={isSaving} className="institution-form-fields">
-				<label>Name<input autoComplete="off" maxLength={160} onChange={(event) => {
+				<label><FormFieldLabel>Name</FormFieldLabel><input autoComplete="off" maxLength={160} onChange={(event) => {
 					const value = event.target.value;
 					setName(value);
 					setDirty(true);
 					if (!slugEdited) setSlug(value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''));
 				}} required value={name}/></label>
-				<label>Slug<input aria-label="Instructor slug" maxLength={160} onChange={(event) => {
+				<label><FormFieldLabel>Slug</FormFieldLabel><input aria-label="Instructor slug" maxLength={160} onChange={(event) => {
 					setSlugEdited(true);
 					setDirty(true);
 					setSlug(event.target.value.toLowerCase().trim().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, ''));
@@ -447,11 +448,13 @@ function InstructorForm({
 				<InstructorMembershipPicker kind="institutions" records={institutions} onChange={(value) => { setInstitutions(value); setDirty(true); }}/>
 				<InstructorMembershipPicker kind="sections" records={sections} onChange={(value) => { setSections(value); setDirty(true); }}/>
 			</fieldset>
-			{error && <p className="institution-form-error" role="alert"><AlertCircle aria-hidden="true" size={16}/>{error}</p>}
-			<div className="institution-form-actions instructor-form-footer">
-				<Button disabled={isSaving} onClick={(event) => event.currentTarget.closest('dialog')?.requestClose()} size="sm" type="button" variant="outline">Cancel</Button>
-				<Button disabled={isSaving} size="sm" type="submit"><Check aria-hidden="true" size={14}/>{isSaving ? 'Saving…' : instructor ? 'Save changes' : 'Create instructor'}</Button>
-			</div>
+			<footer className="admin-editor-footer">
+				{error && <p className="institution-form-error" role="alert"><AlertCircle aria-hidden="true" size={16}/>{error}</p>}
+				<div className="institution-form-actions">
+					<Button disabled={isSaving} onClick={(event) => event.currentTarget.closest('dialog')?.requestClose()} size="sm" type="button" variant="outline">Cancel</Button>
+					<Button disabled={isSaving} size="sm" type="submit"><Check aria-hidden="true" size={14}/>{isSaving ? 'Saving…' : instructor ? 'Save changes' : 'Create instructor'}</Button>
+				</div>
+			</footer>
 		</form>
 	</Modal>;
 }

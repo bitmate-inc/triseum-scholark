@@ -242,16 +242,6 @@ h1 { margin: 0; font-size: 25px; font-weight: 650; line-height: 1.2; }
 .game-listing-readonly-field strong { min-height: 36px; padding: 10px; border: 1px solid var(--line); border-radius: 5px; color: var(--ink); background: #f8faf8; font-size: 11px; font-weight: 450; }
 .game-listing-action { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 1px solid #dce5dd; border-radius: 4px; color: #496453; background: #fff; cursor: pointer; }
 .game-listing-action:hover { color: #294b38; background: #f0f5f1; }
-.game-listing-form { margin: 0; }
-.game-listing-publication-field { display: grid; gap: 6px; color: #4d5a51; font-size: 10px; font-weight: 650; }
-.game-listing-publication-field input { width: 100%; min-height: 36px; padding: 8px; border: 1px solid var(--line); border-radius: 5px; color: var(--ink); background: #fff; font-size: 11px; font-weight: 400; }
-.game-listing-publication-field span { color: var(--muted); font-size: 9px; font-weight: 400; line-height: 1.5; }
-.game-listing-price-group-list { display: grid; gap: 9px; }
-.game-listing-price-group { display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, .55fr) 36px; align-items: end; gap: 10px; padding: 10px; border: 1px solid #e4eae5; border-radius: 5px; background: #fafbf9; }
-.game-listing-price-group label { display: grid; min-width: 0; gap: 6px; color: #4d5a51; font-size: 10px; font-weight: 650; }
-.game-listing-price-group input { width: 100%; min-width: 0; min-height: 34px; padding: 8px; border: 1px solid var(--line); border-radius: 5px; color: var(--ink); background: #fff; font-size: 11px; font-weight: 400; }
-.game-listing-price-group label span { color: var(--muted); font-size: 9px; font-weight: 400; }
-@media (max-width: 650px) { .game-listing-price-group { grid-template-columns: minmax(0, 1fr) minmax(95px, .55fr) 36px; gap: 7px; padding: 8px; } }
 @media (max-width: 650px) { .game-version-section-heading { align-items: flex-start; flex-direction: column; } .game-version-table-header, .game-version-row { grid-template-columns: minmax(0, 1fr) minmax(84px, .7fr) minmax(52px, .4fr); gap: 6px; padding-right: 10px; padding-left: 10px; } .game-version-table-header { font-size: 8px; } .game-version-row { min-height: 60px; } .game-version-listing-count { justify-items: end; overflow-wrap: anywhere; text-align: right; } .game-version-detail { padding: 14px; } .game-version-detail-heading { align-items: flex-start; flex-direction: column; } .game-version-detail-actions { justify-content: flex-start; } .game-version-metadata { grid-template-columns: 1fr; } .game-listing-title-row { align-items: flex-start; } .game-listing-table-header { display: none; } .game-listing-slot { grid-template-columns: minmax(0, 1fr) 84px; gap: 7px 12px; padding: 10px; } .game-listing-slot-label, .game-listing-slot-value, .game-listing-slot-publication { grid-column: 1; } .game-listing-slot-actions { grid-column: 2; grid-row: 1 / span 3; align-self: center; } .game-listing-cell-label { display: block; color: var(--muted); font-size: 8px; font-weight: 700; text-transform: uppercase; } .game-listing-slot-actions .game-listing-cell-label { display: none; } .game-listing-slot-actions > button, .game-listing-slot-locked { justify-self: end; align-self: center; } }
 .section-game-listing-form { margin-top: 15px; }
 .section-listing-modal { width: min(760px, calc(100vw - 24px)); }
@@ -269,9 +259,6 @@ h1 { margin: 0; font-size: 25px; font-weight: 650; line-height: 1.2; }
 .section-listing-context a:hover { text-decoration: underline; }
 .section-listing-group .section-game-pricing-fields { grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); }
 .section-listing-group .section-listing-date-fields { grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); }
-.section-listing-group select.admin-date-preset { width: auto; justify-self: start; min-height: 28px; padding: 3px 6px; color: var(--forest); font-size: var(--text-caption); font-weight: 650; }
-.section-listing-footer { display: grid; gap: 6px; }
-.section-listing-modal .section-listing-footer { position: sticky; bottom: -16px; padding: 8px 0; border-top: 1px solid var(--line); background: var(--paper); }
 .game-assignment-listing-summary { margin: 0; color: #69756d; font-size: 10px; }
 .institution-master-row.is-selected { background: #edf5ee; box-shadow: inset 3px 0 var(--forest); }
 .institution-select-button { width: fit-content; max-width: 100%; padding: 0; border: 0; color: #29352d; background: transparent; cursor: pointer; font: inherit; font-weight: 650; text-align: left; }
@@ -315,9 +302,67 @@ h1 { margin: 0; font-size: 25px; font-weight: 650; line-height: 1.2; }
 	.institution-related-panel .search-field { width: 100%; }
 	.institution-related-panel .section-game-listing-row > .row-open { grid-column: 2; grid-row: 5; }
 }
-.game-listing-form-intro { display: grid; gap: 5px; margin-bottom: 16px; }
-.game-listing-form-intro strong { color: #29352d; font-size: 15px; font-weight: 650; }
-.game-listing-form-intro p { margin: 0; color: var(--muted); font-size: var(--text-data); line-height: 1.5; }
+
+.public-listing-modal { width: min(870px, calc(100vw - 24px)); max-height: min(90dvh, 840px); }
+.public-listing-modal .scholark-modal-header { padding: 14px 20px; background: #f7faf7; }
+.public-listing-modal .scholark-modal-header h2 { margin: 0; font-size: 21px; }
+.public-listing-modal .scholark-modal-header h2 + div { margin-top: 3px; color: var(--muted); font-size: var(--text-data); }
+.public-listing-modal .scholark-modal-content { padding: 0; scroll-padding: 12px 0 86px; }
+.public-listing-modal .scholark-modal-content > section { padding: 16px 20px; }
+.public-listing-editor-body { display: grid; min-width: 0; gap: 14px; padding: 16px 20px; }
+.public-listing-version { padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: #f7faf7; }
+.public-listing-version label {
+	display: grid;
+	grid-template-columns: max-content minmax(0, 1fr);
+	align-items: center;
+	gap: 12px;
+}
+.public-listing-editor-grid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); align-items: start; gap: 12px; }
+.admin-listing-panel, .public-listing-schedule, .public-listing-price-groups, .public-listing-price-group {
+	display: grid;
+	min-width: 0;
+	gap: 10px;
+}
+.section-listing-review .admin-listing-panel { margin-bottom: 12px; }
+.admin-listing-panel { padding: 13px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
+.admin-listing-panel-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.admin-listing-panel h3 { margin: 0; color: var(--ink); font-size: 15px; font-weight: 650; }
+.public-listing-help { margin: 0; color: var(--muted); font-size: var(--text-caption); }
+.public-listing-price-group { padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; background: #f7faf7; }
+.public-listing-price-group strong { color: var(--muted); font-size: var(--text-caption); font-weight: 650; }
+.public-listing-price-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(125px, .7fr); align-items: end; gap: 10px; }
+.public-listing-editor label { min-width: 0; color: var(--ink); font-size: var(--text-data); font-weight: 650; }
+.public-listing-price-fields label { display: grid; gap: 5px; }
+.public-listing-editor :is(input:not([type="checkbox"]), select) {
+	width: 100%;
+	min-width: 0;
+	min-height: 38px;
+	padding: 6px 8px;
+	border: 1px solid var(--line);
+	border-radius: 5px;
+	color: var(--ink);
+	background: var(--paper);
+	font: inherit;
+	font-weight: 400;
+}
+.public-listing-toggle { display: flex; align-items: center; gap: 8px; width: fit-content; }
+.public-listing-toggle input { flex: 0 0 auto; accent-color: var(--forest); }
+.public-listing-actions, .game-version-editor-footer { --editor-footer-bottom: 0px; padding-inline: 20px; }
+.admin-listing-review-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr)); gap: 12px 16px; }
+.admin-listing-review :is(dl, dd) { margin: 0; }
+.admin-listing-review :is(dt, dd) { overflow-wrap: anywhere; }
+.admin-listing-review-facts dt, .admin-listing-review-facts small { color: var(--muted); font-size: var(--text-caption); }
+.admin-listing-review-facts small { display: block; }
+.public-listing-review-prices > div { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding-block: 7px; }
+.public-listing-review-prices > div + div { border-top: 1px solid var(--line); }
+.public-listing-review-prices dd { flex: 0 0 auto; font-weight: 650; font-variant-numeric: tabular-nums; }
+@media (max-width: 700px) {
+	.public-listing-editor-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 460px) {
+	.public-listing-modal .scholark-modal-header, .public-listing-editor-body, .public-listing-actions { padding-inline: 12px; }
+	.public-listing-version label, .public-listing-price-fields { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+}
 
 .game-version-modal { width: min(940px, calc(100vw - 24px)); max-height: min(90dvh, 860px); }
 .game-version-modal .scholark-modal-header {
@@ -339,29 +384,13 @@ h1 { margin: 0; font-size: 25px; font-weight: 650; line-height: 1.2; }
 }
 .game-version-editor-group > h3 { grid-column: 1 / -1; margin: 0 0 1px; color: var(--forest-dark); font-size: 15px; font-weight: 650; }
 .game-version-editor-group label { gap: 5px; }
-.game-version-editor-group label span { color: var(--muted); font-size: var(--text-caption); font-weight: 400; line-height: 1.45; }
+.game-version-editor-group label span:not(.admin-field-label) { color: var(--muted); font-size: var(--text-caption); font-weight: 400; line-height: 1.45; }
 
 .game-version-runtime-field, .game-version-description-field { display: grid; min-width: 0; gap: 5px; }
 .game-version-runtime-field p { margin: 0; color: var(--muted); font-size: var(--text-caption); }
 .game-version-editor-group.institution-form-fields textarea { min-height: 68px; }
-.game-version-editor-group .admin-date-preset { justify-self: start; width: auto; min-height: 30px; padding: 3px 7px; color: var(--forest-dark); font-size: 12px; }
-@media (min-width: 721px) {
-	.game-version-editor-group .admin-date-field { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
-	.game-version-editor-group .admin-date-preset { min-height: 44px; }
-	.game-version-editor-group .admin-date-help { grid-column: 1 / -1; }
-}
 
 .game-version-copy-note { margin: 0; padding: 10px 12px; border-radius: 6px; color: var(--forest-dark); background: var(--mint); font-size: 13px; }
-.game-version-editor-footer {
-	position: sticky;
-	bottom: 0;
-	z-index: 1;
-	padding: 10px 20px;
-	border-top: 1px solid var(--line);
-	background: var(--paper);
-}
-.game-version-editor-footer .institution-form-error { margin: 0 0 8px; overflow-wrap: anywhere; }
-.game-version-editor-footer .institution-form-error svg { flex: 0 0 auto; }
 .game-version-review dl {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
@@ -526,17 +555,6 @@ h1 { margin: 0; font-size: 25px; font-weight: 650; line-height: 1.2; }
 	.game-event-mapping-summary { grid-template-columns: 16px minmax(0, 1fr); }
 	.game-event-mapping-summary > small { grid-column: 2; }
 }
-.game-listing-version-reference { display: grid; gap: 5px; }
-.game-listing-version-reference > span { color: var(--muted); font-size: var(--text-caption); font-weight: 650; }
-.game-listing-version-reference a { display: inline-flex; width: fit-content; align-items: center; gap: 6px; color: var(--forest); font-size: var(--text-data); font-weight: 650; text-decoration: none; }
-.game-listing-version-reference a:hover { text-decoration: underline; }
-.game-listing-form-section-heading { grid-column: 1 / -1; padding-top: 12px; border-top: 1px solid var(--line); }
-.game-listing-form-section-heading h3 { margin: 0; color: #29352d; font-size: 15px; font-weight: 650; }
-.game-listing-form-section-heading p { margin: 4px 0 0; color: var(--muted); font-size: var(--text-caption); line-height: 1.5; }
-.game-listing-price-group { grid-template-columns: minmax(0, 1.4fr) minmax(135px, .7fr); gap: 12px; padding: 14px; }
-.game-listing-price-group-heading { display: flex; grid-column: 1 / -1; align-items: center; justify-content: space-between; gap: 10px; }
-.game-listing-price-group-heading strong { color: #344139; font-size: var(--text-data); font-weight: 650; }
-.game-listing-price-group label { gap: 7px; font-size: var(--text-data); }
 .game-version-variant-editor { display: grid; gap: 8px; }
 .game-version-variant-editor h3 { margin: 0; color: #647168; font-size: 10px; }
 .game-version-variant-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 24px; align-items: end; gap: 10px; padding: 10px; border: 1px solid #e4eae5; border-radius: 5px; background: #fafbf9; }
@@ -622,10 +640,24 @@ h1 { margin: 0; font-size: 25px; font-weight: 650; line-height: 1.2; }
 .institution-form-fields .game-featured-toggle input { width: 15px; height: 15px; margin: 0; padding: 0; border: 0; accent-color: var(--forest); }
 .institution-form-description { grid-column: 1 / -1; }
 .institution-form-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.admin-editor-footer {
+	position: sticky;
+	bottom: var(--editor-footer-bottom, -16px);
+	z-index: 1;
+	padding-block: 10px;
+	border-top: 1px solid var(--line);
+	background: var(--paper);
+}
+.scholark-modal-content:has(.admin-editor-footer) { scroll-padding-bottom: 86px; }
+.admin-editor-footer :is(.institution-form-actions, .scholark-modal-actions) { flex-wrap: wrap; margin: 0; }
+.admin-editor-footer :is([role="alert"], .admin-editor-help) { margin: 0 0 8px; overflow-wrap: anywhere; }
+.admin-editor-footer [role="alert"] svg { flex: 0 0 auto; }
+.admin-editor-help { color: var(--muted); font-size: var(--text-data); }
+.admin-required-mark::before { content: " *"; color: var(--forest-dark); font-weight: 700; }
+
 .institution-form-error { display: flex; align-items: center; gap: 8px; color: #8a443c; font-size: 11px; }
 .institution-detail-actions { margin-left: auto; }
 @media (max-width: 720px) { .institution-heading-actions { flex-wrap: wrap; justify-content: flex-end; } .institution-form-fields { grid-template-columns: minmax(0, 1fr); } .institution-form-description { grid-column: auto; } .institution-detail-actions { flex-wrap: wrap; justify-content: flex-end; } }
-@media (max-width: 650px) { .game-listing-price-group { grid-template-columns: minmax(0, 1fr); } }
 @keyframes loading-sheen { to { background-position: -200% 0; } }
 .is-collapsed > .desktop-sidebar { width: 72px; }
 .is-collapsed > .main-panel { margin-left: 72px; }
@@ -672,7 +704,7 @@ h1 { font-size: var(--text-title); }
 .publication-state,
 .game-version-heading > div span, .game-version-listing-panel h3, .game-listing-slot-label small,
 .game-listing-slot-value small, .game-listing-slot-empty, .game-listing-slot-empty-state,
-.game-listing-slot-locked, .game-listing-publication-field span, .game-listing-price-group label span,
+.game-listing-slot-locked,
 .game-version-variant-editor h3, .related-record-list small, .detail-grid dt, .game-listing-columns p {
 	font-size: var(--text-caption);
 }
@@ -695,7 +727,6 @@ h1 { font-size: var(--text-title); }
 .institution-form-fields { gap: 18px 20px; }
 .institution-form-fields label { gap: 8px; line-height: 1.4; }
 .institution-form-fields input, .institution-form-fields select,
-.game-listing-publication-field input, .game-listing-price-group input,
 .game-version-variant-row input, .game-version-variant-row select {
 	min-height: 44px;
 	font-size: var(--text-body);
@@ -704,7 +735,7 @@ h1 { font-size: var(--text-title); }
 .institution-form-fields select[multiple] { min-height: 120px; }
 .institution-form-actions { gap: 10px; }
 .game-listing-readonly-field strong { min-height: 44px; font-size: var(--text-data); }
-.game-listing-price-group, .game-version-variant-row { gap: 14px; padding: 14px; }
+.game-version-variant-row { gap: 14px; padding: 14px; }
 .game-listing-action { width: 30px; height: 30px; }
 .app-footer { font-size: var(--text-caption); }
 .table-frame { min-width: 0; }
@@ -863,8 +894,8 @@ body:has(.mobile-navigation[open]) { overflow: hidden; }
 .game-version-workflow-actions .back-link, .game-availability-rows .back-link { margin: 0; }
 .game-release-overview p, .game-availability > p { margin: 8px 0 12px; color: var(--muted); }
 .game-availability-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 10px 14px; margin: 16px 0; }
-.game-availability-filters label, .game-listing-version-reference label { display: grid; gap: 5px; font-size: var(--text-data); font-weight: 650; }
-.game-availability-filters :is(input, select), .game-listing-version-reference select { width: 100%; min-width: 0; min-height: 38px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); font-weight: 400; }
+.game-availability-filters label { display: grid; gap: 5px; font-size: var(--text-data); font-weight: 650; }
+.game-availability-filters :is(input, select) { width: 100%; min-width: 0; min-height: 38px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); font-weight: 400; }
 .game-availability-rows { display: grid; gap: 9px; margin: 14px 0 0; padding: 0; list-style: none; }
 .game-availability-rows li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, .9fr) minmax(0, 1fr); align-items: start; gap: 8px 14px; padding: 12px; border: 1px solid var(--line); border-radius: 7px; overflow-wrap: anywhere; }
 .game-availability-rows small { display: block; margin-top: 3px; color: var(--muted); }
@@ -913,33 +944,25 @@ body:has(.mobile-navigation[open]) { overflow: hidden; }
 .table-toolbar > *, .detail-heading > div { min-width: 0; }
 .section-game-user-table { max-width: 100%; }
 
-.listing-editor-fields { display: grid; gap: 12px; }
-.listing-review { display: grid; gap: 10px; }
-.listing-review p { margin: 0; overflow-wrap: anywhere; }
 .page-heading { flex-wrap: wrap; }
 .page-heading > * { min-width: 0; }
 
 
 .admin-date-field { display: grid; align-content: start; gap: 6px; min-width: 0; }
 .admin-date-field label { display: grid; gap: 6px; min-width: 0; }
-.admin-date-shortcuts { display: flex; flex-wrap: wrap; gap: 4px; }
-.admin-date-shortcuts button {
-	display: inline-flex;
-	align-items: center;
-	min-height: 26px;
-	padding: 2px 7px;
+.admin-date-field select.admin-date-preset {
+	width: auto;
+	max-width: 100%;
+	min-height: 34px;
+	justify-self: start;
+	padding: 4px 8px;
 	border: 1px solid var(--line);
-	border-radius: 5px;
-	color: var(--forest);
+	border-radius: 6px;
 	background: var(--paper);
+	color: var(--forest-dark);
+	font: inherit;
 	font-size: var(--text-caption);
-	font-weight: 650;
-	white-space: nowrap;
-	cursor: pointer;
 }
-.admin-date-shortcuts button:hover:not(:disabled) { background: #e3f0e8; }
-.admin-date-shortcuts button:focus-visible { outline: 2px solid var(--forest); outline-offset: 2px; }
-.admin-date-shortcuts button:disabled { opacity: .48; cursor: not-allowed; }
 .admin-date-help { margin: 0; color: var(--muted); font-size: var(--text-caption); font-weight: 400; line-height: 1.45; }
 
 .section-editor-modal { width: min(720px, calc(100vw - 24px)); }
@@ -960,10 +983,8 @@ body:has(.mobile-navigation[open]) { overflow: hidden; }
 .section-option-list input { flex: none; width: 15px; height: 15px; accent-color: var(--forest); }
 .section-option-list label > span { min-width: 0; overflow-wrap: anywhere; }
 .section-option-list small { margin-inline-start: 6px; color: var(--muted); font-size: var(--text-caption); }
-.section-option-empty, .section-editor-help { margin: 0; color: var(--muted); font-size: var(--text-data); }
+.section-option-empty { margin: 0; color: var(--muted); font-size: var(--text-data); }
 .section-option-empty { padding: 8px; border: 1px solid var(--line); border-radius: 6px; }
-.section-editor-footer { position: sticky; bottom: -16px; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px 12px; padding: 10px 0; border-top: 1px solid var(--line); background: var(--paper); }
-.section-editor-footer [role="alert"] { flex: 1 1 240px; }
 
 @media (max-width: 560px) {
 	.section-option-columns { grid-template-columns: minmax(0, 1fr); }
@@ -1284,7 +1305,6 @@ body:has(.mobile-navigation[open]) { overflow: hidden; }
 .instructor-membership-picker > ul > li small { color: var(--muted); font-size: 12px; }
 .instructor-membership-picker > ul > li button { width: 30px; height: 30px; }
 .instructor-membership-picker .admin-record-picker > span { display: none; }
-.instructor-profile-editor .instructor-form-footer { position: sticky; bottom: -16px; padding: 8px 0; border-top: 1px solid var(--line); background: var(--paper); }
 @media (max-width: 720px) {
 	.instructor-admin-page .institution-heading-actions { justify-content: flex-start; }
 	.instructor-editor-modal .institution-form-fields { gap: 10px; }
@@ -1324,7 +1344,6 @@ body:has(.mobile-navigation[open]) { overflow: hidden; }
 .acquisition-editor-group.institution-form-fields { align-items: start; gap: 10px 14px; min-width: 0; padding: 11px 12px; border: 1px solid var(--line); border-radius: 7px; background: #f8faf8; }
 .acquisition-editor-group legend { padding-inline: 5px; color: var(--forest-dark); font-size: 14px; font-weight: 650; }
 .acquisition-editor-group .admin-record-picker { min-width: 0; }
-.acquisition-editor-group .admin-date-preset { justify-self: start; width: auto; min-height: 30px; padding: 3px 7px; color: var(--forest-dark); font-size: 12px; }
 .acquisition-editor-note { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 13px; }
 .acquisition-editor-note[role="alert"] { color: #91362b; }
 .acquisition-revoke-notice { margin-bottom: 12px; padding: 9px 11px; border: 1px solid #f1dfd8; border-radius: 6px; color: #783f33; background: #fff7f4; }
@@ -1405,9 +1424,6 @@ body:has(.mobile-navigation[open]) { overflow: hidden; }
 .taxonomy-usage-grid li a:focus-visible { outline-offset: -2px; }
 .taxonomy-usage-grid li svg { flex: 0 0 auto; }
 .taxonomy-usage-grid p { margin: 0; padding: 9px 10px; color: var(--muted); font-size: 12px; }
-.taxonomy-editor-footer { position: sticky; bottom: -16px; padding: 8px 0; border-top: 1px solid var(--line); background: var(--paper); }
-.taxonomy-editor-footer p { margin: 0 0 8px; overflow-wrap: anywhere; }
-.taxonomy-editor-footer p svg { flex: 0 0 auto; }
 
 @media (max-width: 720px) {
 	.taxonomy-admin-page .institution-heading-actions { justify-content: flex-start; }
@@ -1508,10 +1524,8 @@ body:has(.mobile-navigation[open]) { overflow: hidden; }
 	background: var(--paper);
 }
 .billing-report-date-form { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 10px; }
-.billing-report-date-form .admin-date-field { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
 .billing-report-date-form .admin-date-field label { color: var(--muted); font-size: 12px; font-weight: 650; }
 .billing-report-date-form :is(input, select) { min-width: 0; min-height: 40px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); color: var(--ink); font-size: 13px; }
-.billing-report-date-form .admin-date-preset { color: var(--forest-dark); font-size: 12px; }
 .billing-report-explanation { display: grid; gap: 3px; }
 .billing-report-explanation p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
 .billing-report-explanation strong { color: var(--ink); font-size: 13px; }
@@ -1537,8 +1551,6 @@ body:has(.mobile-navigation[open]) { overflow: hidden; }
 }
 @media (max-width: 720px) {
 	:is(.billing-workspace-tabs, .support-queues) :is(button, a) { padding-inline: 8px; }
-	.billing-report-date-form .admin-date-field { grid-template-columns: minmax(0, 1fr); }
-	.billing-report-date-form .admin-date-preset { justify-self: start; min-height: 32px; }
 }
 @container (max-width: 680px) {
 	.billing-report-table .education-table, .billing-report-table .education-table tbody { display: block; }
@@ -1703,7 +1715,6 @@ body:has(.mobile-navigation[open]) { overflow: hidden; }
 .game-resource-picker-list small { color: var(--muted); font-size: 12px; }
 .game-resource-picker-action { color: var(--forest-dark); font-size: 13px; font-weight: 650; }
 .game-document-form input[readonly] { background: #f5f7f5; color: var(--muted); }
-.game-document-form .institution-form-actions { flex-wrap: wrap; }
 .game-document-form.institution-form { margin: 0; padding: 0; border: 0; }
 .game-document-form .game-document-check { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; }
 .game-document-check input[type="checkbox"] { width: 16px; min-height: 0; height: 16px; accent-color: var(--forest); }

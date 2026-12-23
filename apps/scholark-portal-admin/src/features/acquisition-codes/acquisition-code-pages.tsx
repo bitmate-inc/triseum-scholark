@@ -29,6 +29,7 @@ import { AdminRecordPicker } from '../../components/admin-record-search';
 import { AdminSecondaryFilters } from '../../components/admin-secondary-filters';
 import { adminTablePageSizes, AdminTablePagination } from '../../components/admin-table-pagination';
 import { EducationTable } from '../../components/education-table';
+import { FormFieldLabel } from '../../components/form-field-label';
 import { getAcquisitionCodeDisplay } from '../../lib/acquisition-code-display';
 import {
 	type AdminAcquisitionCode,
@@ -365,7 +366,7 @@ function RevokeCodeDialog({ label, gameTitle, onClose, onRevoke }: {
 			</div>
 		</div> : <form className="institution-form acquisition-editor-form" onSubmit={prepare}>
 			<div className="institution-form-fields">
-				<label className="institution-form-description" htmlFor="acquisition-revoke-reason">Reason</label>
+				<label className="institution-form-description" htmlFor="acquisition-revoke-reason"><FormFieldLabel>Reason</FormFieldLabel></label>
 				<textarea className="institution-form-description" id="acquisition-revoke-reason" maxLength={1000} ref={reasonRef}
 					onChange={(event) => { setReason(event.target.value); setError(undefined); }} required rows={3} value={reason}/>
 			</div>

@@ -11,7 +11,6 @@ import {
 	Power,
 	RefreshCw,
 	Search,
-	X,
 } from 'lucide-react';
 import {
 	type FormEvent,
@@ -33,6 +32,7 @@ import { AdminSortSelect } from '../../components/admin-sort-select';
 import { AdminTablePagination } from '../../components/admin-table-pagination';
 import { EducationBreadcrumb } from '../../components/education-breadcrumb';
 import { EducationTable } from '../../components/education-table';
+import { FormFieldLabel } from '../../components/form-field-label';
 import {
 	type Course,
 	type CourseListResponse,
@@ -393,7 +393,8 @@ export function CourseForm({
 	submitLabel: string;
 }) {
 	const [courseType, setCourseType] = useState<Course['courseType']>(course?.courseType ?? 'standard');
-	const [institutions, setInstitutions] = useState<{ id: string; name: string; status: string }[]>([]);
+	const [institutions, setInstitutions] = useState<Institution[]>([]);
+	const [isLoadingInstitutions, setLoadingInstitutions] = useState(!fixedInstitution);
 	const [institutionId, setInstitutionId] = useState(fixedInstitution?.id ?? course?.institution.id ?? initialInstitutionId ?? '');
 	const [name, setName] = useState(course?.name ?? '');
 	const [code, setCode] = useState(course?.code ?? '');
@@ -419,6 +420,9 @@ export function CourseForm({
 					return;
 				}
 				setError(requestError instanceof Error ? requestError.message : 'Institutions could not be loaded.');
+			})
+			.finally(() => {
+				if (!controller.signal.aborted) setLoadingInstitutions(false);
 			});
 
 		return () => controller.abort();
@@ -426,7 +430,10 @@ export function CourseForm({
 
 	const availableInstitutions = course?.status === 'inactive'
 		? institutions
-		: institutions.filter((institution) => institution.status === 'active');
+		: institutions.filter((institution) => institution.status === 'active' || institution.id === course?.institution.id);
+	const currentInstitution = course?.institution;
+	const showCurrentInstitution = currentInstitution && !availableInstitutions.some(({ id }) => id === currentInstitution.id);
+	const submitHelp = isLoadingInstitutions ? 'Loading institutions…' : !institutionId && !error ? 'Select an institution to continue.' : undefined;
 
 	async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
 		event.preventDefault();
@@ -459,30 +466,34 @@ export function CourseForm({
 						<option value="standard">Standard</option>
 						<option value="game-based">Game-based</option>
 					</select></label>
-					<label>Name<input autoComplete="off" maxLength={160} onChange={(event) => {
+					<label><FormFieldLabel>Name</FormFieldLabel><input autoComplete="off" maxLength={160} onChange={(event) => {
 						const value = event.target.value;
 						setName(value);
 						if (!slugEdited) {
 							setSlug(value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''));
 						}
 					}} required value={name}/></label>
-					<label>Course code<input maxLength={100} onChange={(event) => setCode(event.target.value)} required value={code}/></label>
-					<label>Slug<input aria-label="Course slug" maxLength={160} onChange={(event) => {
+					<label><FormFieldLabel>Course code</FormFieldLabel><input maxLength={100} onChange={(event) => setCode(event.target.value)} required value={code}/></label>
+					<label><FormFieldLabel>Slug</FormFieldLabel><input aria-label="Course slug" maxLength={160} onChange={(event) => {
 						setSlugEdited(true);
 						setSlug(event.target.value.toLowerCase().trim().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, ''));
 					}} pattern="[a-z0-9]+(-[a-z0-9]+)*" required value={slug}/></label>
-					{fixedInstitution ? <p>Institution <strong>{fixedInstitution.name}</strong></p> : <label>Institution<select onChange={(event) => setInstitutionId(event.target.value)} required value={institutionId}>
-						<option disabled value="">Select an institution</option>
+					{fixedInstitution ? <p>Institution <strong>{fixedInstitution.name}</strong></p> : <label><FormFieldLabel>Institution</FormFieldLabel><select disabled={isLoadingInstitutions} onChange={(event) => setInstitutionId(event.target.value)} required value={institutionId}>
+						<option disabled value="">{isLoadingInstitutions ? 'Loading institutions…' : 'Select an institution'}</option>
+						{showCurrentInstitution && <option value={currentInstitution.id}>{currentInstitution.name}</option>}
 						{availableInstitutions.map((institution) => <option key={institution.id} value={institution.id}>{institution.name}{institution.status === 'inactive' ? ' (inactive)' : ''}</option>)}
 					</select></label>}
 					<label>Summary<input maxLength={500} onChange={(event) => setSummary(event.target.value)} value={summary}/></label>
 					<label className="institution-form-description">Description<textarea maxLength={10000} onChange={(event) => setDescription(event.target.value)} rows={3} value={description}/></label>
 				</div>
-				{error && <div className="institution-form-error" role="alert"><AlertCircle size={16}/>{error}</div>}
-				<div className="institution-form-actions">
-					<Button disabled={isSaving} onClick={(event) => event.currentTarget.closest('dialog')?.requestClose()} size="sm" type="button" variant="outline"><X size={14}/> Cancel</Button>
-					<Button disabled={isSaving || !institutionId} size="sm" type="submit"><Check size={14}/>{isSaving ? 'Saving...' : submitLabel}</Button>
-				</div>
+				<footer className="admin-editor-footer">
+					{error && <div className="institution-form-error" role="alert"><AlertCircle size={16}/>{error}</div>}
+					{submitHelp && <p className="admin-editor-help" id="course-submit-help" role="status">{submitHelp}</p>}
+					<div className="institution-form-actions">
+						<Button disabled={isSaving} onClick={(event) => event.currentTarget.closest('dialog')?.requestClose()} size="sm" type="button" variant="outline">Cancel</Button>
+						<Button aria-describedby={submitHelp ? 'course-submit-help' : undefined} disabled={isSaving || isLoadingInstitutions || !institutionId} size="sm" type="submit"><Check size={14}/>{isSaving ? 'Saving…' : submitLabel}</Button>
+					</div>
+				</footer>
 			</form>
 		</Modal>
 	);

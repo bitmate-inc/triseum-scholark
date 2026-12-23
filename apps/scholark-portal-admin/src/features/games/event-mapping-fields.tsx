@@ -5,6 +5,7 @@ import {
 	Trash2,
 } from 'lucide-react';
 
+import { FormFieldLabel } from '../../components/form-field-label';
 import type { AdminGameProgressStructure } from '../../lib/admin-api';
 
 type Mapping = NonNullable<AdminGameProgressStructure['eventMappings']>[number];
@@ -46,9 +47,9 @@ export function EventMappingFields({ mappings, onChange, targets }: {
 				</summary>
 				<div className="game-event-mapping-body">
 					<div className="institution-form-fields">
-						<label>Event name<input required value={mapping.eventType} placeholder="level.complete" onChange={(event) => update(mapping.id, { eventType: event.target.value })}/></label>
-						<label>Event schema version<input required type="number" min={1} step={1} value={mapping.eventSchemaVersion} onChange={(event) => update(mapping.id, { eventSchemaVersion: event.target.value })}/></label>
-						<label>Target section<select required value={target ? mapping.sectionIndex : ''} onChange={(event) => update(mapping.id, { sectionIndex: event.target.value })}>
+						<label><FormFieldLabel>Event name</FormFieldLabel><input required value={mapping.eventType} placeholder="level.complete" onChange={(event) => update(mapping.id, { eventType: event.target.value })}/></label>
+						<label><FormFieldLabel>Event schema version</FormFieldLabel><input required type="number" min={1} step={1} value={mapping.eventSchemaVersion} onChange={(event) => update(mapping.id, { eventSchemaVersion: event.target.value })}/></label>
+						<label><FormFieldLabel>Target section</FormFieldLabel><select required value={target ? mapping.sectionIndex : ''} onChange={(event) => update(mapping.id, { sectionIndex: event.target.value })}>
 							<option value="">Select a section</option>
 							{targets.map((section) => <option key={section.sectionIndex} value={section.sectionIndex}>{section.label}</option>)}
 						</select></label>
@@ -74,11 +75,11 @@ export function EventMappingFields({ mappings, onChange, targets }: {
 							update(mapping.id, { metrics: metrics.map((item, i) => i === metricIndex ? { ...item, ...patch } : item) });
 						}
 						return <div key={metricIndex} className="game-event-metric institution-form-fields">
-							<label>Target metric<select required value={validMetric ? metric.key : ''} onChange={(event) => updateMetric({ key: event.target.value })}>
+							<label><FormFieldLabel>Target metric</FormFieldLabel><select required value={validMetric ? metric.key : ''} onChange={(event) => updateMetric({ key: event.target.value })}>
 								<option value="">Select a metric</option>
 								{target?.metricList.filter(({ key }) => key).map(({ key, label }) => <option key={key} value={key}>{label || key}</option>)}
 							</select>{metric.key && !validMetric && <span>Choose a replacement for {metric.key}.</span>}</label>
-							<label>Payload field<input required value={metric.path} placeholder="metrics.score" onChange={(event) => updateMetric({ path: event.target.value })}/></label>
+							<label><FormFieldLabel>Payload field</FormFieldLabel><input required value={metric.path} placeholder="metrics.score" onChange={(event) => updateMetric({ path: event.target.value })}/></label>
 							<label>Keep<select value={metric.aggregate} onChange={(event) => updateMetric({ aggregate: event.target.value === 'maximum' ? 'maximum' : 'latest' })}><option value="latest">Latest value</option><option value="maximum">Highest value</option></select></label>
 							<Button onClick={() => update(mapping.id, { metrics: metrics.filter((_, i) => i !== metricIndex) })}
 								size="sm" type="button" variant="ghost"><Trash2 aria-hidden="true" size={14}/> Remove metric update</Button>

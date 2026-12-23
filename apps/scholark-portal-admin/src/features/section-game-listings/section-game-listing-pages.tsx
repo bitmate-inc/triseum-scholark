@@ -11,7 +11,6 @@ import {
 	Plus,
 	RefreshCw,
 	Search,
-	X,
 } from 'lucide-react';
 import {
 	type FormEvent,
@@ -27,7 +26,6 @@ import {
 	useParams,
 } from 'react-router-dom';
 
-import { ActionConfirmation } from '../../components/action-confirmation';
 import { type AdminListPage, AdminListStatus } from '../../components/admin-list-status';
 import { AdminRecordPicker } from '../../components/admin-record-search';
 import { AdminSecondaryFilters } from '../../components/admin-secondary-filters';
@@ -37,6 +35,7 @@ import { DateField } from '../../components/date-field';
 import { EducationBreadcrumb } from '../../components/education-breadcrumb';
 import { EducationDirectoryHeading } from '../../components/education-directory-heading';
 import { EducationTable } from '../../components/education-table';
+import { FormFieldLabel } from '../../components/form-field-label';
 import { FragmentLink } from '../../components/fragment-link';
 import { availabilityLabels,ListingAvailability } from '../../components/listing-availability';
 import { getAcquisitionCodeDisplay } from '../../lib/acquisition-code-display';
@@ -403,7 +402,8 @@ export function SectionGameListingForm({
 		const controller = new AbortController();
 		getAllAdminGameVersions(controller.signal)
 			.then((allVersions) => {
-				const gameVersions = gameId ? allVersions.filter((version) => version.gameId === gameId) : allVersions;
+				const gameVersions = allVersions.filter((version) => (!gameId || version.gameId === gameId)
+					&& (!gameVersionSupportSuffix(version) || version.id === existingListing?.gameVersionId));
 				if (controller.signal.aborted) return;
 				setGameVersionList(gameVersions);
 				setGameVersionId((current) => gameVersions.some((version) => version.id === current)
@@ -421,7 +421,7 @@ export function SectionGameListingForm({
 			});
 
 		return () => controller.abort();
-	}, [fixedSection, gameId, initialGameVersionId]);
+	}, [existingListing?.gameVersionId, fixedSection, gameId, initialGameVersionId]);
 
 	useEffect(() => {
 		if (!sectionId || selectedSection) return;
@@ -435,7 +435,28 @@ export function SectionGameListingForm({
 	}, [sectionId, selectedSection]);
 
 	const [review, setReview] = useState<(() => Promise<void>)>();
-	const publicationLabel = Date.parse(publishedAt) > Date.now() ? 'Schedule listing' : 'Publish listing';
+	const backToEditRef = useRef<HTMLButtonElement>(null);
+	const submitRef = useRef<HTMLButtonElement>(null);
+	const scheduled = Date.parse(publishedAt) > Date.now();
+	const reviewAction = existingListing ? 'Save listing changes' : scheduled ? 'Schedule listing' : 'Publish listing';
+	let submitHelp: string | undefined;
+	if (isLoading) submitHelp = 'Loading game versions…';
+	else if (!sectionId) submitHelp = 'Choose a section to continue.';
+	else if (!selectedSection) submitHelp = error ? undefined : 'Loading section details…';
+	else if (!selectedCourse && fixedCourseId) submitHelp = 'This course is no longer linked to the section.';
+	else if (!selectedCourse) submitHelp = courseList.length ? 'Select a course to continue.' : 'Link a course to this section before saving.';
+	else if (!selectedGameVersion) submitHelp = gameVersionList.length ? 'Select a game version to continue.' : 'No game versions are available.';
+
+	useEffect(() => {
+		if (!review) return;
+		backToEditRef.current?.closest('.scholark-modal-content')?.scrollTo({ top: 0 });
+		backToEditRef.current?.focus({ preventScroll: true });
+	}, [review]);
+
+	function returnToEdit() {
+		setReview(undefined);
+		requestAnimationFrame(() => submitRef.current?.focus());
+	}
 
 	async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
 		event.preventDefault();
@@ -487,32 +508,32 @@ export function SectionGameListingForm({
 	}
 
 	return (
-		<Modal title={title} description={description} className="section-listing-modal" closeLabel="Close section game editor"
-			onClose={onCancel} busy={isSaving} discard={dirty ? discardEdits : undefined}>
-			<form className="institution-form section-game-listing-form" onChange={() => setDirty(true)} onSubmit={handleSubmit}>
+		<Modal title={review ? 'Review section game listing' : title} description={description} className="section-listing-modal" closeLabel="Close section game editor"
+			onClose={review ? returnToEdit : onCancel} busy={isSaving} discard={dirty && !review ? discardEdits : undefined}>
+			<form className="institution-form section-game-listing-form" hidden={Boolean(review)} onChange={() => setDirty(true)} onSubmit={handleSubmit}>
 				<section className="section-listing-group">
 					<h3>Assignment</h3>
 					<div className="institution-form-fields">
-						<AdminRecordPicker activeOnly disabled={Boolean(fixedSection)} emptyLabel="Choose a section" institutionId={institutionId}
-							kind="sections" label="Section" value={sectionId} selectedLabel={selectedSection?.name} onChange={(record) => {
+						<AdminRecordPicker activeOnly required={!fixedSection} disabled={Boolean(fixedSection)} emptyLabel="Choose a section" institutionId={institutionId}
+							kind="sections" label="Section" value={sectionId} selectedLabel={selectedSection?.name ?? (sectionId === initialSectionId ? initialTerms?.sectionName : undefined)} onChange={(record) => {
 								setDirty(true);
 								setSection(record?.section);
 								setSectionId(record?.id ?? '');
 								setCourseId('');
 							}}/>
-						<label>Game version<select disabled={isLoading} onChange={(event) => {
+						<label><FormFieldLabel>Game version</FormFieldLabel><select disabled={isLoading} onChange={(event) => {
 							setGameVersionId(event.target.value);
 							setCustomizationId('');
 						}} required value={gameVersionId}>
 							<option disabled value="">Select a game version</option>
-							{gameVersionList.filter((version) => !gameVersionSupportSuffix(version) || version.id === existingListing?.gameVersionId).map((version) => <option key={version.id} value={version.id}>{version.gameTitle} · {version.publisherVersion}{gameVersionSupportSuffix(version)}</option>)}
+							{gameVersionList.map((version) => <option key={version.id} value={version.id}>{version.gameTitle} · {version.publisherVersion}{gameVersionSupportSuffix(version)}</option>)}
 						</select></label>
 						{selectedGameVersion && (selectedGameVersion.customizationList.length > 0 || customizationId) && <label>Game customization<select disabled={isLoading} onChange={(event) => setCustomizationId(event.target.value)} value={customizationId}>
 							<option value="">Use default game configuration</option>
 							{customizationId && !selectedGameVersion.customizationList.some((customization) => customization.id === customizationId) && <option value={customizationId}>Current customization unavailable</option>}
 							{selectedGameVersion.customizationList.map((customization, index) => <option key={customization.id} value={customization.id}>{customizationOptionLabel(customization, index)}</option>)}
 						</select></label>}
-						{!fixedCourseId && courseList.length > 1 && <label>Course<select onChange={(event) => setCourseId(event.target.value)} required value={selectedCourse?.id ?? ''}>
+						{!fixedCourseId && courseList.length > 1 && <label><FormFieldLabel>Course</FormFieldLabel><select onChange={(event) => setCourseId(event.target.value)} required value={selectedCourse?.id ?? ''}>
 							<option disabled value="">Select a course</option>
 							{courseList.map((course) => <option key={course.id} value={course.id}>{course.name}</option>)}
 						</select></label>}
@@ -523,9 +544,6 @@ export function SectionGameListingForm({
 						{selectedCourse && <span>Type <strong>{selectedCourse.courseType === 'game-based' ? 'Game-based' : 'Standard'}</strong></span>}
 						{selectedGameVersion && <Link to={`/games/${selectedGameVersion.gameId}#game-version-${selectedGameVersion.id}`}>View version <ExternalLink aria-hidden="true" size={13}/></Link>}
 					</div>}
-					{fixedCourseId && !selectedCourse && <p className="game-empty-note">This course is no longer linked to the section.</p>}
-					{!fixedCourseId && selectedSection && courseList.length === 0 && <p className="game-empty-note">Link a course to this section before saving the listing.</p>}
-					{!isLoading && (!selectedSection || gameVersionList.length === 0) && <p className="game-empty-note">An active section and a game version are required.</p>}
 				</section>
 				<section className="section-listing-group">
 					<h3>Pricing <small>USD</small></h3>
@@ -534,58 +552,92 @@ export function SectionGameListingForm({
 							<option value="student">Student</option>
 							<option value="institution">Institution</option>
 						</select></label>
-						{!isInstitutionPaid && <label>Price per student<input min="0" onChange={(event) => setPriceAmount(event.target.value)} required step="0.01" type="number" value={priceAmount}/></label>}
+						{!isInstitutionPaid && <label><FormFieldLabel>Price per student</FormFieldLabel><input min="0" onChange={(event) => setPriceAmount(event.target.value)} required step="0.01" type="number" value={priceAmount}/></label>}
 					</div>
 					{isInstitutionPaid && <div className="institution-form-fields section-game-pricing-fields">
-						<label>Included licenses<input min="0" onChange={(event) => setIncludedLicenseQuantity(event.target.value)} required step="1" type="number" value={includedLicenseQuantity}/></label>
-						<label>Package price<input min="0" onChange={(event) => setIncludedLicenseAmount(event.target.value)} required step="0.01" type="number" value={includedLicenseAmount}/></label>
-						<label>Price per extra license<input min="0" onChange={(event) => setAdditionalLicenseAmount(event.target.value)} required step="0.01" type="number" value={additionalLicenseAmount}/></label>
+						<label><FormFieldLabel>Included licenses</FormFieldLabel><input min="0" onChange={(event) => setIncludedLicenseQuantity(event.target.value)} required step="1" type="number" value={includedLicenseQuantity}/></label>
+						<label><FormFieldLabel>Package price</FormFieldLabel><input min="0" onChange={(event) => setIncludedLicenseAmount(event.target.value)} required step="0.01" type="number" value={includedLicenseAmount}/></label>
+						<label><FormFieldLabel>Price per extra license</FormFieldLabel><input min="0" onChange={(event) => setAdditionalLicenseAmount(event.target.value)} required step="0.01" type="number" value={additionalLicenseAmount}/></label>
 					</div>}
 				</section>
 
 				<section className="section-listing-group">
 					<h3>License expiration</h3>
 					<div className="institution-form-fields">
-						<label>Expires<select required value={licenseMode ?? ''} onChange={(event) => setLicenseMode(event.target.value === 'fixed' ? 'fixed' : 'days')}>
+						<label><FormFieldLabel>Expires</FormFieldLabel><select required value={licenseMode ?? ''} onChange={(event) => setLicenseMode(event.target.value === 'fixed' ? 'fixed' : 'days')}>
 							<option disabled value="">Choose an expiration type</option>
 							<option value="days">After a set number of days</option>
 							<option value="fixed">On a fixed date</option>
 						</select></label>
 						{licenseMode === 'days'
-							? <label>Days from license grant<input min="1" onChange={(event) => setLicenseDurationDays(event.target.value)} required step="1" type="number" value={licenseDurationDays}/></label>
-							: licenseMode === 'fixed' && <DateField compact label="License ends" value={licenseEndAt} onChange={(value) => { setLicenseEndAt(value); setDirty(true); }} min={publishedAt > startAt ? publishedAt : startAt} strictlyAfterMin required endDate help="Checkouts and redemptions close by this time."/>}
+							? <label><FormFieldLabel>Days from license grant</FormFieldLabel><input min="1" onChange={(event) => setLicenseDurationDays(event.target.value)} required step="1" type="number" value={licenseDurationDays}/></label>
+							: licenseMode === 'fixed' && <DateField label="License ends" value={licenseEndAt} onChange={(value) => { setLicenseEndAt(value); setDirty(true); }} min={publishedAt > startAt ? publishedAt : startAt} strictlyAfterMin required endDate help="Checkouts and redemptions close by this time."/>}
 					</div>
 				</section>
 
 				<section className="section-listing-group">
 					<h3>Availability</h3>
 					<div className="institution-form-fields section-listing-date-fields">
-						<DateField compact label="Starts" value={startAt} onChange={(value) => { setStartAt(value); setDirty(true); }} required/>
-						<DateField compact label="Ends" value={endAt} onChange={(value) => { setEndAt(value); setDirty(true); }} min={startAt} strictlyAfterMin required endDate/>
-						<DateField compact label="Publish at" value={publishedAt} onChange={(value) => { setPublishedAt(value); setDirty(true); }} clearable help="Leave blank for a draft."/>
+						<DateField label="Starts" value={startAt} onChange={(value) => { setStartAt(value); setDirty(true); }} required/>
+						<DateField label="Ends" value={endAt} onChange={(value) => { setEndAt(value); setDirty(true); }} min={startAt} strictlyAfterMin required endDate/>
+						<DateField label="Publish at" value={publishedAt} onChange={(value) => { setPublishedAt(value); setDirty(true); }} clearable help="Leave blank for a draft."/>
 					</div>
 				</section>
 
-				<div className="section-listing-footer">
+				<footer className="admin-editor-footer">
 					{error && <div className="institution-form-error" role="alert"><AlertCircle size={16}/><div>
 						{error}
 						{overlapHelp && error.includes('windows may not overlap') && <div>{overlapHelp}</div>}
 					</div></div>}
+					{submitHelp && <p className="admin-editor-help" id="section-listing-submit-help" role="status">{submitHelp}</p>}
 					<div className="institution-form-actions">
-						<Button disabled={isSaving} onClick={(event) => event.currentTarget.closest('dialog')?.requestClose()} size="sm" type="button" variant="outline"><X size={14}/> Cancel</Button>
-						<Button disabled={!selectedCourse || isLoading || isSaving || !selectedSection || gameVersionList.length === 0} size="sm" type="submit"><Check size={14}/>{isSaving ? 'Saving...' : existingListing ? 'Review changes' : publishedAt ? 'Review publication' : 'Create draft'}</Button>
+						<Button disabled={isSaving} onClick={(event) => event.currentTarget.closest('dialog')?.requestClose()} size="sm" type="button" variant="outline">Cancel</Button>
+						<Button ref={submitRef} aria-describedby={submitHelp ? 'section-listing-submit-help' : undefined}
+							disabled={isSaving || isLoading || !selectedSection || !selectedCourse || !selectedGameVersion} size="sm" type="submit">
+							<Check size={14}/>{isSaving ? 'Saving…' : existingListing ? 'Review changes' : publishedAt ? 'Review publication' : 'Create draft'}
+						</Button>
 					</div>
-				</div>
-				{review && <ActionConfirmation label={existingListing ? 'Save listing changes' : publicationLabel} onCancel={() => setReview(undefined)} onConfirm={() => void review()}>
-					<p><strong>{selectedGameVersion?.gameTitle} · Version {selectedGameVersion?.publisherVersion}</strong> for <strong>{selectedSection?.name}</strong> ({selectedCourse?.name}). {publishedAt ? `Publication: ${formatDate(new Date(publishedAt).toISOString())}.` : 'New acquisitions will be disabled.'}</p>
-					<p>Availability runs from {formatDate(new Date(startAt).toISOString())} to {formatDate(new Date(endAt).toISOString())}.</p>
-					{existingListing && <p>Existing licenses, grades, and codes retain their original terms. Review pricing when ScholArk is connected to billing or booking.</p>}
-					<p>{isInstitutionPaid
-						? `Institution pays ${formatPrice(usdPrice(includedLicenseAmount))} for ${includedLicenseQuantity} licenses and ${formatPrice(usdPrice(additionalLicenseAmount))} per additional license.`
-						: `Students pay ${formatPrice(usdPrice(priceAmount))} each.`}</p>
-				</ActionConfirmation>}
-
+				</footer>
 			</form>
+			{review && <div className="admin-listing-review section-listing-review">
+				<section className="admin-listing-panel" aria-labelledby="section-listing-review-assignment">
+					<h3 id="section-listing-review-assignment">Assignment</h3>
+					<dl className="admin-listing-review-facts">
+						<div><dt>Section</dt><dd>{selectedSection?.name}</dd></div>
+						<div><dt>Course</dt><dd>{selectedCourse?.name}</dd></div>
+						<div><dt>Game version</dt><dd>{selectedGameVersion?.gameTitle} · {selectedGameVersion?.publisherVersion}</dd></div>
+					</dl>
+				</section>
+				<section className="admin-listing-panel" aria-labelledby="section-listing-review-pricing">
+					<h3 id="section-listing-review-pricing">Pricing and license terms</h3>
+					<dl className="admin-listing-review-facts">
+						<div><dt>Payer</dt><dd>{isInstitutionPaid ? 'Institution' : 'Student'}</dd></div>
+						{isInstitutionPaid ? <>
+							<div><dt>Included licenses</dt><dd>{includedLicenseQuantity}</dd></div>
+							<div><dt>Package price</dt><dd>{formatPrice(usdPrice(includedLicenseAmount))}</dd></div>
+							<div><dt>Price per extra license</dt><dd>{formatPrice(usdPrice(additionalLicenseAmount))}</dd></div>
+						</> : <div><dt>Price per student</dt><dd>{formatPrice(usdPrice(priceAmount))}</dd></div>}
+						<div><dt>License expiration</dt><dd>{licenseMode === 'fixed' ? formatLicenseTerms({ licenseEndAt }) : `${formatLicenseTerms({ licenseDurationDays: Number(licenseDurationDays) })} from license grant`}</dd></div>
+					</dl>
+					{existingListing && <p className="public-listing-help">Existing licenses, grades, and codes retain their original terms.</p>}
+				</section>
+				<section className="admin-listing-panel" aria-labelledby="section-listing-review-schedule">
+					<h3 id="section-listing-review-schedule">Availability and publication</h3>
+					<dl className="admin-listing-review-facts">
+						<div><dt>Starts</dt><dd>{formatDate(startAt)}</dd></div>
+						<div><dt>Ends</dt><dd>{formatDate(endAt)}</dd></div>
+						<div><dt>Publication</dt><dd>{publishedAt ? <>
+							<span>{scheduled ? 'Scheduled' : 'Published'}</span><small>{formatDate(publishedAt)}</small>
+						</> : <><span>Draft</span><small>New acquisitions are disabled.</small></>}</dd></div>
+					</dl>
+				</section>
+				<footer className="admin-editor-footer">
+					<div className="scholark-modal-actions">
+						<Button ref={backToEditRef} size="sm" type="button" variant="outline" onClick={returnToEdit}>Back to edit</Button>
+						<Button size="sm" type="button" onClick={() => void review()}>{reviewAction}</Button>
+					</div>
+				</footer>
+			</div>}
 		</Modal>
 	);
 }
@@ -888,7 +940,10 @@ function SectionGameListingDetails({ sectionGameListing: initialSectionGameListi
 					<form className="compact-edit-form" onSubmit={extend}>
 						<DateField label="New license end" value={newEndAt} onChange={setNewEndAt} required endDate/>
 						{extensionError && <p role="alert">{extensionError}</p>}
-						<div className="scholark-modal-actions"><Button disabled={isExtending} size="sm" type="submit">{isExtending ? 'Extending…' : 'Extend licenses'}</Button></div>
+						<div className="scholark-modal-actions">
+							<Button disabled={isExtending} onClick={(event) => event.currentTarget.closest('dialog')?.requestClose()} size="sm" type="button" variant="outline">Cancel</Button>
+							<Button disabled={isExtending} size="sm" type="submit">{isExtending ? 'Extending…' : 'Extend licenses'}</Button>
+						</div>
 					</form>
 				</Modal>}
 			</section>

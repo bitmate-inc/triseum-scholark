@@ -11,6 +11,7 @@ import {
 	useNavigate
 } from 'react-router-dom';
 
+import { FormFieldLabel } from '../components/form-field-label';
 import { useAdminAuth } from './admin-auth-context';
 import { getLoginReturnPath } from './login-redirect';
 
@@ -64,9 +65,9 @@ export function LoginPage() {
 					{status === 'unavailable' && <div className="form-message" role="alert">The ScholArk API is unavailable. Check the connection and try again.</div>}
 					{error && <div className="form-message" role="alert">{error}</div>}
 					<form className="login-form" onSubmit={handleSubmit}>
-						<label htmlFor="admin-email">Email address</label>
+						<label htmlFor="admin-email"><FormFieldLabel>Email address</FormFieldLabel></label>
 						<input autoComplete="username" id="admin-email" onChange={(event) => setEmail(event.target.value)} required type="email" value={email}/>
-						<label htmlFor="admin-password">Password</label>
+						<label htmlFor="admin-password"><FormFieldLabel>Password</FormFieldLabel></label>
 						<input autoComplete="current-password" id="admin-password" onChange={(event) => setPassword(event.target.value)} required type="password" value={password}/>
 						<Button className="login-submit" disabled={isSubmitting} type="submit">
 							{isSubmitting ? 'Signing in...' : 'Sign in'} <ArrowRight size={16}/>

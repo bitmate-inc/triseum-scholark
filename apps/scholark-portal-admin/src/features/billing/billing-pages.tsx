@@ -408,8 +408,8 @@ function ReportDateFilter({ from, to, loading, onApply }: {
 	}
 
 	return <form className="billing-report-date-form" onSubmit={apply}>
-		<DateField compact clearable label="From" ariaLabel="Report start date" value={draftFrom} onChange={setDraftFrom} type="date"/>
-		<DateField compact clearable label="To" ariaLabel="Report end date" value={draftTo} onChange={setDraftTo} type="date" min={draftFrom} endDate/>
+		<DateField clearable label="From" ariaLabel="Report start date" value={draftFrom} onChange={setDraftFrom} type="date"/>
+		<DateField clearable label="To" ariaLabel="Report end date" value={draftTo} onChange={setDraftTo} type="date" min={draftFrom} endDate/>
 		<div className="billing-heading-actions">
 			<Button disabled={loading} size="sm" type="submit">Apply dates</Button>
 			{(from || to) && <Button disabled={loading} onClick={() => onApply('', '')} size="sm" type="button" variant="ghost">Clear dates</Button>}

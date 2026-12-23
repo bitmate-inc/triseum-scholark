@@ -16,7 +16,7 @@ export function Modal({ title, description, closeLabel, onClose, children, disca
 	description?: ReactNode;
 	closeLabel: string;
 	onClose: () => void;
-	children: ReactNode;
+	children: ReactNode | ((requestClose: (onDiscard?: () => void) => void) => ReactNode);
 	discard?: { message: string; keepLabel: string; discardLabel: string };
 	busy?: boolean;
 	className?: string;
@@ -26,7 +26,7 @@ export function Modal({ title, description, closeLabel, onClose, children, disca
 	const dialogRef = useRef<HTMLDialogElement>(null);
 	const keepRef = useRef<HTMLButtonElement>(null);
 	const closeRef = useRef<HTMLButtonElement>(null);
-	const [confirming, setConfirming] = useState(false);
+	const [confirmClose, setConfirmClose] = useState<() => void>();
 
 	useLayoutEffect(() => {
 		const dialog = dialogRef.current;
@@ -40,19 +40,19 @@ export function Modal({ title, description, closeLabel, onClose, children, disca
 	}, []);
 
 	useLayoutEffect(() => {
-		if (confirming) keepRef.current?.focus();
-	}, [confirming]);
+		if (confirmClose) keepRef.current?.focus();
+	}, [confirmClose]);
 
 	function keepEditing() {
-		setConfirming(false);
+		setConfirmClose(undefined);
 		closeRef.current?.focus();
 	}
 
-	function requestClose() {
+	function requestClose(close = onClose) {
 		if (busy) return;
-		if (confirming) keepEditing();
-		else if (discard) setConfirming(true);
-		else onClose();
+		if (confirmClose) keepEditing();
+		else if (discard) setConfirmClose(() => close);
+		else close();
 	}
 
 	return <dialog
@@ -69,17 +69,20 @@ export function Modal({ title, description, closeLabel, onClose, children, disca
 	>
 		<header className="scholark-modal-header">
 			<div><h2 id={titleId}>{title}</h2>{description && <div id={descriptionId}>{description}</div>}</div>
-			<Button ref={closeRef} type="button" size="icon" variant="ghost" aria-label={closeLabel} disabled={busy} onClick={requestClose}>
+			<Button ref={closeRef} type="button" size="icon" variant="ghost" aria-label={closeLabel} disabled={busy} onClick={() => requestClose()}>
 				<X aria-hidden="true"/>
 			</Button>
 		</header>
 		<div className="scholark-modal-content">
-			<div hidden={confirming}>{children}</div>
-			{confirming && discard && <section>
+			<div hidden={Boolean(confirmClose)}>{typeof children === 'function' ? children(requestClose) : children}</div>
+			{confirmClose && discard && <section>
 				<p role="alert">{discard.message}</p>
 				<div className="scholark-modal-actions">
 					<Button ref={keepRef} type="button" variant="outline" onClick={keepEditing}>{discard.keepLabel}</Button>
-					<Button type="button" onClick={onClose}>{discard.discardLabel}</Button>
+					<Button type="button" onClick={() => {
+						setConfirmClose(undefined);
+						confirmClose();
+					}}>{discard.discardLabel}</Button>
 				</div>
 			</section>}
 		</div>

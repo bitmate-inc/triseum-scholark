@@ -33,6 +33,7 @@ import { type AdminListPage, AdminListStatus } from '../../components/admin-list
 import { AdminPageHeading } from '../../components/admin-page-heading';
 import { adminTablePageSizes, AdminTablePagination } from '../../components/admin-table-pagination';
 import { EducationTable } from '../../components/education-table';
+import { FormFieldLabel } from '../../components/form-field-label';
 import {
 	createPublisher,
 	type CreatePublisherInput,
@@ -367,7 +368,7 @@ function PublisherAccess({ publisher, onSaved }: { publisher: PublisherProfile; 
 				</div>
 			</div> : <form className="institution-form" onSubmit={(event) => { event.preventDefault(); setError(undefined); setReview(true); }}>
 				<div className="institution-form-fields">
-					<label className="institution-form-description">Account email<input ref={emailRef} aria-describedby="publisher-account-help" autoComplete="email" required type="email"
+					<label className="institution-form-description"><FormFieldLabel>Account email</FormFieldLabel><input ref={emailRef} aria-describedby="publisher-account-help" autoComplete="email" required type="email"
 						value={email} onChange={(event) => setEmail(event.target.value)}/></label>
 				</div>
 				<p id="publisher-account-help" className="publisher-field-help">Use an existing ScholArk account with a confirmed email address.</p>
@@ -415,14 +416,14 @@ function PublisherForm({
 		discard={dirty ? { message: 'Discard your unsaved publisher changes?', keepLabel: 'Keep editing', discardLabel: 'Discard changes' } : undefined}>
 		<form className="institution-form" onSubmit={handleSubmit}>
 			<fieldset className="institution-form-fields" disabled={isSaving}>
-				<label>Name<input autoComplete="off" maxLength={160} onChange={(event) => {
+				<label><FormFieldLabel>Name</FormFieldLabel><input autoComplete="off" maxLength={160} onChange={(event) => {
 					const value = event.target.value;
 					setName(value);
 					if (!slugEdited) {
 						setSlug(value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''));
 					}
 				}} required value={name}/></label>
-				<label>Slug<input aria-label="Publisher slug" maxLength={160} onChange={(event) => {
+				<label><FormFieldLabel>Slug</FormFieldLabel><input aria-label="Publisher slug" maxLength={160} onChange={(event) => {
 					setSlugEdited(true);
 					setSlug(event.target.value.toLowerCase().trim().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, ''));
 				}} pattern="[a-z0-9]+(-[a-z0-9]+)*" required value={slug}/></label>

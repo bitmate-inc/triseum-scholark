@@ -77,7 +77,7 @@ const PublisherListPage = lazyPage(() => import('./features/publishers/publisher
 const SectionGameListingDetailPage = lazyPage(() => import('./features/section-game-listings/section-game-listing-pages'), 'SectionGameListingDetailPage');
 const SectionGameListingListPage = lazyPage(() => import('./features/section-game-listings/section-game-listing-pages'), 'SectionGameListingListPage');
 const SectionDetailPage = lazyPage(() => import('./features/sections/section-pages'), 'SectionDetailPage');
-const SectionListPage = lazyPage(() => import('./features/sections/section-pages'), 'SectionListPage');
+const SectionDirectoryRedirect = lazyPage(() => import('./features/sections/section-pages'), 'SectionDirectoryRedirect');
 const SupportTicketDetailPage = lazyPage(() => import('./features/support/support-pages'), 'SupportTicketDetailPage');
 const SupportTicketListPage = lazyPage(() => import('./features/support/support-pages'), 'SupportTicketListPage');
 const TaxonomyListPage = lazyPage(() => import('./features/taxonomy/taxonomy-pages'), 'TaxonomyListPage');
@@ -125,7 +125,7 @@ function isEducationWorkflow(pathname: string) {
 const pageDescriptions: Record<string, { title: string; detail: string }> = {
 	'/': { title: 'Administration overview', detail: 'Operational tools for the ScholArk portal.' },
 	'/institutions': { title: educationDirectoryTitles['/institutions'], detail: 'Review institution records and their portal status.' },
-	'/sections': { title: educationDirectoryTitles['/sections'], detail: 'Manage section records across institutions.' },
+	'/sections': { title: 'Section', detail: 'Manage sections within their institutions.' },
 	'/section-game-listings': { title: educationDirectoryTitles['/section-game-listings'], detail: 'Manage games assigned to sections.' },
 	'/courses': { title: 'Courses', detail: 'Manage course records and institutional associations.' },
 	'/instructors': { title: 'Instructors', detail: 'Review instructor accounts and institutional access.' },
@@ -440,7 +440,7 @@ function AdminShell({ user }: { user: AdminUser }) {
 							<Routes>
 								<Route element={<InstitutionListPage/>} path="/institutions"/>
 								<Route element={<InstitutionDetailPage/>} path="/institutions/:id"/>
-								<Route element={<SectionListPage/>} path="/sections"/>
+								<Route element={<SectionDirectoryRedirect/>} path="/sections"/>
 								<Route element={<SectionDetailPage/>} path="/sections/:id"/>
 								<Route element={<SectionGameListingListPage/>} path="/section-game-listings"/>
 								<Route element={<SectionGameListingDetailPage/>} path="/section-game-listings/:id"/>

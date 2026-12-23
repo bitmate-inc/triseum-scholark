@@ -19,6 +19,7 @@ import { Link } from 'react-router-dom';
 
 import { AdminListStatus } from '../../components/admin-list-status';
 import { EducationTable } from '../../components/education-table';
+import { FormFieldLabel } from '../../components/form-field-label';
 import { adminDocumentRequest, type AdminGameProfile } from '../../lib/admin-api';
 import { useAdminNavigation } from '../../lib/admin-navigation';
 
@@ -113,6 +114,7 @@ export function GameResources({ game, initialVersion = '', versionId }: {
 	const [list, setList] = useState<Resource[]>();
 	const [editor, setEditor] = useState<'pick' | 'attach' | 'write'>();
 	const [draft, setDraft] = useState<Resource>();
+	const [dirty, setDirty] = useState(false);
 	const [pickerSearch, setPickerSearch] = useState('');
 	const [published, setPublished] = useState(false);
 	const [busy, setBusy] = useState(false);
@@ -143,6 +145,7 @@ export function GameResources({ game, initialVersion = '', versionId }: {
 
 	function openWriter(resource: Resource, mode: 'attach' | 'write' = 'write') {
 		setDraft(resource);
+		setDirty(false);
 		setPublished(Boolean(resource.publishedAt));
 		setError(undefined);
 		setEditor(mode);
@@ -151,6 +154,8 @@ export function GameResources({ game, initialVersion = '', versionId }: {
 	function openPicker() {
 		setPickerSearch('');
 		setError(undefined);
+		setDraft(undefined);
+		setDirty(false);
 		setEditor('pick');
 	}
 
@@ -266,50 +271,55 @@ export function GameResources({ game, initialVersion = '', versionId }: {
 			})}</ul>}
 		</div>
 		{editor && <Modal title={editor === 'pick' ? 'Add resource' : editor === 'attach' ? 'Add existing resource' : draft?.id ? 'Edit resource assignment' : versionId ? 'Create resource' : 'Add resource'}
-			description={versionContext} className="section-listing-modal" closeLabel="Close resource editor" busy={busy} onClose={closeEditor}>
-			{editor === 'pick' && <div className="game-resource-picker">
-				<div className="game-resource-picker-heading">
-					<h3>Choose an existing resource</h3>
-					<Button onClick={() => openWriter({ ...emptyResource, gameVersionId: versionId })} size="sm" type="button"><Plus aria-hidden="true" size={15}/> Create new resource</Button>
-				</div>
-				<label className="search-field"><Search aria-hidden="true" size={16}/>
-					<input aria-label="Search existing resources" type="search" value={pickerSearch} onChange={(event) => setPickerSearch(event.target.value)} placeholder="Search resources, groups, or URLs"/>
-				</label>
-				{eligibleLinks.length === 0 ? <p className="game-panel-empty">{pickerSearch.trim() ? 'No matching resources.' : 'No other resources are available for this version.'}</p>
-					: <ul className="game-resource-picker-list" aria-label="Existing resources">
-						{eligibleLinks.map((resource) => <li key={resource.url.trim()}>
-							<button type="button" onClick={() => openWriter({ ...resource, id: undefined, gameVersionId: versionId, publishedAt: undefined }, 'attach')}>
-								<span><strong>{resource.title}</strong><small>{resource.group} · {resourceAudienceLabels[resource.audience]} · {versionLabel(resource)}</small></span>
-								<span className="game-resource-picker-action">Select</span>
-							</button>
-						</li>)}
-					</ul>}
-			</div>}
-			{editor !== 'pick' && draft && <form className="institution-form game-document-form" onSubmit={(event) => void save(event)}>
-				<fieldset disabled={busy} className="institution-form-fields">
-					<label>Title<input maxLength={200} required value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })}/></label>
-					<label>Group<input maxLength={160} required value={draft.group} onChange={(event) => setDraft({ ...draft, group: event.target.value })}/></label>
-					<label className="institution-form-description">URL<input maxLength={2048} required readOnly={editor === 'attach'} type="url" value={draft.url} onChange={(event) => setDraft({ ...draft, url: event.target.value })}/></label>
-					{!versionId && <label>Version<select aria-label="Version" value={draft.gameVersionId ?? ''} onChange={(event) => setDraft({ ...draft, gameVersionId: event.target.value })}>
-						<option value="">All versions</option>{game.versionList.map((item) => <option key={item.id} value={item.id}>{item.publisherVersion}</option>)}
-					</select></label>}
-					<label>Audience<select aria-label="Audience" value={draft.audience} onChange={(event) => setDraft({ ...draft, audience: event.target.value as Resource['audience'] })}>
-						{Object.entries(resourceAudienceLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-					</select></label>
-					<label>Type<select aria-label="Type" value={draft.type} onChange={(event) => setDraft({ ...draft, type: event.target.value as Resource['type'] })}>
-						{Object.entries(resourceTypeLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-					</select></label>
-					<label>Display order<input min={0} required type="number" value={draft.sortOrder} onChange={(event) => setDraft({ ...draft, sortOrder: Number(event.target.value) })}/></label>
-					<label className="institution-form-description">Description<textarea maxLength={4000} value={draft.description ?? ''} onChange={(event) => setDraft({ ...draft, description: event.target.value })}/></label>
-					<label className="game-document-check"><input checked={published} onChange={(event) => setPublished(event.target.checked)} type="checkbox"/>Published</label>
-				</fieldset>
-				{error && <p className="institution-form-error" role="alert">{error}</p>}
-				<div className="institution-form-actions">
-					{versionId && !draft.id && <Button disabled={busy} size="sm" type="button" variant="ghost" onClick={openPicker}>Back to resources</Button>}
-					<Button disabled={busy} size="sm" type="button" variant="outline" onClick={closeEditor}>Cancel</Button>
-					<Button disabled={busy} size="sm" type="submit">{busy ? 'Saving…' : editor === 'attach' ? 'Add to version' : 'Save resource'}</Button>
-				</div>
-			</form>}
+			description={versionContext} className="section-listing-modal" closeLabel="Close resource editor" busy={busy} onClose={closeEditor}
+			discard={dirty ? { message: 'Discard your unsaved resource changes?', keepLabel: 'Keep editing', discardLabel: 'Discard changes' } : undefined}>
+			{(requestClose) => <>
+				{editor === 'pick' && <div className="game-resource-picker">
+					<div className="game-resource-picker-heading">
+						<h3>Choose an existing resource</h3>
+						<Button onClick={() => openWriter({ ...emptyResource, gameVersionId: versionId })} size="sm" type="button"><Plus aria-hidden="true" size={15}/> Create new resource</Button>
+					</div>
+					<label className="search-field"><Search aria-hidden="true" size={16}/>
+						<input aria-label="Search existing resources" type="search" value={pickerSearch} onChange={(event) => setPickerSearch(event.target.value)} placeholder="Search resources, groups, or URLs"/>
+					</label>
+					{eligibleLinks.length === 0 ? <p className="game-panel-empty">{pickerSearch.trim() ? 'No matching resources.' : 'No other resources are available for this version.'}</p>
+						: <ul className="game-resource-picker-list" aria-label="Existing resources">
+							{eligibleLinks.map((resource) => <li key={resource.url.trim()}>
+								<button type="button" onClick={() => openWriter({ ...resource, id: undefined, gameVersionId: versionId, publishedAt: undefined }, 'attach')}>
+									<span><strong>{resource.title}</strong><small>{resource.group} · {resourceAudienceLabels[resource.audience]} · {versionLabel(resource)}</small></span>
+									<span className="game-resource-picker-action">Select</span>
+								</button>
+							</li>)}
+						</ul>}
+				</div>}
+				{editor !== 'pick' && draft && <form className="institution-form game-document-form" onChange={() => setDirty(true)} onSubmit={(event) => void save(event)}>
+					<fieldset disabled={busy} className="institution-form-fields">
+						<label><FormFieldLabel>Title</FormFieldLabel><input maxLength={200} required value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })}/></label>
+						<label><FormFieldLabel>Group</FormFieldLabel><input maxLength={160} required value={draft.group} onChange={(event) => setDraft({ ...draft, group: event.target.value })}/></label>
+						<label className="institution-form-description"><FormFieldLabel required={editor !== 'attach'}>URL</FormFieldLabel><input maxLength={2048} required={editor !== 'attach'} readOnly={editor === 'attach'} type="url" value={draft.url} onChange={(event) => setDraft({ ...draft, url: event.target.value })}/></label>
+						{!versionId && <label>Version<select aria-label="Version" value={draft.gameVersionId ?? ''} onChange={(event) => setDraft({ ...draft, gameVersionId: event.target.value })}>
+							<option value="">All versions</option>{game.versionList.map((item) => <option key={item.id} value={item.id}>{item.publisherVersion}</option>)}
+						</select></label>}
+						<label>Audience<select aria-label="Audience" value={draft.audience} onChange={(event) => setDraft({ ...draft, audience: event.target.value as Resource['audience'] })}>
+							{Object.entries(resourceAudienceLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+						</select></label>
+						<label>Type<select aria-label="Type" value={draft.type} onChange={(event) => setDraft({ ...draft, type: event.target.value as Resource['type'] })}>
+							{Object.entries(resourceTypeLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+						</select></label>
+						<label><FormFieldLabel>Display order</FormFieldLabel><input min={0} required type="number" value={draft.sortOrder} onChange={(event) => setDraft({ ...draft, sortOrder: Number(event.target.value) })}/></label>
+						<label className="institution-form-description">Description<textarea maxLength={4000} value={draft.description ?? ''} onChange={(event) => setDraft({ ...draft, description: event.target.value })}/></label>
+						<label className="game-document-check"><input checked={published} onChange={(event) => setPublished(event.target.checked)} type="checkbox"/>Published</label>
+					</fieldset>
+					<footer className="admin-editor-footer">
+						{error && <p className="institution-form-error" role="alert">{error}</p>}
+						<div className="institution-form-actions">
+							{versionId && !draft.id && <Button disabled={busy} size="sm" type="button" variant="ghost" onClick={() => requestClose(openPicker)}>Back to resources</Button>}
+							<Button disabled={busy} size="sm" type="button" variant="outline" onClick={() => requestClose()}>Cancel</Button>
+							<Button disabled={busy} size="sm" type="submit">{busy ? 'Saving…' : editor === 'attach' ? 'Add to version' : 'Save resource'}</Button>
+						</div>
+					</footer>
+				</form>}
+			</>}
 		</Modal>}
 	</section>;
 }
@@ -389,9 +399,9 @@ export function PublisherAgreements({ publisherId, publisherName }: { publisherI
 			className="publisher-editor-modal" busy={busy} onClose={() => setDraft(undefined)}>
 			<form className="institution-form game-document-form" onSubmit={(event) => void save(event)}>
 				<fieldset disabled={busy} className="institution-form-fields">
-					<label>Title<input maxLength={200} required value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })}/></label>
-					<label>Revision<input maxLength={120} required value={draft.version} onChange={(event) => setDraft({ ...draft, version: event.target.value })}/></label>
-					<label className="institution-form-description">Permanent document URL<input maxLength={2048} required type="url" value={draft.documentUrl} onChange={(event) => setDraft({ ...draft, documentUrl: event.target.value })}/></label>
+					<label><FormFieldLabel>Title</FormFieldLabel><input maxLength={200} required value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })}/></label>
+					<label><FormFieldLabel>Revision</FormFieldLabel><input maxLength={120} required value={draft.version} onChange={(event) => setDraft({ ...draft, version: event.target.value })}/></label>
+					<label className="institution-form-description"><FormFieldLabel>Permanent document URL</FormFieldLabel><input maxLength={2048} required type="url" value={draft.documentUrl} onChange={(event) => setDraft({ ...draft, documentUrl: event.target.value })}/></label>
 					<label className="game-document-check"><input checked={published} onChange={(event) => setPublished(event.target.checked)} type="checkbox"/>Publish and lock this revision</label>
 				</fieldset>
 				{error && <p className="institution-form-error" role="alert">{error}</p>}

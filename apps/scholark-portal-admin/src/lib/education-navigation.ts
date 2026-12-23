@@ -8,7 +8,6 @@ import { adminTablePageSizes } from '../components/admin-table-pagination';
 
 export const educationDirectoryTitles = {
 	'/institutions': 'Institutions',
-	'/sections': 'Sections',
 	'/section-game-listings': 'Game listings',
 };
 

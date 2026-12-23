@@ -15,6 +15,7 @@ import {
 
 import { AdminRecordPicker } from '../../components/admin-record-search';
 import { DateField } from '../../components/date-field';
+import { FormFieldLabel } from '../../components/form-field-label';
 import {
 	createAdminAcquisitionCodes,
 	getAllAdminSectionGameListings,
@@ -90,6 +91,12 @@ export function AcquisitionCodeGenerationDialog({ initialInstitutionId = '', sec
 	const [error, setError] = useState<string>();
 	const listings = listingResult?.sectionId === section ? listingResult.listings : undefined;
 	const selectedId = sectionGameListingId ?? assignment;
+	const submitHelp = selectedId ? undefined
+		: !institution ? 'Choose an institution to continue.'
+			: !section ? 'Choose a section to continue.'
+				: listingError ? 'Retry loading assignments to continue.'
+					: !listings ? 'Loading assignments…'
+						: listings.length ? 'Select an assignment to continue.' : 'Choose a section with an institution-funded assignment.';
 
 	useEffect(() => {
 		if (single || !section) return;
@@ -135,11 +142,11 @@ export function AcquisitionCodeGenerationDialog({ initialInstitutionId = '', sec
 		<form className="institution-form acquisition-editor-form" onSubmit={(event) => void generate(event)}>
 			{!single && <fieldset className="acquisition-editor-group institution-form-fields" disabled={isSaving}>
 				<legend>Section game assignment</legend>
-				<AdminRecordPicker clearable emptyLabel="Select an institution" kind="institutions" label="Institution" value={institution}
+				<AdminRecordPicker required clearable emptyLabel="Select an institution" kind="institutions" label="Institution" value={institution}
 					onChange={(record) => { setInstitution(record?.id ?? ''); resetAssignment(''); }}/>
-				<AdminRecordPicker clearable disabled={!institution} emptyLabel="Select a section" institutionId={institution} kind="sections" label="Section"
+				<AdminRecordPicker required clearable disabled={!institution} emptyLabel="Select a section" institutionId={institution} kind="sections" label="Section"
 					value={section} onChange={(record) => resetAssignment(record?.id ?? '')}/>
-				<label className="institution-form-description">Assignment<select aria-label="Batch assignment" disabled={!listings?.length} required value={assignment}
+				<label className="institution-form-description"><FormFieldLabel>Assignment</FormFieldLabel><select aria-label="Batch assignment" disabled={!listings?.length} required value={assignment}
 					onChange={(event) => setAssignment(event.target.value)}>
 					<option value="">{section && !listings && !listingError ? 'Loading assignments…' : 'Select an assignment'}</option>
 					{listings?.map((listing) => <option key={listing.id} value={listing.id}>
@@ -155,17 +162,20 @@ export function AcquisitionCodeGenerationDialog({ initialInstitutionId = '', sec
 			</fieldset>}
 			<fieldset className="acquisition-editor-group institution-form-fields" disabled={isSaving}>
 				<legend>{single ? 'Expiration' : 'Batch settings'}</legend>
-				{!single && <label>Number of codes<input max={500} min={1} onChange={(event) => setQuantity(event.target.value)} required type="number" value={quantity}/></label>}
-				<DateField className={single ? 'institution-form-description' : undefined} compact label="Valid through" value={expiresAt} onChange={setExpiresAt}
+				{!single && <label><FormFieldLabel>Number of codes</FormFieldLabel><input max={500} min={1} onChange={(event) => setQuantity(event.target.value)} required type="number" value={quantity}/></label>}
+				<DateField className={single ? 'institution-form-description' : undefined} label="Valid through" value={expiresAt} onChange={setExpiresAt}
 					type="date" min={toDateInput(new Date())} required endDate/>
 			</fieldset>
-			{error && <p className="institution-form-error" role="alert"><AlertCircle aria-hidden="true" size={16}/>{error}</p>}
-			<div className="institution-form-actions">
-				<Button disabled={isSaving} onClick={onClose} size="sm" type="button" variant="outline">Cancel</Button>
-				<Button disabled={isSaving || !selectedId} size="sm" type="submit"><TicketCheck aria-hidden="true" size={14}/>
-					{isSaving ? 'Generating…' : single ? 'Generate one code' : 'Generate codes'}
-				</Button>
-			</div>
+			<footer className="admin-editor-footer">
+				{error && <p className="institution-form-error" role="alert"><AlertCircle aria-hidden="true" size={16}/>{error}</p>}
+				{submitHelp && <p className="admin-editor-help" id="acquisition-submit-help" role="status">{submitHelp}</p>}
+				<div className="institution-form-actions">
+					<Button disabled={isSaving} onClick={onClose} size="sm" type="button" variant="outline">Cancel</Button>
+					<Button aria-describedby={submitHelp ? 'acquisition-submit-help' : undefined} disabled={isSaving || !selectedId} size="sm" type="submit"><TicketCheck aria-hidden="true" size={14}/>
+						{isSaving ? 'Generating…' : single ? 'Generate one code' : 'Generate codes'}
+					</Button>
+				</div>
+			</footer>
 		</form>
 	</Modal>;
 }
