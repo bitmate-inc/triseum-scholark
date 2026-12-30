@@ -26,6 +26,9 @@ export function Modal({ title, description, closeLabel, onClose, children, disca
 	const dialogRef = useRef<HTMLDialogElement>(null);
 	const keepRef = useRef<HTMLButtonElement>(null);
 	const closeRef = useRef<HTMLButtonElement>(null);
+	const lastField = useRef<HTMLElement | null>(null);
+	const scrollPosition = useRef(0);
+	const content = useRef<HTMLDivElement>(null);
 	const [confirmClose, setConfirmClose] = useState<() => void>();
 
 	useLayoutEffect(() => {
@@ -40,18 +43,26 @@ export function Modal({ title, description, closeLabel, onClose, children, disca
 	}, []);
 
 	useLayoutEffect(() => {
-		if (confirmClose) keepRef.current?.focus();
+		if (confirmClose) {
+			keepRef.current?.focus();
+		} else if (lastField.current?.isConnected && !lastField.current.closest('[hidden]')) {
+			lastField.current.focus({ preventScroll: true });
+			if (content.current) content.current.scrollTop = scrollPosition.current;
+		}
 	}, [confirmClose]);
 
 	function keepEditing() {
 		setConfirmClose(undefined);
-		closeRef.current?.focus();
+		if (!lastField.current?.isConnected) closeRef.current?.focus();
 	}
 
 	function requestClose(close = onClose) {
 		if (busy) return;
 		if (confirmClose) keepEditing();
-		else if (discard) setConfirmClose(() => close);
+		else if (discard) {
+			scrollPosition.current = content.current?.scrollTop ?? 0;
+			setConfirmClose(() => close);
+		}
 		else close();
 	}
 
@@ -73,7 +84,11 @@ export function Modal({ title, description, closeLabel, onClose, children, disca
 				<X aria-hidden="true"/>
 			</Button>
 		</header>
-		<div className="scholark-modal-content">
+		<div className="scholark-modal-content" ref={content} onFocusCapture={(event) => {
+			if (event.target.closest('dialog') === dialogRef.current && event.target.matches('input, textarea, select')) {
+				lastField.current = event.target;
+			}
+		}}>
 			<div hidden={Boolean(confirmClose)}>{typeof children === 'function' ? children(requestClose) : children}</div>
 			{confirmClose && discard && <section>
 				<p role="alert">{discard.message}</p>

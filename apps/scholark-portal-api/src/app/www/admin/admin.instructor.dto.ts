@@ -8,8 +8,12 @@ import { Instructor } from '../../core/feature/education/model/instructor.entity
 import { InstructorUser } from '../../core/feature/education/model/instructor.user.entity';
 import { Section } from '../../core/feature/education/model/section.entity';
 import { User } from '../../core/feature/user/model/user.entity';
+import { type AdminSort, DirectorySort } from './admin.directory.sort.dto';
 
 export class GetAdminInstructorListQueryDto extends GetListRequestQueryParamsDto {
+
+	@DirectorySort('instructor')
+	sort?: AdminSort<'instructor'>;
 
 	@ApiPropertyOptional({ format: 'uuid' })
 	@IsOptional()

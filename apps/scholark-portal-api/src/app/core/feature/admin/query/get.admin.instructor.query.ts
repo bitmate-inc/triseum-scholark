@@ -15,6 +15,7 @@ import { Instructor } from '../../education/model/instructor.entity';
 import { InstructorUser } from '../../education/model/instructor.user.entity';
 import { Section } from '../../education/model/section.entity';
 import { InstructorUserRepository } from '../../education/repository/instructor.user.repository';
+import { adminOrderBy, type AdminSort } from './admin.directory.sort';
 
 export interface GetAdminInstructorListQueryData {
 	filterBy?: {
@@ -22,6 +23,7 @@ export interface GetAdminInstructorListQueryData {
 		q?: string;
 	};
 	pagination?: PaginationDto;
+	sort?: AdminSort<'instructor'>;
 }
 
 export interface GetAdminInstructorQueryData {
@@ -71,7 +73,7 @@ export class GetAdminInstructorListQuery {
 		}
 
 		addPagination(queryBuilder, data.pagination);
-		addOrderBy(queryBuilder, undefined, 'instructor.name', 'ASC');
+		addOrderBy(queryBuilder, adminOrderBy('instructor', data.sort), 'instructor.name', 'ASC');
 
 		const [instructorList, totalItemCount] = await queryBuilder.getResultAndCount();
 		const instructorUserList = await this.instructorUserRepository.findByInstructorIdList(

@@ -14,10 +14,12 @@ import { Game } from '../../game/model/game.entity';
 import { GameVersion } from '../../game/model/game.version.entity';
 import { Publisher } from '../../publisher/model/publisher.entity';
 import { PublisherMember } from '../../publisher/model/publisher.member.entity';
+import { adminOrderBy, type AdminSort } from './admin.directory.sort';
 
 export interface GetAdminPublisherListQueryData {
 	filterBy?: { q?: string };
 	pagination?: PaginationDto;
+	sort?: AdminSort<'publisher'>;
 }
 
 export interface GetAdminPublisherQueryData {
@@ -48,7 +50,7 @@ export class GetAdminPublisherListQuery {
 		}
 
 		addPagination(queryBuilder, data.pagination);
-		addOrderBy(queryBuilder, undefined, 'publisher.name', 'ASC');
+		addOrderBy(queryBuilder, adminOrderBy('publisher', data.sort), 'publisher.name', 'ASC');
 
 		const [publisherList, totalItemCount] = await queryBuilder.getResultAndCount();
 		return { publisherList, totalItemCount };

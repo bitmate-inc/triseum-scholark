@@ -167,7 +167,7 @@ export function InstitutionListPage() {
 		setError(undefined);
 		getInstitutionList(debouncedSearch, offset, statusFilter, controller.signal, limit, sortOrder)
 			.then((value) => {
-				if (!controller.signal.aborted) setResult({ ...value, offset, limit });
+				if (!controller.signal.aborted) setResult({ ...value, offset, limit, sort: sortOrder });
 			})
 			.catch((requestError: unknown) => {
 				if (!controller.signal.aborted) setError(requestError instanceof Error ? requestError.message : 'Institutions could not be loaded.');
@@ -218,36 +218,37 @@ export function InstitutionListPage() {
 					<label className="search-field"><Search aria-hidden="true" size={17}/>
 						<input aria-label="Search institutions" onChange={(event) => setSearch(event.target.value)} placeholder="Search by name or slug" type="search" value={search}/>
 					</label>
-					<AdminSecondaryFilters count={[statusFilter, sortOrder].filter(Boolean).length}>
+					<AdminSecondaryFilters count={[statusFilter].filter(Boolean).length}>
 						<label className="status-filter">Status<select aria-label="Filter institutions by status" onChange={(event) => setStatusFilter(event.target.value)} value={statusFilter}>
 							<option value="">All statuses</option>
 							{educationStatusOptions.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
 						</select></label>
-						<AdminSortSelect options={institutionSortOptions} value={sortOrder} onChange={setSort}/>
+						<AdminSortSelect options={institutionSortOptions} value={result?.sort ?? sortOrder} onChange={setSort}/>
 					</AdminSecondaryFilters>
 					{hasFilters && <Button onClick={clearFilters} size="sm" type="button" variant="ghost">Clear filters</Button>}
 				</div>
 			</div>
-			{(total > 0 || offset > 0) && <AdminTablePagination offset={result?.offset ?? offset} limit={result?.limit ?? limit} requestedLimit={limit} total={total} onOffset={setOffset} onLimit={setLimit} loading={loading || Boolean(error)}/>}
-			<div className="table-frame">
-				<AdminListStatus loading={loading} rowCount={result?.institutionList.length} label="institutions" error={error} onRetry={() => setReloadKey((current) => current + 1)}/>
-				{!loading && !error && result?.institutionList.length === 0 && <div className="empty-state">
-					<div className="empty-mark"><Building2 aria-hidden="true" size={20}/></div>
-					<strong>{hasFilters ? 'No matching institutions' : 'No institutions yet'}</strong>
-					<p>{hasFilters ? 'Try another search or clear the filters.' : 'Add an institution to start organizing courses and sections.'}</p>
-				</div>}
-				{result && result.institutionList.length > 0 && <EducationTable label="Institutions"
-					records={result.institutionList} getId={(institution) => institution.id} sort={sortOrder} setSort={setSort}
-					columns={[
-						{ label: 'Institution', sort: ['', 'name-desc'], cell: (institution) => <Link className="education-record-link" state={fromHere} to={'/institutions/' + institution.id}>{institution.name}</Link> },
-						{
-							label: 'Website', cell: (institution) => institution.websiteUrl
-								? <a href={institution.websiteUrl} rel="noreferrer" target="_blank">{institution.websiteUrl}</a> : <span className="education-muted">—</span>
-						},
-						{ label: 'Status', cell: (institution) => <span className={'status-badge status-' + institution.status}>{institution.status}</span> },
-					]}
-				/>}
-			</div>
+			<AdminTablePagination offset={result?.offset ?? offset} limit={result?.limit ?? limit} requestedLimit={limit} total={total} onOffset={setOffset} onLimit={setLimit} loading={loading || Boolean(error)} ready={Boolean(result)}>
+				<div className="table-frame">
+					<AdminListStatus loading={loading} rowCount={result?.institutionList.length} label="institutions" error={error} onRetry={() => setReloadKey((current) => current + 1)}/>
+					{!loading && !error && result?.institutionList.length === 0 && <div className="empty-state">
+						<div className="empty-mark"><Building2 aria-hidden="true" size={20}/></div>
+						<strong>{hasFilters ? 'No matching institutions' : 'No institutions yet'}</strong>
+						<p>{hasFilters ? 'Try another search or clear the filters.' : 'Add an institution to start organizing courses and sections.'}</p>
+					</div>}
+					{result && result.institutionList.length > 0 && <EducationTable label="Institutions"
+						records={result.institutionList} getId={(institution) => institution.id} sort={result.sort ?? ''} setSort={setSort}
+						columns={[
+							{ label: 'Institution', sort: ['', 'name-desc'], cell: (institution) => <Link className="education-record-link" state={fromHere} to={'/institutions/' + institution.id}>{institution.name}</Link> },
+							{
+								label: 'Website', cell: (institution) => institution.websiteUrl
+									? <a href={institution.websiteUrl} rel="noreferrer" target="_blank">{institution.websiteUrl}</a> : <span className="education-muted">—</span>
+							},
+							{ label: 'Status', sort: ['status-asc', 'status-desc'], cell: (institution) => <span className={'status-badge status-' + institution.status}>{institution.status}</span> },
+						]}
+					/>}
+				</div>
+			</AdminTablePagination>
 		</section>
 	);
 }
@@ -528,7 +529,7 @@ function InstitutionRelatedList<TItem>({
 		setError(undefined);
 		loadPage(institutionId, debouncedSearch, offset, statusFilter, controller.signal, limit, sortOrder)
 			.then((value) => {
-				if (!controller.signal.aborted) setResult({ ...value, offset, limit });
+				if (!controller.signal.aborted) setResult({ ...value, offset, limit, sort: sortOrder });
 			})
 			.catch((requestError: unknown) => {
 				if (!controller.signal.aborted) setError(requestError instanceof Error ? requestError.message : `${title} could not be loaded.`);
@@ -568,21 +569,22 @@ function InstitutionRelatedList<TItem>({
 						<option value="">All statuses</option>
 						{educationStatusOptions.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
 					</select></label>
-					<AdminSortSelect options={scopedCourseAndSectionSortOptions} value={sortOrder} onChange={setSort}/>
+					<AdminSortSelect options={scopedCourseAndSectionSortOptions} value={result?.sort ?? sortOrder} onChange={setSort}/>
 				</>}
 				{hasFilters && <Button onClick={clearFilters} size="sm" type="button" variant="ghost">Clear filters</Button>}
 			</div>
-			{(total > 0 || offset > 0) && <AdminTablePagination offset={result?.offset ?? offset} limit={result?.limit ?? limit} requestedLimit={limit} total={total} onOffset={setOffset} onLimit={setLimit} loading={loading || Boolean(error)}/>}
-			<div className="table-frame">
-				<AdminListStatus loading={loading} rowCount={result?.itemList.length} label={tableTitle} error={error} onRetry={() => setReloadKey((current) => current + 1)}/>
-				{!loading && !error && result?.itemList.length === 0 && <div className="empty-state">
-					<div className="empty-mark">{emptyIcon}</div>
-					<strong>{hasFilters ? `No matching ${tableTitle}` : `No ${tableTitle} yet`}</strong>
-					{hasFilters && <p>Try another search or clear the filters.</p>}
-				</div>}
-				{result && result.itemList.length > 0 && <EducationTable label={title} columns={columns} records={result.itemList}
-					getId={getItemId} sort={sortOrder} setSort={setSort}/>}
-			</div>
+			<AdminTablePagination offset={result?.offset ?? offset} limit={result?.limit ?? limit} requestedLimit={limit} total={total} onOffset={setOffset} onLimit={setLimit} loading={loading || Boolean(error)} ready={Boolean(result)}>
+				<div className="table-frame">
+					<AdminListStatus loading={loading} rowCount={result?.itemList.length} label={tableTitle} error={error} onRetry={() => setReloadKey((current) => current + 1)}/>
+					{!loading && !error && result?.itemList.length === 0 && <div className="empty-state">
+						<div className="empty-mark">{emptyIcon}</div>
+						<strong>{hasFilters ? `No matching ${tableTitle}` : `No ${tableTitle} yet`}</strong>
+						{hasFilters && <p>Try another search or clear the filters.</p>}
+					</div>}
+					{result && result.itemList.length > 0 && <EducationTable label={title} columns={columns} records={result.itemList}
+						getId={getItemId} sort={result.sort ?? ''} setSort={setSort}/>}
+				</div>
+			</AdminTablePagination>
 		</section>
 	);
 }

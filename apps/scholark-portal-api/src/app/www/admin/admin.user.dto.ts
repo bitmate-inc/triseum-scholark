@@ -4,8 +4,12 @@ import { IsEnum, IsOptional } from 'class-validator';
 import { GetListRequestQueryParamsDto } from '../../../lib/http/request-query.dto';
 import type { GetAdminUserListQueryData } from '../../core/feature/admin/query/get.admin.user.list.query';
 import { User, UserStatus } from '../../core/feature/user/model/user.entity';
+import { type AdminSort, DirectorySort } from './admin.directory.sort.dto';
 
 export class GetAdminUserListQueryDto extends GetListRequestQueryParamsDto {
+
+	@DirectorySort('user')
+	sort?: AdminSort<'user'>;
 
 	@ApiPropertyOptional({ enum: UserStatus, enumName: 'UserStatus' })
 	@IsOptional()

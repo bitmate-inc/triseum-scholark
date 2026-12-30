@@ -30,7 +30,7 @@ import {
 import { type AdminListPage, AdminListStatus } from '../../components/admin-list-status';
 import { AdminSecondaryFilters } from '../../components/admin-secondary-filters';
 import { AdminSortSelect } from '../../components/admin-sort-select';
-import { adminTablePageSizes,AdminTablePagination } from '../../components/admin-table-pagination';
+import { AdminTablePagination,useAdminPageSize } from '../../components/admin-table-pagination';
 import { EducationBreadcrumb } from '../../components/education-breadcrumb';
 import { FormFieldLabel } from '../../components/form-field-label';
 import {
@@ -341,7 +341,7 @@ function SectionGameListingTab({ section, course, staleCourse }: {
 	const { state } = useLocation();
 	const { fromHere } = useEducationNavigation();
 	const pricingFilter = params.get('games-pricing') ?? '';
-	const limit = adminTablePageSizes.find((size) => size === Number(params.get('games-limit'))) ?? adminTablePageSizes[0];
+	const limit = useAdminPageSize(params.get('games-limit'));
 	const offset = Math.floor(requestedOffset / limit) * limit;
 	const [createdListing, setCreatedListing] = useState<SectionGameListing>();
 	const isAssigning = !staleCourse && params.get('assign') === '1' && section.status === 'active';
@@ -400,7 +400,7 @@ function SectionGameListingTab({ section, course, staleCourse }: {
 			sort: sortOrder,
 		})
 			.then((value) => {
-				if (!controller.signal.aborted) setResult({ ...value, offset, limit, courseId: course?.id });
+				if (!controller.signal.aborted) setResult({ ...value, offset, limit, sort: sortOrder, courseId: course?.id });
 			})
 			.catch((requestError: unknown) => {
 				if (controller.signal.aborted) {
@@ -472,7 +472,7 @@ function SectionGameListingTab({ section, course, staleCourse }: {
 						<option value="missing">Needs pricing</option>
 						<option value="complete">Price set</option>
 					</select></label>
-					<AdminSortSelect options={scopedSectionGameSortOptions} value={sortOrder} onChange={setSort}/>
+					<AdminSortSelect options={scopedSectionGameSortOptions} value={result?.sort ?? sortOrder} onChange={setSort}/>
 					{hasFilters && <Button onClick={() => {
 						const next = new URLSearchParams(params);
 						for (const key of ['games-q', 'games-status', 'games-pricing', 'games-offset']) next.delete(key);
@@ -480,24 +480,33 @@ function SectionGameListingTab({ section, course, staleCourse }: {
 					}} size="sm" type="button" variant="ghost">Clear filters</Button>}
 				</AdminSecondaryFilters>
 			</div>
-			{(totalItemCount > 0 || offset > 0) && <AdminTablePagination offset={result?.offset ?? offset} limit={result?.limit ?? limit} requestedLimit={limit} total={totalItemCount} onOffset={setOffset}
-				onLimit={(value) => changePricingOrPageSize('games-limit', String(value))} loading={loading || Boolean(error)}/>}
-			<div className="table-frame section-assignment-list">
-				<AdminListStatus loading={loading} rowCount={result?.sectionGameListingList.length} label="section games" error={error} onRetry={() => setReloadKey((current) => current + 1)}/>
-				{!loading && !error && result?.sectionGameListingList.length === 0 && <div className="empty-state"><div className="empty-mark"><Gamepad2 size={20}/></div><strong>No matching game listings</strong><p>{course ? 'No listings match this course and the current filters.' : 'No listings match the current filters.'}</p></div>}
-				{result && result.sectionGameListingList.length > 0 && <>
-					<div className="assignment-list-columns">
-						<button className="education-sort-heading" type="button" onClick={() => setSort(sortOrder === 'game-asc' ? 'game-desc' : 'game-asc')}>
-							Game {sortOrder === 'game-asc' ? '↑' : sortOrder === 'game-desc' ? '↓' : '↕'}
-						</button>
-						<span>Price and license</span><span>Publication and availability</span><span>Actions</span>
-					</div>
-					<ul aria-label="Section game listings" className="assignment-list">
-						{result.sectionGameListingList.map((listing) => <SectionGameListingRow key={listing.id} sectionGameListing={listing}
-							sectionContext={{ courseName: result.courseId ? undefined : section.courseList.find(({ id }) => id === listing.courseId)?.name ?? 'No linked course' }}/>)}
-					</ul>
-				</>}
-			</div>
+			<AdminTablePagination offset={result?.offset ?? offset} limit={result?.limit ?? limit} requestedLimit={limit} total={totalItemCount} onOffset={setOffset}
+				onLimit={(value) => changePricingOrPageSize('games-limit', String(value))} loading={loading || Boolean(error)} ready={Boolean(result)}>
+				<div className="table-frame section-assignment-list">
+					<AdminListStatus loading={loading} rowCount={result?.sectionGameListingList.length} label="section games" error={error} onRetry={() => setReloadKey((current) => current + 1)}/>
+					{!loading && !error && result?.sectionGameListingList.length === 0 && <div className="empty-state"><div className="empty-mark"><Gamepad2 size={20}/></div><strong>{hasFilters || course ? 'No matching game listings' : 'No games assigned'}</strong>
+						<p>{hasFilters ? 'Clear the filters or try another search.' : course ? 'No games are assigned to this course.' : 'Assignments for this section will appear here.'}</p>
+						{!hasFilters && section.status === 'active' && !isAssigning && <Button onClick={() => toggleAssign(true)} size="sm" type="button" variant="outline">Assign a game</Button>}</div>}
+					{result && result.sectionGameListingList.length > 0 && <>
+						<div className="assignment-list-columns">
+							<button className="education-sort-heading" type="button" onClick={() => setSort(result.sort === 'game-asc' ? 'game-desc' : 'game-asc')}>
+								Game {result.sort === 'game-asc' ? '↑' : result.sort === 'game-desc' ? '↓' : '↕'}
+							</button>
+							<button className="education-sort-heading" type="button" onClick={() => setSort(result.sort === 'price-asc' ? 'price-desc' : 'price-asc')}>
+								Price and license {result.sort === 'price-asc' ? '↑' : result.sort === 'price-desc' ? '↓' : '↕'}
+							</button>
+							<button className="education-sort-heading" type="button" onClick={() => setSort(result.sort === 'start-asc' ? '' : 'start-asc')}>
+								Availability starts {result.sort === 'start-asc' ? '↑' : !result.sort ? '↓' : '↕'}
+							</button>
+							<span>Actions</span>
+						</div>
+						<ul aria-label="Section game listings" className="assignment-list">
+							{result.sectionGameListingList.map((listing) => <SectionGameListingRow key={listing.id} sectionGameListing={listing}
+								sectionContext={{ courseName: result.courseId ? undefined : section.courseList.find(({ id }) => id === listing.courseId)?.name ?? 'No linked course' }}/>)}
+						</ul>
+					</>}
+				</div>
+			</AdminTablePagination>
 		</div>
 	);
 }

@@ -31,8 +31,20 @@ describe(GetSupportTicketListQuery.name, () => {
 				{ requester: { email: { $ilike: '%Avery%' } } },
 				{ requester: { firstName: { $ilike: '%Avery%' } } },
 				{ requester: { lastName: { $ilike: '%Avery%' } } },
+				expect.any(Object),
 			],
 		});
+		const reference = where.$or[4];
+		const [key] = Object.getOwnPropertySymbols(reference);
+		expect(key.description).toContain('id as text');
+		expect(reference[key]).toEqual({ $like: 'avery%' });
+	});
+
+	it('forwards the admin sort and pagination with the urgent queue filter', async () => {
+		await query.executeForAdmin({ queue: 'urgent', sort: 'urgency-desc', limit: 25, offset: 50 });
+		expect(findAdminPage).toHaveBeenCalledWith(
+			expect.objectContaining({ urgency: SupportTicketUrgency.HIGH }), 25, 50, 'urgency-desc',
+		);
 	});
 
 	it('returns the requested requester page and total count', async () => {

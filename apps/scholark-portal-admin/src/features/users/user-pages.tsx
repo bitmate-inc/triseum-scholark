@@ -19,7 +19,8 @@ import {
 import { type AdminListPage, AdminListStatus } from '../../components/admin-list-status';
 import { AdminPageHeading } from '../../components/admin-page-heading';
 import { AdminRecordPicker } from '../../components/admin-record-search';
-import { adminTablePageSizes, AdminTablePagination } from '../../components/admin-table-pagination';
+import { directorySorting } from '../../components/admin-sort-select';
+import { AdminTablePagination,useAdminPageSize } from '../../components/admin-table-pagination';
 import { EducationTable } from '../../components/education-table';
 import {
 	type AdminAccountUser,
@@ -65,13 +66,14 @@ function UserRole({ isAdmin }: { isAdmin: boolean }) {
 export function UserListPage() {
 	const { params, update, offset } = useAdminFilters();
 	const { fromHere } = useAdminNavigation();
-	const limit = adminTablePageSizes.find((size) => size === Number(params.get('limit'))) ?? adminTablePageSizes[0];
+	const limit = useAdminPageSize(params.get('limit'));
 	const search = params.get('q') ?? '';
 	const debouncedSearch = useDebouncedSearch(search);
 	const isSearchPending = search.trim() !== debouncedSearch;
 	const status = params.get('status') ?? '';
 	const [reloadKey, setReloadKey] = useState(0);
 	const [result, setResult] = useState<AdminListPage<AdminAccountUserListResponse>>();
+	const sorting = directorySorting(params, update, result?.sort, 'email-asc', 'name', 'status', 'created', 'email');
 	const [error, setError] = useState<string>();
 	const [isLoading, setLoading] = useState(true);
 
@@ -81,9 +83,9 @@ export function UserListPage() {
 		if (isSearchPending) return;
 
 		const controller = new AbortController();
-		void getAdminAccountUserList(debouncedSearch, offset, status, controller.signal, limit)
+		void getAdminAccountUserList(debouncedSearch, offset, status, controller.signal, limit, sorting.requested)
 			.then((value) => {
-				if (!controller.signal.aborted) setResult({ ...value, offset, limit });
+				if (!controller.signal.aborted) setResult({ ...value, offset, limit, sort: sorting.requested });
 			})
 			.catch((cause) => {
 				if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Users could not be loaded.');
@@ -93,7 +95,7 @@ export function UserListPage() {
 			});
 
 		return () => controller.abort();
-	}, [offset, limit, reloadKey, isSearchPending, status, debouncedSearch]);
+	}, [sorting.requested, offset, limit, reloadKey, isSearchPending, status, debouncedSearch]);
 
 	const total = result?.totalItemCount ?? 0;
 	return <section className="page-content user-admin-page" aria-labelledby="page-title">
@@ -105,36 +107,38 @@ export function UserListPage() {
 				<input aria-label="Search users" onChange={(event) => update({ q: event.target.value, offset: '' }, true)}
 					placeholder="Search name or email" type="search" value={search}/>
 			</label>
+			{sorting.select}
 			<label className="status-filter">Account<select aria-label="Filter users by account status" onChange={(event) => update({ status: event.target.value, offset: '' })} value={status}>
 				<option value="">All statuses</option><option value="active">Active</option><option value="pending">Pending</option>
 			</select></label>
 			{(search || status) && <Button onClick={() => update({ q: '', status: '', offset: '' })} size="sm" type="button" variant="ghost">Clear filters</Button>}
 		</div>
-		<div className="table-frame user-admin-table">
-			<AdminListStatus loading={isLoading} rowCount={result?.userList.length} label="users" error={error} onRetry={() => setReloadKey((key) => key + 1)}/>
-			{!isLoading && !error && result?.userList.length === 0 && <div className="empty-state"><div className="empty-mark"><UserRound aria-hidden="true" size={20}/></div>
-				<strong>{search || status ? 'No matching users' : 'No users yet'}</strong>
-			</div>}
-			{result && result.userList.length > 0 && <EducationTable label="Users" records={result.userList} getId={(user) => user.id} columns={[
-				{
-					label: 'User', cell: (user) => {
-						const name = getUserName(user);
-						return <div className="user-table-identity">
-							<span className="institution-row-mark"><UserRound aria-hidden="true" size={16}/></span>
-							<div><Link className="education-record-link" state={fromHere} to={`/users/${user.id}`}>{name || user.email}</Link>
-								{name && <small>{user.email}</small>}
-							</div>
-						</div>;
-					},
-				},
-				{ label: 'Account', cell: (user) => <UserStatus status={user.status}/> },
-				{ label: 'Portal role', cell: (user) => <UserRole isAdmin={user.isAdmin}/> },
-				{ label: 'Created', cell: (user) => <UserDate value={user.createdAt}/> },
-			]}/>}
-		</div>
-		{result && (total > limit || result.offset > 0 || offset > 0) && <AdminTablePagination offset={result.offset} limit={result.limit}
+		<AdminTablePagination offset={result?.offset ?? 0} limit={result?.limit ?? limit}
 			requestedLimit={limit} total={total} onOffset={(next) => update({ offset: next ? String(next) : '' })}
-			onLimit={(next) => update({ limit: String(next), offset: '' })} loading={isLoading || Boolean(error)}/>}
+			onLimit={(next) => update({ limit: String(next), offset: '' })} loading={isLoading || Boolean(error)} ready={Boolean(result)}>
+			<div className="table-frame user-admin-table">
+				<AdminListStatus loading={isLoading} rowCount={result?.userList.length} label="users" error={error} onRetry={() => setReloadKey((key) => key + 1)}/>
+				{!isLoading && !error && result?.userList.length === 0 && <div className="empty-state"><div className="empty-mark"><UserRound aria-hidden="true" size={20}/></div>
+					<strong>{search || status ? 'No matching users' : 'No users yet'}</strong>
+				</div>}
+				{result && result.userList.length > 0 && <EducationTable {...sorting.table} label="Users" records={result.userList} getId={(user) => user.id} columns={[
+					{
+						label: 'User', sort: ['name-asc', 'name-desc'], cell: (user) => {
+							const name = getUserName(user);
+							return <div className="user-table-identity">
+								<span className="institution-row-mark"><UserRound aria-hidden="true" size={16}/></span>
+								<div><Link className="education-record-link" state={fromHere} to={`/users/${user.id}`}>{name || user.email}</Link>
+									{name && <small>{user.email}</small>}
+								</div>
+							</div>;
+						},
+					},
+					{ label: 'Account', sort: ['status-asc', 'status-desc'], cell: (user) => <UserStatus status={user.status}/> },
+					{ label: 'Portal role', cell: (user) => <UserRole isAdmin={user.isAdmin}/> },
+					{ label: 'Created', sort: ['created-asc', 'created-desc'], cell: (user) => <UserDate value={user.createdAt}/> },
+				]}/>}
+			</div>
+		</AdminTablePagination>
 	</section>;
 }
 
@@ -217,7 +221,7 @@ function UserAcquisitions({ userId, view }: { userId: string; view: 'access' | '
 	const gameId = isAccess ? params.get('gameId') ?? '' : '';
 	const query = params.get('q') ?? '';
 	const mechanism = isAccess ? '' : params.get('mechanism') ?? '';
-	const limit = adminTablePageSizes.find((size) => size === Number(params.get('limit'))) ?? adminTablePageSizes[0];
+	const limit = useAdminPageSize(params.get('limit'));
 	const debouncedQuery = useDebouncedSearch(query);
 	const searchPending = query.trim() !== debouncedQuery;
 	const [result, setResult] = useState<AdminListPage<UserAcquisitionPage>>();
@@ -272,32 +276,33 @@ function UserAcquisitions({ userId, view }: { userId: string; view: 'access' | '
 				</select></label>}
 			{hasFilters && <Button onClick={() => update({ q: '', gameId: '', mechanism: '', offset: '' })} size="sm" type="button" variant="ghost">Clear filters</Button>}
 		</div>
-		<div className="table-frame user-admin-table">
-			<AdminListStatus loading={loading} rowCount={records.length} label={isAccess ? 'game licenses' : 'acquisitions'} error={error} onRetry={() => setReload((key) => key + 1)}/>
-			{!loading && !error && result && !records.length && <div className="empty-state"><div className="empty-mark">
-				{isAccess ? <Gamepad2 aria-hidden="true" size={20}/> : <History aria-hidden="true" size={20}/>}
-			</div><strong>{hasFilters ? (isAccess ? 'No matching game licenses' : 'No matching acquisitions') : isAccess ? 'No game licenses yet' : 'No acquisitions yet'}</strong></div>}
-			{records.length > 0 && <EducationTable label={title} records={records} getId={(item) => item.id} columns={isAccess ? [
-				gameColumn,
-				{ label: 'License status', cell: (item) => <LicenseStatus acquisition={item}/> },
-				{ label: 'Starts', cell: (item) => <UserDate value={item.licenseStartAt}/> },
-				{ label: 'Ends', cell: (item) => <UserDate value={item.licenseEndAt}/> },
-				{
-					label: 'Access source', cell: (item) => <div className="admin-cell-stack">
-						<span>{acquisitionLabels[item.mechanism]}</span>
-						{item.sectionGameListingId && <Link state={fromHere} to={`/section-game-listings/${item.sectionGameListingId}`}>{item.sectionName || 'Section listing'}</Link>}
-						{item.institutionName && <small>{item.institutionName}</small>}
-					</div>
-				},
-				{ label: 'Launch', cell: (item) => item.launchBlocker ? <span className="support-urgency support-urgency-high">{item.launchBlocker}</span> : <span className="education-muted">—</span> },
-			] : [
-				gameColumn,
-				methodColumn,
-				{ label: 'Acquired', cell: (item) => <UserDate value={item.createdAt}/> },
-			]}/>}
-		</div>
-		{result && (total > limit || result.offset > 0 || offset > 0) && <AdminTablePagination offset={result.offset} limit={result.limit}
+		<AdminTablePagination offset={result?.offset ?? 0} limit={result?.limit ?? limit}
 			requestedLimit={limit} total={total} onOffset={(next) => update({ offset: next ? String(next) : '' })}
-			onLimit={(next) => update({ limit: String(next), offset: '' })} loading={loading || Boolean(error)}/>}
+			onLimit={(next) => update({ limit: String(next), offset: '' })} loading={loading || Boolean(error)} ready={Boolean(result)}>
+			<div className="table-frame user-admin-table">
+				<AdminListStatus loading={loading} rowCount={result?.acquisitionList.length} label={isAccess ? 'game licenses' : 'acquisitions'} error={error} onRetry={() => setReload((key) => key + 1)}/>
+				{!loading && !error && result && !records.length && <div className="empty-state"><div className="empty-mark">
+					{isAccess ? <Gamepad2 aria-hidden="true" size={20}/> : <History aria-hidden="true" size={20}/>}
+				</div><strong>{hasFilters ? (isAccess ? 'No matching game licenses' : 'No matching acquisitions') : isAccess ? 'No game licenses yet' : 'No acquisitions yet'}</strong></div>}
+				{records.length > 0 && <EducationTable label={title} records={records} getId={(item) => item.id} columns={isAccess ? [
+					gameColumn,
+					{ label: 'License status', cell: (item) => <LicenseStatus acquisition={item}/> },
+					{ label: 'Starts', cell: (item) => <UserDate value={item.licenseStartAt}/> },
+					{ label: 'Ends', cell: (item) => <UserDate value={item.licenseEndAt}/> },
+					{
+						label: 'Access source', cell: (item) => <div className="admin-cell-stack">
+							<span>{acquisitionLabels[item.mechanism]}</span>
+							{item.sectionGameListingId && <Link state={fromHere} to={`/section-game-listings/${item.sectionGameListingId}`}>{item.sectionName || 'Section listing'}</Link>}
+							{item.institutionName && <small>{item.institutionName}</small>}
+						</div>
+					},
+					{ label: 'Launch', cell: (item) => item.launchBlocker ? <span className="support-urgency support-urgency-high">{item.launchBlocker}</span> : <span className="education-muted">—</span> },
+				] : [
+					gameColumn,
+					methodColumn,
+					{ label: 'Acquired', cell: (item) => <UserDate value={item.createdAt}/> },
+				]}/>}
+			</div>
+		</AdminTablePagination>
 	</section>;
 }

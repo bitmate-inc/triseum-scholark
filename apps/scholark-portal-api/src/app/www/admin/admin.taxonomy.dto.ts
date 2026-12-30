@@ -4,8 +4,12 @@ import { IsEnum, IsOptional } from 'class-validator';
 import { GetListRequestQueryParamsDto } from '../../../lib/http/request-query.dto';
 import type { GetAdminTaxonomyTermListQueryData } from '../../core/feature/admin/query/get.admin.taxonomy.term.query';
 import { TaxonomyTerm, TaxonomyType } from '../../core/feature/taxonomy/model/taxonomy.term.entity';
+import { type AdminSort, DirectorySort } from './admin.directory.sort.dto';
 
 export class GetAdminTaxonomyTermListQueryDto extends GetListRequestQueryParamsDto {
+
+	@DirectorySort('taxonomy')
+	sort?: AdminSort<'taxonomy'>;
 
 	@ApiPropertyOptional({ enum: TaxonomyType, enumName: 'TaxonomyType' })
 	@IsOptional()

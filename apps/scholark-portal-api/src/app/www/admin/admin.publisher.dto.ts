@@ -5,8 +5,12 @@ import { GetAdminPublisherListQueryData } from '../../core/feature/admin/query/g
 import { Game } from '../../core/feature/game/model/game.entity';
 import { GameVersion } from '../../core/feature/game/model/game.version.entity';
 import { Publisher } from '../../core/feature/publisher/model/publisher.entity';
+import { type AdminSort, DirectorySort } from './admin.directory.sort.dto';
 
 export class GetAdminPublisherListQueryDto extends GetListRequestQueryParamsDto {
+
+	@DirectorySort('publisher')
+	sort?: AdminSort<'publisher'>;
 
 	get adminFilterBy(): GetAdminPublisherListQueryData['filterBy'] {
 		return { q: this.q };

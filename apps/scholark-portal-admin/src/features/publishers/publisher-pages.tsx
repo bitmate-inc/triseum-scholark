@@ -31,7 +31,8 @@ import {
 
 import { type AdminListPage, AdminListStatus } from '../../components/admin-list-status';
 import { AdminPageHeading } from '../../components/admin-page-heading';
-import { adminTablePageSizes, AdminTablePagination } from '../../components/admin-table-pagination';
+import { directorySorting } from '../../components/admin-sort-select';
+import { AdminTablePagination,useAdminPageSize } from '../../components/admin-table-pagination';
 import { EducationTable } from '../../components/education-table';
 import { FormFieldLabel } from '../../components/form-field-label';
 import {
@@ -75,13 +76,14 @@ export function PublisherListPage() {
 	const navigate = useNavigate();
 	const { params, update, offset } = useAdminFilters();
 	const { fromHere } = useAdminNavigation();
-	const limit = adminTablePageSizes.find((size) => size === Number(params.get('limit'))) ?? adminTablePageSizes[0];
+	const limit = useAdminPageSize(params.get('limit'));
 	const search = params.get('q') ?? '';
 	const debouncedSearch = useDebouncedSearch(search);
 	const isSearchPending = search.trim() !== debouncedSearch;
 	const [reloadKey, setReloadKey] = useState(0);
 	const [isCreateOpen, setCreateOpen] = useState(false);
 	const [result, setResult] = useState<AdminListPage<PublisherListResponse>>();
+	const sorting = directorySorting(params, update, result?.sort, 'name-asc', 'name');
 	const [error, setError] = useState<string>();
 	const [isLoading, setLoading] = useState(true);
 
@@ -94,9 +96,9 @@ export function PublisherListPage() {
 		const controller = new AbortController();
 		setLoading(true);
 		setError(undefined);
-		getPublisherList(debouncedSearch, offset, controller.signal, limit)
+		getPublisherList(debouncedSearch, offset, controller.signal, limit, sorting.requested)
 			.then((value) => {
-				if (!controller.signal.aborted) setResult({ ...value, offset, limit });
+				if (!controller.signal.aborted) setResult({ ...value, offset, limit, sort: sorting.requested });
 			})
 			.catch((requestError: unknown) => {
 				if (controller.signal.aborted) {
@@ -109,7 +111,7 @@ export function PublisherListPage() {
 			});
 
 		return () => controller.abort();
-	}, [offset, limit, reloadKey, isSearchPending, debouncedSearch]);
+	}, [sorting.requested, offset, limit, reloadKey, isSearchPending, debouncedSearch]);
 
 	const totalItemCount = result?.totalItemCount ?? 0;
 	return (
@@ -123,27 +125,29 @@ export function PublisherListPage() {
 					<input aria-label="Search publishers" onChange={(event) => update({ q: event.target.value, offset: '' }, true)}
 						placeholder="Search publishers" type="search" value={search}/>
 				</label>
+				{sorting.select}
 				{search && <Button onClick={() => update({ q: '', offset: '' }, true)} size="sm" type="button" variant="ghost">Clear search</Button>}
 			</div>
-			<div className="table-frame publisher-list-table">
-				<AdminListStatus loading={isLoading} rowCount={result?.publisherList.length} label="publishers" error={error} onRetry={() => setReloadKey((key) => key + 1)}/>
-				{!isLoading && !error && result?.publisherList.length === 0 && <div className="empty-state"><div className="empty-mark"><Building2 aria-hidden="true" size={20}/></div>
-					<strong>{search ? 'No matching publishers' : 'No publishers yet'}</strong>
-				</div>}
-				{result && result.publisherList.length > 0 && <EducationTable label="Publishers" records={result.publisherList} getId={(publisher) => publisher.id} columns={[
-					{
-						label: 'Publisher', cell: (publisher) => <div className="publisher-table-identity">
-							<span className="institution-row-mark"><Building2 aria-hidden="true" size={16}/></span>
-							<Link className="education-record-link" state={fromHere} to={`/publishers/${publisher.id}`}>{publisher.name}</Link>
-						</div>
-					},
-					{ label: 'Slug', cell: (publisher) => <span className="publisher-table-slug">{publisher.slug}</span> },
-					{ label: 'Website', cell: (publisher) => <PublisherWebsite url={publisher.websiteUrl}/> },
-				]}/>}
-			</div>
-			{result && (totalItemCount > limit || result.offset > 0 || offset > 0) && <AdminTablePagination offset={result.offset} limit={result.limit}
+			<AdminTablePagination offset={result?.offset ?? 0} limit={result?.limit ?? limit}
 				requestedLimit={limit} total={totalItemCount} onOffset={(next) => update({ offset: next ? String(next) : '' })}
-				onLimit={(next) => update({ limit: String(next), offset: '' })} loading={isLoading || Boolean(error)}/>}
+				onLimit={(next) => update({ limit: String(next), offset: '' })} loading={isLoading || Boolean(error)} ready={Boolean(result)}>
+				<div className="table-frame publisher-list-table">
+					<AdminListStatus loading={isLoading} rowCount={result?.publisherList.length} label="publishers" error={error} onRetry={() => setReloadKey((key) => key + 1)}/>
+					{!isLoading && !error && result?.publisherList.length === 0 && <div className="empty-state"><div className="empty-mark"><Building2 aria-hidden="true" size={20}/></div>
+						<strong>{search ? 'No matching publishers' : 'No publishers yet'}</strong>
+					</div>}
+					{result && result.publisherList.length > 0 && <EducationTable {...sorting.table} label="Publishers" records={result.publisherList} getId={(publisher) => publisher.id} columns={[
+						{
+							label: 'Publisher', sort: ['name-asc', 'name-desc'], cell: (publisher) => <div className="publisher-table-identity">
+								<span className="institution-row-mark"><Building2 aria-hidden="true" size={16}/></span>
+								<Link className="education-record-link" state={fromHere} to={`/publishers/${publisher.id}`}>{publisher.name}</Link>
+							</div>
+						},
+						{ label: 'Slug', cell: (publisher) => <span className="publisher-table-slug">{publisher.slug}</span> },
+						{ label: 'Website', cell: (publisher) => <PublisherWebsite url={publisher.websiteUrl}/> },
+					]}/>}
+				</div>
+			</AdminTablePagination>
 			{isCreateOpen && <PublisherForm onCancel={() => setCreateOpen(false)} onSubmit={async (input) => {
 				const publisher = await createPublisher(input);
 				setCreateOpen(false);
@@ -358,8 +362,9 @@ function PublisherAccess({ publisher, onSaved }: { publisher: PublisherProfile; 
 			]}/> : <div className="empty-state"><div className="empty-mark"><Users aria-hidden="true" size={20}/></div><strong>No linked accounts</strong></div>}
 		</div>
 		{isOpen && <Modal title={review ? 'Review account link' : 'Link publisher account'} description={publisher.name} className="publisher-editor-modal"
-			closeLabel="Close account editor" busy={isSaving} onClose={() => review ? setReview(false) : setOpen(false)}>
-			{review ? <div className="publisher-account-review">
+			closeLabel="Close account editor" busy={isSaving} onClose={() => review ? setReview(false) : setOpen(false)}
+			discard={!review && email ? { message: 'Discard your account link?', keepLabel: 'Keep editing', discardLabel: 'Discard changes' } : undefined}>
+			{(requestClose) => review ? <div className="publisher-account-review">
 				<p><strong>{email.trim()}</strong> will receive publisher portal access for <strong>{publisher.name}</strong>.</p>
 				{error && <p className="institution-form-error" role="alert"><AlertCircle aria-hidden="true" size={16}/>{error}</p>}
 				<div className="scholark-modal-actions">
@@ -373,7 +378,7 @@ function PublisherAccess({ publisher, onSaved }: { publisher: PublisherProfile; 
 				</div>
 				<p id="publisher-account-help" className="publisher-field-help">Use an existing ScholArk account with a confirmed email address.</p>
 				<div className="institution-form-actions">
-					<Button onClick={() => setOpen(false)} size="sm" type="button" variant="outline">Cancel</Button>
+					<Button onClick={() => requestClose()} size="sm" type="button" variant="outline">Cancel</Button>
 					<Button size="sm" type="submit">Review account link</Button>
 				</div>
 			</form>}

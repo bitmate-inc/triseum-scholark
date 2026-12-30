@@ -13,22 +13,26 @@ import { GameAcquisition, GameAcquisitionMechanism } from '../../game/model/game
 import { GameAcquisitionEvent } from '../../game/model/game.acquisition.event.entity';
 import { GameLicense } from '../../game/model/game.license.entity';
 import { GamePaymentAttempt, GamePaymentAttemptStatus } from '../../game/model/game.payment.attempt.entity';
+import { adminOrderBy, type AdminSort } from './admin.directory.sort';
 
 export type AdminLicenseStatus = 'active' | 'expired' | 'scheduled';
 
 export interface GetAdminAcquisitionListQueryData {
 	filterBy?: { mechanism?: GameAcquisitionMechanism; q?: string; userId?: string; gameId?: string };
 	pagination?: PaginationDto;
+	sort?: AdminSort<'acquisition'>;
 }
 
 export interface GetAdminPaymentAttemptListQueryData {
 	filterBy?: { id?: string; q?: string; status?: GamePaymentAttemptStatus };
 	pagination?: PaginationDto;
+	sort?: AdminSort<'paymentAttempt'>;
 }
 
 export interface GetAdminLicenseListQueryData {
 	filterBy?: { q?: string; status?: AdminLicenseStatus };
 	pagination?: PaginationDto;
+	sort?: AdminSort<'license'>;
 }
 
 @Injectable()
@@ -68,7 +72,7 @@ export class GetAdminAcquisitionListQuery {
 		}
 
 		addPagination(queryBuilder, data.pagination);
-		addOrderBy(queryBuilder, undefined, 'acquisition.createdAt', 'DESC');
+		addOrderBy(queryBuilder, adminOrderBy('acquisition', data.sort), 'acquisition.createdAt', 'DESC');
 
 		const [acquisitionList, totalItemCount] = await queryBuilder.getResultAndCount();
 		return { acquisitionList, totalItemCount };
@@ -138,7 +142,7 @@ export class GetAdminPaymentAttemptListQuery {
 		}
 
 		addPagination(queryBuilder, data.pagination);
-		addOrderBy(queryBuilder, undefined, 'paymentAttempt.createdAt', 'DESC');
+		addOrderBy(queryBuilder, adminOrderBy('paymentAttempt', data.sort), 'paymentAttempt.createdAt', 'DESC');
 
 		const [paymentAttemptList, totalItemCount] = await queryBuilder.getResultAndCount();
 		const attemptIds = paymentAttemptList.map(({ id }) => id!);
@@ -186,7 +190,7 @@ export class GetAdminLicenseListQuery {
 		}
 
 		addPagination(queryBuilder, data.pagination);
-		addOrderBy(queryBuilder, undefined, 'gameLicense.createdAt', 'DESC');
+		addOrderBy(queryBuilder, adminOrderBy('license', data.sort), 'gameLicense.createdAt', 'DESC');
 
 		const [licenseList, totalItemCount] = await queryBuilder.getResultAndCount();
 		return { licenseList, totalItemCount };

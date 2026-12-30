@@ -138,8 +138,9 @@ export function AcquisitionCodeGenerationDialog({ initialInstitutionId = '', sec
 	}
 
 	return <Modal title={single ? 'Generate acquisition code' : 'Generate acquisition codes'} description={description}
-		className="acquisition-editor-modal" closeLabel="Close code generator" busy={isSaving} onClose={onClose}>
-		<form className="institution-form acquisition-editor-form" onSubmit={(event) => void generate(event)}>
+		className="acquisition-editor-modal" closeLabel="Close code generator" busy={isSaving} onClose={onClose}
+		discard={institution !== initialInstitutionId || section || quantity !== '10' || expiresAt !== getDefaultExpiryDate() ? { message: 'Discard your code settings?', keepLabel: 'Keep editing', discardLabel: 'Discard changes' } : undefined}>
+		{(requestClose) => <form className="institution-form acquisition-editor-form" onSubmit={(event) => void generate(event)}>
 			{!single && <fieldset className="acquisition-editor-group institution-form-fields" disabled={isSaving}>
 				<legend>Section game assignment</legend>
 				<AdminRecordPicker required clearable emptyLabel="Select an institution" kind="institutions" label="Institution" value={institution}
@@ -170,13 +171,13 @@ export function AcquisitionCodeGenerationDialog({ initialInstitutionId = '', sec
 				{error && <p className="institution-form-error" role="alert"><AlertCircle aria-hidden="true" size={16}/>{error}</p>}
 				{submitHelp && <p className="admin-editor-help" id="acquisition-submit-help" role="status">{submitHelp}</p>}
 				<div className="institution-form-actions">
-					<Button disabled={isSaving} onClick={onClose} size="sm" type="button" variant="outline">Cancel</Button>
+					<Button disabled={isSaving} onClick={() => requestClose()} size="sm" type="button" variant="outline">Cancel</Button>
 					<Button aria-describedby={submitHelp ? 'acquisition-submit-help' : undefined} disabled={isSaving || !selectedId} size="sm" type="submit"><TicketCheck aria-hidden="true" size={14}/>
 						{isSaving ? 'Generating…' : single ? 'Generate one code' : 'Generate codes'}
 					</Button>
 				</div>
 			</footer>
-		</form>
+		</form>}
 	</Modal>;
 }
 

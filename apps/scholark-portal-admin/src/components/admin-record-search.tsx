@@ -10,6 +10,7 @@ import {
 	useRef,
 	useState
 } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 
 import { useAdminNavigation } from '../lib/admin-navigation';
@@ -84,12 +85,12 @@ function RecordSearch({
 				{adminRecordKinds.map((value) => <Button aria-pressed={category === value} key={value} onClick={() => setCategory(value)}
 					size="sm" type="button" variant={category === value ? 'default' : 'outline'}>{adminRecordLabels[value]}</Button>)}
 			</div>}
-			<div className="admin-search-results admin-list-region">
+			<div className="admin-search-results admin-list-region" aria-busy={canSearch && pending}>
 				{!canSearch && <p>Enter at least two characters to find a record.</p>}
 				{canSearch && pending && (rowCount ? <AdminListStatus loading rowCount={rowCount} label="search results"/> : <p role="status">Searching…</p>)}
 				{!pending && groups.length > 0 && !groups.some((group) => group.records.length || group.error) && <p role="status">No matching records.</p>}
 				{groups.filter((group) => group.records.length || (!pending && group.error)).map((group) => (
-					<section key={group.kind}>
+					<section key={group.kind} inert={pending}>
 						<h3>{adminRecordLabels[group.kind]} {!group.error && <small>{group.total}</small>}</h3>
 						{group.error ? <p role="alert">Couldn’t load results. <button onClick={() => setReload((value) => value + 1)} type="button">Retry</button></p> : <ul>
 							{group.records.map((record) => <li key={record.id}>
@@ -168,12 +169,12 @@ export function AdminRecordPicker({
 			{clearable && value && <Button aria-label={`Clear ${label.toLowerCase()}`} disabled={disabled} onClick={() => onChange(undefined)}
 				size="icon" type="button" variant="ghost"><X aria-hidden="true" size={15}/></Button>}
 		</div>
-		{open && <Modal className="admin-find-modal" title={`Find ${adminRecordLabels[kind].toLowerCase()}`} closeLabel="Close record picker" onClose={() => setOpen(false)}>
+		{open && createPortal(<Modal className="admin-find-modal" title={`Find ${adminRecordLabels[kind].toLowerCase()}`} closeLabel="Close record picker" onClose={() => setOpen(false)}>
 			<RecordSearch activeOnly={activeOnly} institutionId={institutionId} kind={kind} onClose={() => setOpen(false)} onPick={(next) => {
 				setRecord(next);
 				onChange(next);
 				setOpen(false);
 			}}/>
-		</Modal>}
+		</Modal>, document.body)}
 	</div>;
 }

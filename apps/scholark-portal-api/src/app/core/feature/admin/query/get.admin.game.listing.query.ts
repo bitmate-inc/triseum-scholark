@@ -6,6 +6,7 @@ import { addOrderBy, addPagination } from '../../../../../lib/database/mikro.orm
 import type { PaginationDto } from '../../../../../lib/entity/query/query.dto';
 import { SectionGameListing } from '../../education/model/section.game.listing.entity';
 import { PublicGameListing } from '../../game/model/public.game.listing.entity';
+import { adminOrderBy, type AdminSort } from './admin.directory.sort';
 import { type AdminListingState, adminListingStateFilter } from './admin.listing.state';
 import { adminListingAvailabilitySql,type AdminSectionGameAvailability } from './admin.section.game.availability';
 
@@ -14,6 +15,7 @@ export type AdminGameListingType = 'public' | 'section';
 export interface GetAdminGameListingListQueryData {
 	filterBy?: { q?: string; state?: AdminListingState; openWindow?: boolean; availability?: AdminSectionGameAvailability; type: AdminGameListingType };
 	pagination?: PaginationDto;
+	sort?: AdminSort<'gameListing'>;
 }
 
 @Injectable()
@@ -61,7 +63,7 @@ export class GetAdminGameListingListQuery {
 			}
 
 			addPagination(queryBuilder, data.pagination);
-			addOrderBy(queryBuilder, undefined, 'listing.createdAt', 'DESC');
+			addOrderBy(queryBuilder, adminOrderBy('gameListing', data.sort), 'listing.createdAt', 'DESC');
 			const [listingList, totalItemCount] = await queryBuilder.getResultAndCount();
 			return { listingList, totalItemCount };
 		}

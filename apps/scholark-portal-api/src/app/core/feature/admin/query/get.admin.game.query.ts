@@ -15,6 +15,7 @@ import { Game } from '../../game/model/game.entity';
 import { GameVersion } from '../../game/model/game.version.entity';
 import { PublicGameListing } from '../../game/model/public.game.listing.entity';
 import { GameCustomizationRepository } from '../../game/repository/game.customization.repository';
+import { adminOrderBy, type AdminSort } from './admin.directory.sort';
 
 export type AdminGamePublicationFilter = 'published' | 'unpublished' | 'scheduled';
 
@@ -25,6 +26,7 @@ export interface GetAdminGameListQueryData {
 		q?: string;
 	};
 	pagination?: PaginationDto;
+	sort?: AdminSort<'game'>;
 }
 
 export interface GetAdminGameQueryData {
@@ -68,7 +70,7 @@ export class GetAdminGameListQuery {
 		}
 
 		addPagination(queryBuilder, data.pagination);
-		addOrderBy(queryBuilder, undefined, 'game.title', 'ASC');
+		addOrderBy(queryBuilder, adminOrderBy('game', data.sort), 'game.title', 'ASC');
 
 		const [gameList, totalItemCount] = await queryBuilder.getResultAndCount();
 		return { gameList, totalItemCount };

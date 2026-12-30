@@ -21,7 +21,7 @@ const directoryNames: Record<string, string> = {
 	'/': 'dashboard',
 	'/institutions': 'institutions',
 	'/courses': 'courses',
-	'/section-game-listings': 'game listings',
+	'/section-game-listings': 'section listings',
 	'/games': 'games',
 	'/game-listings': 'public listings',
 	'/publishers': 'publishers',

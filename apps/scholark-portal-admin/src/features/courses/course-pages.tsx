@@ -90,7 +90,7 @@ export function CourseListPage() {
 		setError(undefined);
 		getCourseList(debouncedSearch, offset, statusFilter, institutionId, controller.signal, limit, sortOrder)
 			.then((value) => {
-				if (!controller.signal.aborted) setResult({ ...value, offset, limit });
+				if (!controller.signal.aborted) setResult({ ...value, offset, limit, sort: sortOrder });
 			})
 			.catch((requestError: unknown) => {
 				if (controller.signal.aborted) {
@@ -143,39 +143,40 @@ export function CourseListPage() {
 						<Search aria-hidden="true" size={17}/>
 						<input aria-label="Search courses" onChange={(event) => setSearch(event.target.value)} placeholder="Search by course name or code" type="search" value={search}/>
 					</label>
-					<AdminSecondaryFilters count={[statusFilter, sortOrder, institutionId].filter(Boolean).length}>
+					<AdminSecondaryFilters count={[statusFilter, institutionId].filter(Boolean).length}>
 						<label className="status-filter">Status<select onChange={(event) => setStatusFilter(event.target.value)} value={statusFilter}>
 							<option value="">All statuses</option>
 							<option value="active">Active</option>
 							<option value="inactive">Inactive</option>
 						</select></label>
-						<AdminSortSelect options={courseAndSectionSortOptions} value={sortOrder} onChange={setSort}/>
+						<AdminSortSelect options={courseAndSectionSortOptions} value={result?.sort ?? sortOrder} onChange={setSort}/>
 					</AdminSecondaryFilters>
 					{hasFilters && <Button onClick={clearFilters} size="sm" type="button" variant="ghost">Clear filters</Button>}
 				</div>
 				{institutionId && <div className="assignment-list-scope"><Link to={'/institutions/' + institutionId}>Filtered institution <ExternalLink aria-hidden="true" size={13}/></Link></div>}
 			</div>
-			<div className="table-frame course-list-frame">
-				<AdminListStatus loading={isLoading} rowCount={result?.courseList.length} label="courses" error={error} onRetry={() => setReloadKey((current) => current + 1)}/>
-				{!isLoading && !error && result?.courseList.length === 0 && <div className="empty-state">
-					<div className="empty-mark"><BookOpen aria-hidden="true" size={20}/></div>
-					<strong>{hasFilters ? 'No matching courses' : 'No courses yet'}</strong>
-					<p>{hasFilters ? 'Try another search or clear the filters.' : 'Add a course to start organizing sections.'}</p>
-				</div>}
-				{result && result.courseList.length > 0 && <EducationTable label="Courses" records={result.courseList} getId={(course) => course.id}
-					sort={sortOrder} setSort={setSort} columns={[
-						{
-							label: 'Course', sort: ['', 'name-desc'], cell: (course) => <div className="admin-cell-stack">
-								<Link className="education-record-link" state={fromHere} to={`/courses/${course.id}`}>{course.name}</Link><small>{course.code}</small>
-							</div>
-						},
-						{ label: 'Institution', cell: (course) => <Link state={fromHere} to={`/institutions/${course.institution.id}?tab=courses`}>{course.institution.name}</Link> },
-						{ label: 'Type', cell: (course) => course.courseType === 'game-based' ? 'Game-based' : 'Standard' },
-						{ label: 'Status', cell: (course) => <span className={`status-badge status-${course.status}`}>{course.status}</span> },
-					]}/>}
-			</div>
-			{result && (totalItemCount > 0 || offset > 0) && <AdminTablePagination offset={result.offset} limit={result.limit} requestedLimit={limit}
-				total={totalItemCount} onOffset={setOffset} onLimit={setLimit} loading={isLoading || Boolean(error)}/>}
+			<AdminTablePagination offset={result?.offset ?? 0} limit={result?.limit ?? limit} requestedLimit={limit}
+				total={totalItemCount} onOffset={setOffset} onLimit={setLimit} loading={isLoading || Boolean(error)} ready={Boolean(result)}>
+				<div className="table-frame course-list-frame">
+					<AdminListStatus loading={isLoading} rowCount={result?.courseList.length} label="courses" error={error} onRetry={() => setReloadKey((current) => current + 1)}/>
+					{!isLoading && !error && result?.courseList.length === 0 && <div className="empty-state">
+						<div className="empty-mark"><BookOpen aria-hidden="true" size={20}/></div>
+						<strong>{hasFilters ? 'No matching courses' : 'No courses yet'}</strong>
+						<p>{hasFilters ? 'Try another search or clear the filters.' : 'Add a course to start organizing sections.'}</p>
+					</div>}
+					{result && result.courseList.length > 0 && <EducationTable label="Courses" records={result.courseList} getId={(course) => course.id}
+						sort={result.sort ?? ''} setSort={setSort} columns={[
+							{
+								label: 'Course', sort: ['', 'name-desc'], cell: (course) => <div className="admin-cell-stack">
+									<Link className="education-record-link" state={fromHere} to={`/courses/${course.id}`}>{course.name}</Link><small>{course.code}</small>
+								</div>
+							},
+							{ label: 'Institution', cell: (course) => <Link state={fromHere} to={`/institutions/${course.institution.id}?tab=courses`}>{course.institution.name}</Link> },
+							{ label: 'Type', cell: (course) => course.courseType === 'game-based' ? 'Game-based' : 'Standard' },
+							{ label: 'Status', cell: (course) => <span className={`status-badge status-${course.status}`}>{course.status}</span> },
+						]}/>}
+				</div>
+			</AdminTablePagination>
 		</section>
 	);
 }
@@ -312,7 +313,7 @@ function CourseSections({ course }: { course: Course }) {
 		setError(undefined);
 		getSectionList(debouncedSearch, offset, statusFilter, institutionId, controller.signal, limit, course.id, sortOrder)
 			.then((value) => {
-				if (!controller.signal.aborted) setResult({ ...value, offset, limit });
+				if (!controller.signal.aborted) setResult({ ...value, offset, limit, sort: sortOrder });
 			})
 			.catch((requestError: unknown) => {
 				if (!controller.signal.aborted) setError(requestError instanceof Error ? requestError.message : 'Linked sections could not be loaded.');
@@ -348,32 +349,33 @@ function CourseSections({ course }: { course: Course }) {
 				<option value="active">Active</option>
 				<option value="inactive">Inactive</option>
 			</select></label>
-			<AdminSortSelect options={scopedCourseAndSectionSortOptions} value={sortOrder} onChange={setSort}/>
+			<AdminSortSelect options={scopedCourseAndSectionSortOptions} value={result?.sort ?? sortOrder} onChange={setSort}/>
 			{(search || statusFilter) && <Button onClick={clearFilters} size="sm" type="button" variant="ghost">Clear filters</Button>}
 		</div>
-		{(total > 0 || offset > 0) && <AdminTablePagination offset={result?.offset ?? offset} limit={result?.limit ?? limit} requestedLimit={limit} total={total} onOffset={setOffset} onLimit={setLimit} loading={loading || Boolean(error)}/>}
-		<div className="table-frame">
-			<AdminListStatus loading={loading} rowCount={result?.sectionList.length} label="linked sections" error={error} onRetry={() => setAttempt((current) => current + 1)}/>
-			{!loading && !error && result?.sectionList.length === 0 && <div className="empty-state">
-				<strong>{search || statusFilter ? 'No matching sections' : 'No sections linked to this course'}</strong>
-				{canCreate && !search && !statusFilter && <p>Create a section to assign games for this course.</p>}
-			</div>}
-			{result && result.sectionList.length > 0 && <EducationTable label="Linked sections" records={result.sectionList}
-				getId={(section) => section.id} sort={sortOrder} setSort={setSort}
-				columns={[
-					{ label: 'Section', sort: ['', 'name-desc'], cell: (section) => <Link className="education-record-link" state={fromHere} to={sectionGamesPath(section.id, course.id)}>{section.name}</Link> },
-					{ label: 'Language', cell: (section) => section.language.toUpperCase() },
-					{ label: 'Status', cell: (section) => <span className={'status-badge status-' + section.status}>{section.status}</span> },
-					{
-						label: 'Actions',
-						cell: (section) => canCreate && section.status === 'active' && <Link className="education-assign-link"
-							aria-label={'Assign a game to ' + section.name} state={fromHere} to={sectionGamesPath(section.id, course.id, true)}>
-							<Plus aria-hidden="true" size={14}/> Assign a game
-						</Link>,
-					},
-				]}
-			/>}
-		</div>
+		<AdminTablePagination offset={result?.offset ?? offset} limit={result?.limit ?? limit} requestedLimit={limit} total={total} onOffset={setOffset} onLimit={setLimit} loading={loading || Boolean(error)} ready={Boolean(result)}>
+			<div className="table-frame">
+				<AdminListStatus loading={loading} rowCount={result?.sectionList.length} label="linked sections" error={error} onRetry={() => setAttempt((current) => current + 1)}/>
+				{!loading && !error && result?.sectionList.length === 0 && <div className="empty-state">
+					<strong>{search || statusFilter ? 'No matching sections' : 'No sections linked to this course'}</strong>
+					{canCreate && !search && !statusFilter && <p>Create a section to assign games for this course.</p>}
+				</div>}
+				{result && result.sectionList.length > 0 && <EducationTable label="Linked sections" records={result.sectionList}
+					getId={(section) => section.id} sort={result.sort ?? ''} setSort={setSort}
+					columns={[
+						{ label: 'Section', sort: ['', 'name-desc'], cell: (section) => <Link className="education-record-link" state={fromHere} to={sectionGamesPath(section.id, course.id)}>{section.name}</Link> },
+						{ label: 'Language', cell: (section) => section.language.toUpperCase() },
+						{ label: 'Status', cell: (section) => <span className={'status-badge status-' + section.status}>{section.status}</span> },
+						{
+							label: 'Actions',
+							cell: (section) => canCreate && section.status === 'active' && <Link className="education-assign-link"
+								aria-label={'Assign a game to ' + section.name} state={fromHere} to={sectionGamesPath(section.id, course.id, true)}>
+								<Plus aria-hidden="true" size={14}/> Assign a game
+							</Link>,
+						},
+					]}
+				/>}
+			</div>
+		</AdminTablePagination>
 	</section>;
 }
 

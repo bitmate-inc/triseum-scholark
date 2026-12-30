@@ -7,9 +7,10 @@ import {
 	SupportTicketStatus,
 	SupportTicketUrgency
 } from '../model/support.ticket.entity';
-import { SupportTicketRepository } from '../repository/support.ticket.repository';
+import { SupportTicketRepository, type TicketSort } from '../repository/support.ticket.repository';
 
 export interface GetSupportTicketListQueryData {
+	sort?: TicketSort;
 	category?: SupportTicketCategory;
 	queue?: 'needs-reply' | 'urgent';
 	q?: string;
@@ -85,6 +86,7 @@ export class GetSupportTicketListQuery {
 			where,
 			Math.min(Math.max(data.limit ?? 50, 1), 100),
 			Math.max(data.offset ?? 0, 0),
+			data.sort,
 		);
 		return { itemList, total };
 	}

@@ -1,7 +1,8 @@
 import {
 	EntityRepository,
 	FilterQuery,
-	LockMode
+	LockMode,
+	raw
 } from '@mikro-orm/core';
 import { InjectRepository } from '@mikro-orm/nestjs';
 import { Injectable } from '@nestjs/common';
@@ -9,6 +10,9 @@ import { Injectable } from '@nestjs/common';
 import { MikroOrmEntityRepository } from '../../../../../lib/database/mikro.orm.entity.repository';
 import { MikroOrmTransactionContext } from '../../../../../lib/database/mikro.orm.transaction.context';
 import { SupportTicket } from '../model/support.ticket.entity';
+
+export const ticketSorts = ['activity-asc', 'activity-desc', 'urgency-asc', 'urgency-desc', 'status-asc', 'status-desc'] as const;
+export type TicketSort = typeof ticketSorts[number];
 
 @Injectable()
 export class SupportTicketRepository extends MikroOrmEntityRepository<SupportTicket> {
@@ -53,11 +57,15 @@ export class SupportTicketRepository extends MikroOrmEntityRepository<SupportTic
 		);
 	}
 
-	findAdminPage(where: FilterQuery<SupportTicket>, limit: number, offset: number): Promise<[SupportTicket[], number]> {
+	findAdminPage(where: FilterQuery<SupportTicket>, limit: number, offset: number, sort?: TicketSort): Promise<[SupportTicket[], number]> {
+		const direction: 'asc' | 'desc' = sort?.endsWith('-asc') ? 'asc' : 'desc';
+		const priority = sort?.startsWith('urgency-')
+			? { [raw((alias) => `case ${alias}.urgency when 'high' then 2 when 'normal' then 1 else 0 end`)]: direction }
+			: sort?.startsWith('status-') ? { status: direction } : {};
 		return this.repository.findAndCount(where, {
 			limit,
 			offset,
-			orderBy: { lastActivityAt: 'desc' },
+			orderBy: [priority, { lastActivityAt: sort === 'activity-asc' ? 'asc' : 'desc', id: 'asc' }],
 			populate: ['requester', 'institution', 'course', 'gameVersion.game'],
 		});
 	}

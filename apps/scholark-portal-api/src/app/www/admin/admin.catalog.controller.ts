@@ -98,6 +98,7 @@ export class AdminCatalogController {
 		const result = await this.getAdminPublisherListQuery.execute({
 			filterBy: query.adminFilterBy,
 			pagination: query.pagination,
+			sort: query.sort,
 		});
 		return GetAdminPublisherListResponseDto.fromQueryResult(result);
 	}
@@ -169,6 +170,7 @@ export class AdminCatalogController {
 		const result = await this.getAdminGameListQuery.execute({
 			filterBy: query.adminFilterBy,
 			pagination: query.pagination,
+			sort: query.sort,
 		});
 		return GetAdminGameListResponseDto.fromQueryResult(result);
 	}
@@ -330,6 +332,7 @@ export class AdminCatalogController {
 		const result = await this.getAdminGameListingListQuery.execute({
 			filterBy: query.adminFilterBy,
 			pagination: query.pagination,
+			sort: query.sort,
 		});
 		return GetAdminGameListingListResponseDto.fromQueryResult(result);
 	}
@@ -343,6 +346,7 @@ export class AdminCatalogController {
 		const result = await this.getAdminTaxonomyTermListQuery.execute({
 			filterBy: query.adminFilterBy,
 			pagination: query.pagination,
+			sort: query.sort,
 		});
 		return GetAdminTaxonomyTermListResponseDto.fromQueryResult(result);
 	}

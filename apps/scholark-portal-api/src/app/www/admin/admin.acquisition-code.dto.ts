@@ -16,8 +16,12 @@ import { AcquisitionCodeRedemption } from '../../core/feature/education/model/ac
 import { decryptAcquisitionCode } from '../../core/feature/education/model/acquisition.code.util';
 import { GameAcquisitionEvent } from '../../core/feature/game/model/game.acquisition.event.entity';
 import { AdminAcquisitionEventResponseDto } from './admin.billing.dto';
+import { type AdminSort, DirectorySort } from './admin.directory.sort.dto';
 
 export class GetAdminAcquisitionCodeListQueryDto extends GetListRequestQueryParamsDto {
+
+	@DirectorySort('acquisitionCode')
+	sort?: AdminSort<'acquisitionCode'>;
 
 	@ApiPropertyOptional({ format: 'uuid' })
 	@IsOptional()

@@ -123,7 +123,14 @@ export class UpdateSupportTicketUrgencyRequestDto {
 
 }
 
+import { type TicketSort, ticketSorts } from '../../core/feature/support/repository/support.ticket.repository';
+
 export class AdminSupportTicketListQueryDto {
+
+	@ApiPropertyOptional({ enum: [...ticketSorts] })
+	@IsOptional()
+	@IsIn(ticketSorts)
+	sort?: TicketSort;
 
 	@ApiPropertyOptional({ enum: ['needs-reply', 'urgent'] })
 	@IsOptional()

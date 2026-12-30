@@ -364,6 +364,7 @@ export class AdminEducationController {
 	): Promise<GetAdminInstructorListResponseDto> {
 		const result = await this.getAdminInstructorListQuery.execute({
 			filterBy: query.adminFilterBy,
+			sort: query.sort,
 			pagination: query.pagination,
 		});
 		return GetAdminInstructorListResponseDto.fromQueryResult(result);

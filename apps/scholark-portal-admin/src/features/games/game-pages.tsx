@@ -35,8 +35,13 @@ import {
 
 import { type AdminListPage, AdminListStatus } from '../../components/admin-list-status';
 import { AdminPageHeading } from '../../components/admin-page-heading';
-import { AdminSortSelect } from '../../components/admin-sort-select';
-import { adminTablePageSizes,AdminTablePagination } from '../../components/admin-table-pagination';
+import { AdminReviewChanges } from '../../components/admin-review-changes';
+import { AdminSortSelect,directorySorting  } from '../../components/admin-sort-select';
+import {
+	adminTablePageSizes,
+	AdminTablePagination,
+	useAdminPageSize
+} from '../../components/admin-table-pagination';
 import { DateField } from '../../components/date-field';
 import { EducationTable } from '../../components/education-table';
 import { FormFieldLabel } from '../../components/form-field-label';
@@ -121,7 +126,7 @@ export function GameListPage() {
 	const debouncedSearch = useDebouncedSearch(search);
 	const isSearchPending = search.trim() !== debouncedSearch;
 	const publication = searchParams.get('publication') ?? '';
-	const limit = adminTablePageSizes.find((size) => size === Number(searchParams.get('limit'))) ?? adminTablePageSizes[0];
+	const limit = useAdminPageSize(searchParams.get('limit'));
 	const requestedPage = Number(searchParams.get('page'));
 	const requestedOffset = Number(searchParams.get('offset'));
 	const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 && requestedPage <= Math.floor(Number.MAX_SAFE_INTEGER / 10) ? requestedPage : 1;
@@ -143,6 +148,7 @@ export function GameListPage() {
 	const [reloadKey, setReloadKey] = useState(0);
 	const [isCreateOpen, setCreateOpen] = useEducationCreate();
 	const [result, setResult] = useState<AdminListPage<AdminGameListResponse>>();
+	const sorting = directorySorting(searchParams, updateListParams, result?.sort, 'name-asc', 'name', 'publisher', 'publication');
 	const [error, setError] = useState<string>();
 	const [isLoading, setLoading] = useState(true);
 
@@ -169,9 +175,9 @@ export function GameListPage() {
 		const controller = new AbortController();
 		setLoading(true);
 		setError(undefined);
-		getAdminGameList(debouncedSearch, offset, publication, publisherId, controller.signal, limit)
+		getAdminGameList(debouncedSearch, offset, publication, publisherId, controller.signal, limit, sorting.requested)
 			.then((value) => {
-				if (!controller.signal.aborted) setResult({ ...value, offset, limit });
+				if (!controller.signal.aborted) setResult({ ...value, offset, limit, sort: sorting.requested });
 			})
 			.catch((requestError: unknown) => {
 				if (controller.signal.aborted) {
@@ -184,7 +190,7 @@ export function GameListPage() {
 			});
 
 		return () => controller.abort();
-	}, [offset, limit, publication, publisherId, reloadKey, isSearchPending, debouncedSearch]);
+	}, [sorting.requested, offset, limit, publication, publisherId, reloadKey, isSearchPending, debouncedSearch]);
 
 	const totalItemCount = result?.totalItemCount ?? 0;
 
@@ -213,6 +219,7 @@ export function GameListPage() {
 					<Search aria-hidden="true" size={17}/>
 					<input aria-label="Search games" onChange={(event) => updateListParams({ q: event.target.value, page: '', offset: '' }, true)} type="search" placeholder="Search games or slugs" value={search}/>
 				</label>
+				{sorting.select}
 				<label className="status-filter"><span>Publication</span><select aria-label="Filter games by publication" onChange={(event) => updateListParams({ publication: event.target.value, page: '', offset: '' })} value={publication}>
 					<option value="">All states</option>
 					<option value="published">Published</option>
@@ -221,26 +228,27 @@ export function GameListPage() {
 				</select></label>
 				{(search || publication || publisherId) && <Button onClick={() => updateListParams({ q: '', publication: '', publisherId: '', page: '', offset: '' })} size="sm" type="button" variant="ghost">Reset filters</Button>}
 			</div>
-			<div className="table-frame">
-				<AdminListStatus loading={isLoading} rowCount={result?.gameList.length} label="games" error={error} onRetry={() => setReloadKey(reloadKey + 1)}/>
-				{!isLoading && !error && result?.gameList.length === 0 && <div className="empty-state"><div className="empty-mark"><Gamepad2 size={20}/></div><strong>No games found</strong><p>{search || publication || publisherId ? 'Try another search or reset the filters.' : 'Add a game to start building the catalog.'}</p></div>}
-				{result && result.gameList.length > 0 && <EducationTable label="Game catalog" records={result.gameList} getId={(game) => game.id} columns={[
-					{
-						label: 'Game', cell: (game) => <div className="admin-cell-stack">
-							<Link className="education-record-link" state={{ listPath, gameListState: navigationState }} to={`/games/${game.id}`}>{game.title}</Link>
-							<small>{game.slug}{game.featured ? ' · Featured' : ''}</small>
-						</div>
-					},
-					{
-						label: 'Publisher', cell: (game) => <Link state={{ adminBack: { path: listPath, state: navigationState } }}
-							to={`/publishers/${game.publisher.id}`}>{game.publisher.name}</Link>
-					},
-					{ label: 'Publication', cell: (game) => <span className={`publication-state state-${publicationState(game.publishedAt)}`}>{publicationLabel(game.publishedAt)}</span> },
-				]}/>}
-			</div>
-			{result && (totalItemCount > 0 || offset > 0) && <AdminTablePagination offset={result.offset} limit={result.limit} requestedLimit={limit}
+			<AdminTablePagination offset={result?.offset ?? 0} limit={result?.limit ?? limit} requestedLimit={limit}
 				total={totalItemCount} onOffset={(value) => updateListParams({ page: '', offset: String(value) })}
-				onLimit={(value) => updateListParams({ limit: String(value), page: '', offset: '' })} loading={isLoading || Boolean(error)}/>}
+				onLimit={(value) => updateListParams({ limit: String(value), page: '', offset: '' })} loading={isLoading || Boolean(error)} ready={Boolean(result)}>
+				<div className="table-frame">
+					<AdminListStatus loading={isLoading} rowCount={result?.gameList.length} label="games" error={error} onRetry={() => setReloadKey(reloadKey + 1)}/>
+					{!isLoading && !error && result?.gameList.length === 0 && <div className="empty-state"><div className="empty-mark"><Gamepad2 size={20}/></div><strong>No games found</strong><p>{search || publication || publisherId ? 'Try another search or reset the filters.' : 'Add a game to start building the catalog.'}</p></div>}
+					{result && result.gameList.length > 0 && <EducationTable {...sorting.table} label="Game catalog" records={result.gameList} getId={(game) => game.id} columns={[
+						{
+							label: 'Game', sort: ['name-asc', 'name-desc'], cell: (game) => <div className="admin-cell-stack">
+								<Link className="education-record-link" state={{ listPath, gameListState: navigationState }} to={`/games/${game.id}`}>{game.title}</Link>
+								<small>{game.slug}{game.featured ? ' · Featured' : ''}</small>
+							</div>
+						},
+						{
+							label: 'Publisher', sort: ['publisher-asc', 'publisher-desc'], cell: (game) => <Link state={{ adminBack: { path: listPath, state: navigationState } }}
+								to={`/publishers/${game.publisher.id}`}>{game.publisher.name}</Link>
+						},
+						{ label: 'Publication', sort: ['publication-asc', 'publication-desc'], cell: (game) => <span className={`publication-state state-${publicationState(game.publishedAt)}`}>{publicationLabel(game.publishedAt)}</span> },
+					]}/>}
+				</div>
+			</AdminTablePagination>
 		</section>
 	);
 }
@@ -460,6 +468,12 @@ function GameDetails({ game }: { game: AdminGameProfile }) {
 						</div>
 
 						{currentGame.versionList.length > 5 && <label className="search-field game-version-search"><Search aria-hidden="true" size={16}/><input aria-label="Find a version" onChange={(event) => setVersionSearch(event.target.value)} placeholder="Find a version" type="search" value={versionSearch}/></label>}
+						{visibleVersions.length > 0 && <label className="game-version-mobile">Version
+							<select value={selectedVersion?.id ?? ''} onChange={(event) => selectVersion(event.target.value)}>
+								{!visibleVersions.some((version) => version.id === selectedVersion?.id) && <option value="" disabled>Choose a version</option>}
+								{visibleVersions.map((version) => <option key={version.id} value={version.id}>{version.publisherVersion} · {publicationLabel(version.publishedAt)}</option>)}
+							</select>
+						</label>}
 						{currentGame.versionList.length > 0 && <div aria-label="Game versions" className="game-version-master-table" role="group">
 
 							<div className="game-version-row-list">
@@ -1005,6 +1019,11 @@ function GameVersionForm({
 				</footer>
 			</form>
 			{review && <section className="game-version-review">
+				{version && <AdminReviewChanges fields={[
+					['Publisher version', version.publisherVersion, review.publisherVersion],
+					['Publication', version.publishedAt ? formatDateTime(version.publishedAt) : 'Draft', review.publishedAt ? formatDateTime(review.publishedAt) : 'Draft'],
+					['Runtime URL', version.runUrl, review.runUrl],
+				]}/>}
 				<dl>
 					<div><dt>Publisher version</dt><dd>{review.publisherVersion}</dd></div>
 					<div><dt>Publication</dt><dd>{review.publishedAt ? formatDateTime(review.publishedAt) : 'Draft'}</dd></div>
@@ -1138,7 +1157,7 @@ function GameAvailability({
 		void getSectionGameListingList(debouncedSectionQuery, sectionOffset, '', '', controller.signal, limit, game.id, undefined, {
 			gameVersionId: versionId, availability: status, sort: sectionSort,
 		}).then((result) => {
-			if (!controller.signal.aborted) setSectionResult({ ...result, offset: sectionOffset, limit });
+			if (!controller.signal.aborted) setSectionResult({ ...result, offset: sectionOffset, limit, sort: sectionSort });
 		}).catch((error: unknown) => {
 			if (!controller.signal.aborted) setSectionError(error instanceof Error ? error.message : 'Section games could not be loaded.');
 		}).finally(() => {
@@ -1188,10 +1207,10 @@ function GameAvailability({
 					<option value="">All statuses</option>{Object.entries(availabilityLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
 				</select></label>
 				{kind !== 'public' && <label>Find a section<input type="search" value={sectionQuery} onChange={(event) => update({ section: event.target.value, sectionOffset: '' }, true)} placeholder="Section or institution"/></label>}
-				{kind !== 'public' && <AdminSortSelect className="" label="Sort sections" options={gameAvailabilitySortOptions} value={sectionSort}
+				{kind !== 'public' && <AdminSortSelect className="" label="Sort sections" options={gameAvailabilitySortOptions} value={sectionResult?.sort ?? sectionSort}
 					onChange={(value) => update({ sectionSort: value, sectionOffset: '' }, true)}/>}
 			</div>}
-			{notice && <p ref={(node) => node?.focus()} role="status" tabIndex={-1}>{notice}</p>}
+			{notice && <p className="admin-save-notice" ref={(node) => node?.focus()} role="status" tabIndex={-1}>{notice}</p>}
 			{creationVersion && kind !== 'section' && !sectionQuery.trim() && <section className="game-availability-group" aria-labelledby="public-availability-heading">
 				<div className="game-availability-group-heading">
 					<h3 id="public-availability-heading"><Globe aria-hidden="true" size={17}/> Public listings</h3>
@@ -1215,10 +1234,10 @@ function GameAvailability({
 					{sectionResult && <span>{sectionResult.totalItemCount}</span>}
 					<Link className="back-link" state={{ adminBack: { path: backToAvailability.availabilityPath, state: location.state } }} to={`/section-game-listings?${sectionListParams}`}>Open section games <ChevronRight aria-hidden="true" size={15}/></Link>
 				</div>
-				<AdminListStatus loading={loadingSections || sectionSearchPending} rowCount={sectionRows.length}
+				<AdminListStatus loading={loadingSections || sectionSearchPending} rowCount={sectionResult ? sectionRows.length : undefined}
 					label="section assignments" error={sectionError} onRetry={() => setRetryKey((key) => key + 1)}/>
 				{sectionResult && !sectionRows.length && !sectionError && !loadingSections && !sectionSearchPending &&
-					<p className="game-panel-empty">No section assignments match these filters.</p>}
+					<p className="game-panel-empty">{sectionQuery || status || versionId ? 'No section assignments match these filters.' : 'No section assignments yet.'}</p>}
 				{sectionRows.length > 0 && <ul aria-label="Section assignments" className="game-availability-rows">
 					{sectionRows.map((listing) => <li key={listing.id}>
 						<div><strong>{listing.sectionName}</strong><small>{listing.institution.name} · Version {listing.publisherVersion}</small><small>{publicationLabel(listing.publishedAt)}</small></div>
@@ -1441,6 +1460,15 @@ function GameListingForm({
 			</form>
 			{review && <section aria-label="Public listing review" className="admin-listing-review">
 				<div className="public-listing-editor-body">
+					{existingListing && <AdminReviewChanges fields={[
+						['Version', initialVersion.publisherVersion, version.publisherVersion],
+						['Starts', formatDateTime(existingListing.startAt), formatListingDate(startAt)],
+						['Ends', formatDateTime(existingListing.endAt), endAt ? formatListingDate(endAt) : 'No end date'],
+						['Publication', existingListing.publishedAt ? formatDateTime(existingListing.publishedAt) : 'Draft', publishedAt ? formatListingDate(publishedAt) : 'Draft'],
+						['Available to acquire', existingListing.available ? 'Yes' : 'No', available ? 'Yes' : 'No'],
+						['Language pricing', existingListing.priceGroupList.map((group) => group.languageList.join(', ') + ' · ' + formatPrice(group.price)).join(' / '),
+							priceGroupFormList.map((group) => group.languages + ' · ' + formatPrice({ currency: group.currency, minorUnitAmount: Math.round(Number(group.price) * 100) })).join(' / ')],
+					]}/>}
 					<section className="admin-listing-panel" aria-labelledby="public-listing-review-details">
 						<h3 id="public-listing-review-details">Listing details</h3>
 						<dl className="admin-listing-review-facts">

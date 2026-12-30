@@ -7,12 +7,14 @@ import type { PaginationDto } from '../../../../../lib/entity/query/query.dto';
 import { AcquisitionCode } from '../../education/model/acquisition.code.entity';
 import { AcquisitionCodeRedemption } from '../../education/model/acquisition.code.redemption.entity';
 import { GameAcquisitionEvent } from '../../game/model/game.acquisition.event.entity';
+import { adminOrderBy, type AdminSort } from './admin.directory.sort';
 
 export const adminAcquisitionCodeStatuses = ['active', 'expired', 'revoked'] as const;
 
 export interface GetAdminAcquisitionCodeListQueryData {
 	filterBy?: { id?: string | string[]; institutionId?: string; q?: string; status?: typeof adminAcquisitionCodeStatuses[number] };
 	pagination?: PaginationDto;
+	sort?: AdminSort<'acquisitionCode'>;
 }
 
 export class GetAdminAcquisitionCodeListQueryResult {
@@ -67,7 +69,7 @@ export class GetAdminAcquisitionCodeListQuery {
 		}
 
 		addPagination(queryBuilder, data.pagination);
-		addOrderBy(queryBuilder, undefined, 'acquisitionCode.createdAt', 'DESC');
+		addOrderBy(queryBuilder, adminOrderBy('acquisitionCode', data.sort), 'acquisitionCode.createdAt', 'DESC');
 		const [acquisitionCodeList, totalItemCount] = await queryBuilder.getResultAndCount();
 		const codeIdList = acquisitionCodeList.map(({ id }) => id!);
 		const redemptionList = codeIdList.length === 0

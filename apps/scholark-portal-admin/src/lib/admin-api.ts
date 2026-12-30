@@ -1001,8 +1001,10 @@ export async function getInstructorList(
 	institutionId: string,
 	signal?: AbortSignal,
 	limit = 10,
+	sort = '',
 ): Promise<InstructorListResponse> {
 	const searchParams = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+	if (sort) searchParams.set('sort', sort);
 	if (query.trim()) {
 		searchParams.set('q', query.trim());
 	}
@@ -1082,8 +1084,9 @@ export async function updateInstructor(id: string, input: UpdateInstructorInput)
 	);
 }
 
-export async function getPublisherList(query: string, offset: number, signal?: AbortSignal, limit = 10): Promise<PublisherListResponse> {
+export async function getPublisherList(query: string, offset: number, signal?: AbortSignal, limit = 10, sort = ''): Promise<PublisherListResponse> {
 	const searchParams = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+	if (sort) searchParams.set('sort', sort);
 	if (query.trim()) {
 		searchParams.set('q', query.trim());
 	}
@@ -1155,8 +1158,10 @@ export async function getAdminGameList(
 	publisherId: string,
 	signal?: AbortSignal,
 	limit = 10,
+	sort = '',
 ): Promise<AdminGameListResponse> {
 	const searchParams = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+	if (sort) searchParams.set('sort', sort);
 	if (query.trim()) {
 		searchParams.set('q', query.trim());
 	}
@@ -1257,8 +1262,10 @@ export async function getAdminGameListingList(
 	state?: string,
 	limit = 10,
 	filters?: { availability?: string; openWindow?: string },
+	sort = '',
 ): Promise<AdminGameListingListResponse> {
 	const searchParams = new URLSearchParams({ limit: String(limit), offset: String(offset), type });
+	if (sort) searchParams.set('sort', sort);
 	if (query.trim()) {
 		searchParams.set('q', query.trim());
 	}
@@ -1284,8 +1291,10 @@ export async function getTaxonomyTermList(
 	type: string,
 	signal?: AbortSignal,
 	limit = 10,
+	sort = '',
 ): Promise<TaxonomyTermListResponse> {
 	const searchParams = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+	if (sort) searchParams.set('sort', sort);
 	if (query.trim()) {
 		searchParams.set('q', query.trim());
 	}
@@ -1342,8 +1351,10 @@ export async function getAdminAccountUserList(
 	status: string,
 	signal?: AbortSignal,
 	limit = 10,
+	sort = '',
 ): Promise<AdminAccountUserListResponse> {
 	const searchParams = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+	if (sort) searchParams.set('sort', sort);
 	if (query.trim()) {
 		searchParams.set('q', query.trim());
 	}
@@ -1377,8 +1388,10 @@ async function getAdminBillingList<T>(
 	signal?: AbortSignal,
 	scope?: { userId: string; gameId?: string },
 	limit = 10,
+	sort = '',
 ): Promise<T> {
 	const searchParams = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+	if (sort) searchParams.set('sort', sort);
 	if (query.trim()) {
 		searchParams.set('q', query.trim());
 	}
@@ -1407,9 +1420,10 @@ export function getAdminAcquisitionList(
 	signal?: AbortSignal,
 	scope?: { userId: string; gameId?: string },
 	limit = 10,
+	sort = '',
 ): Promise<{ acquisitionList: AdminBillingAcquisition[]; totalItemCount: number }> {
 	return getAdminBillingList<{ acquisitionList: AdminBillingAcquisition[]; totalItemCount: number }>(
-		'acquisitions', query, offset, 'mechanism', mechanism, signal, scope, limit,
+		'acquisitions', query, offset, 'mechanism', mechanism, signal, scope, limit, sort,
 	);
 }
 
@@ -1445,9 +1459,10 @@ export function getAdminPaymentAttemptList(
 	status: string,
 	signal?: AbortSignal,
 	limit = 10,
+	sort = '',
 ): Promise<{ paymentAttemptList: AdminBillingPaymentAttempt[]; totalItemCount: number }> {
 	return getAdminBillingList<{ paymentAttemptList: AdminBillingPaymentAttempt[]; totalItemCount: number }>(
-		'payment-attempts', query, offset, 'status', status, signal, undefined, limit,
+		'payment-attempts', query, offset, 'status', status, signal, undefined, limit, sort,
 	);
 }
 
@@ -1457,9 +1472,10 @@ export function getAdminLicenseList(
 	status: string,
 	signal?: AbortSignal,
 	limit = 10,
+	sort = '',
 ): Promise<{ licenseList: AdminBillingLicense[]; totalItemCount: number }> {
 	return getAdminBillingList<{ licenseList: AdminBillingLicense[]; totalItemCount: number }>(
-		'licenses', query, offset, 'status', status, signal, undefined, limit,
+		'licenses', query, offset, 'status', status, signal, undefined, limit, sort,
 	);
 }
 
@@ -1470,8 +1486,10 @@ export async function getAdminAcquisitionCodeList(
 	signal?: AbortSignal,
 	status?: string,
 	limit = 10,
+	sort = '',
 ): Promise<AdminAcquisitionCodeListResponse> {
 	const searchParams = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+	if (sort) searchParams.set('sort', sort);
 	if (query.trim()) {
 		searchParams.set('q', query.trim());
 	}
@@ -1607,8 +1625,10 @@ async function getAdminSupportRequestError(response: Response, fallback: string)
 export async function getAdminSupportTicketList(
 	filter: { category?: string; limit: number; offset: number; q?: string; queue?: string; status?: string; urgency?: string },
 	signal?: AbortSignal,
+	sort = '',
 ): Promise<AdminSupportTicketListResponse> {
 	const searchParams = new URLSearchParams({ limit: String(filter.limit), offset: String(filter.offset) });
+	if (sort) searchParams.set('sort', sort);
 	if (filter.category) searchParams.set('category', filter.category);
 	if (filter.q?.trim()) searchParams.set('q', filter.q.trim());
 	if (filter.status) searchParams.set('status', filter.status);

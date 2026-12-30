@@ -22,7 +22,12 @@ import { Link } from 'react-router-dom';
 
 import { type AdminListPage, AdminListStatus } from '../../components/admin-list-status';
 import { AdminPageHeading } from '../../components/admin-page-heading';
-import { adminTablePageSizes, AdminTablePagination } from '../../components/admin-table-pagination';
+import { directorySorting } from '../../components/admin-sort-select';
+import {
+	adminTablePageSizes,
+	AdminTablePagination,
+	useAdminPageSize
+} from '../../components/admin-table-pagination';
 import { EducationTable } from '../../components/education-table';
 import { FormFieldLabel } from '../../components/form-field-label';
 import {
@@ -57,12 +62,13 @@ export function TaxonomyListPage() {
 	const isSearchPending = search.trim() !== debouncedSearch;
 	const taxonomyType = taxonomyTypes.find(({ value }) => value === params.get('type'));
 	const type = taxonomyType?.value ?? '';
-	const limit = adminTablePageSizes.find((size) => size === Number(params.get('limit'))) ?? adminTablePageSizes[0];
+	const limit = useAdminPageSize(params.get('limit'));
 	const [reloadKey, setReloadKey] = useState(0);
 	const [editor, setEditor] = useState<TermEditor>();
 	const usageId = params.get('usage') ?? '';
 	const [notice, setNotice] = useState('');
 	const [result, setResult] = useState<AdminListPage<TaxonomyTermListResponse>>();
+	const sorting = directorySorting(params, update, result?.sort, 'type-asc', 'name', 'type');
 	const [error, setError] = useState<string>();
 	const [isLoading, setLoading] = useState(true);
 
@@ -72,9 +78,9 @@ export function TaxonomyListPage() {
 		if (isSearchPending) return;
 
 		const controller = new AbortController();
-		void getTaxonomyTermList(debouncedSearch, offset, type, controller.signal, limit)
+		void getTaxonomyTermList(debouncedSearch, offset, type, controller.signal, limit, sorting.requested)
 			.then((value) => {
-				if (!controller.signal.aborted) setResult({ ...value, offset, limit });
+				if (!controller.signal.aborted) setResult({ ...value, offset, limit, sort: sorting.requested });
 			})
 			.catch((cause) => {
 				if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Taxonomy terms could not be loaded.');
@@ -83,7 +89,7 @@ export function TaxonomyListPage() {
 				if (!controller.signal.aborted) setLoading(false);
 			});
 		return () => controller.abort();
-	}, [offset, limit, reloadKey, isSearchPending, type, debouncedSearch]);
+	}, [sorting.requested, offset, limit, reloadKey, isSearchPending, type, debouncedSearch]);
 
 	const total = result?.totalItemCount ?? 0;
 	return <section className="page-content taxonomy-admin-page" aria-labelledby="page-title">
@@ -101,33 +107,35 @@ export function TaxonomyListPage() {
 				<input aria-label="Search taxonomy terms" onChange={(event) => update({ q: event.target.value, offset: '' }, true)}
 					placeholder="Search labels or slugs" type="search" value={search}/>
 			</label>
+			{sorting.select}
 			{search && <Button onClick={() => update({ q: '', offset: '' }, true)} size="sm" type="button" variant="ghost">Clear search</Button>}
 		</div>
 		{notice && <p className="taxonomy-notice" role="status">{notice}</p>}
-		<div className="table-frame taxonomy-table-frame">
-			<AdminListStatus loading={isLoading} rowCount={result?.taxonomyTermList.length} label="taxonomy terms" error={error} onRetry={() => setReloadKey((key) => key + 1)}/>
-			{!isLoading && !error && result?.taxonomyTermList.length === 0 && <div className="empty-state"><div className="empty-mark"><Tags aria-hidden="true" size={20}/></div>
-				<strong>{search ? 'No matching terms' : taxonomyType ? `No ${taxonomyType.plural.toLowerCase()} yet` : 'No taxonomy terms yet'}</strong>
-			</div>}
-			{result && result.taxonomyTermList.length > 0 && <EducationTable label="Taxonomy terms" records={result.taxonomyTermList} getId={(term) => term.id} columns={[
-				{
-					label: 'Term',
-					cell: (term) => <div className="taxonomy-term-identity"><span className="institution-row-mark"><Tags aria-hidden="true" size={16}/></span><strong>{term.label}</strong></div>,
-				},
-				{ label: 'Type', cell: (term) => <span className="taxonomy-type-badge">{term.type}</span> },
-				{ label: 'Slug', cell: (term) => <code className="taxonomy-slug">{term.slug}</code> },
-				{
-					label: 'Actions',
-					cell: (term) => <div className="game-workflow-actions">
-						<button aria-label={`View usage for ${term.label}`} onClick={() => update({ usage: term.id, usageKind: '', usageOffset: '' })} type="button">View usage</button>
-						<button aria-label={`Edit ${term.label}`} onClick={() => setEditor({ term })} type="button"><Pencil aria-hidden="true" size={14}/> Edit</button>
-					</div>,
-				},
-			]}/>}
-		</div>
-		{result && (total > limit || result.offset > 0 || offset > 0) && <AdminTablePagination offset={result.offset} limit={result.limit}
+		<AdminTablePagination offset={result?.offset ?? 0} limit={result?.limit ?? limit}
 			requestedLimit={limit} total={total} onOffset={(next) => update({ offset: next ? String(next) : '' })}
-			onLimit={(next) => update({ limit: String(next), offset: '' })} loading={isLoading || Boolean(error)}/>}
+			onLimit={(next) => update({ limit: String(next), offset: '' })} loading={isLoading || Boolean(error)} ready={Boolean(result)}>
+			<div className="table-frame taxonomy-table-frame">
+				<AdminListStatus loading={isLoading} rowCount={result?.taxonomyTermList.length} label="taxonomy terms" error={error} onRetry={() => setReloadKey((key) => key + 1)}/>
+				{!isLoading && !error && result?.taxonomyTermList.length === 0 && <div className="empty-state"><div className="empty-mark"><Tags aria-hidden="true" size={20}/></div>
+					<strong>{search ? 'No matching terms' : taxonomyType ? `No ${taxonomyType.plural.toLowerCase()} yet` : 'No taxonomy terms yet'}</strong>
+				</div>}
+				{result && result.taxonomyTermList.length > 0 && <EducationTable {...sorting.table} label="Taxonomy terms" records={result.taxonomyTermList} getId={(term) => term.id} columns={[
+					{
+						label: 'Term', sort: ['name-asc', 'name-desc'],
+						cell: (term) => <div className="taxonomy-term-identity"><span className="institution-row-mark"><Tags aria-hidden="true" size={16}/></span><strong>{term.label}</strong></div>,
+					},
+					{ label: 'Type', sort: ['type-asc', 'type-desc'], cell: (term) => <span className="taxonomy-type-badge">{term.type}</span> },
+					{ label: 'Slug', cell: (term) => <code className="taxonomy-slug">{term.slug}</code> },
+					{
+						label: 'Actions',
+						cell: (term) => <div className="game-workflow-actions">
+							<button aria-label={`View usage for ${term.label}`} onClick={() => update({ usage: term.id, usageKind: '', usageOffset: '' })} type="button">View usage</button>
+							<button aria-label={`Edit ${term.label}`} onClick={() => setEditor({ term })} type="button"><Pencil aria-hidden="true" size={14}/> Edit</button>
+						</div>,
+					},
+				]}/>}
+			</div>
+		</AdminTablePagination>
 		{usageId && <TaxonomyUsageDialog id={usageId} label={result?.taxonomyTermList.find((term) => term.id === usageId)?.label}
 			onClose={() => update({ usage: '', usageKind: '', usageOffset: '' }, true)}/>}
 		{editor && <TaxonomyTermForm term={editor.term} initialType={taxonomyType?.value} onCancel={() => setEditor(undefined)} onSubmit={async (input) => {

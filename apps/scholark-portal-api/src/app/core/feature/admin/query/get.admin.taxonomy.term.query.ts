@@ -2,7 +2,7 @@ import { InjectRepository } from '@mikro-orm/nestjs';
 import { EntityRepository } from '@mikro-orm/postgresql';
 import { Injectable } from '@nestjs/common';
 
-import { addPagination } from '../../../../../lib/database/mikro.orm.query';
+import { addOrderBy, addPagination } from '../../../../../lib/database/mikro.orm.query';
 import type { PaginationDto } from '../../../../../lib/entity/query/query.dto';
 import {
 	ASCII_CHARACTER_LIST,
@@ -12,10 +12,12 @@ import {
 import { Section } from '../../education/model/section.entity';
 import { Game } from '../../game/model/game.entity';
 import { TaxonomyTerm, TaxonomyType } from '../../taxonomy/model/taxonomy.term.entity';
+import { adminOrderBy, type AdminSort } from './admin.directory.sort';
 
 export interface GetAdminTaxonomyTermListQueryData {
 	filterBy?: { q?: string; type?: TaxonomyType };
 	pagination?: PaginationDto;
+	sort?: AdminSort<'taxonomy'>;
 }
 
 @Injectable()
@@ -62,7 +64,7 @@ export class GetAdminTaxonomyTermListQuery {
 		}
 
 		addPagination(queryBuilder, data.pagination);
-		queryBuilder.orderBy({ 'taxonomyTerm.type': 'ASC', 'taxonomyTerm.label': 'ASC', 'taxonomyTerm.id': 'ASC' });
+		addOrderBy(queryBuilder, adminOrderBy('taxonomy', data.sort) ?? { 'taxonomyTerm.type': 'asc', 'taxonomyTerm.label': 'asc' });
 
 		const [taxonomyTermList, totalItemCount] = await queryBuilder.getResultAndCount();
 		return { taxonomyTermList, totalItemCount };

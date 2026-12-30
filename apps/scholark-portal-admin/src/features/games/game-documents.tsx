@@ -293,6 +293,7 @@ export function GameResources({ game, initialVersion = '', versionId }: {
 						</ul>}
 				</div>}
 				{editor !== 'pick' && draft && <form className="institution-form game-document-form" onChange={() => setDirty(true)} onSubmit={(event) => void save(event)}>
+					{versionId && !draft.id && <Button disabled={busy} size="sm" type="button" variant="ghost" onClick={() => requestClose(openPicker)}>Back to resources</Button>}
 					<fieldset disabled={busy} className="institution-form-fields">
 						<label><FormFieldLabel>Title</FormFieldLabel><input maxLength={200} required value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })}/></label>
 						<label><FormFieldLabel>Group</FormFieldLabel><input maxLength={160} required value={draft.group} onChange={(event) => setDraft({ ...draft, group: event.target.value })}/></label>
@@ -313,7 +314,6 @@ export function GameResources({ game, initialVersion = '', versionId }: {
 					<footer className="admin-editor-footer">
 						{error && <p className="institution-form-error" role="alert">{error}</p>}
 						<div className="institution-form-actions">
-							{versionId && !draft.id && <Button disabled={busy} size="sm" type="button" variant="ghost" onClick={() => requestClose(openPicker)}>Back to resources</Button>}
 							<Button disabled={busy} size="sm" type="button" variant="outline" onClick={() => requestClose()}>Cancel</Button>
 							<Button disabled={busy} size="sm" type="submit">{busy ? 'Saving…' : editor === 'attach' ? 'Add to version' : 'Save resource'}</Button>
 						</div>
@@ -328,6 +328,7 @@ export function PublisherAgreements({ publisherId, publisherName }: { publisherI
 	const path = `publishers/${publisherId}/agreements`;
 	const [list, setList] = useState<Agreement[]>();
 	const [draft, setDraft] = useState<Agreement>();
+	const [dirty, setDirty] = useState(false);
 	const [published, setPublished] = useState(false);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string>();
@@ -348,6 +349,7 @@ export function PublisherAgreements({ publisherId, publisherName }: { publisherI
 	function edit(agreement: Agreement) {
 		setError(undefined);
 		setPublished(false);
+		setDirty(false);
 		setDraft(agreement);
 	}
 
@@ -396,20 +398,24 @@ export function PublisherAgreements({ publisherId, publisherName }: { publisherI
 			]}/>}
 		</div>
 		{draft && <Modal title={draft.id ? 'Edit agreement revision' : 'Add agreement revision'} description={publisherName} closeLabel="Close agreement editor"
-			className="publisher-editor-modal" busy={busy} onClose={() => setDraft(undefined)}>
-			<form className="institution-form game-document-form" onSubmit={(event) => void save(event)}>
+			className="publisher-editor-modal" busy={busy} onClose={() => setDraft(undefined)}
+			discard={dirty ? { message: 'Discard your unsaved agreement changes?', keepLabel: 'Keep editing', discardLabel: 'Discard changes' } : undefined}>
+			{(requestClose) => <form className="institution-form game-document-form" onChange={() => setDirty(true)} onSubmit={(event) => void save(event)}>
 				<fieldset disabled={busy} className="institution-form-fields">
 					<label><FormFieldLabel>Title</FormFieldLabel><input maxLength={200} required value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })}/></label>
 					<label><FormFieldLabel>Revision</FormFieldLabel><input maxLength={120} required value={draft.version} onChange={(event) => setDraft({ ...draft, version: event.target.value })}/></label>
 					<label className="institution-form-description"><FormFieldLabel>Permanent document URL</FormFieldLabel><input maxLength={2048} required type="url" value={draft.documentUrl} onChange={(event) => setDraft({ ...draft, documentUrl: event.target.value })}/></label>
 					<label className="game-document-check"><input checked={published} onChange={(event) => setPublished(event.target.checked)} type="checkbox"/>Publish and lock this revision</label>
+					{published && <p className="institution-form-description admin-lock-notice" role="status">
+						{publisherName} · {draft.version || 'New revision'}<br/>{draft.documentUrl}<br/>Published revisions cannot be edited.
+					</p>}
 				</fieldset>
 				{error && <p className="institution-form-error" role="alert">{error}</p>}
 				<div className="institution-form-actions">
-					<Button disabled={busy} size="sm" onClick={() => setDraft(undefined)} type="button" variant="outline">Cancel</Button>
-					<Button disabled={busy} size="sm" type="submit">{busy ? 'Saving…' : 'Save agreement'}</Button>
+					<Button disabled={busy} size="sm" onClick={() => requestClose()} type="button" variant="outline">Cancel</Button>
+					<Button disabled={busy} size="sm" type="submit">{busy ? 'Saving…' : published ? 'Publish and lock' : 'Save agreement'}</Button>
 				</div>
-			</form>
+			</form>}
 		</Modal>}
 	</section>;
 }

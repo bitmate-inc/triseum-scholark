@@ -24,7 +24,8 @@ import {
 
 import { type AdminListPage, AdminListStatus } from '../../components/admin-list-status';
 import { AdminPageHeading } from '../../components/admin-page-heading';
-import { adminTablePageSizes, AdminTablePagination } from '../../components/admin-table-pagination';
+import { directorySorting, type TableSort } from '../../components/admin-sort-select';
+import { AdminTablePagination,useAdminPageSize } from '../../components/admin-table-pagination';
 import { DateField } from '../../components/date-field';
 import { type EducationColumn, EducationTable } from '../../components/education-table';
 import {
@@ -140,30 +141,33 @@ function licenseRows(licenses: AdminBillingLicense[]): BillingRecord[] {
 
 type BillingPage = AdminListPage<{ itemList: BillingRecord[]; totalItemCount: number; recordType: RecordType }>;
 
-async function loadBillingPage(recordType: RecordType, query: string, offset: number, limit: number, filter: string, signal: AbortSignal): Promise<BillingPage> {
+async function loadBillingPage(recordType: RecordType, query: string, offset: number, limit: number, filter: string, signal: AbortSignal, sort: string): Promise<BillingPage> {
 	if (recordType === 'acquisitions') {
-		const response = await getAdminAcquisitionList(query, offset, filter, signal, undefined, limit);
-		return { itemList: acquisitionRows(response.acquisitionList), totalItemCount: response.totalItemCount, offset, limit, recordType };
+		const response = await getAdminAcquisitionList(query, offset, filter, signal, undefined, limit, sort);
+		return { itemList: acquisitionRows(response.acquisitionList), totalItemCount: response.totalItemCount, offset, limit, recordType, sort };
 	}
 	if (recordType === 'licenses') {
-		const response = await getAdminLicenseList(query, offset, filter, signal, limit);
-		return { itemList: licenseRows(response.licenseList), totalItemCount: response.totalItemCount, offset, limit, recordType };
+		const response = await getAdminLicenseList(query, offset, filter, signal, limit, sort);
+		return { itemList: licenseRows(response.licenseList), totalItemCount: response.totalItemCount, offset, limit, recordType, sort };
 	}
-	const response = await getAdminPaymentAttemptList(query, offset, recordType === 'orders' ? 'fulfilled' : filter, signal, limit);
-	return { itemList: paymentRows(response.paymentAttemptList), totalItemCount: response.totalItemCount, offset, limit, recordType };
+	const response = await getAdminPaymentAttemptList(query, offset, recordType === 'orders' ? 'fulfilled' : filter, signal, limit, sort);
+	return { itemList: paymentRows(response.paymentAttemptList), totalItemCount: response.totalItemCount, offset, limit, recordType, sort };
 }
 
 export function BillingListPage() {
 	const { params, update, offset } = useAdminFilters();
 	const { fromHere } = useAdminNavigation();
 	const recordType = recordTypes.find(({ value }) => value === params.get('tab'))?.value ?? 'acquisitions';
-	const limit = adminTablePageSizes.find((size) => size === Number(params.get('limit'))) ?? adminTablePageSizes[0];
+	const limit = useAdminPageSize(params.get('limit'));
 	const search = params.get('q') ?? '';
 	const debouncedSearch = useDebouncedSearch(search);
 	const isSearchPending = search.trim() !== debouncedSearch;
 	const filter = params.get('filter') ?? '';
 	const [reloadKey, setReloadKey] = useState(0);
 	const [result, setResult] = useState<BillingPage>();
+	const sorting = directorySorting(params, update, result?.recordType === recordType ? result.sort : undefined, 'recorded-desc', 'recorded', 'game',
+		...(recordType === 'licenses' ? ['start', 'end'] as const : recordType === 'acquisitions'
+			? ['method', 'amount'] as const : ['status', 'amount'] as const));
 	const [error, setError] = useState<{ recordType: RecordType; message: string }>();
 	const [isLoading, setLoading] = useState(true);
 
@@ -173,7 +177,7 @@ export function BillingListPage() {
 		if (isSearchPending) return;
 
 		const controller = new AbortController();
-		void loadBillingPage(recordType, debouncedSearch, offset, limit, filter, controller.signal)
+		void loadBillingPage(recordType, debouncedSearch, offset, limit, filter, controller.signal, sorting.requested)
 			.then((page) => {
 				if (!controller.signal.aborted) setResult(page);
 			})
@@ -184,7 +188,7 @@ export function BillingListPage() {
 				if (!controller.signal.aborted) setLoading(false);
 			});
 		return () => controller.abort();
-	}, [filter, offset, limit, recordType, reloadKey, isSearchPending, debouncedSearch]);
+	}, [sorting.requested, filter, offset, limit, recordType, reloadKey, isSearchPending, debouncedSearch]);
 
 	const page = result?.recordType === recordType ? result : undefined;
 	const requestError = error?.recordType === recordType ? error.message : undefined;
@@ -199,13 +203,14 @@ export function BillingListPage() {
 		</AdminPageHeading>
 		<div aria-label="Billing record type" className="billing-workspace-tabs" role="group">
 			{recordTypes.map(({ icon: Icon, label, value }) => <button aria-pressed={recordType === value} key={value}
-				onClick={() => update({ tab: value, filter: '', offset: '' })} type="button"><Icon aria-hidden="true" size={15}/>{label}</button>)}
+				onClick={() => update({ tab: value, filter: '', offset: '', sort: '' })} type="button"><Icon aria-hidden="true" size={15}/>{label}</button>)}
 		</div>
 		<div className="table-toolbar education-table-toolbar">
 			<label className="search-field"><Search aria-hidden="true" size={17}/>
 				<input aria-label="Search billing records" onChange={(event) => update({ q: event.target.value, offset: '' }, true)}
 					placeholder="Search users or games" type="search" value={search}/>
 			</label>
+			{sorting.select}
 			{filterConfig && <label className="status-filter">{filterConfig.label}<select aria-label={`Filter ${recordType} records`}
 				onChange={(event) => update({ filter: event.target.value, offset: '' })} value={filter}>
 				<option value="">All records</option>
@@ -214,20 +219,21 @@ export function BillingListPage() {
 			{(search || filter) && <Button onClick={() => update({ q: '', filter: '', offset: '' })} size="sm" type="button" variant="ghost">Clear filters</Button>}
 		</div>
 		{recordType === 'orders' && <p className="billing-caption">Completed checkout orders</p>}
-		<div className="table-frame billing-data-table">
-			<AdminListStatus loading={loading} rowCount={page?.itemList.length} label="billing records" error={requestError} onRetry={() => setReloadKey((key) => key + 1)}/>
-			{!loading && !requestError && page?.itemList.length === 0 && <div className="empty-state"><div className="empty-mark"><CreditCard aria-hidden="true" size={20}/></div>
-				<strong>{search || filter ? 'No matching records' : `No ${recordTypes.find(({ value }) => value === recordType)?.label.toLowerCase()} yet`}</strong>
-			</div>}
-			{page && page.itemList.length > 0 && <BillingTable records={page.itemList} recordType={recordType}/>}
-		</div>
-		{page && (total > limit || page.offset > 0 || offset > 0) && <AdminTablePagination offset={page.offset} limit={page.limit}
+		<AdminTablePagination offset={page?.offset ?? 0} limit={page?.limit ?? limit}
 			requestedLimit={limit} total={total} onOffset={(next) => update({ offset: next ? String(next) : '' })}
-			onLimit={(next) => update({ limit: String(next), offset: '' })} loading={loading || Boolean(requestError)}/>}
+			onLimit={(next) => update({ limit: String(next), offset: '' })} loading={loading || Boolean(requestError)} ready={Boolean(page)}>
+			<div className="table-frame billing-data-table">
+				<AdminListStatus loading={loading} rowCount={page?.itemList.length} label="billing records" error={requestError} onRetry={() => setReloadKey((key) => key + 1)}/>
+				{!loading && !requestError && page?.itemList.length === 0 && <div className="empty-state"><div className="empty-mark"><CreditCard aria-hidden="true" size={20}/></div>
+					<strong>{search || filter ? 'No matching records' : `No ${recordTypes.find(({ value }) => value === recordType)?.label.toLowerCase()} yet`}</strong>
+				</div>}
+				{page && page.itemList.length > 0 && <BillingTable sorting={sorting.table} records={page.itemList} recordType={recordType}/>}
+			</div>
+		</AdminTablePagination>
 	</section>;
 }
 
-function BillingTable({ records, recordType }: { records: BillingRecord[]; recordType: RecordType }) {
+function BillingTable({ sorting, records, recordType }: { sorting: TableSort; records: BillingRecord[]; recordType: RecordType }) {
 	const { fromHere } = useAdminNavigation();
 	const columns: EducationColumn<BillingRecord>[] = [
 		{
@@ -236,26 +242,26 @@ function BillingTable({ records, recordType }: { records: BillingRecord[]; recor
 			</div>,
 		},
 		{
-			label: 'Game', cell: ({ detailPath, gameTitle }) => detailPath
+			label: 'Game', sort: ['game-asc', 'game-desc'], cell: ({ detailPath, gameTitle }) => detailPath
 				? <Link className="education-record-link" state={fromHere} to={detailPath}>{gameTitle}</Link>
 				: <strong>{gameTitle}</strong>,
 		},
 	];
 	if (recordType !== 'orders') {
-		columns.push({ label: recordType === 'acquisitions' ? 'Method' : 'Status', cell: (item) => <BillingStatus value={item.status}/> });
+		columns.push({ label: recordType === 'acquisitions' ? 'Method' : 'Status', sort: recordType === 'acquisitions' ? ['method-asc', 'method-desc'] : ['status-asc', 'status-desc'], cell: (item) => <BillingStatus value={item.status}/> });
 	}
 	if (recordType === 'licenses') {
-		columns.push({ label: 'Starts', cell: (item) => <BillingDate value={item.startsAt}/> }, { label: 'Ends', cell: (item) => <BillingDate value={item.endsAt}/> });
+		columns.push({ label: 'Starts', sort: ['start-asc', 'start-desc'], cell: (item) => <BillingDate value={item.startsAt}/> }, { label: 'Ends', sort: ['end-asc', 'end-desc'], cell: (item) => <BillingDate value={item.endsAt}/> });
 	} else {
 		columns.push({
-			label: recordType === 'acquisitions' ? 'Recorded price' : 'Price',
+			label: recordType === 'acquisitions' ? 'Recorded price' : 'Price', sort: ['amount-asc', 'amount-desc'],
 			cell: (item) => <div className="billing-cell"><strong className="billing-money">{item.price}</strong>{item.status === 'complimentary' && <small>List price</small>}</div>,
 		});
 		if (recordType !== 'acquisitions') columns.push({ label: 'License term', cell: (item) => item.licenseTerms });
 		if (recordType === 'orders') columns.push({ label: 'Fulfilled', cell: (item) => <BillingDate value={item.fulfilledAt}/> });
 	}
-	columns.push({ label: 'Recorded', cell: (item) => <BillingDate value={item.createdAt}/> });
-	return <EducationTable label="Billing records" records={records} getId={(item) => item.id} columns={columns}/>;
+	columns.push({ label: 'Recorded', sort: ['recorded-asc', 'recorded-desc'], cell: (item) => <BillingDate value={item.createdAt}/> });
+	return <EducationTable {...sorting} label="Billing records" records={records} getId={(item) => item.id} columns={columns}/>;
 }
 function csvCell(value: string | number | undefined): string {
 	return `"${String(value ?? '').replaceAll('"', '""')}"`;
@@ -279,7 +285,7 @@ export function AcquisitionReportPage() {
 	const reportView: AcquisitionReportView = params.get('view') === 'institution' ? 'institution' : 'publisher';
 	const from = params.get('from') ?? '';
 	const to = params.get('to') ?? '';
-	const limit = adminTablePageSizes.find((size) => size === Number(params.get('limit'))) ?? adminTablePageSizes[0];
+	const limit = useAdminPageSize(params.get('limit'));
 	const [reloadKey, setReloadKey] = useState(0);
 	const [report, setReport] = useState<AdminAcquisitionReport & { from: string; to: string }>();
 	const [error, setError] = useState<string>();
@@ -378,18 +384,19 @@ export function AcquisitionReportPage() {
 					: 'License counts use acquisition dates. Status reflects the current license state, and included licenses count across the listing’s lifetime.'}</p>
 			</div>
 		</div>
-		<div className="table-frame billing-data-table billing-report-table">
-			<AdminListStatus loading={isLoading} label={reportTitle.toLowerCase()} rowCount={total} error={error} onRetry={() => setReloadKey((key) => key + 1)}/>
-			{!isLoading && !error && report && !total && <div className="empty-state"><div className="empty-mark"><BarChart3 aria-hidden="true" size={20}/></div>
-				<strong>{publisherView ? 'No revenue or acquisitions found' : 'No institution-funded listings found'}</strong>
-			</div>}
-			{report && total > 0 && (publisherView
-				? <PublisherSalesTable records={report.publisherReportList.slice(pageOffset, pageOffset + limit)}/>
-				: <InstitutionLicenseTable records={report.institutionReportList.slice(pageOffset, pageOffset + limit)}/>)}
-		</div>
-		{report && (total > limit || pageOffset > 0) && <AdminTablePagination offset={pageOffset} limit={limit} total={total}
+		<AdminTablePagination offset={pageOffset} limit={limit} total={total}
 			onOffset={(next) => update({ offset: next ? String(next) : '' })}
-			onLimit={(next) => update({ limit: String(next), offset: '' })} loading={isLoading || Boolean(error)}/>}
+			onLimit={(next) => update({ limit: String(next), offset: '' })} loading={isLoading || Boolean(error)} ready={Boolean(report)}>
+			<div className="table-frame billing-data-table billing-report-table">
+				<AdminListStatus loading={isLoading} label={reportTitle.toLowerCase()} rowCount={report ? total : undefined} error={error} onRetry={() => setReloadKey((key) => key + 1)}/>
+				{!isLoading && !error && report && !total && <div className="empty-state"><div className="empty-mark"><BarChart3 aria-hidden="true" size={20}/></div>
+					<strong>{publisherView ? 'No revenue or acquisitions found' : 'No institution-funded listings found'}</strong>
+				</div>}
+				{report && total > 0 && (publisherView
+					? <PublisherSalesTable records={report.publisherReportList.slice(pageOffset, pageOffset + limit)}/>
+					: <InstitutionLicenseTable records={report.institutionReportList.slice(pageOffset, pageOffset + limit)}/>)}
+			</div>
+		</AdminTablePagination>
 	</section>;
 }
 

@@ -81,6 +81,7 @@ export class AdminBillingController {
 		const result = await this.getAdminAcquisitionListQuery.execute({
 			filterBy: { gameId: query.gameId, mechanism: query.mechanism, q: query.q, userId: query.userId },
 			pagination: query.pagination,
+			sort: query.sort,
 		});
 		return GetAdminAcquisitionListResponseDto.fromQueryResult(result);
 	}
@@ -119,6 +120,7 @@ export class AdminBillingController {
 		const result = await this.getAdminPaymentAttemptListQuery.execute({
 			filterBy: { q: query.q, status: query.status },
 			pagination: query.pagination,
+			sort: query.sort,
 		});
 		return GetAdminPaymentAttemptListResponseDto.fromQueryResult(result);
 	}
@@ -142,6 +144,7 @@ export class AdminBillingController {
 		const result = await this.getAdminLicenseListQuery.execute({
 			filterBy: { q: query.q, status: query.status },
 			pagination: query.pagination,
+			sort: query.sort,
 		});
 		return GetAdminLicenseListResponseDto.fromQueryResult(result);
 	}
@@ -156,6 +159,7 @@ export class AdminBillingController {
 		const result = await this.getAdminAcquisitionCodeListQuery.execute({
 			filterBy: query.adminFilterBy,
 			pagination: query.pagination,
+			sort: query.sort,
 		});
 		return GetAdminAcquisitionCodeListResponseDto.fromQueryResult(result);
 	}

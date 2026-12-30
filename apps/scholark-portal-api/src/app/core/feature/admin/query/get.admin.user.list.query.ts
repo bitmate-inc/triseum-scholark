@@ -11,10 +11,12 @@ import {
 } from '../../catalog/query/catalog.search';
 import { User, UserStatus } from '../../user/model/user.entity';
 import { AdminUser } from '../model/admin.user.entity';
+import { adminOrderBy, type AdminSort } from './admin.directory.sort';
 
 export interface GetAdminUserListQueryData {
 	filterBy?: { q?: string; status?: UserStatus };
 	pagination?: PaginationDto;
+	sort?: AdminSort<'user'>;
 }
 
 @Injectable()
@@ -56,7 +58,7 @@ export class GetAdminUserListQuery {
 		}
 
 		addPagination(queryBuilder, data.pagination);
-		addOrderBy(queryBuilder, undefined, 'user.email', 'ASC');
+		addOrderBy(queryBuilder, adminOrderBy('user', data.sort), 'user.email', 'ASC');
 
 		const [userList, totalItemCount] = await queryBuilder.getResultAndCount();
 		const userIdList = userList.map((user) => user.id!);

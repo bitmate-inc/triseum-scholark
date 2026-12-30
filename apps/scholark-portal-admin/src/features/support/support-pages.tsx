@@ -27,7 +27,8 @@ import { Link, useParams } from 'react-router-dom';
 import { type AdminListPage, AdminListStatus } from '../../components/admin-list-status';
 import { AdminPageHeading } from '../../components/admin-page-heading';
 import { AdminSecondaryFilters } from '../../components/admin-secondary-filters';
-import { adminTablePageSizes, AdminTablePagination } from '../../components/admin-table-pagination';
+import { directorySorting, type TableSort } from '../../components/admin-sort-select';
+import { AdminTablePagination,useAdminPageSize } from '../../components/admin-table-pagination';
 import { type EducationColumn, EducationTable } from '../../components/education-table';
 import {
 	addAdminSupportTicketMessage,
@@ -92,7 +93,8 @@ function getErrorMessage(error: unknown, fallback: string): string {
 export function SupportTicketListPage() {
 	const [result, setResult] = useState<AdminListPage<AdminSupportTicketListResponse>>();
 	const { params, update, offset } = useAdminFilters();
-	const limit = adminTablePageSizes.find((size) => size === Number(params.get('limit'))) ?? adminTablePageSizes[0];
+	const sorting = directorySorting(params, update, result?.sort, 'activity-desc', 'status', 'urgency', 'activity');
+	const limit = useAdminPageSize(params.get('limit'));
 	const category = params.get('category') ?? '';
 	const queue = params.get('queue') ?? '';
 	const isResolved = queue === 'resolved' || (!queue && params.get('status') === 'resolved');
@@ -114,10 +116,10 @@ export function SupportTicketListPage() {
 		const controller = new AbortController();
 		setLoading(true);
 		setError(undefined);
-		getAdminSupportTicketList({ category, limit, offset, q: query, queue: queueFilter, status, urgency }, controller.signal)
+		getAdminSupportTicketList({ category, limit, offset, q: query, queue: queueFilter, status, urgency }, controller.signal, sorting.requested)
 			.then((result) => {
 				if (controller.signal.aborted) return;
-				setResult({ ...result, offset, limit });
+				setResult({ ...result, offset, limit, sort: sorting.requested });
 			})
 			.catch((requestError: unknown) => {
 				if (controller.signal.aborted) return;
@@ -128,10 +130,23 @@ export function SupportTicketListPage() {
 			});
 
 		return () => controller.abort();
-	}, [category, limit, offset, query, queueFilter, reloadKey, searchText, status, urgency]);
+	}, [sorting.requested, category, limit, offset, query, queueFilter, reloadKey, searchText, status, urgency]);
 
 	const ticketList = result?.itemList ?? [];
 	const hasFilters = Boolean(searchText || category || (!isResolved && status) || (queue !== 'urgent' && urgency));
+	const [counts, setCounts] = useState<Record<string, number | null>>({});
+	useEffect(() => {
+		const controller = new AbortController();
+		for (const { queue: key, status: queueStatus } of queues) {
+			void getAdminSupportTicketList({ queue: key, status: queueStatus, limit: 1, offset: 0 }, controller.signal)
+				.then(({ total }) => total, () => null)
+				.then((total) => {
+					if (!controller.signal.aborted) setCounts((current) => ({ ...current, [key]: total }));
+				});
+		}
+		return () => controller.abort();
+	}, [reloadKey]);
+
 	const refresh = () => setReloadKey((key) => key + 1);
 	const clearFilters = () => update({ category: '', q: '', status: isResolved && !queue ? 'resolved' : '', urgency: '', offset: '' });
 
@@ -145,7 +160,11 @@ export function SupportTicketListPage() {
 					aria-pressed={queueStatus ? isResolved : !isResolved && queue === queueValue}
 					key={label}
 					onClick={() => update({ queue: queueStatus ? 'resolved' : queueValue, status: '', urgency: '', offset: '' })}
-					type="button"><Icon aria-hidden="true" size={16}/>{label}</button>)}
+					type="button"><Icon aria-hidden="true" size={16}/>{label}
+					<small className="queue-count" aria-label={counts[queueValue] === null ? 'Count unavailable' : undefined}>
+						{counts[queueValue] === undefined ? '…' : counts[queueValue] ?? '—'}
+					</small>
+				</button>)}
 			</div>
 			<div className="table-toolbar education-table-toolbar support-toolbar">
 				<label className="search-field">
@@ -153,6 +172,7 @@ export function SupportTicketListPage() {
 					<input aria-label="Search by subject or requester" maxLength={200} onChange={(event) => update({ q: event.target.value, offset: '' }, true)}
 						placeholder="Search subject, requester, or ticket reference" type="search" value={searchText}/>
 				</label>
+				{sorting.select}
 				<AdminSecondaryFilters count={[category, !isResolved && status, queue !== 'urgent' && urgency].filter(Boolean).length}>
 					<label className="status-filter">Category
 						<select onChange={(event) => update({ category: event.target.value, offset: '' })} value={category}>
@@ -175,19 +195,20 @@ export function SupportTicketListPage() {
 				</AdminSecondaryFilters>
 				{hasFilters && <Button onClick={clearFilters} size="sm" type="button" variant="ghost">Clear filters</Button>}
 			</div>
-			<div className="table-frame support-table-frame">
-				<AdminListStatus loading={isLoading} label="support tickets" rowCount={ticketList.length} error={error} onRetry={refresh}/>
-				{!isLoading && !error && !ticketList.length && <div className="empty-state">
-					<div className="empty-mark"><LifeBuoy aria-hidden="true" size={20}/></div>
-					<strong>{hasFilters ? 'No matching tickets' : result?.total ? 'No tickets on this page' : 'No support tickets yet'}</strong>
-					<p>{hasFilters ? 'Try another search or clear the filters.' : 'Requests submitted through the portal appear here.'}</p>
-				</div>}
-				{ticketList.length > 0 && <SupportTicketTable tickets={ticketList}/>}
-			</div>
-			{result && (result.total > 0 || result.offset > 0) && <AdminTablePagination
-				offset={result.offset} limit={result.limit} requestedLimit={limit} total={result.total}
+			<AdminTablePagination
+				offset={result?.offset ?? 0} limit={result?.limit ?? limit} requestedLimit={limit} total={result?.total ?? 0}
 				onOffset={(next) => update({ offset: next ? String(next) : '' })}
-				onLimit={(next) => update({ limit: String(next), offset: '' })} loading={isLoading || Boolean(error)}/>}
+				onLimit={(next) => update({ limit: String(next), offset: '' })} loading={isLoading || Boolean(error)} ready={Boolean(result)}>
+				<div className="table-frame support-table-frame">
+					<AdminListStatus loading={isLoading} label="support tickets" rowCount={result?.itemList.length} error={error} onRetry={refresh}/>
+					{!isLoading && !error && !ticketList.length && <div className="empty-state">
+						<div className="empty-mark"><LifeBuoy aria-hidden="true" size={20}/></div>
+						<strong>{hasFilters ? 'No matching tickets' : result?.total ? 'No tickets on this page' : 'No support tickets yet'}</strong>
+						<p>{hasFilters ? 'Try another search or clear the filters.' : 'Requests submitted through the portal appear here.'}</p>
+					</div>}
+					{ticketList.length > 0 && <SupportTicketTable sorting={sorting.table} tickets={ticketList}/>}
+				</div>
+			</AdminTablePagination>
 		</section>
 	);
 }
@@ -203,7 +224,7 @@ function TicketUrgency({ urgency }: { urgency: AdminSupportUrgency }) {
 	</span>;
 }
 
-function SupportTicketTable({ tickets }: { tickets: AdminSupportTicket[] }) {
+function SupportTicketTable({ sorting, tickets }: { sorting: TableSort; tickets: AdminSupportTicket[] }) {
 	const { fromHere } = useAdminNavigation();
 	const columns: EducationColumn<AdminSupportTicket>[] = [
 		{
@@ -219,11 +240,11 @@ function SupportTicketTable({ tickets }: { tickets: AdminSupportTicket[] }) {
 				<strong>{name || email}</strong>{name && name !== email && <small>{email}</small>}
 			</div>,
 		},
-		{ label: 'Status', cell: ({ status }) => <TicketStatus status={status}/> },
-		{ label: 'Urgency', cell: ({ urgency }) => <TicketUrgency urgency={urgency}/> },
-		{ label: 'Last activity', cell: ({ lastActivityAt }) => <SupportDate value={lastActivityAt}/> },
+		{ label: 'Status', sort: ['status-asc', 'status-desc'], cell: ({ status }) => <TicketStatus status={status}/> },
+		{ label: 'Urgency', sort: ['urgency-asc', 'urgency-desc'], cell: ({ urgency }) => <TicketUrgency urgency={urgency}/> },
+		{ label: 'Last activity', sort: ['activity-asc', 'activity-desc'], cell: ({ lastActivityAt }) => <SupportDate value={lastActivityAt}/> },
 	];
-	return <EducationTable label="Support tickets" columns={columns} records={tickets} getId={(ticket) => ticket.id}/>;
+	return <EducationTable {...sorting} label="Support tickets" columns={columns} records={tickets} getId={(ticket) => ticket.id}/>;
 }
 
 export function SupportTicketDetailPage() {

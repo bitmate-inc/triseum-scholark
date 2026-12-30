@@ -7,6 +7,8 @@ import { GetInstitutionListQueryDto } from '../catalog/institution.dto';
 import { GetSectionListQueryDto } from '../catalog/section.dto';
 
 const institutionOrderBy = {
+	'status-asc': { 'institution.status': 'asc', 'institution.name': 'asc' },
+	'status-desc': { 'institution.status': 'desc', 'institution.name': 'asc' },
 	'name-asc': { 'institution.name': 'asc' },
 	'name-desc': { 'institution.name': 'desc' },
 	'created-desc': { 'institution.createdAt': 'desc' },

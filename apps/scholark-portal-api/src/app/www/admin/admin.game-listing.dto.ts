@@ -22,7 +22,12 @@ enum AdminGameListingTypeFilter {
 	SECTION = 'section',
 }
 
+import { type AdminSort, DirectorySort } from './admin.directory.sort.dto';
+
 export class GetAdminGameListingListQueryDto extends GetListRequestQueryParamsDto {
+
+	@DirectorySort('gameListing')
+	sort?: AdminSort<'gameListing'>;
 
 	@ApiProperty({ enum: AdminGameListingTypeFilter })
 	@IsEnum(AdminGameListingTypeFilter)

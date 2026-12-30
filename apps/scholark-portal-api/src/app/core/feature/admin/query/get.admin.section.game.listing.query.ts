@@ -26,10 +26,12 @@ const sectionGameOrderBy = {
 	'game-desc': { 'game.title': 'desc' },
 	'institution-asc': { 'institution.name': 'asc', 'section.name': 'asc' },
 	'section-asc': { 'section.name': 'asc' },
+	'section-desc': { 'section.name': 'desc' },
+	'institution-desc': { 'institution.name': 'desc', 'section.name': 'asc' },
 } satisfies Record<string, OrderByDto>;
 
-export type AdminSectionGameSort = keyof typeof sectionGameOrderBy;
-export const adminSectionGameSorts = Object.keys(sectionGameOrderBy);
+export type AdminSectionGameSort = keyof typeof sectionGameOrderBy | 'price-asc' | 'price-desc';
+export const adminSectionGameSorts = [...Object.keys(sectionGameOrderBy), 'price-asc', 'price-desc'];
 
 export interface GetAdminSectionGameListingListQueryData {
 	filterBy?: {
@@ -119,7 +121,14 @@ export class GetAdminSectionGameListingListQuery {
 		}
 
 		addPagination(queryBuilder, data.pagination);
-		addOrderBy(queryBuilder, sectionGameOrderBy[data.sort ?? 'start-desc']);
+		const sort = data.sort ?? 'start-desc';
+		if (sort === 'price-asc' || sort === 'price-desc') {
+			const price = raw(`case when "sectionGameListing".designated_payor = 'student'
+				then "sectionGameListing".price_minor_unit_amount else "sectionGameListing".included_license_price_minor_unit_amount end`);
+			addOrderBy(queryBuilder, { [price]: sort === 'price-asc' ? 'asc' : 'desc' });
+		} else {
+			addOrderBy(queryBuilder, sectionGameOrderBy[sort]);
+		}
 
 		const [sectionGameListingList, totalItemCount] = await queryBuilder.getResultAndCount();
 		return { sectionGameListingList, totalItemCount };

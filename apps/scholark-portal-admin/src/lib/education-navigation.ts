@@ -4,11 +4,11 @@ import {
 	useSearchParams
 } from 'react-router-dom';
 
-import { adminTablePageSizes } from '../components/admin-table-pagination';
+import { useAdminPageSize } from '../components/admin-table-pagination';
 
 export const educationDirectoryTitles = {
 	'/institutions': 'Institutions',
-	'/section-game-listings': 'Game listings',
+	'/section-game-listings': 'Section listings',
 };
 
 export function isEducationDirectoryPath(path: string): boolean {
@@ -80,7 +80,7 @@ export function useEducationListFilters(prefix = '') {
 	}
 
 	const offset = Number(params.get(offsetKey));
-	const limit = adminTablePageSizes.find((size) => size === Number(params.get(limitKey))) ?? adminTablePageSizes[0];
+	const limit = useAdminPageSize(params.get(limitKey));
 	return {
 		search: params.get(searchKey) ?? '',
 		statusFilter: params.get(statusKey) ?? '',

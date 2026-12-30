@@ -21,7 +21,12 @@ enum GamePublicationFilter {
 	SCHEDULED = 'scheduled',
 }
 
+import { type AdminSort, DirectorySort } from './admin.directory.sort.dto';
+
 export class GetAdminGameListQueryDto extends GetListRequestQueryParamsDto {
+
+	@DirectorySort('game')
+	sort?: AdminSort<'game'>;
 
 	@ApiPropertyOptional({ format: 'uuid' })
 	@IsOptional()

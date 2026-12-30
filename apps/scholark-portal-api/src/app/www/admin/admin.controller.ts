@@ -63,6 +63,7 @@ export class AdminController {
 		const result = await this.getAdminUserListQuery.execute({
 			filterBy: query.adminFilterBy,
 			pagination: query.pagination,
+			sort: query.sort,
 		});
 		return GetAdminUserListResponseDto.fromQueryResult(result);
 	}

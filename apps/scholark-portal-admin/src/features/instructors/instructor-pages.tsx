@@ -31,6 +31,7 @@ import {
 import { type AdminListPage, AdminListStatus } from '../../components/admin-list-status';
 import { AdminPageHeading } from '../../components/admin-page-heading';
 import { AdminRecordPicker } from '../../components/admin-record-search';
+import { directorySorting } from '../../components/admin-sort-select';
 import { AdminTablePagination } from '../../components/admin-table-pagination';
 import { EducationTable } from '../../components/education-table';
 import { FormFieldLabel } from '../../components/form-field-label';
@@ -72,6 +73,7 @@ export function InstructorListPage() {
 	const [isCreateOpen, setCreateOpen] = useEducationCreate();
 	const [openedFromInstitution] = useState(Boolean(back && isCreateOpen));
 	const [result, setResult] = useState<AdminListPage<InstructorListResponse>>();
+	const sorting = directorySorting(params, update, result?.sort, 'name-asc', 'name', 'account');
 	const [error, setError] = useState<string>();
 	const [isLoading, setLoading] = useState(true);
 
@@ -84,9 +86,9 @@ export function InstructorListPage() {
 		const controller = new AbortController();
 		setLoading(true);
 		setError(undefined);
-		getInstructorList(debouncedSearch, offset, institutionId, controller.signal, limit)
+		getInstructorList(debouncedSearch, offset, institutionId, controller.signal, limit, sorting.requested)
 			.then((value) => {
-				if (!controller.signal.aborted) setResult({ ...value, offset, limit });
+				if (!controller.signal.aborted) setResult({ ...value, offset, limit, sort: sorting.requested });
 			})
 			.catch((requestError: unknown) => {
 				if (controller.signal.aborted) {
@@ -99,7 +101,7 @@ export function InstructorListPage() {
 			});
 
 		return () => controller.abort();
-	}, [institutionId, offset, limit, reloadKey, isSearchPending, debouncedSearch]);
+	}, [sorting.requested, institutionId, offset, limit, reloadKey, isSearchPending, debouncedSearch]);
 
 	const totalItemCount = result?.totalItemCount ?? 0;
 	return <section className="page-content education-page instructor-admin-page" aria-labelledby="page-title">
@@ -112,28 +114,30 @@ export function InstructorListPage() {
 			<label className="search-field"><Search aria-hidden="true" size={17}/>
 				<input aria-label="Search instructors" onChange={(event) => setSearch(event.target.value)} placeholder="Search instructors" type="search" value={search}/>
 			</label>
+			{sorting.select}
 			<AdminRecordPicker clearable emptyLabel="All institutions" kind="institutions" label="Institution" value={institutionId}
 				onChange={(value) => update({ institutionId: value?.id ?? '', offset: '' })}/>
 			{search && <Button onClick={() => setSearch('')} size="sm" type="button" variant="ghost">Clear search</Button>}
 		</div>
-		<div className="table-frame">
-			<AdminListStatus loading={isLoading} rowCount={result?.instructorList.length} label="instructors" error={error} onRetry={() => setReloadKey((key) => key + 1)}/>
-			{!isLoading && !error && result?.instructorList.length === 0 && <div className="empty-state"><div className="empty-mark"><Users aria-hidden="true" size={20}/></div>
-				<strong>{search || institutionId ? 'No matching instructors' : 'No instructors yet'}</strong>
-			</div>}
-			{result && result.instructorList.length > 0 && <EducationTable label="Instructors" records={result.instructorList} getId={(item) => item.id} columns={[
-				{
-					label: 'Instructor', cell: (item) => <div className="instructor-table-identity">
-						<span className="institution-row-mark"><Users aria-hidden="true" size={16}/></span>
-						<Link className="education-record-link" state={fromHere} to={`/instructors/${item.id}`}>{item.name}</Link>
-					</div>
-				},
-				{ label: 'Slug', cell: (item) => <span className="education-muted">{item.slug}</span> },
-				{ label: 'Portal account', cell: (item) => <InstructorAccountStatus linked={item.hasAccount}/> },
-			]}/>}
-		</div>
-		{result && (totalItemCount > limit || result.offset > 0 || offset > 0) && <AdminTablePagination offset={result.offset} limit={result.limit}
-			requestedLimit={limit} total={totalItemCount} onOffset={setOffset} onLimit={setLimit} loading={isLoading || Boolean(error)}/>}
+		<AdminTablePagination offset={result?.offset ?? 0} limit={result?.limit ?? limit}
+			requestedLimit={limit} total={totalItemCount} onOffset={setOffset} onLimit={setLimit} loading={isLoading || Boolean(error)} ready={Boolean(result)}>
+			<div className="table-frame">
+				<AdminListStatus loading={isLoading} rowCount={result?.instructorList.length} label="instructors" error={error} onRetry={() => setReloadKey((key) => key + 1)}/>
+				{!isLoading && !error && result?.instructorList.length === 0 && <div className="empty-state"><div className="empty-mark"><Users aria-hidden="true" size={20}/></div>
+					<strong>{search || institutionId ? 'No matching instructors' : 'No instructors yet'}</strong>
+				</div>}
+				{result && result.instructorList.length > 0 && <EducationTable {...sorting.table} label="Instructors" records={result.instructorList} getId={(item) => item.id} columns={[
+					{
+						label: 'Instructor', sort: ['name-asc', 'name-desc'], cell: (item) => <div className="instructor-table-identity">
+							<span className="institution-row-mark"><Users aria-hidden="true" size={16}/></span>
+							<Link className="education-record-link" state={fromHere} to={`/instructors/${item.id}`}>{item.name}</Link>
+						</div>
+					},
+					{ label: 'Slug', cell: (item) => <span className="education-muted">{item.slug}</span> },
+					{ label: 'Portal account', sort: ['account-asc', 'account-desc'], cell: (item) => <InstructorAccountStatus linked={item.hasAccount}/> },
+				]}/>}
+			</div>
+		</AdminTablePagination>
 		{isCreateOpen && <InstructorForm initialInstitutionId={institutionId || undefined}
 			onCancel={() => openedFromInstitution && back ? navigate(back.path, { replace: true, state: back.state }) : setCreateOpen(false)}
 			onSubmit={async (input) => {
@@ -332,8 +336,9 @@ function InstructorPortalAccount({ instructor, onSaved }: { instructor: Instruct
 			]}/> : <div className="empty-state"><div className="empty-mark"><Mail aria-hidden="true" size={20}/></div><strong>No linked account</strong></div>}
 		</div>
 		{action && <Modal title={title} description={instructor.name} className="instructor-editor-modal" closeLabel="Close account editor"
-			busy={isSaving} onClose={() => setAction(undefined)}>
-			<form className="institution-form" onSubmit={(event) => void save(event)}>
+			busy={isSaving} onClose={() => setAction(undefined)}
+			discard={email ? { message: 'Discard your email address?', keepLabel: 'Keep editing', discardLabel: 'Discard changes' } : undefined}>
+			{(requestClose) => <form className="institution-form" onSubmit={(event) => void save(event)}>
 				<fieldset disabled={isSaving} className="institution-form-fields">
 					<label className="institution-form-description"><FormFieldLabel>Instructor email</FormFieldLabel><input aria-describedby="instructor-account-help" autoComplete="email" ref={emailRef}
 						required type="email" value={email} onChange={(event) => setEmail(event.target.value)}/></label>
@@ -343,10 +348,10 @@ function InstructorPortalAccount({ instructor, onSaved }: { instructor: Instruct
 					: 'Use an existing ScholArk account with a confirmed email address.'}</p>
 				{error && <p className="institution-form-error" role="alert"><AlertCircle aria-hidden="true" size={16}/>{error}</p>}
 				<div className="institution-form-actions">
-					<Button disabled={isSaving} onClick={() => setAction(undefined)} size="sm" type="button" variant="outline">Cancel</Button>
+					<Button disabled={isSaving} onClick={() => requestClose()} size="sm" type="button" variant="outline">Cancel</Button>
 					<Button disabled={isSaving} size="sm" type="submit">{isSaving ? (action === 'invite' ? 'Sending…' : 'Linking…') : title}</Button>
 				</div>
-			</form>
+			</form>}
 		</Modal>}
 	</section>;
 }

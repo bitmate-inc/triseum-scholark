@@ -27,7 +27,8 @@ import { type AdminListPage, AdminListStatus } from '../../components/admin-list
 import { AdminPageHeading } from '../../components/admin-page-heading';
 import { AdminRecordPicker } from '../../components/admin-record-search';
 import { AdminSecondaryFilters } from '../../components/admin-secondary-filters';
-import { adminTablePageSizes, AdminTablePagination } from '../../components/admin-table-pagination';
+import { directorySorting } from '../../components/admin-sort-select';
+import { AdminTablePagination,useAdminPageSize } from '../../components/admin-table-pagination';
 import { EducationTable } from '../../components/education-table';
 import { FormFieldLabel } from '../../components/form-field-label';
 import { getAcquisitionCodeDisplay } from '../../lib/acquisition-code-display';
@@ -80,7 +81,7 @@ function AcquisitionCodeStatus({ status }: { status: AdminAcquisitionCode['statu
 export function AcquisitionCodeListPage() {
 	const { params, update, offset } = useAdminFilters();
 	const { fromHere } = useAdminNavigation();
-	const limit = adminTablePageSizes.find((size) => size === Number(params.get('limit'))) ?? adminTablePageSizes[0];
+	const limit = useAdminPageSize(params.get('limit'));
 	const isCreateOpen = params.get('tab') === 'generate';
 	const [generated, setGenerated] = useState<string[]>([]);
 	const search = params.get('q') ?? '';
@@ -90,6 +91,7 @@ export function AcquisitionCodeListPage() {
 	const status = params.get('status') ?? '';
 	const [reloadKey, setReloadKey] = useState(0);
 	const [result, setResult] = useState<AdminListPage<AdminAcquisitionCodeListResponse>>();
+	const sorting = directorySorting(params, update, result?.sort, 'issued-desc', 'suffix', 'status', 'expiry', 'issued', 'redeemed');
 	const [error, setError] = useState<string>();
 	const [isLoading, setLoading] = useState(true);
 
@@ -99,9 +101,9 @@ export function AcquisitionCodeListPage() {
 		if (isSearchPending) return;
 
 		const controller = new AbortController();
-		void getAdminAcquisitionCodeList(debouncedSearch, offset, institutionId, controller.signal, status, limit)
+		void getAdminAcquisitionCodeList(debouncedSearch, offset, institutionId, controller.signal, status, limit, sorting.requested)
 			.then((value) => {
-				if (!controller.signal.aborted) setResult({ ...value, offset, limit });
+				if (!controller.signal.aborted) setResult({ ...value, offset, limit, sort: sorting.requested });
 			})
 			.catch((cause) => {
 				if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Acquisition codes could not be loaded.');
@@ -110,7 +112,7 @@ export function AcquisitionCodeListPage() {
 				if (!controller.signal.aborted) setLoading(false);
 			});
 		return () => controller.abort();
-	}, [institutionId, offset, limit, reloadKey, isSearchPending, debouncedSearch, status]);
+	}, [sorting.requested, institutionId, offset, limit, reloadKey, isSearchPending, debouncedSearch, status]);
 
 	const hasFilters = Boolean(search || institutionId || status);
 	const total = result?.totalItemCount ?? 0;
@@ -125,6 +127,7 @@ export function AcquisitionCodeListPage() {
 				<input aria-label="Search acquisition codes" onChange={(event) => update({ q: event.target.value, offset: '' }, true)}
 					placeholder="Search codes or games" type="search" value={search}/>
 			</label>
+			{sorting.select}
 			<AdminSecondaryFilters count={[institutionId, status].filter(Boolean).length}>
 				<AdminRecordPicker clearable emptyLabel="All institutions" kind="institutions" label="Institution" value={institutionId}
 					onChange={(record) => update({ institutionId: record?.id ?? '', offset: '' })}/>
@@ -135,40 +138,41 @@ export function AcquisitionCodeListPage() {
 			</AdminSecondaryFilters>
 			{hasFilters && <Button onClick={() => update({ q: '', institutionId: '', status: '', offset: '' })} size="sm" type="button" variant="ghost">Clear filters</Button>}
 		</div>
-		<div className="table-frame acquisition-code-table-frame">
-			<AdminListStatus loading={isLoading} rowCount={result?.acquisitionCodeList.length} label="acquisition codes" error={error} onRetry={() => setReloadKey((key) => key + 1)}/>
-			{!isLoading && !error && result?.acquisitionCodeList.length === 0 && <div className="empty-state"><div className="empty-mark"><TicketCheck aria-hidden="true" size={20}/></div>
-				<strong>{hasFilters ? 'No matching acquisition codes' : 'No acquisition codes yet'}</strong>
-			</div>}
-			{result && result.acquisitionCodeList.length > 0 && <EducationTable label="Acquisition codes" records={result.acquisitionCodeList} getId={(code) => code.id} columns={[
-				{
-					label: 'Code', cell: (code) => {
-						const display = getAcquisitionCodeDisplay(code);
-						return <div className="acquisition-table-cell">
-							<Link className="education-record-link" state={fromHere} to={`/acquisition-codes/${code.id}`}>{display.fullCode ? <code>{display.fullCode}</code> : display.label}</Link>
-							{!display.fullCode && <small>{display.invitation ? 'Recipient-specific link' : 'Full code unavailable'}</small>}
-						</div>;
-					},
-				},
-				{
-					label: 'Section', cell: (code) => <div className="acquisition-table-cell">
-						<strong>{code.sectionName ?? 'Unassigned section'}</strong><small>{code.institutionName ?? 'Institution unavailable'}</small>
-					</div>
-				},
-				{
-					label: 'Game', cell: (code) => <div className="acquisition-table-cell">
-						<strong>{code.gameTitle ?? 'Unavailable'}</strong><small>{gameVersionLabel(code)}</small>
-					</div>
-				},
-				{ label: 'Status', cell: (code) => <AcquisitionCodeStatus status={code.status}/> },
-				{ label: 'Valid through', cell: (code) => <time dateTime={code.expiresAt}>{formatDate(code.expiresAt)}</time> },
-				{ label: 'Issued', cell: (code) => <time dateTime={code.createdAt}>{formatDate(code.createdAt)}</time> },
-				{ label: 'Redeemed', cell: (code) => code.redemptionList.length.toLocaleString() },
-			]}/>}
-		</div>
-		{result && (total > limit || result.offset > 0 || offset > 0) && <AdminTablePagination offset={result.offset} limit={result.limit}
+		<AdminTablePagination offset={result?.offset ?? 0} limit={result?.limit ?? limit}
 			requestedLimit={limit} total={total} onOffset={(next) => update({ offset: next ? String(next) : '' })}
-			onLimit={(next) => update({ limit: String(next), offset: '' })} loading={isLoading || Boolean(error)}/>}
+			onLimit={(next) => update({ limit: String(next), offset: '' })} loading={isLoading || Boolean(error)} ready={Boolean(result)}>
+			<div className="table-frame acquisition-code-table-frame">
+				<AdminListStatus loading={isLoading} rowCount={result?.acquisitionCodeList.length} label="acquisition codes" error={error} onRetry={() => setReloadKey((key) => key + 1)}/>
+				{!isLoading && !error && result?.acquisitionCodeList.length === 0 && <div className="empty-state"><div className="empty-mark"><TicketCheck aria-hidden="true" size={20}/></div>
+					<strong>{hasFilters ? 'No matching acquisition codes' : 'No acquisition codes yet'}</strong>
+				</div>}
+				{result && result.acquisitionCodeList.length > 0 && <EducationTable {...sorting.table} label="Acquisition codes" records={result.acquisitionCodeList} getId={(code) => code.id} columns={[
+					{
+						label: 'Code', sort: ['suffix-asc', 'suffix-desc'], cell: (code) => {
+							const display = getAcquisitionCodeDisplay(code);
+							return <div className="acquisition-table-cell">
+								<Link className="education-record-link" state={fromHere} to={`/acquisition-codes/${code.id}`}>{display.fullCode ? <code>{display.fullCode}</code> : display.label}</Link>
+								{!display.fullCode && <small>{display.invitation ? 'Recipient-specific link' : 'Full code unavailable'}</small>}
+							</div>;
+						},
+					},
+					{
+						label: 'Section', cell: (code) => <div className="acquisition-table-cell">
+							<strong>{code.sectionName ?? 'Unassigned section'}</strong><small>{code.institutionName ?? 'Institution unavailable'}</small>
+						</div>
+					},
+					{
+						label: 'Game', cell: (code) => <div className="acquisition-table-cell">
+							<strong>{code.gameTitle ?? 'Unavailable'}</strong><small>{gameVersionLabel(code)}</small>
+						</div>
+					},
+					{ label: 'Status', sort: ['status-asc', 'status-desc'], cell: (code) => <AcquisitionCodeStatus status={code.status}/> },
+					{ label: 'Valid through', sort: ['expiry-asc', 'expiry-desc'], cell: (code) => <time dateTime={code.expiresAt}>{formatDate(code.expiresAt)}</time> },
+					{ label: 'Issued', sort: ['issued-asc', 'issued-desc'], cell: (code) => <time dateTime={code.createdAt}>{formatDate(code.createdAt)}</time> },
+					{ label: 'Redeemed', sort: ['redeemed-asc', 'redeemed-desc'], cell: (code) => code.redemptionList.length.toLocaleString() },
+				]}/>}
+			</div>
+		</AdminTablePagination>
 		{isCreateOpen && <AcquisitionCodeGenerationDialog initialInstitutionId={institutionId} onClose={() => update({ tab: '' }, true)}
 			onGenerated={(codes) => {
 				setGenerated(codes);
@@ -355,25 +359,28 @@ function RevokeCodeDialog({ label, gameTitle, onClose, onRevoke }: {
 	}
 
 	return <Modal title={review ? 'Review code revocation' : 'Revoke code'} description={gameTitle ? `${label} · ${gameTitle}` : label}
-		className="acquisition-editor-modal" closeLabel="Close revocation editor" busy={busy} onClose={() => review ? setReview(false) : onClose()}>
-		<div className="acquisition-revoke-notice">Revoking this code blocks future redemptions. Existing licenses keep their current terms.</div>
-		{review ? <div className="acquisition-revoke-review">
-			<dl><dt>Reason</dt><dd>{reason.trim()}</dd></dl>
-			{error && <p className="institution-form-error" role="alert"><AlertCircle aria-hidden="true" size={16}/>{error}</p>}
-			<div className="scholark-modal-actions">
-				<Button ref={backRef} onClick={() => setReview(false)} disabled={busy} size="sm" type="button" variant="outline">Back to edit</Button>
-				<Button className="acquisition-revoke-confirm" onClick={() => void save()} disabled={busy} size="sm" type="button"><Ban aria-hidden="true" size={14}/>{busy ? 'Revoking…' : 'Revoke code'}</Button>
-			</div>
-		</div> : <form className="institution-form acquisition-editor-form" onSubmit={prepare}>
-			<div className="institution-form-fields">
-				<label className="institution-form-description" htmlFor="acquisition-revoke-reason"><FormFieldLabel>Reason</FormFieldLabel></label>
-				<textarea className="institution-form-description" id="acquisition-revoke-reason" maxLength={1000} ref={reasonRef}
-					onChange={(event) => { setReason(event.target.value); setError(undefined); }} required rows={3} value={reason}/>
-			</div>
-			<div className="institution-form-actions">
-				<Button onClick={onClose} size="sm" type="button" variant="outline">Cancel</Button>
-				<Button disabled={!reason.trim()} size="sm" type="submit">Review revocation</Button>
-			</div>
-		</form>}
+		className="acquisition-editor-modal" closeLabel="Close revocation editor" busy={busy} onClose={() => review ? setReview(false) : onClose()}
+		discard={!review && reason ? { message: 'Discard your revocation reason?', keepLabel: 'Keep editing', discardLabel: 'Discard changes' } : undefined}>
+		{(requestClose) => <>
+			<div className="acquisition-revoke-notice">Revoking this code blocks future redemptions. Existing licenses keep their current terms.</div>
+			{review ? <div className="acquisition-revoke-review">
+				<dl><dt>Reason</dt><dd>{reason.trim()}</dd></dl>
+				{error && <p className="institution-form-error" role="alert"><AlertCircle aria-hidden="true" size={16}/>{error}</p>}
+				<div className="scholark-modal-actions">
+					<Button ref={backRef} onClick={() => setReview(false)} disabled={busy} size="sm" type="button" variant="outline">Back to edit</Button>
+					<Button className="acquisition-revoke-confirm" onClick={() => void save()} disabled={busy} size="sm" type="button"><Ban aria-hidden="true" size={14}/>{busy ? 'Revoking…' : 'Revoke code'}</Button>
+				</div>
+			</div> : <form className="institution-form acquisition-editor-form" onSubmit={prepare}>
+				<div className="institution-form-fields">
+					<label className="institution-form-description" htmlFor="acquisition-revoke-reason"><FormFieldLabel>Reason</FormFieldLabel></label>
+					<textarea className="institution-form-description" id="acquisition-revoke-reason" maxLength={1000} ref={reasonRef}
+						onChange={(event) => { setReason(event.target.value); setError(undefined); }} required rows={3} value={reason}/>
+				</div>
+				<div className="institution-form-actions">
+					<Button onClick={() => requestClose()} size="sm" type="button" variant="outline">Cancel</Button>
+					<Button disabled={!reason.trim()} size="sm" type="submit">Review revocation</Button>
+				</div>
+			</form>}
+		</>}
 	</Modal>;
 }

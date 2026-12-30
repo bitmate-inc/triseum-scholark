@@ -14,8 +14,12 @@ import { GameAcquisitionEvent } from '../../core/feature/game/model/game.acquisi
 import { GameLicense } from '../../core/feature/game/model/game.license.entity';
 import { GamePaymentAttempt, GamePaymentAttemptStatus } from '../../core/feature/game/model/game.payment.attempt.entity';
 import { isGameVersionSupported } from '../../core/feature/game/model/game.version.entity';
+import { type AdminSort, DirectorySort } from './admin.directory.sort.dto';
 
 export class GetAdminAcquisitionListQueryDto extends GetListRequestQueryParamsDto {
+
+	@DirectorySort('acquisition')
+	sort?: AdminSort<'acquisition'>;
 
 	@ApiPropertyOptional({ enum: GameAcquisitionMechanism, enumName: 'GameAcquisitionMechanism' })
 	@IsOptional()
@@ -36,6 +40,9 @@ export class GetAdminAcquisitionListQueryDto extends GetListRequestQueryParamsDt
 
 export class GetAdminPaymentAttemptListQueryDto extends GetListRequestQueryParamsDto {
 
+	@DirectorySort('paymentAttempt')
+	sort?: AdminSort<'paymentAttempt'>;
+
 	@ApiPropertyOptional({ enum: GamePaymentAttemptStatus, enumName: 'GamePaymentAttemptStatus' })
 	@IsOptional()
 	@IsEnum(GamePaymentAttemptStatus)
@@ -44,6 +51,9 @@ export class GetAdminPaymentAttemptListQueryDto extends GetListRequestQueryParam
 }
 
 export class GetAdminLicenseListQueryDto extends GetListRequestQueryParamsDto {
+
+	@DirectorySort('license')
+	sort?: AdminSort<'license'>;
 
 	@ApiPropertyOptional({ enum: ['active', 'scheduled', 'expired'] })
 	@IsOptional()

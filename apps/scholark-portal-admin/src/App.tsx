@@ -93,6 +93,7 @@ const navigation = [
 		label: 'Education',
 		items: [
 			{ label: 'Institutions', path: '/institutions', icon: Building2 },
+			{ label: 'Section listings', path: '/section-game-listings', icon: Gamepad2 },
 			{ label: 'Instructors', path: '/instructors', icon: Users },
 			{ label: 'Acquisition codes', path: '/acquisition-codes', icon: TicketCheck },
 		],
@@ -116,7 +117,7 @@ const navigation = [
 	},
 ];
 
-const educationWorkflowPaths = ['/institutions', '/courses', '/sections', '/section-game-listings'];
+const educationWorkflowPaths = ['/institutions', '/courses', '/sections'];
 
 function isEducationWorkflow(pathname: string) {
 	return educationWorkflowPaths.some((path) => pathname === path || pathname.startsWith(path + '/'));
@@ -182,11 +183,11 @@ function AdminDashboard() {
 			</div>
 			<section aria-labelledby="admin-attention-title" className="detail-section">
 				<h2 id="admin-attention-title">Needs attention</h2>
-				{Object.keys(counts).length < attentionQueues.length && <p role="status">Loading queue counts…</p>}
+				<span className="sr-only" role="status">{Object.keys(counts).length < attentionQueues.length ? 'Loading queue counts…' : 'Queue counts loaded'}</span>
 				<ul className="related-record-list">
 					{attentionQueues.map(({ label, path }) => {
 						const count = counts[path];
-						return <li key={path}><Link to={path}>{label}</Link>{count !== undefined && <small>{count ?? 'Count unavailable'}</small>}</li>;
+						return <li key={path}><Link to={path}>{label}</Link><small className="queue-count">{count === undefined ? '…' : count ?? 'Count unavailable'}</small></li>;
 					})}
 				</ul>
 			</section>
@@ -345,7 +346,7 @@ class AdminPageErrorBoundary extends Component<{ children: ReactNode }, { failed
 const sidebarPreferenceKey = 'scholark-admin-sidebar-collapsed';
 
 function AdminShell({ user }: { user: AdminUser }) {
-	const { pathname, hash } = useLocation();
+	const { pathname, search, hash } = useLocation();
 	const [isCollapsed, setCollapsed] = useState(() => {
 		try {
 			return localStorage.getItem(sidebarPreferenceKey) === 'true';
@@ -358,6 +359,7 @@ function AdminShell({ user }: { user: AdminUser }) {
 	const dialogRef = useRef<HTMLDialogElement>(null);
 	const contentRef = useRef<HTMLElement>(null);
 	const previousPath = useRef(pathname);
+	const returnRows = useRef(new Map<string, { href: string; top: number }>());
 	const normalizedPath = pathname.replace(/\/+$/, '') || '/';
 	const rootPath = `/${normalizedPath.split('/')[1] ?? ''}`;
 	const activePage = pageDescriptions[normalizedPath] ?? pageDescriptions[rootPath];
@@ -374,8 +376,32 @@ function AdminShell({ user }: { user: AdminUser }) {
 		previousPath.current = pathname;
 		dialogRef.current?.close();
 		contentRef.current?.focus({ preventScroll: true });
-		if (!hash) window.scrollTo(0, 0);
-	}, [hash, pathname]);
+		if (hash) return;
+		const key = pathname + search;
+		const saved = returnRows.current.get(key);
+		const main = contentRef.current;
+		window.scrollTo(0, 0);
+		if (!saved || !main) return;
+		returnRows.current.delete(key);
+		function restore() {
+			const link = Array.from(main!.querySelectorAll<HTMLAnchorElement>('a[href]')).find((item) => item.href === saved!.href);
+			const target = link?.closest('details')?.querySelector('summary') ?? link;
+			if (!target?.offsetHeight) return false;
+			window.scrollBy(0, target.getBoundingClientRect().top - saved!.top);
+			target.focus({ preventScroll: true });
+			return true;
+		}
+		if (restore()) return;
+		const observer = new MutationObserver(() => {
+			if (restore() || main.querySelector('.empty-state, .inline-error')) observer.disconnect();
+		});
+		observer.observe(main, { childList: true, subtree: true });
+		const timeout = window.setTimeout(() => observer.disconnect(), 10000);
+		return () => {
+			window.clearTimeout(timeout);
+			observer.disconnect();
+		};
+	}, [hash, pathname, search]);
 
 	useEffect(() => {
 		const desktop = window.matchMedia('(min-width: 1025px)');
@@ -433,7 +459,13 @@ function AdminShell({ user }: { user: AdminUser }) {
 					</div>
 					<AdminQuickFind/>
 				</header>
-				<main className="main-content" id="main-content" ref={contentRef} tabIndex={-1}>
+				<main className="main-content" id="main-content" ref={contentRef} tabIndex={-1} onClickCapture={(event) => {
+					if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+					const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('.table-frame a[href], .game-availability-rows a[href]') : null;
+					if (!link || link.target || link.origin !== location.origin || link.pathname === pathname) return;
+					const trigger = link.closest('details')?.querySelector('summary') ?? link;
+					returnRows.current.set(pathname + search, { href: link.href, top: trigger.getBoundingClientRect().top });
+				}}>
 					{logoutError && !isNavigationOpen && <p className="session-error" role="alert">{logoutError}</p>}
 					<AdminPageErrorBoundary key={pathname}>
 						<Suspense fallback={<div className="detail-loading route-loading" role="status">Loading {activeTitle.toLowerCase()}…</div>}>
