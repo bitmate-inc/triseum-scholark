@@ -9,8 +9,8 @@ import { GetOneQueryData } from '../../../../../lib/entity/query/get.one.query';
 import { GetListFilterByDto } from '../../../../../lib/entity/query/query.dto';
 import { StaticFactory } from '../../../../../lib/factory/static.factory';
 import { sectionListingAvailabilityFilter } from '../../education/model/section.game.availability';
-import { SectionGameGradingRule } from '../../education/model/section.game.grading.rule.entity';
 import { SectionGameListing } from '../../education/model/section.game.listing.entity';
+import { SectionGameGradingRule } from '../../grading/model/section.game.grading.rule.entity';
 import { normalizeCatalogSearchQuery } from './catalog.search';
 
 export class GetCatalogSectionGameListingListFilterByDto extends GetListFilterByDto {
@@ -142,21 +142,12 @@ export class GetCatalogSectionGameListingQuery {
 
 		addSectionGameListingRelations(queryBuilder);
 
-		const currentDate = new Date();
 		queryBuilder.where({ id: data.filterBy.id });
 		if (data.includePreviousInviteTerms) {
-			// Historical invitations keep their original publication terms.
-			queryBuilder.andWhere({
-				endAt: { $gt: currentDate },
-				$or: [{ licenseEndAt: null }, { licenseEndAt: { $gt: currentDate } }],
-				publishedAt: { $lte: currentDate },
-				revisionOf: { $ne: null },
-				startAt: { $lte: currentDate },
-			});
-		} else {
-			const { sql, parameters } = sectionListingAvailabilityFilter('"sectionGameListing"', currentDate);
-			queryBuilder.andWhere(sql, parameters);
+			queryBuilder.andWhere({ revisionOf: { $ne: null } });
 		}
+		const { sql, parameters } = sectionListingAvailabilityFilter('"sectionGameListing"', new Date(), data.includePreviousInviteTerms);
+		queryBuilder.andWhere(sql, parameters);
 
 		const sectionGameListing = await queryBuilder.getSingleResult();
 		const gradingRule = sectionGameListing

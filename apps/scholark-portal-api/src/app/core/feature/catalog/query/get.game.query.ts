@@ -8,6 +8,7 @@ import { GetOneFilterByDto, IncludeDto } from '../../../../../lib/entity/query/q
 import { StaticFactory } from '../../../../../lib/factory/static.factory';
 import { Game } from '../../game/model/game.entity';
 import { GameVersion } from '../../game/model/game.version.entity';
+import { getListingAvailability } from '../../game/model/listing.availability';
 import { PublicGameListing } from '../../game/model/public.game.listing.entity';
 
 export class GetGameFilterByDto extends GetOneFilterByDto {
@@ -98,7 +99,7 @@ export class GetGameQuery {
 		const publicListingList = (await this.publicListingRepository.find(
 			{ revisionOf: null, gameVersion: { $in: gameVersionList } },
 			{ populate: ['priceGroupList.languageList'] },
-		)).filter((listing) => listing.canBeAcquired(currentDate));
+		)).filter((listing) => getListingAvailability(listing, currentDate).state === 'live');
 
 		return GetGameQueryResult.create({ 
 			game, gameVersionList, publicListingList

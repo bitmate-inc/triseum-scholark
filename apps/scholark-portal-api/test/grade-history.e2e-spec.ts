@@ -1,19 +1,19 @@
 import { EntityManager, MikroORM } from '@mikro-orm/postgresql';
 
+import { acquisitionRevenueCte } from '../src/app/core/feature/acquisition/query/acquisition.revenue.sql';
 import { ExtendAdminSectionGameLicensesCommand } from '../src/app/core/feature/admin/command/extend.admin.section.game.licenses.command';
-import { CalculateGameLicenseGradeCommand } from '../src/app/core/feature/education/command/calculate.game.license.grade.command';
-import { GameGradeResult } from '../src/app/core/feature/education/model/game.grade.result.entity';
-import { SectionGameGradingRule } from '../src/app/core/feature/education/model/section.game.grading.rule.entity';
-import { findEffectiveGradeResults } from '../src/app/core/feature/education/query/find.effective.grade.results';
 import { GetInstructorSectionQuery } from '../src/app/core/feature/education/query/get.instructor.portal.query';
 import { GetInstructorProgressStatisticsQuery } from '../src/app/core/feature/education/query/get.instructor.progress.statistics.query';
 import { getListingAcquisitionCodes } from '../src/app/core/feature/education/query/get.listing.acquisition.codes';
-import { GameGradeResultRepository } from '../src/app/core/feature/education/repository/game.grade.result.repository';
-import { SectionGameGradingRuleRepository } from '../src/app/core/feature/education/repository/section.game.grading.rule.repository';
 import { GameLicense } from '../src/app/core/feature/game/model/game.license.entity';
-import { GameProgressSnapshot } from '../src/app/core/feature/game/model/game.progress.snapshot.entity';
-import { acquisitionRevenueCte } from '../src/app/core/feature/game/query/acquisition.revenue.sql';
-import { GameProgressSnapshotRepository } from '../src/app/core/feature/game/repository/game.progress.snapshot.repository';
+import { GameProgressSnapshot } from '../src/app/core/feature/gameplay/model/game.progress.snapshot.entity';
+import { GameProgressSnapshotRepository } from '../src/app/core/feature/gameplay/repository/game.progress.snapshot.repository';
+import { CalculateGameLicenseGradeCommand } from '../src/app/core/feature/grading/command/calculate.game.license.grade.command';
+import { GameGradeResult } from '../src/app/core/feature/grading/model/game.grade.result.entity';
+import { SectionGameGradingRule } from '../src/app/core/feature/grading/model/section.game.grading.rule.entity';
+import { findEffectiveGradeResults } from '../src/app/core/feature/grading/query/find.effective.grade.results';
+import { GameGradeResultRepository } from '../src/app/core/feature/grading/repository/game.grade.result.repository';
+import { SectionGameGradingRuleRepository } from '../src/app/core/feature/grading/repository/section.game.grading.rule.repository';
 import { GetPublisherRevenueReportQuery } from '../src/app/core/feature/publisher/query/get.publisher.revenue.report.query';
 import { GetPublisherUsageReportQuery } from '../src/app/core/feature/publisher/query/get.publisher.usage.report.query';
 import { MikroOrmTransactionContext } from '../src/lib/database/mikro.orm.transaction.context';

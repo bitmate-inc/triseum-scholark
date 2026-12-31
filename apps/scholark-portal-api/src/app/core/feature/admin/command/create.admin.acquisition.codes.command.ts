@@ -1,8 +1,8 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 
+import { GameAcquisitionEventActorType } from '../../acquisition/model/game.acquisition.event.entity';
 import { SectionGameListingRepository } from '../../education/repository/section.game.listing.repository';
 import { AcquisitionCodeIssuer } from '../../education/service/acquisition.code.issuer';
-import { GameAcquisitionEventActorType } from '../../game/model/game.acquisition.event.entity';
 import { UserEntityRepository } from '../../user/repository/user.entity.repository';
 
 export interface CreateAdminAcquisitionCodesCommandData {

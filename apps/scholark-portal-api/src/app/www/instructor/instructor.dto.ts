@@ -26,40 +26,60 @@ import {
 } from 'class-validator';
 
 import type { Course } from '../../core/feature/education/model/course.entity';
-import {
-	type GameGradeActivityProgress,
-	type GameGradeProgress,
-	type GameGradeResultContent,
-	type GameGradeSectionResult,
-} from '../../core/feature/education/model/game.grade.result.entity';
 import { Instructor } from '../../core/feature/education/model/instructor.entity';
 import { Section } from '../../core/feature/education/model/section.entity';
 import { getSectionListingAvailability } from '../../core/feature/education/model/section.game.availability';
-import { SectionGameGradingMethod, SectionGameGradingRule } from '../../core/feature/education/model/section.game.grading.rule.entity';
 import { SectionGameListing,SectionGameListingDesignatedPayor  } from '../../core/feature/education/model/section.game.listing.entity';
-import {
-	type EffectiveGradeResult,
-	type GradeCalculationState,
-	gradeCalculationState
-} from '../../core/feature/education/query/find.effective.grade.results';
 import type {
 	GetInstructorSectionListResult,
 	GetInstructorSectionResult,
 	InstructorListingCounts
 } from '../../core/feature/education/query/get.instructor.portal.query';
-import { resolveGradingStructure } from '../../core/feature/education/service/resolve.grade.progress';
 import { GameLicense } from '../../core/feature/game/model/game.license.entity';
-import {
-	type GameProgressSection,
-	GameProgressSnapshot,
-	type GameProgressSummary,
-} from '../../core/feature/game/model/game.progress.snapshot.entity';
 import type {
 	GameProgressMetricDefinition,
 	GameProgressSectionDefinition,
 	GameProgressStructure,
 } from '../../core/feature/game/model/game.progress.structure';
+import {
+	type GameProgressSection,
+	GameProgressSnapshot,
+	type GameProgressSummary,
+} from '../../core/feature/gameplay/model/game.progress.snapshot.entity';
+import {
+	type GameGradeActivityProgress,
+	type GameGradeProgress,
+	type GameGradeResultContent,
+	type GameGradeSectionResult,
+} from '../../core/feature/grading/model/game.grade.result.entity';
+import { SectionGameGradingMethod, SectionGameGradingRule } from '../../core/feature/grading/model/section.game.grading.rule.entity';
+import {
+	type EffectiveGradeResult,
+	type GradeCalculationState,
+	gradeCalculationState
+} from '../../core/feature/grading/query/find.effective.grade.results';
+import { resolveGradingStructure } from '../../core/feature/grading/service/resolve.grade.progress';
 import { MoneyDto } from '../catalog/game.dto';
+import { PortalListQueryDto, PortalListResponseDto } from '../portal.list.dto';
+
+export class InstructorSectionListQueryDto extends PortalListQueryDto {
+
+	@ApiPropertyOptional({ format: 'uuid' })
+	@IsOptional()
+	@IsUUID()
+	sectionId?: string;
+
+	@ApiPropertyOptional()
+	@IsOptional()
+	@IsString()
+	search?: string;
+
+	@ApiPropertyOptional({ enum: ['all', 'current', 'upcoming', 'previous'] })
+	@IsOptional()
+	@IsIn(['all', 'current', 'upcoming', 'previous'])
+	term?: 'all' | 'current' | 'upcoming' | 'previous';
+
+}
 
 class GradePointRangeDto {
 
@@ -513,13 +533,14 @@ export class InstructorSectionListItemResponseDto {
 
 }
 
-export class InstructorSectionListResponseDto {
+export class InstructorSectionListResponseDto extends PortalListResponseDto {
 
 	@ApiProperty({ type: [InstructorSectionListItemResponseDto] })
 	sectionList!: InstructorSectionListItemResponseDto[];
 
 	static fromQueryResult(result: GetInstructorSectionListResult): InstructorSectionListResponseDto {
 		return {
+			totalItemCount: result.totalItemCount,
 			sectionList: result.sectionList.map((section) => InstructorSectionListItemResponseDto.fromEntity(
 				section,
 				result.sectionGameListingList.filter((listing) => listing.section.id === section.id),

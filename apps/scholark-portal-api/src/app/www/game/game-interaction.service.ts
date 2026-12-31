@@ -1,8 +1,8 @@
 import { Injectable, PayloadTooLargeException } from '@nestjs/common';
 
-import { SaveGameProgressCommand } from '../../core/feature/game/command/save.game.progress.command';
-import { SaveGameStateCommand } from '../../core/feature/game/command/save.game.state.command';
-import { GameStateRepository } from '../../core/feature/game/repository/game.state.repository';
+import { SaveGameProgressCommand } from '../../core/feature/gameplay/command/save.game.progress.command';
+import { SaveGameStateCommand } from '../../core/feature/gameplay/command/save.game.state.command';
+import { GameStateRepository } from '../../core/feature/gameplay/repository/game.state.repository';
 import type { GameProgressSnapshotDto, GameStateDto } from './game-interaction.dto';
 import { GameLaunchSessionService } from './game-launch-session.service';
 

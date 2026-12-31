@@ -14,6 +14,7 @@ import { GameLicense } from '../../core/feature/game/model/game.license.entity';
 import { isGameVersionSupported } from '../../core/feature/game/model/game.version.entity';
 import { GetGameAgreementQuery } from '../../core/feature/game/query/get.game.agreement.query';
 import { GameLicenseRepository } from '../../core/feature/game/repository/game.license.repository';
+import { GameVersionRepository } from '../../core/feature/game/repository/game.version.repository';
 import { RedisClient } from '../../core/infrastructure/redis/redis.module';
 
 const launchAudience = 'scholark-game-launch';
@@ -40,7 +41,7 @@ type GameLaunchTicketClaims = {
 };
 
 export type GameContentLicense = Pick<GameLicense, 'id' | 'isActive'> & {
-	gameVersion: Pick<GameLicense['gameVersion'], 'id' | 'runUrl' | 'publisherVersion' | 'supportedUntil' | 'editRevision' | 'runtimeHistory' | 'progressStructure'>;
+	gameVersion: Pick<GameLicense['gameVersion'], 'id' | 'runUrl' | 'publisherVersion' | 'supportedUntil' | 'editRevision' | 'progressStructure'>;
 };
 
 @Injectable()
@@ -53,6 +54,7 @@ export class GameLaunchSessionService {
 		@Inject(authConfig.KEY) private readonly auth: ConfigType<typeof authConfig>,
 		@Inject(RedisClient()) private readonly redisClient: RedisClientType,
 		private readonly documents: GetGameAgreementQuery,
+		private readonly gameVersionRepository: GameVersionRepository,
 	) {}
 
 	async exchangeLaunchTicket(launchTicket: string): Promise<{ license: GameLicense; sessionToken: string; sessionTtlSeconds: number }> {
@@ -152,7 +154,9 @@ export class GameLaunchSessionService {
 			throw new UnauthorizedException('Game license is unavailable');
 		}
 
-		const runtime = license!.gameVersion.runtimeHistory?.find(({ revision }) => revision === (session.runtimeRevision ?? 0));
+		const revision = session.runtimeRevision ?? 0;
+		if (revision === (license!.gameVersion.editRevision ?? 0)) return license!;
+		const runtime = await this.gameVersionRepository.findRuntimeRevision(session.gameVersionId, revision);
 		if (runtime?.runUrl) {
 			// Return a request-local view without dirtying the managed version entity.
 			const version = Object.assign(Object.create(license!.gameVersion), {
@@ -161,7 +165,7 @@ export class GameLaunchSessionService {
 			});
 			return Object.assign(Object.create(license!), { gameVersion: version });
 		}
-		return license!;
+		throw new UnauthorizedException('Game session runtime is unavailable');
 	}
 
 	getLicensedUpstream(license: GameContentLicense): URL {

@@ -7,7 +7,7 @@ import {
 import { SectionGameListing } from '../../core/feature/education/model/section.game.listing.entity';
 import type { GetInstructorSectionResult } from '../../core/feature/education/query/get.instructor.portal.query';
 import { GameLicense } from '../../core/feature/game/model/game.license.entity';
-import { GameProgressSnapshot } from '../../core/feature/game/model/game.progress.snapshot.entity';
+import { GameProgressSnapshot } from '../../core/feature/gameplay/model/game.progress.snapshot.entity';
 import { InstructorSectionResponseDto } from './instructor.dto';
 
 function createLicense(

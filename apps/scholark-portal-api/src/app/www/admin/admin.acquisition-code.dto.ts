@@ -10,6 +10,7 @@ import {
 } from 'class-validator';
 
 import { GetListRequestQueryParamsDto } from '../../../lib/http/request-query.dto';
+import { GameAcquisitionEvent } from '../../core/feature/acquisition/model/game.acquisition.event.entity';
 import {
 	adminAcquisitionCodeStatuses,
 	type GetAdminAcquisitionCodeListQueryData,
@@ -18,7 +19,6 @@ import {
 import { AcquisitionCode } from '../../core/feature/education/model/acquisition.code.entity';
 import { AcquisitionCodeRedemption } from '../../core/feature/education/model/acquisition.code.redemption.entity';
 import { decryptAcquisitionCode } from '../../core/feature/education/model/acquisition.code.util';
-import { GameAcquisitionEvent } from '../../core/feature/game/model/game.acquisition.event.entity';
 import { AdminAcquisitionEventResponseDto } from './admin.billing.dto';
 import { type AdminSort, DirectorySort } from './admin.directory.sort.dto';
 

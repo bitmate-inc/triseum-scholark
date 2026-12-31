@@ -8,8 +8,8 @@ import {
 	GameAcquisitionEvent,
 	GameAcquisitionEventActorType,
 	GameAcquisitionEventType
-} from '../../game/model/game.acquisition.event.entity';
-import { GameAcquisitionEventRepository } from '../../game/repository/game.acquisition.event.repository';
+} from '../../acquisition/model/game.acquisition.event.entity';
+import { GameAcquisitionEventRepository } from '../../acquisition/repository/game.acquisition.event.repository';
 import type { User } from '../../user/model/user.entity';
 import {
 	digestAcquisitionCode,

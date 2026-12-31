@@ -22,7 +22,7 @@ import type {
 	GameProgressMetricMap,
 	GameProgressSection,
 	GameProgressSummary,
-} from '../../core/feature/game/model/game.progress.snapshot.entity';
+} from '../../core/feature/gameplay/model/game.progress.snapshot.entity';
 
 export class GamePlayEventDto {
 

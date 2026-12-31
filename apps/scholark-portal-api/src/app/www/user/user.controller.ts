@@ -22,16 +22,15 @@ import {
 	ApiCookieAuth,
 	ApiCreatedResponse,
 	ApiOkResponse,
-	ApiQuery,
 	ApiTags,
 } from '@nestjs/swagger';
 
 import { ChangePasswordCommand, ChangePasswordCommandData } from '../../core/feature/account/command/auth/change.password.command';
+import { RevalidateGamePaymentAttemptCommand } from '../../core/feature/acquisition/command/revalidate.game.payment.attempt.command';
+import { GetUserCheckoutStatusQuery } from '../../core/feature/acquisition/query/get.user.checkout.status.query';
+import { GetUserPaymentAttemptListQuery } from '../../core/feature/acquisition/query/get.user.payment.attempt.list.query';
 import { GetUserLibraryQuery } from '../../core/feature/catalog/query/get.user.library.query';
 import { CreateGameLaunchTicketCommand, CreateGameLaunchTicketCommandData } from '../../core/feature/game/command/create.game.launch.ticket.command';
-import { RevalidateGamePaymentAttemptCommand } from '../../core/feature/game/command/revalidate.game.payment.attempt.command';
-import { GetUserCheckoutStatusQuery } from '../../core/feature/game/query/get.user.checkout.status.query';
-import { GetUserPaymentAttemptListQuery } from '../../core/feature/game/query/get.user.payment.attempt.list.query';
 import { UpdateUserCommand, UpdateUserCommandData } from '../../core/feature/user/command/update.user.command';
 import { User } from '../../core/feature/user/model/user.entity';
 import { GetUserQuery, GetUserQueryData } from '../../core/feature/user/query/get.user.query';
@@ -44,10 +43,11 @@ import {
 	GameCheckoutStatusResponseDto,
 	GameLaunchResponseDto,
 	UpdateProfileRequestDto,
+	UserPaymentAttemptListQueryDto,
 	UserPaymentAttemptListResponseDto,
 	UserPaymentAttemptResponseDto,
 } from './user.dto';
-import { UserLibraryResponseDto } from './user.library.dto';
+import { UserLibraryQueryDto, UserLibraryResponseDto } from './user.library.dto';
 
 @ApiTags('Current User')
 @ApiCookieAuth()
@@ -68,18 +68,15 @@ export class UserController {
 	}
 
 	@Get('library')
-	@ApiQuery({ name: 'scope', enum: ['section'], required: false })
-	@ApiQuery({ name: 'view', enum: ['summary'], required: false })
 	@ApiOkResponse({ type: UserLibraryResponseDto })
 	async getLibrary(
 		@AuthSession() session: AuthSessionData,
-		@Query('scope') scope?: string,
-		@Query('view') view?: string,
+		@Query() query: UserLibraryQueryDto,
 	): Promise<UserLibraryResponseDto> {
-		return UserLibraryResponseDto.fromQueryResult(
-			await this.getUserLibraryQuery.execute(session.user.id, scope === 'section', undefined, view === 'summary'),
-			view === 'summary',
+		const { itemList, ...metadata } = await this.getUserLibraryQuery.getList(
+			session.user.id, query.scope === 'section', query.view === 'summary', query.page, query.institutionId,
 		);
+		return { ...UserLibraryResponseDto.fromQueryResult(itemList, query.view === 'summary'), ...metadata };
 	}
 
 	@Get('library/:licenseId')
@@ -171,14 +168,19 @@ export class UserController {
 	}
 
 	@Get('payment-attempts')
-	@ApiQuery({ name: 'scope', enum: ['section'], required: false })
 	@ApiOkResponse({ type: UserPaymentAttemptListResponseDto })
 	async getPaymentAttempts(
 		@AuthSession() session: AuthSessionData,
-		@Query('scope') scope?: string,
+		@Query() query: UserPaymentAttemptListQueryDto,
 	): Promise<UserPaymentAttemptListResponseDto> {
-		const attemptList = await this.getUserPaymentAttemptListQuery.execute(session.user.id, scope === 'section');
-		return { itemList: attemptList.map(UserPaymentAttemptResponseDto.fromEntity) };
+		const { attemptList, totalItemCount, selectedAttempt } = await this.getUserPaymentAttemptListQuery.execute(
+			session.user.id, query.scope === 'section', query.page, query.attemptId,
+		);
+		return {
+			itemList: attemptList.map(UserPaymentAttemptResponseDto.fromEntity),
+			totalItemCount,
+			selectedAttempt: selectedAttempt && UserPaymentAttemptResponseDto.fromEntity(selectedAttempt),
+		};
 	}
 
 	@Post('payment-attempts/:id/revalidate')

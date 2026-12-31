@@ -3,6 +3,7 @@ import { HEADERS_METADATA, METHOD_METADATA } from '@nestjs/common/constants';
 
 import { CreateGameLaunchTicketCommand } from '../../core/feature/game/command/create.game.launch.ticket.command';
 import { UserController } from './user.controller';
+import { UserPaymentAttemptListQueryDto } from './user.dto';
 
 describe(UserController.name, () => {
 	it('authorizes launch through a non-cacheable POST route', () => {
@@ -44,7 +45,7 @@ describe(UserController.name, () => {
 	});
 
 	it('lists payment attempts for only the authenticated user', async () => {
-		const paymentAttemptQuery = { execute: jest.fn().mockResolvedValue([]) };
+		const paymentAttemptQuery = { execute: jest.fn().mockResolvedValue({ attemptList: [] }) };
 		const controller = new UserController(
 			{} as never,
 			{} as never,
@@ -56,11 +57,11 @@ describe(UserController.name, () => {
 			{} as never,
 		);
 
-		await expect(controller.getPaymentAttempts({ user: { id: 'user-id' } } as never))
+		await expect(controller.getPaymentAttempts({ user: { id: 'user-id' } } as never, new UserPaymentAttemptListQueryDto()))
 			.resolves.toEqual({ itemList: [] });
-		expect(paymentAttemptQuery.execute).toHaveBeenCalledWith('user-id', false);
-		await controller.getPaymentAttempts({ user: { id: 'user-id' } } as never, 'section');
-		expect(paymentAttemptQuery.execute).toHaveBeenLastCalledWith('user-id', true);
+		expect(paymentAttemptQuery.execute).toHaveBeenCalledWith('user-id', false, undefined, undefined);
+		await controller.getPaymentAttempts({ user: { id: 'user-id' } } as never, Object.assign(new UserPaymentAttemptListQueryDto(), { scope: 'section', limit: 10, offset: 20 }));
+		expect(paymentAttemptQuery.execute).toHaveBeenLastCalledWith('user-id', true, { limit: 10, offset: 20 }, undefined);
 	});
 
 	it('revalidates using the authenticated user identity', async () => {

@@ -17,6 +17,8 @@ import { Link, useRouter } from "../../../../i18n/navigation";
 import { useAuthGetSessionQuery } from "../../../api/client/api/generated-api";
 import type { AppDispatch } from "../../../api/client/store/store";
 import { refreshUserAccess } from "../../../auth/client/lib/refresh-user-access";
+import { portalPageSize,PortalPagination } from "../../../layout/client/component/portal-pagination";
+import { isPortalId } from "../../../layout/shared/model/portal-id";
 import {
 	type PaymentAttempt,
 	useGetPaymentAttemptsQuery,
@@ -43,7 +45,10 @@ export function BillingPageContent({ attemptId }: { attemptId?: string }) {
 	const router = useRouter();
 	const session = useAuthGetSessionQuery();
 	const dispatch = useDispatch<AppDispatch>();
-	const { data, error, isFetching, isLoading, refetch, fulfilledTimeStamp } = useGetPaymentAttemptsQuery(undefined, { skip: !session.data });
+	const [offset, setOffset] = useState(0);
+	const { currentData, data: previousData, error, isFetching, refetch, fulfilledTimeStamp } = useGetPaymentAttemptsQuery(
+		{ limit: portalPageSize, offset, attemptId: attemptId && isPortalId(attemptId) ? attemptId : undefined }, { skip: !session.data },
+	);
 	const [revalidate, revalidation] = useRevalidatePaymentAttemptMutation();
 	const [feedback, setFeedback] = useState<{ attemptId: string; message: string }>();
 
@@ -79,8 +84,9 @@ export function BillingPageContent({ attemptId }: { attemptId?: string }) {
 		return <main className={styles.page}><div className={styles.state}><RefreshCw className={styles.spin} aria-hidden="true"/><p>{t("loadingHistory")}</p></div></main>;
 	}
 
+	const data = currentData ?? (isFetching ? previousData : undefined);
 	const attemptList = data?.itemList ?? [];
-	const selectedAttempt = attemptList.find((attempt) => attempt.id === attemptId);
+	const selectedAttempt = attemptList.find((attempt) => attempt.id === attemptId) ?? data?.selectedAttempt;
 	const visibleAttemptList = selectedAttempt
 		? [selectedAttempt, ...attemptList.filter((attempt) => attempt !== selectedAttempt)]
 		: attemptList;
@@ -95,16 +101,16 @@ export function BillingPageContent({ attemptId }: { attemptId?: string }) {
 
 			{isFetching && data && <p role="status">{t("loadingPayments")}</p>}
 			{error && data && <p role="alert">{t("refreshFailed", { date: fulfilledTimeStamp ? formatDate(new Date(fulfilledTimeStamp).toISOString(), locale) : "" })} <button type="button" className={styles.textButton} onClick={() => void refetch()}>{t("tryAgain")}</button></p>}
-			{isLoading ? (
+			{isFetching && !data ? (
 				<div className={styles.state}><RefreshCw className={styles.spin} aria-hidden="true"/><p>{t("loadingPayments")}</p></div>
 			) : error && !data ? (
 				<div className={styles.state} role="alert"><AlertCircle aria-hidden="true"/><h2>{t("unavailable")}</h2><p>{t("loadFailed")}</p><button className={styles.textButton} onClick={() => void refetch()} type="button">{t("tryAgain")}</button></div>
-			) : attemptList.length === 0 ? (
+			) : !data?.totalItemCount && !selectedAttempt ? (
 				<div className={styles.state}><CreditCard aria-hidden="true"/><h2>{t("noAttempts")}</h2><p>{t("noAttemptsDescription")}</p></div>
 			) : (
 				<section className={styles.history} aria-label={t("attemptsLabel")}>
-					<div className={styles.historyHeading}><h2>{t("history")}</h2><span>{t("paymentCount", { count: attemptList.length })}</span></div>
-					<div className={styles.list}>
+					<div className={styles.historyHeading}><h2>{t("history")}</h2><span>{t("paymentCount", { count: data?.totalItemCount ?? 0 })}</span></div>
+					<div className={styles.list} aria-busy={isFetching}>
 						{visibleAttemptList.map((attempt) => (
 							<article className={attempt === selectedAttempt ? `${styles.attempt} ${styles.selected}` : styles.attempt} key={attempt.id}>
 								<div className={styles.attemptIcon} aria-hidden="true">
@@ -137,6 +143,7 @@ export function BillingPageContent({ attemptId }: { attemptId?: string }) {
 					</div>
 				</section>
 			)}
+			<PortalPagination offset={offset} total={previousData?.totalItemCount ?? 0} onChange={setOffset} busy={isFetching}/>
 		</main>
 	);
 }

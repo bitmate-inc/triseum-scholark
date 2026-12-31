@@ -4,7 +4,7 @@ import {
 	NotFoundException
 } from '@nestjs/common';
 
-import { GameAcquisitionEventActorType } from '../../game/model/game.acquisition.event.entity';
+import { GameAcquisitionEventActorType } from '../../acquisition/model/game.acquisition.event.entity';
 import { getSectionListingAvailability } from '../model/section.game.availability';
 import { InstructorUserRepository } from '../repository/instructor.user.repository';
 import { SectionGameListingRepository } from '../repository/section.game.listing.repository';

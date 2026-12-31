@@ -12,9 +12,9 @@ export class MikroOrmUnitOfWork implements EntityUnitOfWorkInterface {
 		private readonly transactionContext: MikroOrmTransactionContext,
 	) {}
 
-	transactional<Result>(work: () => Promise<Result>): Promise<Result> {
+	transactional<Result>(work: (entityManager: EntityManager) => Promise<Result>): Promise<Result> {
 		return this.entityManager.transactional((transactionalEntityManager) =>
-			this.transactionContext.run(transactionalEntityManager, work),
+			this.transactionContext.run(transactionalEntityManager, () => work(transactionalEntityManager)),
 		);
 	}
 

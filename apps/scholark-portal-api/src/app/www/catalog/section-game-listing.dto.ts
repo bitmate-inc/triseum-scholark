@@ -11,9 +11,9 @@ import {
 	GetCatalogSectionGameListingListFilterByDto,
 	GetCatalogSectionGameListingListQueryResult,
 } from '../../core/feature/catalog/query/get.catalog.section-game-listing.query';
-import type { SectionGameGradingRule } from '../../core/feature/education/model/section.game.grading.rule.entity';
 import { SectionGameListing, SectionGameListingDesignatedPayor } from '../../core/feature/education/model/section.game.listing.entity';
 import type { GameProgressStructure } from '../../core/feature/game/model/game.progress.structure';
+import type { SectionGameGradingRule } from '../../core/feature/grading/model/section.game.grading.rule.entity';
 import { GameResponseDto, MoneyDto } from './game.dto';
 import { InstitutionResponseDto } from './institution.dto';
 

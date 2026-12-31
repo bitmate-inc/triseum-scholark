@@ -1,8 +1,8 @@
 
+import { GameAcquisitionMechanism } from '../app/core/feature/acquisition/model/game.acquisition.entity';
 import { EducationCatalogStatus } from '../app/core/feature/education/model/education.catalog.status';
-import { SectionGameGradingMethod } from '../app/core/feature/education/model/section.game.grading.rule.entity';
 import { SectionGameListingDesignatedPayor } from '../app/core/feature/education/model/section.game.listing.entity';
-import { GameAcquisitionMechanism } from '../app/core/feature/game/model/game.acquisition.entity';
+import { SectionGameGradingMethod } from '../app/core/feature/grading/model/section.game.grading.rule.entity';
 import { TaxonomyType } from '../app/core/feature/taxonomy/model/taxonomy.term.entity';
 import type {
 	AcquisitionCodeSeed,

@@ -21,7 +21,6 @@ import {
 	ApiTags,
 } from '@nestjs/swagger';
 
-import { CreateSectionGameGradingRuleCommand } from '../../core/feature/education/command/create.section.game.grading.rule.command';
 import { CreateSectionInviteCommand } from '../../core/feature/education/command/create.section.invite.command';
 import { EmailSectionAcquisitionLinkCommand } from '../../core/feature/education/command/email.section.acquisition.link.command';
 import { GetInstructorAcquisitionLinksQuery } from '../../core/feature/education/query/get.instructor.acquisition.links.query';
@@ -31,6 +30,7 @@ import {
 	GetInstructorSectionQuery,
 } from '../../core/feature/education/query/get.instructor.portal.query';
 import { GetInstructorProgressStatisticsQuery } from '../../core/feature/education/query/get.instructor.progress.statistics.query';
+import { CreateSectionGameGradingRuleCommand } from '../../core/feature/grading/command/create.section.game.grading.rule.command';
 import { AuthSession } from '../../core/infrastructure/auth/auth.decorator';
 import type { AuthSessionData } from '../../core/infrastructure/auth/model/auth.session.model';
 import { SessionAuthGuard } from '../auth/session.auth.guard';
@@ -40,6 +40,7 @@ import {
 	InstructorProfileResponseDto,
 	InstructorSectionGameGradingRuleResponseDto,
 	InstructorSectionInviteResponseDto,
+	InstructorSectionListQueryDto,
 	InstructorSectionListResponseDto,
 	InstructorSectionResponseDto,
 	InstructorSectionRosterQueryDto,
@@ -76,8 +77,13 @@ export class InstructorController {
 
 	@Get('sections')
 	@ApiOkResponse({ type: InstructorSectionListResponseDto })
-	async getSectionList(@AuthSession() session: AuthSessionData): Promise<InstructorSectionListResponseDto> {
-		const result = await this.getInstructorSectionListQuery.execute(session.user.id);
+	async getSectionList(
+		@AuthSession() session: AuthSessionData,
+		@Query() query: InstructorSectionListQueryDto,
+	): Promise<InstructorSectionListResponseDto> {
+		const result = await this.getInstructorSectionListQuery.execute(session.user.id, {
+			page: query.page, search: query.search, term: query.term, sectionId: query.sectionId,
+		});
 		return InstructorSectionListResponseDto.fromQueryResult(result);
 	}
 

@@ -4,9 +4,9 @@ import { Injectable } from '@nestjs/common';
 
 import { addOrderBy, addPagination } from '../../../../../lib/database/mikro.orm.query';
 import type { PaginationDto } from '../../../../../lib/entity/query/query.dto';
+import { GameAcquisitionEvent } from '../../acquisition/model/game.acquisition.event.entity';
 import { AcquisitionCode } from '../../education/model/acquisition.code.entity';
 import { AcquisitionCodeRedemption } from '../../education/model/acquisition.code.redemption.entity';
-import { GameAcquisitionEvent } from '../../game/model/game.acquisition.event.entity';
 import { adminOrderBy, type AdminSort } from './admin.directory.sort';
 
 export const adminAcquisitionCodeStatuses = ['active', 'expired', 'revoked', 'used'] as const;

@@ -15,13 +15,15 @@ export interface PaymentAttempt {
 
 interface PaymentAttemptListResponse {
 	itemList: PaymentAttempt[];
+	selectedAttempt?: PaymentAttempt;
+	totalItemCount: number;
 }
 
 const billingApi = api.injectEndpoints({
 	endpoints: (build) => ({
-		getPaymentAttempts: build.query<PaymentAttemptListResponse, void>({
+		getPaymentAttempts: build.query<PaymentAttemptListResponse, { limit: number; offset: number; attemptId?: string }>({
 			providesTags: ["PaymentAttempts"],
-			query: () => ({ url: "/api/v1/user/me/payment-attempts" }),
+			query: (params) => ({ url: "/api/v1/user/me/payment-attempts", params }),
 		}),
 		revalidatePaymentAttempt: build.mutation<{ checkoutUrl?: string; status: PaymentAttemptStatus }, string>({
 			invalidatesTags: ["PaymentAttempts"],

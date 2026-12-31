@@ -1,8 +1,8 @@
 import type { EntityManager } from '@mikro-orm/postgresql';
 
 import type { GameLicense } from '../../game/model/game.license.entity';
-import { GameProgressSnapshot, type GameProgressSnapshotContent } from '../../game/model/game.progress.snapshot.entity';
-import { SectionGameGradingMethod, type SectionGameGradingRule } from '../model/section.game.grading.rule.entity';
+import { GameProgressSnapshot, type GameProgressSnapshotContent } from '../../gameplay/model/game.progress.snapshot.entity';
+import { SectionGameGradingMethod, type SectionGameGradingRule } from '../../grading/model/section.game.grading.rule.entity';
 
 // The roster, its filters and library summaries use the same reported completion projection.
 export const progressProjectionSql = `
@@ -20,14 +20,18 @@ export const progressProjectionSql = `
 				THEN (progress.content #>> '{summary,completionPercent}')::numeric
 			WHEN progress.content #> '{summary,completed}' = 'true'::jsonb THEN 100
 			WHEN jsonb_typeof(progress.content->'sectionList') = 'array' AND progress.content->'sectionList' <> '[]'::jsonb THEN (
-				SELECT 100.0 * count(*) FILTER (WHERE EXISTS (
-					SELECT 1 FROM jsonb_array_elements(progress.content->'sectionList') AS level
-					WHERE level->>'sectionIndex' = definition->>'sectionIndex' AND level->'completed' = 'true'::jsonb
-				)) / NULLIF(count(*), 0)
+				SELECT 100.0 * count(won.section_index) / NULLIF(count(*), 0)
 				FROM jsonb_array_elements(version.progress_structure->'sectionList') AS definition
+				LEFT JOIN (
+					SELECT DISTINCT level->>'sectionIndex' AS section_index
+					FROM jsonb_array_elements(progress.content->'sectionList') AS level
+					WHERE level->'completed' = 'true'::jsonb
+				) AS won ON won.section_index = definition->>'sectionIndex'
 				WHERE definition->>'sectionIndex' NOT LIKE '%.%'
 			)
 		END AS completion
+		-- Keep the planner from inlining the section aggregate into each state comparison.
+		OFFSET 0
 	) AS metric ON true
 	LEFT JOIN LATERAL (
 		SELECT CASE

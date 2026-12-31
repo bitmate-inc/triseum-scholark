@@ -33,7 +33,7 @@ export class GameVersion {
 	@Property({ type: 'integer', default: 0 })
 	editRevision: number & Opt = 0;
 
-	@Property({ type: 'json', nullable: true, hidden: true })
+	@Property({ type: 'json', nullable: true, hidden: true, lazy: true })
 	runtimeHistory?: { revision: number; runUrl?: string | null; publisherVersion?: string; publishedAt?: string; effectiveUntil?: string; progressStructure?: GameProgressStructure }[];
 
 	@ManyToOne(() => Game, { deleteRule: 'cascade' })

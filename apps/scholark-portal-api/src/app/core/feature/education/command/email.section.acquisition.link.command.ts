@@ -17,7 +17,7 @@ import stripeConfig from '../../../../../config/stripe';
 import { MikroOrmUnitOfWork } from '../../../../../lib/database/mikro.orm.unit.of.work';
 import { MailerClient } from '../../../infrastructure/nodemailer/nodemailer.module';
 import { RedisClient } from '../../../infrastructure/redis/redis.module';
-import { GameAcquisitionEventActorType } from '../../game/model/game.acquisition.event.entity';
+import { GameAcquisitionEventActorType } from '../../acquisition/model/game.acquisition.event.entity';
 import { digestAcquisitionCode, digestAcquisitionRecipient } from '../model/acquisition.code.util';
 import { getSectionListingAvailability } from '../model/section.game.availability';
 import { SectionGameListingDesignatedPayor } from '../model/section.game.listing.entity';

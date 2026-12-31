@@ -18,7 +18,7 @@ import {
 	useGetLicensedGameDocumentsQuery
 } from "../../../game-documents/client/game-documents-api";
 import { ResourceList } from "../../../game-documents/client/resource-list";
-import { useGetUserLibraryQuery, useLaunchGameMutation } from "../api/library-api";
+import { useGetUserLibraryItemQuery, useLaunchGameMutation } from "../api/library-api";
 
 function pendingAgreement(error: unknown): Agreement | undefined {
 	if (!error || typeof error !== "object" || !("data" in error)) return;
@@ -29,7 +29,7 @@ function pendingAgreement(error: unknown): Agreement | undefined {
 export function RunGameView({ id }: { id: string }) {
 	const t = useTranslations("library");
 	const documentsText = useTranslations("gameDocuments");
-	const { data, error, isLoading, refetch } = useGetUserLibraryQuery();
+	const { data, error, isLoading, refetch } = useGetUserLibraryItemQuery(id);
 	const item = data?.itemList.find((libraryItem) => libraryItem.id === id && libraryItem.section);
 	const [createLaunchTicket, launch] = useLaunchGameMutation();
 	const documents = useGetLicensedGameDocumentsQuery(id, { skip: item?.status !== "active" });

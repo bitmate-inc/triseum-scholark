@@ -4,15 +4,15 @@ import { Injectable } from '@nestjs/common';
 
 import { addOrderBy, addPagination } from '../../../../../lib/database/mikro.orm.query';
 import type { PaginationDto } from '../../../../../lib/entity/query/query.dto';
+import { GameAcquisition, GameAcquisitionMechanism } from '../../acquisition/model/game.acquisition.entity';
+import { GameAcquisitionEvent } from '../../acquisition/model/game.acquisition.event.entity';
+import { GamePaymentAttempt, GamePaymentAttemptStatus } from '../../acquisition/model/game.payment.attempt.entity';
 import {
 	ASCII_CHARACTER_LIST,
 	DIACRITIC_CHARACTER_LIST,
 	normalizeCatalogSearchQuery,
 } from '../../catalog/query/catalog.search';
-import { GameAcquisition, GameAcquisitionMechanism } from '../../game/model/game.acquisition.entity';
-import { GameAcquisitionEvent } from '../../game/model/game.acquisition.event.entity';
 import { GameLicense } from '../../game/model/game.license.entity';
-import { GamePaymentAttempt, GamePaymentAttemptStatus } from '../../game/model/game.payment.attempt.entity';
 import { adminOrderBy, type AdminSort } from './admin.directory.sort';
 
 export type AdminLicenseStatus = 'active' | 'expired' | 'scheduled';

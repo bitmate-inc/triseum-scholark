@@ -19,10 +19,10 @@ import {
 	ApiTags,
 } from '@nestjs/swagger';
 
+import { CreateGameCheckoutCommand, CreateGameCheckoutCommandData } from '../../core/feature/acquisition/command/create.game.checkout.command';
 import { GetCatalogGameListQuery } from '../../core/feature/catalog/query/get.catalog.game.list.query';
 import { GetFeaturedGameListQuery } from '../../core/feature/catalog/query/get.featured.game.list.query';
 import { GetGameQuery } from '../../core/feature/catalog/query/get.game.query';
-import { CreateGameCheckoutCommand, CreateGameCheckoutCommandData } from '../../core/feature/game/command/create.game.checkout.command';
 import { AuthSession } from '../../core/infrastructure/auth/auth.decorator';
 import type { AuthSessionData } from '../../core/infrastructure/auth/model/auth.session.model';
 import { SessionAuthGuard } from '../auth/session.auth.guard';

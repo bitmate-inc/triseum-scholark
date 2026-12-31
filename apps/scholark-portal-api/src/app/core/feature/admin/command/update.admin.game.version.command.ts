@@ -40,7 +40,7 @@ export class UpdateAdminGameVersionCommand {
 		}
 
 		return this.unitOfWork.transactional(async () => {
-			const version = await this.gameVersionRepository.findOneBy({ id: versionId, game: gameId }, { lockMode: LockMode.PESSIMISTIC_WRITE });
+			const version = await this.gameVersionRepository.findOneBy({ id: versionId, game: gameId }, { lockMode: LockMode.PESSIMISTIC_WRITE, relations: { runtimeHistory: true } });
 			if (!version) {
 				throw new NotFoundException('Game version not found for this game.');
 			}

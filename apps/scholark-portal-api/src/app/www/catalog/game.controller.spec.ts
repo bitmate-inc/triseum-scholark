@@ -1,4 +1,4 @@
-import { CreateGameCheckoutCommand } from '../../core/feature/game/command/create.game.checkout.command';
+import { CreateGameCheckoutCommand } from '../../core/feature/acquisition/command/create.game.checkout.command';
 import { GameController } from './game.controller';
 import { GameAcquisitionRequestDto } from './game.dto';
 

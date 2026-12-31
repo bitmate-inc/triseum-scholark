@@ -1,4 +1,6 @@
 import { MikroOrmUnitOfWork } from '../../../../../lib/database/mikro.orm.unit.of.work';
+import { GameAcquisitionEventActorType, GameAcquisitionEventType } from '../../acquisition/model/game.acquisition.event.entity';
+import { GameAcquisitionEventRepository } from '../../acquisition/repository/game.acquisition.event.repository';
 import {
 	decryptAcquisitionCode,
 	digestAcquisitionCode,
@@ -8,8 +10,6 @@ import { SectionGameListingDesignatedPayor } from '../../education/model/section
 import { AcquisitionCodeRepository } from '../../education/repository/acquisition.code.repository';
 import { SectionGameListingRepository } from '../../education/repository/section.game.listing.repository';
 import { AcquisitionCodeIssuer } from '../../education/service/acquisition.code.issuer';
-import { GameAcquisitionEventActorType, GameAcquisitionEventType } from '../../game/model/game.acquisition.event.entity';
-import { GameAcquisitionEventRepository } from '../../game/repository/game.acquisition.event.repository';
 import { UserEntityRepository } from '../../user/repository/user.entity.repository';
 import { CreateAdminAcquisitionCodesCommand } from './create.admin.acquisition.codes.command';
 

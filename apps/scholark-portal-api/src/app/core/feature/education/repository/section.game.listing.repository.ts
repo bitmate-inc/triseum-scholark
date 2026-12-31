@@ -35,12 +35,12 @@ export class SectionGameListingRepository extends MikroOrmEntityRepository<Secti
 		return this.repository.find({ ...where, revisionOf: null });
 	}
 
-	async findForLicenseIssuance(id: string): Promise<SectionGameListing | undefined> {
+	async findForLicenseIssuance(id: string, historical = false): Promise<SectionGameListing | undefined> {
 		return (await this.repository.findOne(
 			{ id },
 			{
 				lockMode: LockMode.PESSIMISTIC_WRITE,
-				populate: ['section.institution', 'customization', 'gameVersion.game'],
+				populate: ['section.institution', 'customization', 'gameVersion.game', ...(historical ? ['gameVersion.runtimeHistory'] as const : [])],
 			},
 		)) ?? undefined;
 	}

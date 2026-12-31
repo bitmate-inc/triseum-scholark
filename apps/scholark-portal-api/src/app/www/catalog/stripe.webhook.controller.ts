@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 
-import { ProcessGamePaymentWebhookCommand } from '../../core/feature/game/command/process.game.payment.webhook.command';
+import { ProcessGamePaymentWebhookCommand } from '../../core/feature/acquisition/command/process.game.payment.webhook.command';
 
 @Controller('api/v1/stripe')
 export class StripeWebhookController {

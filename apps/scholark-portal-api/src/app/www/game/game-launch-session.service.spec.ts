@@ -20,6 +20,7 @@ function createService(consumeResult: string | null = 'OK', enabled = true) {
 		id: licenseId,
 		isActive: () => true,
 	};
+	const versionRepository = { findRuntimeRevision: jest.fn() };
 	const repository = { findOwnedById: jest.fn().mockResolvedValue(license) };
 	const jwtService = {
 		signAsync: jest.fn().mockResolvedValue('game-session-token'),
@@ -46,9 +47,10 @@ function createService(consumeResult: string | null = 'OK', enabled = true) {
 		{ jwt: { secret: 'test-launch-secret' } } as never,
 		redisClient as unknown as RedisClientType,
 		documents as never,
+		versionRepository as never,
 	);
 
-	return { documents, jwtService, license, redisClient, repository, service };
+	return { documents, jwtService, license, redisClient, repository, service, versionRepository };
 }
 
 describe(GameLaunchSessionService.name, () => {
@@ -113,11 +115,11 @@ describe(GameLaunchSessionService.name, () => {
 	});
 
 	it('uses the launch revision for a running session after a runtime edit', async () => {
-		const { jwtService, license, service } = createService();
+		const { jwtService, license, service, versionRepository } = createService();
+		versionRepository.findRuntimeRevision.mockResolvedValue({ revision: 0, runUrl: 'https://games.example.test/build/' });
 		Object.assign(license.gameVersion, {
 			editRevision: 1,
 			runUrl: 'https://games.example.test/new/',
-			runtimeHistory: [{ revision: 0, runUrl: 'https://games.example.test/build/' }],
 		});
 		jwtService.verifyAsync.mockResolvedValueOnce({
 			exp: Math.floor(Date.now() / 1000) + 60,
@@ -126,6 +128,7 @@ describe(GameLaunchSessionService.name, () => {
 		} as never);
 
 		const running = await service.authorizeGameSession('scholark_game=session');
+		expect(versionRepository.findRuntimeRevision).toHaveBeenCalledWith(gameVersionId, 0);
 		expect(running.gameVersion.runUrl).toBe('https://games.example.test/build/');
 		expect(license.gameVersion.runUrl).toBe('https://games.example.test/new/');
 	});

@@ -1,11 +1,29 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+	IsIn,
+	IsOptional,
 	IsString,
+	IsUUID,
 	MaxLength,
 	MinLength,
 } from 'class-validator';
 
-import { GamePaymentAttempt, GamePaymentAttemptStatus } from '../../core/feature/game/model/game.payment.attempt.entity';
+import { GamePaymentAttempt, GamePaymentAttemptStatus } from '../../core/feature/acquisition/model/game.payment.attempt.entity';
+import { PortalListQueryDto, PortalListResponseDto } from '../portal.list.dto';
+
+export class UserPaymentAttemptListQueryDto extends PortalListQueryDto {
+
+	@ApiPropertyOptional({ enum: ['section'] })
+	@IsOptional()
+	@IsIn(['section'])
+	scope?: string;
+
+	@ApiPropertyOptional({ format: 'uuid' })
+	@IsOptional()
+	@IsUUID()
+	attemptId?: string;
+
+}
 
 export class UpdateProfileRequestDto {
 
@@ -89,7 +107,10 @@ export class UserPaymentAttemptResponseDto {
 
 }
 
-export class UserPaymentAttemptListResponseDto {
+export class UserPaymentAttemptListResponseDto extends PortalListResponseDto {
+
+	@ApiPropertyOptional({ type: UserPaymentAttemptResponseDto })
+	selectedAttempt?: UserPaymentAttemptResponseDto;
 
 	@ApiProperty({ type: [UserPaymentAttemptResponseDto] })
 	itemList!: UserPaymentAttemptResponseDto[];

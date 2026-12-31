@@ -1,11 +1,11 @@
 import { EntityManager } from '@mikro-orm/postgresql';
 
 import { GameLicense } from '../../game/model/game.license.entity';
-import { GameProgressSnapshot } from '../../game/model/game.progress.snapshot.entity';
-import { GameGradeResult } from '../model/game.grade.result.entity';
+import { GameProgressSnapshot } from '../../gameplay/model/game.progress.snapshot.entity';
+import { GameGradeResult } from '../../grading/model/game.grade.result.entity';
+import { SectionGameGradingRule } from '../../grading/model/section.game.grading.rule.entity';
 import { InstructorUser } from '../model/instructor.user.entity';
 import { Section } from '../model/section.entity';
-import { SectionGameGradingRule } from '../model/section.game.grading.rule.entity';
 import { SectionGameListing } from '../model/section.game.listing.entity';
 import { GetInstructorSectionQuery } from './get.instructor.portal.query';
 

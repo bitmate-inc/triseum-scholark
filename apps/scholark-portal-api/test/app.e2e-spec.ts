@@ -1,4 +1,8 @@
-import { MikroORM, RequestContext } from '@mikro-orm/core';
+import {
+	LockMode,
+	MikroORM,
+	RequestContext
+} from '@mikro-orm/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import type { Transporter } from 'nodemailer';
@@ -10,25 +14,32 @@ import { RegisterUserCommand, RegisterUserCommandData } from '../src/app/core/fe
 import { AccountAuthToken, AccountAuthTokenType } from '../src/app/core/feature/account/model/account.auth-token.entity';
 import { AccountIdentity } from '../src/app/core/feature/account/model/account.identity.entity';
 import { AccountIdentityRepository } from '../src/app/core/feature/account/repository/account.identity.repository';
-import { CalculateGameLicenseGradeCommand } from '../src/app/core/feature/education/command/calculate.game.license.grade.command';
-import { FreezeDueSectionGradesCommand } from '../src/app/core/feature/education/command/freeze.due.section.grades.command';
+import { FulfillGamePaymentCommand } from '../src/app/core/feature/acquisition/command/fulfill.game.payment.command';
+import { GameAcquisition, GameAcquisitionMechanism } from '../src/app/core/feature/acquisition/model/game.acquisition.entity';
+import { GameAcquisitionEvent } from '../src/app/core/feature/acquisition/model/game.acquisition.event.entity';
+import { GamePaymentAttempt, GamePaymentAttemptStatus } from '../src/app/core/feature/acquisition/model/game.payment.attempt.entity';
+import { GetUserPaymentAttemptListQuery } from '../src/app/core/feature/acquisition/query/get.user.payment.attempt.list.query';
+import { UpdateAdminGameVersionCommand } from '../src/app/core/feature/admin/command/update.admin.game.version.command';
+import { UpdateAdminSectionGameListingCommand } from '../src/app/core/feature/admin/command/update.admin.section.game.listing.command';
 import { AcquisitionCode } from '../src/app/core/feature/education/model/acquisition.code.entity';
 import { AcquisitionCodeRedemption } from '../src/app/core/feature/education/model/acquisition.code.redemption.entity';
 import { digestAcquisitionCode, getAcquisitionCodeSuffix } from '../src/app/core/feature/education/model/acquisition.code.util';
 import { EducationCatalogStatus } from '../src/app/core/feature/education/model/education.catalog.status';
-import { GameGradeResult } from '../src/app/core/feature/education/model/game.grade.result.entity';
 import { Institution } from '../src/app/core/feature/education/model/institution.entity';
 import { Instructor } from '../src/app/core/feature/education/model/instructor.entity';
 import { InstructorInvitation } from '../src/app/core/feature/education/model/instructor.invitation.entity';
 import { InstructorUser } from '../src/app/core/feature/education/model/instructor.user.entity';
 import { Section } from '../src/app/core/feature/education/model/section.entity';
-import { SectionGameGradingRule } from '../src/app/core/feature/education/model/section.game.grading.rule.entity';
 import { SectionGameListing , SectionGameListingDesignatedPayor } from '../src/app/core/feature/education/model/section.game.listing.entity';
-import { GameAcquisition, GameAcquisitionMechanism } from '../src/app/core/feature/game/model/game.acquisition.entity';
-import { GameAcquisitionEvent } from '../src/app/core/feature/game/model/game.acquisition.event.entity';
 import { GameLicense } from '../src/app/core/feature/game/model/game.license.entity';
-import { GameProgressSnapshot } from '../src/app/core/feature/game/model/game.progress.snapshot.entity';
+import { GameVersion } from '../src/app/core/feature/game/model/game.version.entity';
 import { getListingAvailability, listingAvailabilitySql } from '../src/app/core/feature/game/model/listing.availability';
+import { GameVersionRepository } from '../src/app/core/feature/game/repository/game.version.repository';
+import { GameProgressSnapshot } from '../src/app/core/feature/gameplay/model/game.progress.snapshot.entity';
+import { CalculateGameLicenseGradeCommand } from '../src/app/core/feature/grading/command/calculate.game.license.grade.command';
+import { FreezeDueSectionGradesCommand } from '../src/app/core/feature/grading/command/freeze.due.section.grades.command';
+import { GameGradeResult } from '../src/app/core/feature/grading/model/game.grade.result.entity';
+import { SectionGameGradingRule } from '../src/app/core/feature/grading/model/section.game.grading.rule.entity';
 import { SupportMessage } from '../src/app/core/feature/support/model/support.message.entity';
 import { SupportTicket } from '../src/app/core/feature/support/model/support.ticket.entity';
 import { SupportTicketEvent } from '../src/app/core/feature/support/model/support.ticket.event.entity';
@@ -88,6 +99,99 @@ describe('AppController (e2e)', () => {
 			.set('stripe-signature', signature).type('json').send(body);
 		await send(payload).expect(200);
 		await send(payload.trimEnd() + ' ').expect(400);
+	});
+
+	it('loads only the requested historical runtime after successive version edits', async () => {
+		const em = app.get(MikroORM).em.fork();
+		const source = await em.findOneOrFail(GameVersion, { publishedAt: { $ne: null } });
+		const version = em.create(GameVersion, {
+			game: source.game, publisherVersion: crypto.randomUUID(), runUrl: 'https://example.test/first/',
+		});
+		await em.flush();
+		try {
+			for (const name of ['second', 'third']) {
+				await RequestContext.create(em, () => app.get(UpdateAdminGameVersionCommand).execute(
+					source.game.id!, version.id!, { runUrl: 'https://example.test/' + name + '/' },
+				));
+			}
+			const latest = await em.fork().findOneOrFail(GameVersion, { id: version.id });
+			expect(latest.runtimeHistory).toBeUndefined();
+			expect(latest.runUrl).toBe('https://example.test/third/');
+			const repository = app.get(GameVersionRepository);
+			const revision = (index: number) => RequestContext.create(em, () => repository.findRuntimeRevision(version.id!, index));
+			expect(await revision(0)).toMatchObject({ runUrl: 'https://example.test/first/' });
+			expect(await revision(1)).toMatchObject({ runUrl: 'https://example.test/second/' });
+			expect(await revision(2)).toBeUndefined();
+		} finally {
+			await em.nativeDelete(GameVersion, { id: version.id });
+		}
+	});
+
+	it('serializes competing listing edits and fulfills the original paid attempt only once', async () => {
+		const em = app.get(MikroORM).em.fork();
+		const source = await em.findOneOrFail(SectionGameListing, {
+			designatedPayor: SectionGameListingDesignatedPayor.STUDENT, revisionOf: null,
+			course: { $ne: null }, gameVersion: { runUrl: { $ne: null }, publishedAt: { $lte: new Date() } },
+		}, { populate: ['section', 'course', 'gameVersion'] });
+		const key = crypto.randomUUID();
+		const section = em.create(Section, {
+			institution: source.section.institution, name: 'Concurrent edits', code: key, slug: key,
+			language: source.language, courseList: [source.course!], status: EducationCatalogStatus.ACTIVE,
+		});
+		const user = em.create(User, { email: key + '@test.invalid', status: UserStatus.ACTIVE });
+		const price = Money.create({ currency: Currency.USD, minorUnitAmount: 1200 });
+		const listing = em.create(SectionGameListing, {
+			section, course: source.course, courseType: source.course!.courseType,
+			gameVersion: source.gameVersion, language: source.language,
+			designatedPayor: SectionGameListingDesignatedPayor.STUDENT, price, licenseDurationDays: 30,
+			startAt: new Date(Date.now() - 60000), publishedAt: new Date(Date.now() - 60000),
+			endAt: new Date(Date.now() + 86400000),
+		});
+		const attempt = em.create(GamePaymentAttempt, {
+			user, sectionGameListing: listing, language: listing.language, courseType: listing.courseType,
+			licenseDurationDays: 30, publicListingEndAtSnapshotted: false, price, status: GamePaymentAttemptStatus.PENDING,
+		});
+		await em.flush();
+
+		try {
+			const edit = (days: number) => RequestContext.create(em, () =>
+				app.get(UpdateAdminSectionGameListingCommand).execute(listing.id!, { expectedRevision: 0, licenseDurationDays: days }),
+			);
+			const editList = await Promise.allSettled([edit(60), edit(90)]);
+			expect(editList.filter((edit) => edit.status === 'fulfilled')).toHaveLength(1);
+			expect(editList.find((edit) => edit.status === 'rejected')?.reason).toMatchObject({ status: 409 });
+
+			const archived = await em.findOneOrFail(SectionGameListing, { revisionOf: listing.id });
+			expect(archived.licenseDurationDays).toBe(30);
+			const session = {
+				id: 'cs_test_' + key, client_reference_id: user.id, amount_total: 1200, currency: 'usd',
+				payment_status: 'paid', payment_intent: 'pi_test_' + key,
+				metadata: { attemptId: attempt.id, userId: user.id, purchaseType: 'section', listingId: listing.id, sectionGameListingId: listing.id },
+			} as unknown as Stripe.Checkout.Session;
+			const fulfill = (source: 'webhook' | 'revalidation') => RequestContext.create(em, () =>
+				app.get(FulfillGamePaymentCommand).execute(session, key, source),
+			);
+			expect(await Promise.all([fulfill('webhook'), fulfill('revalidation')])).toEqual(['fulfilled', 'fulfilled']);
+			expect(await em.count(GameAcquisition, { paymentAttempt: attempt })).toBe(1);
+			expect(await em.count(GameAcquisitionEvent, { providerReference: session.id })).toBe(1);
+			expect(await em.count(GameLicense, { user })).toBe(1);
+			const license = await em.findOneOrFail(GameLicense, { user });
+			expect(license.sectionGameListing?.id).toBe(archived.id);
+			expect(license.endAt.getTime() - license.startAt.getTime()).toBe(30 * 86400000);
+			const billing = await RequestContext.create(em, () => app.get(GetUserPaymentAttemptListQuery).execute(
+				user.id!, true, { offset: 1, limit: 1 }, attempt.id,
+			));
+			expect(billing).toMatchObject({
+				totalItemCount: 1, attemptList: [], selectedAttempt: { id: attempt.id, status: 'fulfilled' },
+			});
+		} finally {
+			await em.nativeDelete(GameAcquisitionEvent, { correlationId: key });
+			await em.nativeDelete(GameAcquisition, { user });
+			await em.nativeDelete(GameLicense, { user });
+			await em.nativeDelete(GamePaymentAttempt, { user });
+			await em.nativeDelete(Section, { id: section.id });
+			await em.nativeDelete(User, { id: user.id });
+		}
 	});
 
 	it('rejects oversized JSON before the login handler', async () => {
@@ -1393,6 +1497,19 @@ describe('AppController (e2e)', () => {
 		);
 		expect(section).toBeDefined();
 		expect(section.courseList).toHaveLength(2);
+		const page = await instructorAgent.get('/api/v1/instructor/me/sections')
+			.query({ sectionId: section.id, search: section.name, offset: 0, limit: 1 }).expect(200);
+		expect(page.body.totalItemCount).toBe(1);
+		expect(page.body.sectionList[0].courseList).toHaveLength(2);
+		const emptyPage = await instructorAgent.get('/api/v1/instructor/me/sections')
+			.query({ sectionId: section.id, offset: 1, limit: 1 }).expect(200);
+		expect(emptyPage.body).toMatchObject({ totalItemCount: 1, sectionList: [] });
+		await instructorAgent.get('/api/v1/instructor/me/sections').query({ limit: 51 }).expect(400);
+		const library = await adminAgent.get('/api/v1/user/me/library')
+			.query({ scope: 'section', view: 'summary', limit: 1 }).expect(200);
+		expect(library.body.itemList).toHaveLength(1);
+		expect(library.body.totalItemCount).toBeGreaterThanOrEqual(1);
+		expect(library.body.institutionList).toEqual(expect.arrayContaining([expect.objectContaining({ id: section.institution.id })]));
 		const sectionId = section.id;
 		const sectionDetailResponse = await instructorAgent
 			.get(`/api/v1/instructor/me/sections/${sectionId}`)
@@ -1649,6 +1766,15 @@ describe('AppController (e2e)', () => {
 					letterGradeRanges: [{ minimum: 0, maximum: 100, value: 'A' }],
 				}).expect(201);
 			await expectPending();
+			// A worker on another connection must skip the locked listing.
+			const competingManager = entityManager.fork();
+			await competingManager.begin();
+			try {
+				await competingManager.findOneOrFail(SectionGameListing, { id: listing.id }, { lockMode: LockMode.PESSIMISTIC_WRITE });
+				expect(await worker.execute(retryAt)).toBe(false);
+			} finally {
+				await competingManager.rollback();
+			}
 			for (let batch = 0; batch < 3; batch++) await worker.execute(retryAt);
 			expect(await entityManager.count(GameGradeResult, { gradingRule: gradingRuleIdList[0], ruleRevision: 4 })).toBe(101);
 			expect(await entityManager.count(GameGradeResult, { gameLicense: license! })).toBe(1);

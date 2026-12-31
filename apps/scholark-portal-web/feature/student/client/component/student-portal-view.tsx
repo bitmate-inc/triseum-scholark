@@ -20,8 +20,9 @@ import { useAuthGetSessionQuery } from "../../../api/client/api/generated-api";
 import { GameVersionSupportBadge } from "../../../catalog/client/component/game-version-support-badge";
 import { creditLabel, isCompletionCredit } from "../../../education/shared/grading";
 import { Requirements } from "../../../education/shared/requirements";
+import { portalPageSize,PortalPagination } from "../../../layout/client/component/portal-pagination";
+import { isPortalId } from "../../../layout/shared/model/portal-id";
 import { useGetUserLibraryQuery, type UserLibraryItem } from "../../../library/client/api/library-api";
-import { getRecentInstitution } from "./get-recent-institution";
 import { StudentProgressDialog } from "./student-progress-dialog";
 
 function StudentGameRow({ item }: { item: UserLibraryItem }) {
@@ -88,13 +89,20 @@ function StudentLibrary({ preferenceKey }: { preferenceKey: string }) {
 	const page = useTranslations("libraryPage");
 	const academic = useTranslations("academicPages");
 	const [preference, setPreference] = useState(() => {
-		try { return window.localStorage.getItem(preferenceKey); } catch { return null; }
+		try {
+			const stored = window.localStorage.getItem(preferenceKey);
+			return stored && !isPortalId(stored) ? null : stored;
+		} catch { return null; }
 	});
 	const t = useTranslations("library");
 	const account = useTranslations("account");
 	const catalog = useTranslations("catalog");
 	const format = useFormatter();
-	const { currentData, isError, isFetching, refetch, fulfilledTimeStamp } = useGetUserLibraryQuery(undefined, { refetchOnMountOrArgChange: true, pollingInterval: 30000 });
+	const [offset, setOffset] = useState(0);
+	const [institutionId, setInstitutionId] = useState(preference || undefined);
+	const { currentData, data, isError, isFetching, refetch, fulfilledTimeStamp } = useGetUserLibraryQuery(
+		{ limit: portalPageSize, offset, institutionId }, { refetchOnMountOrArgChange: true, pollingInterval: 30000 },
+	);
 	useEffect(() => {
 		const refresh = () => { if (!document.hidden) void refetch(); };
 		window.addEventListener("focus", refresh);
@@ -104,13 +112,18 @@ function StudentLibrary({ preferenceKey }: { preferenceKey: string }) {
 			document.removeEventListener("visibilitychange", refresh);
 		};
 	}, [refetch]);
-	const sectionList = currentData?.itemList.filter(({ section }) => section) ?? [];
-	const institutionList = new Map<string, string>();
-	for (const { section } of sectionList) {
-		if (section?.institution) institutionList.set(section.institution.id, section.institution.name);
-	}
-	const selected = institutionList.size <= 1 ? "" : preference === "" || (preference && institutionList.has(preference)) ? preference : getRecentInstitution(sectionList)?.id ?? "";
-	const itemList = selected ? sectionList.filter(({ section }) => section?.institution?.id === selected) : sectionList;
+	const institutionList = data?.institutionList ?? [];
+	const selected = institutionList.length <= 1 || preference === "" ? ""
+		: institutionList.some(({ id }) => id === preference) ? preference!
+			: data?.recentInstitutionId ?? "";
+	useEffect(() => {
+		if (data && selected !== (institutionId ?? "")) {
+			setInstitutionId(selected || undefined);
+			setOffset(0);
+		}
+	}, [data, institutionId, selected]);
+	const visibleData = currentData ?? (isFetching ? data : undefined);
+	const itemList = visibleData?.itemList.filter(({ section }) => section) ?? [];
 	const completed = (item: UserLibraryItem) => item.gradeResult ? item.gradeResult.content.gradingProgress === "fully_graded" : item.progress?.summary?.completed === true;
 	const current = itemList.filter(({ status }) => status === "active").sort((a, b) =>
 		Number(completed(a)) - Number(completed(b)) || Date.parse(a.gradingEndAt ?? a.endAt) - Date.parse(b.gradingEndAt ?? b.endAt));
@@ -119,26 +132,28 @@ function StudentLibrary({ preferenceKey }: { preferenceKey: string }) {
 	return <main className={styles.page}>
 		<header className={styles.pageHeader}>
 			<h1>{account("myGames")}</h1>
-			{institutionList.size > 1 && <label className={styles.institutionSelector}>
+			{institutionList.length > 1 && <label className={styles.institutionSelector}>
 				<span>{page("filterByInstitution")}</span>
 				<select value={selected} onChange={(event) => {
 					setPreference(event.target.value);
+					setInstitutionId(event.target.value || undefined);
+					setOffset(0);
 					try { window.localStorage.setItem(preferenceKey, event.target.value); } catch { /* Applies for this visit. */ }
 				}}>
 					<option value="">{academic("allInstitutions")}</option>
-					{[...institutionList].map(([id, name]) => <option value={id} key={id}>{name}</option>)}
+					{institutionList.map(({ id, name }) => <option value={id} key={id}>{name}</option>)}
 				</select>
 			</label>}
 			<Link className={styles.finderLink} href="/student/sections">{account("findSection")}<ArrowRight aria-hidden="true"/></Link>
 		</header>
-		<div className={styles.refreshState}>{isFetching && <p role="status">{currentData ? catalog("updatingResults") : t("loadingLibrary")} <RefreshCw className={styles.spin} aria-hidden="true" size={16}/></p>}
+		<div className={styles.refreshState}>{isFetching && <p role="status">{visibleData ? catalog("updatingResults") : t("loadingLibrary")} <RefreshCw className={styles.spin} aria-hidden="true" size={16}/></p>}
 			{isError && <p role="alert">{fulfilledTimeStamp ? t("refreshFailed", { date: format.dateTime(new Date(fulfilledTimeStamp), { timeStyle: "short" }) }) : t("loadFailed")} <button className={styles.retryButton} onClick={() => void refetch()} type="button">{t("tryAgain")}</button></p>}
 		</div>
-		{currentData && !current.length && <div className={styles.emptyState}>
+		{visibleData && offset === 0 && !current.length && <div className={styles.emptyState}>
 			<h2>{t("noActive")}</h2>
 			{!itemList.length && <p>{t("noSectionGamesDescription")}</p>}
 		</div>}
-		{Object.entries({ current, upcoming, previous }).map(([period, list]) => list.length > 0 && <section key={period} className={styles.period}>
+		{Object.entries({ current, upcoming, previous }).map(([period, list]) => list.length > 0 && <section key={period} className={styles.period} aria-busy={isFetching}>
 			<h2>{t(period as "current" | "upcoming" | "previous")}</h2>
 			{groupBySection(list).map((group) => {
 				const section = group[0]!.section!;
@@ -149,5 +164,6 @@ function StudentLibrary({ preferenceKey }: { preferenceKey: string }) {
 				</section>;
 			})}
 		</section>)}
+		<PortalPagination offset={offset} total={data?.totalItemCount ?? 0} onChange={setOffset} busy={isFetching}/>
 	</main>;
 }

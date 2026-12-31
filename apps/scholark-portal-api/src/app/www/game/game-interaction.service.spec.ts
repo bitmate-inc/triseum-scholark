@@ -1,8 +1,8 @@
-import { ConflictException, PayloadTooLargeException } from '@nestjs/common';
+import { PayloadTooLargeException } from '@nestjs/common';
 
-import { SaveGameProgressCommand } from '../../core/feature/game/command/save.game.progress.command';
-import { SaveGameStateCommand } from '../../core/feature/game/command/save.game.state.command';
 import type { GameProgressStructure } from '../../core/feature/game/model/game.progress.structure';
+import { SaveGameProgressCommand } from '../../core/feature/gameplay/command/save.game.progress.command';
+import { SaveGameStateCommand } from '../../core/feature/gameplay/command/save.game.state.command';
 import { GameInteractionService } from './game-interaction.service';
 import { GameLaunchSessionService } from './game-launch-session.service';
 
@@ -227,7 +227,11 @@ describe(GameInteractionService.name, () => {
 
 		await service.saveProgress(undefined, { schemaVersion: 3, sectionList: [] });
 		expect(progressRepository.replace).toHaveBeenLastCalledWith(expect.objectContaining({
-			schemaVersion: 3, content: { sectionList: [{ sectionIndex: '0', completed: true, completionPercent: 100, metrics: { points: 80 } }] },
+			schemaVersion: 3,
+			content: {
+				summary: { completed: true, completionPercent: 100 },
+				sectionList: [{ sectionIndex: '0', completed: true, completionPercent: 100, metrics: { points: 80 } }],
+			},
 		}));
 	});
 
@@ -247,7 +251,7 @@ describe(GameInteractionService.name, () => {
 		);
 
 		await expect(service.saveState(undefined, { schemaVersion: 1, state: {}, expectedSavedAt: null }))
-			.rejects.toBeInstanceOf(ConflictException);
+			.rejects.toMatchObject({ code: 'conflict' });
 		expect(stateRepository.replace).not.toHaveBeenCalled();
 		const result = await service.saveState(undefined, { schemaVersion: 1, state: {}, expectedSavedAt: savedAt.toISOString() });
 		expect(result.savedAt.getTime()).toBeGreaterThan(savedAt.getTime());

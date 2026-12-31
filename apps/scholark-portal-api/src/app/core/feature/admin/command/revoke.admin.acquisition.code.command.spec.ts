@@ -1,10 +1,10 @@
 import { BadRequestException } from '@nestjs/common';
 
 import { MikroOrmUnitOfWork } from '../../../../../lib/database/mikro.orm.unit.of.work';
+import { GameAcquisitionEventActorType, GameAcquisitionEventType } from '../../acquisition/model/game.acquisition.event.entity';
+import { GameAcquisitionEventRepository } from '../../acquisition/repository/game.acquisition.event.repository';
 import { AcquisitionCode } from '../../education/model/acquisition.code.entity';
 import { AcquisitionCodeRepository } from '../../education/repository/acquisition.code.repository';
-import { GameAcquisitionEventActorType, GameAcquisitionEventType } from '../../game/model/game.acquisition.event.entity';
-import { GameAcquisitionEventRepository } from '../../game/repository/game.acquisition.event.repository';
 import { UserEntityRepository } from '../../user/repository/user.entity.repository';
 import { RevokeAdminAcquisitionCodeCommand } from './revoke.admin.acquisition.code.command';
 

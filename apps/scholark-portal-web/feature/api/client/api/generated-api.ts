@@ -1085,7 +1085,16 @@ const injectedRtkApi = api.injectEndpoints({
 			InstructorGetSectionListApiResponse,
 			InstructorGetSectionListApiArg
 		>({
-			query: () => ({ url: `/api/v1/instructor/me/sections` }),
+			query: (queryArg) => ({
+				url: `/api/v1/instructor/me/sections`,
+				params: {
+					limit: queryArg.limit,
+					offset: queryArg.offset,
+					sectionId: queryArg.sectionId,
+					search: queryArg.search,
+					term: queryArg.term,
+				},
+			}),
 		}),
 		instructorGetSection: build.query<
 			InstructorGetSectionApiResponse,
@@ -1244,8 +1253,11 @@ const injectedRtkApi = api.injectEndpoints({
 			query: (queryArg) => ({
 				url: `/api/v1/user/me/library`,
 				params: {
+					limit: queryArg.limit,
+					offset: queryArg.offset,
 					scope: queryArg.scope,
 					view: queryArg.view,
+					institutionId: queryArg.institutionId,
 				},
 			}),
 		}),
@@ -1300,7 +1312,10 @@ const injectedRtkApi = api.injectEndpoints({
 			query: (queryArg) => ({
 				url: `/api/v1/user/me/payment-attempts`,
 				params: {
+					limit: queryArg.limit,
+					offset: queryArg.offset,
 					scope: queryArg.scope,
+					attemptId: queryArg.attemptId,
 				},
 			}),
 		}),
@@ -2131,7 +2146,14 @@ export type InstructorGetProfileApiResponse =
 export type InstructorGetProfileApiArg = void;
 export type InstructorGetSectionListApiResponse =
 /** status 200  */ InstructorSectionListResponseDto;
-export type InstructorGetSectionListApiArg = void;
+export type InstructorGetSectionListApiArg = {
+	/** Omit both parameters to request the full list. */
+	limit?: number;
+	offset?: number;
+	sectionId?: string;
+	search?: string;
+	term?: "all" | "current" | "upcoming" | "previous";
+};
 export type InstructorGetSectionApiResponse =
 /** status 200  */ InstructorSectionResponseDto;
 export type InstructorGetSectionApiArg = {
@@ -2228,8 +2250,12 @@ export type GameDocumentsInstructorResourcesApiArg = {
 export type UserGetLibraryApiResponse =
 /** status 200  */ UserLibraryResponseDto;
 export type UserGetLibraryApiArg = {
+	/** Omit both parameters to request the full list. */
+	limit?: number;
+	offset?: number;
 	scope?: "section";
 	view?: "summary";
+	institutionId?: string;
 };
 export type UserGetLibraryItemApiResponse =
 /** status 200  */ UserLibraryResponseDto;
@@ -2255,7 +2281,11 @@ export type UserGetCheckoutStatusApiArg = {
 export type UserGetPaymentAttemptsApiResponse =
 /** status 200  */ UserPaymentAttemptListResponseDto;
 export type UserGetPaymentAttemptsApiArg = {
+	/** Omit both parameters to request the full list. */
+	limit?: number;
+	offset?: number;
 	scope?: "section";
+	attemptId?: string;
 };
 export type UserRevalidatePaymentAttemptApiResponse =
 /** status 200  */ GameCheckoutStatusResponseDto;
@@ -3449,6 +3479,8 @@ export type InstructorSectionListItemResponseDto = {
 	sectionGameListingList: InstructorSectionGameListingSummaryResponseDto[];
 };
 export type InstructorSectionListResponseDto = {
+	/** Total matching records when pagination is requested. */
+	totalItemCount?: number;
 	sectionList: InstructorSectionListItemResponseDto[];
 };
 export type InstructorProgressSummaryResponseDto = {
@@ -3675,6 +3707,11 @@ export type PublisherRevenueReportResponseDto = {
 	to: string;
 };
 export type AcceptAgreementDto = {};
+export type UserLibraryInstitutionResponseDto = {
+	id: string;
+	name: string;
+	slug: string;
+};
 export type UserLibraryGameResponseDto = {
 	id: string;
 	title: string;
@@ -3700,11 +3737,6 @@ export type UserLibraryVersionResponseDto = {
 	supportedUntil?: string;
 	runUrl?: string | null;
 	progressStructure?: UserLibraryProgressStructureResponseDto;
-};
-export type UserLibraryInstitutionResponseDto = {
-	id: string;
-	name: string;
-	slug: string;
 };
 export type UserLibrarySectionResponseDto = {
 	id: string;
@@ -3782,6 +3814,10 @@ export type UserLibraryItemResponseDto = {
     "unassigned" | "live" | "pending" | "final" | "needs_review";
 };
 export type UserLibraryResponseDto = {
+	/** Total matching records when pagination is requested. */
+	totalItemCount?: number;
+	institutionList?: UserLibraryInstitutionResponseDto[];
+	recentInstitutionId?: string;
 	itemList: UserLibraryItemResponseDto[];
 };
 export type GameLaunchResponseDto = {
@@ -3811,6 +3847,9 @@ export type UserPaymentAttemptResponseDto = {
 	canRevalidate: boolean;
 };
 export type UserPaymentAttemptListResponseDto = {
+	/** Total matching records when pagination is requested. */
+	totalItemCount?: number;
+	selectedAttempt?: UserPaymentAttemptResponseDto;
 	itemList: UserPaymentAttemptResponseDto[];
 };
 export type ChangePasswordRequestDto = {

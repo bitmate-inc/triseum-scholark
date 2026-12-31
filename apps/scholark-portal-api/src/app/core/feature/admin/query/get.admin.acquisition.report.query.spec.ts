@@ -1,6 +1,6 @@
 import { EntityRepository } from '@mikro-orm/postgresql';
 
-import { GameAcquisition } from '../../game/model/game.acquisition.entity';
+import { GameAcquisition } from '../../acquisition/model/game.acquisition.entity';
 import { GetAdminAcquisitionReportQuery } from './get.admin.acquisition.report.query';
 
 describe(GetAdminAcquisitionReportQuery.name, () => {

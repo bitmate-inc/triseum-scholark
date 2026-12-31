@@ -81,7 +81,12 @@ export type UserLibraryItem = {
 	acquisitionMechanism: string;
 };
 
-export type UserLibraryResponse = { itemList: UserLibraryItem[] };
+export type UserLibraryResponse = {
+	itemList: UserLibraryItem[];
+	institutionList?: { id: string; name: string; slug: string }[];
+	recentInstitutionId?: string;
+	totalItemCount?: number;
+};
 
 type LaunchResult = { licenseId: string; launchUrl: string; gameVersionId: string } & (
 	| { launchMode: "direct" }
@@ -90,9 +95,9 @@ type LaunchResult = { licenseId: string; launchUrl: string; gameVersionId: strin
 
 const libraryApi = api.injectEndpoints({
 	endpoints: (build) => ({
-		getUserLibrary: build.query<UserLibraryResponse, void>({
+		getUserLibrary: build.query<UserLibraryResponse, void | { limit: number; offset?: number; institutionId?: string }>({
 			providesTags: ["Library"],
-			query: () => "/api/v1/user/me/library?scope=section&view=summary",
+			query: (page) => ({ url: "/api/v1/user/me/library", params: { scope: "section", view: "summary", ...page } }),
 		}),
 		getUserLibraryItem: build.query<UserLibraryResponse, string>({
 			providesTags: ["Library"],
@@ -107,4 +112,4 @@ const libraryApi = api.injectEndpoints({
 	}),
 });
 
-export const { useGetUserLibraryQuery, useLazyGetUserLibraryItemQuery, useLaunchGameMutation } = libraryApi;
+export const { useGetUserLibraryQuery, useGetUserLibraryItemQuery, useLazyGetUserLibraryItemQuery, useLaunchGameMutation } = libraryApi;

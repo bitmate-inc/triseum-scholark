@@ -1,6 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
 
-import { GameAcquisitionEventActorType } from '../../game/model/game.acquisition.event.entity';
+import { GameAcquisitionEventActorType } from '../../acquisition/model/game.acquisition.event.entity';
 import type { AcquisitionCodeIssuer } from '../service/acquisition.code.issuer';
 import { CreateSectionInviteCommand } from './create.section.invite.command';
 

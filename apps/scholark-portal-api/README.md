@@ -15,13 +15,13 @@ src/lib/                        Adapted, app-local reusable primitives
 ```
 
 - `account/` — Account identities and authentication, including registration, email verification, password workflows, and auth tokens.
-- `acquisition/` — Wires paid and code-based acquisition, payment reconciliation and user billing reads to the game and education repositories.
-- `gameplay/` — Owns the game state, progress and event providers used by the game API.
-- `grading/` — Wires grading-rule changes and the background freeze worker to the education and game repositories.
+- `acquisition/` — Owns code redemption, checkout, Stripe reconciliation, acquisition events and user billing reads. The events module also records invitation issuance and revocation.
+- `gameplay/` — Owns game state, progress snapshots, play events and their persistence.
+- `grading/` — Owns grading rules, calculation, grade results, publication and the background freeze worker.
 - `admin/` — Administrative identity plus read/write use cases for managing education records, catalog data, acquisition codes, and billing.
 - `catalog/` — Learner-facing game discovery, featured games, user-library reads, and institution/course/section catalog queries.
-- `education/` — Institutions, courses, sections, instructors, section game listings, acquisition codes, section grading rules, and grade results.
-- `game/` — Games, versions and customizations; acquisition, checkout, payment/webhook processing, licenses, launch tickets, play events, and game state.
+- `education/` — Institutions, courses, sections, instructors, section game listings, acquisition codes and instructor rosters.
+- `game/` — Games, versions, customizations, public listings, licenses, resources, agreements and launch tickets.
 - `media/` — Shared media metadata for image and video assets.
 - `publisher/` — Publisher records and publisher membership.
 - `support/` — Persisted support tickets, requester-visible conversations, Admin-only notes, urgency/status auditing, and requester/Admin queries and commands.
@@ -33,6 +33,10 @@ Each SectionGameListing has one grading option. LMS file export remains format-s
 Instructors save grading options with `POST /api/v1/instructor/me/sections/{sectionId}/game-listings/{sectionGameListingId}/grading-rules`. The API displays live grades before the listing cutoff and final grades after the cutoff job stores them. Editing the option after cutoff queues a replacement calculation using the same cutoff progress.
 
 The instructor section endpoint returns up to 50 roster rows per game listing and includes the total matching student count. Use `listingId`, `offset`, `search`, and `progress` to browse a listing. Supply `listingId` and `studentId` together to fetch that student's full progress and grade breakdown.
+
+The student library, payment history and instructor section directory accept `limit` (1–50) and `offset` (starting at 0). Supplying either returns `totalItemCount` for the filtered result. The portal requests 20 rows per page. Omitting both preserves full-list responses for existing clients. Section search and term filters apply before pagination. Library institution choices span all section licenses. Billing can return a selected attempt outside the requested page if it belongs to the current user and scope.
+
+Commands that need both repository and direct MikroORM access use `MikroOrmUnitOfWork.transactional`. Its callback receives the same manager used by the repositories. The HTTP delivery layer maps expected `ApplicationError` failures to response codes. Unexpected exceptions remain internal errors.
 
 Controllers remain thin and delegate to one-use-case command or query classes. Features own their models and repositories. Infrastructure exposes technical capabilities and must not contain business workflows.
 
@@ -182,6 +186,7 @@ Use an isolated, freshly seeded database and Redis for end-to-end testing. Demo 
 - Redis errors are logged once per outage. Readiness includes a bounded Redis ping. Liveness stays at `/api/v1/health/alive`.
 - JSON requests are capped at 2 MiB. Only the Stripe webhook reads an unparsed body, capped at 1 MiB. XML remains capped at 5 MiB.
 - New student-paid listings require a positive price. Institution-funded access continues through codes. A verified payment that cannot issue a license enters `reconciliation_required`. Support can inspect the reason in admin billing. Check the existing payment again after resolving the conflict. Do not start a second payment. The API does not automatically refund.
+- Editing an assignment can archive its original terms. A checkout retry closes obsolete open Stripe sessions before offering a replacement. A pending archived attempt without a linked session gets a 120-second grace period. A verified payment retains its original terms. If its fixed license has already expired, billing flags it for review without issuing a license.
 - A duration day is 24 hours in UTC. An explicit fixed license end takes precedence.
 - Code lists include totals and a latest-redemption preview. Detail accepts independent `redemptionOffset` and `eventOffset` values and returns up to 50 entries of each kind. Redeemed email invitations are `used`. Shared classroom codes remain reusable.
 - Registration returns 409 on duplicate emails and 422 for command validation failures. Launch returns 409 with the agreement to accept when required.

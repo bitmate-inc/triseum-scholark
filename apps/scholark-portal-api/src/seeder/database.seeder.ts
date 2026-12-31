@@ -1,6 +1,12 @@
 import type { EntityManager } from '@mikro-orm/core';
 import { Seeder } from '@mikro-orm/seeder';
 
+import { GameAcquisition, GameAcquisitionMechanism } from '../app/core/feature/acquisition/model/game.acquisition.entity';
+import {
+	GameAcquisitionEvent,
+	GameAcquisitionEventActorType,
+	GameAcquisitionEventType,
+} from '../app/core/feature/acquisition/model/game.acquisition.event.entity';
 import { AcquisitionCode } from '../app/core/feature/education/model/acquisition.code.entity';
 import {
 	digestAcquisitionCode,
@@ -12,23 +18,17 @@ import { Institution } from '../app/core/feature/education/model/institution.ent
 import { Instructor } from '../app/core/feature/education/model/instructor.entity';
 import { InstructorUser } from '../app/core/feature/education/model/instructor.user.entity';
 import { Section } from '../app/core/feature/education/model/section.entity';
-import { SectionGameGradingRule } from '../app/core/feature/education/model/section.game.grading.rule.entity';
 import { SectionGameListing , SectionGameListingDesignatedPayor } from '../app/core/feature/education/model/section.game.listing.entity';
-import { GameAcquisition, GameAcquisitionMechanism } from '../app/core/feature/game/model/game.acquisition.entity';
-import {
-	GameAcquisitionEvent,
-	GameAcquisitionEventActorType,
-	GameAcquisitionEventType,
-} from '../app/core/feature/game/model/game.acquisition.event.entity';
 import { GameCustomization } from '../app/core/feature/game/model/game.customization.entity';
 import { Game } from '../app/core/feature/game/model/game.entity';
 import { GameLicense } from '../app/core/feature/game/model/game.license.entity';
-import { GameProgressSnapshot } from '../app/core/feature/game/model/game.progress.snapshot.entity';
 import { GameTaxonomyTerm } from '../app/core/feature/game/model/game.taxonomy.term.entity';
 import { GameVersion } from '../app/core/feature/game/model/game.version.entity';
 import { PublicGameListing } from '../app/core/feature/game/model/public.game.listing.entity';
 import { PublicGameListingPriceGroup } from '../app/core/feature/game/model/public.game.listing.price.group.entity';
 import { PublicGameListingPriceGroupLanguage } from '../app/core/feature/game/model/public.game.listing.price.group.language.entity';
+import { GameProgressSnapshot } from '../app/core/feature/gameplay/model/game.progress.snapshot.entity';
+import { SectionGameGradingRule } from '../app/core/feature/grading/model/section.game.grading.rule.entity';
 import { Publisher } from '../app/core/feature/publisher/model/publisher.entity';
 import { PublisherMember } from '../app/core/feature/publisher/model/publisher.member.entity';
 import { TaxonomyTerm } from '../app/core/feature/taxonomy/model/taxonomy.term.entity';

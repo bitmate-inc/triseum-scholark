@@ -6,13 +6,13 @@ import {
 } from '@nestjs/common';
 
 import { MikroOrmUnitOfWork } from '../../../../../lib/database/mikro.orm.unit.of.work';
-import { AcquisitionCodeRepository } from '../../education/repository/acquisition.code.repository';
 import {
 	GameAcquisitionEvent,
 	GameAcquisitionEventActorType,
 	GameAcquisitionEventType,
-} from '../../game/model/game.acquisition.event.entity';
-import { GameAcquisitionEventRepository } from '../../game/repository/game.acquisition.event.repository';
+} from '../../acquisition/model/game.acquisition.event.entity';
+import { GameAcquisitionEventRepository } from '../../acquisition/repository/game.acquisition.event.repository';
+import { AcquisitionCodeRepository } from '../../education/repository/acquisition.code.repository';
 import { UserEntityRepository } from '../../user/repository/user.entity.repository';
 
 @Injectable()

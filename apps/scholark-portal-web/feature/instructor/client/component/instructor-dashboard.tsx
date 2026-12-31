@@ -17,7 +17,13 @@ import styles from "../../../../asset/style/instructor.module.css";
 import { Link } from "../../../../i18n/navigation";
 import { useInstructorGetSectionListQuery } from "../../../api/client/api/generated-api";
 import { GameVersionSupportBadge } from "../../../catalog/client/component/game-version-support-badge";
+import { useDebouncedValue } from "../../../catalog/client/hook/use-debounced-value";
 import { formatListingPrice } from "../../../catalog/shared/model/game";
+import { portalPageSize,PortalPagination } from "../../../layout/client/component/portal-pagination";
+
+function sectionTerm(value: string) {
+	return value === "current" || value === "upcoming" || value === "previous" ? value : "all";
+}
 
 export function InstructorDashboard({ sectionId, initialSearch, initialTerm }: {
 	sectionId?: string;
@@ -31,20 +37,16 @@ export function InstructorDashboard({ sectionId, initialSearch, initialTerm }: {
 	const locale = useLocale();
 	const now = useNow({ updateInterval: 60_000 });
 	const [search, setSearch] = useState(initialSearch);
-	const [term, setTerm] = useState(initialTerm);
-	const { currentData, isFetching, isError, refetch, fulfilledTimeStamp } = useInstructorGetSectionListQuery(undefined, { refetchOnMountOrArgChange: true });
+	const [term, setTerm] = useState<ReturnType<typeof sectionTerm>>(sectionTerm(initialTerm));
+	const [offset, setOffset] = useState(0);
+	const debouncedSearch = useDebouncedValue(search.trim(), 300);
+	const { currentData, data, isFetching, isError, refetch, fulfilledTimeStamp } = useInstructorGetSectionListQuery(
+		sectionId ? { sectionId } : { limit: portalPageSize, offset, search: debouncedSearch, term },
+		{ refetchOnMountOrArgChange: true },
+	);
 	const suffix = `?${new URLSearchParams({ q: search, term })}`;
-	const sectionList = currentData?.sectionList ?? [];
+	const sectionList = currentData?.sectionList ?? (!sectionId && isFetching ? data?.sectionList : undefined) ?? [];
 	const section = sectionList.find(({ id }) => id === sectionId);
-	const query = search.trim().toLocaleLowerCase(locale);
-	const filteredList = sectionList.filter((item) => {
-		const listingList = item.sectionGameListingList;
-		const isCurrent = listingList.some(({ startAt, endAt }) => Date.parse(startAt) <= now.getTime() && Date.parse(endAt) > now.getTime());
-		const period = isCurrent ? "current" : listingList.some(({ startAt }) => Date.parse(startAt) > now.getTime()) ? "upcoming" : "previous";
-		return (term === "all" || term === period) && [
-			item.name, item.institution.name, ...item.courseList.map(({ name }) => name), ...listingList.map(({ gameTitle }) => gameTitle),
-		].some((value) => value.toLocaleLowerCase(locale).includes(query));
-	});
 	const date = (value: string) => format.dateTime(new Date(value), { dateStyle: "medium", timeStyle: "short" });
 
 	return <main className={styles.page}>
@@ -58,17 +60,17 @@ export function InstructorDashboard({ sectionId, initialSearch, initialTerm }: {
 		</header>
 		{isFetching && <p role="status">{catalog("updatingResults")}</p>}
 		{isError && <p role="alert">{fulfilledTimeStamp ? library("refreshFailed", { date: date(new Date(fulfilledTimeStamp).toISOString()) }) : t("sectionsLoadFailed")} <button className={styles.retryButton} type="button" onClick={() => void refetch()}>{t("tryAgain")}</button></p>}
-		{!currentData && isFetching && <div className={styles.state}><RefreshCw className={styles.spin} aria-hidden="true"/></div>}
-		{currentData && !sectionId && <>
+		{!(sectionId ? currentData : data) && isFetching && <div className={styles.state}><RefreshCw className={styles.spin} aria-hidden="true"/></div>}
+		{data && !sectionId && <>
 			<div className={styles.rosterFilters}>
-				<label>{t("sectionSearch")}<input type="search" value={search} onChange={(event) => setSearch(event.target.value)}/></label>
-				<label>{t("term")}<select value={term} onChange={(event) => setTerm(event.target.value)}>
+				<label>{t("sectionSearch")}<input type="search" value={search} onChange={(event) => { setSearch(event.target.value); setOffset(0); }}/></label>
+				<label>{t("term")}<select value={term} onChange={(event) => { setTerm(sectionTerm(event.target.value)); setOffset(0); }}>
 					{(["all", "current", "upcoming", "previous"] as const).map((value) => <option value={value} key={value}>{t(value)}</option>)}
 				</select></label>
-				<p className={styles.count}>{t("sectionCount", { count: filteredList.length })}</p>
+				<p className={styles.count}>{t("sectionCount", { count: data.totalItemCount ?? 0 })}</p>
 			</div>
-			<ul className={styles.overviewList}>
-				{filteredList.map((item) => <li key={item.id}>
+			<ul className={styles.overviewList} aria-busy={isFetching || debouncedSearch !== search.trim()}>
+				{sectionList.map((item) => <li key={item.id}>
 					<Link className={styles.overviewRow} href={`/instructor/sections/${item.id}${suffix}`}>
 						<div><p>{item.institution.name}</p><h2>{item.name}</h2><p>{item.courseList.map(({ name }) => name).join(" · ")}</p></div>
 						<div><strong>{t("gameCount", { count: item.sectionGameListingList.length })}</strong><p>{item.sectionGameListingList.map(({ gameTitle }) => gameTitle).join(" · ")}</p></div>
@@ -76,7 +78,8 @@ export function InstructorDashboard({ sectionId, initialSearch, initialTerm }: {
 					</Link>
 				</li>)}
 			</ul>
-			{!sectionList.length ? <div className={styles.emptyState}><h2>{t("noSections")}</h2><p>{t("noSectionsDescription")}</p><Link className={styles.openLink} href="/support">{t("setupHelp")}</Link></div> : !filteredList.length && <p className={styles.emptyInline}>{t("noMatches")}</p>}
+			{currentData && !data.totalItemCount && !search.trim() && term === "all" ? <div className={styles.emptyState}><h2>{t("noSections")}</h2><p>{t("noSectionsDescription")}</p><Link className={styles.openLink} href="/support">{t("setupHelp")}</Link></div> : currentData && !data.totalItemCount && <p className={styles.emptyInline}>{t("noMatches")}</p>}
+			<PortalPagination offset={offset} total={data.totalItemCount ?? 0} onChange={setOffset} busy={isFetching || debouncedSearch !== search.trim()}/>
 		</>}
 		{currentData && sectionId && !section && <p>{t("sectionUnavailable")}</p>}
 		{section && <ul className={styles.overviewList}>

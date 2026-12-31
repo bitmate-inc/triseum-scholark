@@ -43,7 +43,7 @@ export class PublicGameListingRepository extends MikroOrmEntityRepository<Public
 			},
 			{
 				lockMode,
-				populate: ['gameVersion.game', 'priceGroupList', 'priceGroupList.languageList'],
+				populate: ['gameVersion.game', 'priceGroupList', 'priceGroupList.languageList', ...(historical ? ['gameVersion.runtimeHistory'] as const : [])],
 			},
 		)) ?? undefined;
 	}

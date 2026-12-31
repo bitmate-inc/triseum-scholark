@@ -1,11 +1,29 @@
-import { GameGradeResult } from '../../education/model/game.grade.result.entity';
-import { SectionGameGradingRule } from '../../education/model/section.game.grading.rule.entity';
-import { GameAcquisition } from '../../game/model/game.acquisition.entity';
+import { GameAcquisition } from '../../acquisition/model/game.acquisition.entity';
 import { GameLicense } from '../../game/model/game.license.entity';
-import { GameProgressSnapshot } from '../../game/model/game.progress.snapshot.entity';
+import { GameProgressSnapshot } from '../../gameplay/model/game.progress.snapshot.entity';
+import { GameGradeResult } from '../../grading/model/game.grade.result.entity';
+import { SectionGameGradingRule } from '../../grading/model/section.game.grading.rule.entity';
 import { GetUserLibraryQuery } from './get.user.library.query';
 
 describe(GetUserLibraryQuery.name, () => {
+	it('loads only the requested page while keeping institution choices independent of the filter', async () => {
+		const entityManager = {
+			findAndCount: jest.fn().mockResolvedValue([[], 25]),
+			execute: jest.fn().mockResolvedValue([{ id: 'other', name: 'Other', slug: 'other', latest: new Date() }]),
+		};
+		const query = new GetUserLibraryQuery(entityManager as never);
+
+		await expect(query.getList('student', true, true, { limit: 10, offset: 30 }, 'selected')).resolves.toEqual({
+			itemList: [], totalItemCount: 25, recentInstitutionId: 'other',
+			institutionList: [{ id: 'other', name: 'Other', slug: 'other' }],
+		});
+		expect(entityManager.findAndCount).toHaveBeenCalledWith(
+			GameLicense, { user: 'student', sectionGameListing: { section: { institution: 'selected' } } },
+			expect.objectContaining({ limit: 10, offset: 30, orderBy: [expect.any(Object), { endAt: 'desc', createdAt: 'desc', id: 'asc' }] }),
+		);
+		expect(entityManager.execute).toHaveBeenCalledWith(expect.any(String), ['student']);
+	});
+
 	it('filters to section licenses in the portal scope before loading related data', async () => {
 		const entityManager = { find: jest.fn().mockResolvedValue([]) };
 		const query = new GetUserLibraryQuery(entityManager as never);

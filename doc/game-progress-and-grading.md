@@ -242,7 +242,7 @@ In Admin, use the game version’s event-to-progress mappings to select an event
 ]
 ```
 
-The target metric must exist in the progress structure. Use `latest` to replace a value on each accepted event. Event retries reuse the same event ID. Mapped fields belong to events. Other levels retain earned wins and best power scores when later partial snapshots omit them. An older client cannot overwrite a newer saved schema. The API returns 409 for this conflict.
+The target metric must exist in the progress structure. Use `latest` to replace a value on each accepted event. Event retries reuse the same event ID. Mapped fields belong to events. When events control completion, the API derives the summary from completed top-level sections after merging each event or snapshot. Metric-only mappings preserve the supplied completion summary. Other levels retain earned wins and best power scores when later partial snapshots omit them. An older client cannot overwrite a newer schema for either game state or progress. The API returns 409 for this conflict.
 
 ### Publishing a grading rule
 

@@ -1,7 +1,7 @@
 import { EntityManager } from '@mikro-orm/postgresql';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
-import { createAcquisitionRevenueCte } from '../../game/query/acquisition.revenue.sql';
+import { createAcquisitionRevenueCte } from '../../acquisition/query/acquisition.revenue.sql';
 
 export enum PublisherRevenueInterval {
 	DAY = 'day',

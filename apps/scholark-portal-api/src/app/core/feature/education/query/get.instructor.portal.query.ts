@@ -2,11 +2,11 @@ import { EntityManager } from '@mikro-orm/postgresql';
 import { Injectable } from '@nestjs/common';
 
 import { GameLicense } from '../../game/model/game.license.entity';
-import { GameProgressSnapshot } from '../../game/model/game.progress.snapshot.entity';
+import { GameProgressSnapshot } from '../../gameplay/model/game.progress.snapshot.entity';
+import { SectionGameGradingRule } from '../../grading/model/section.game.grading.rule.entity';
+import { type EffectiveGradeResult, findEffectiveGradeResults } from '../../grading/query/find.effective.grade.results';
 import { Section } from '../model/section.entity';
-import { SectionGameGradingRule } from '../model/section.game.grading.rule.entity';
 import { SectionGameListing } from '../model/section.game.listing.entity';
-import { type EffectiveGradeResult, findEffectiveGradeResults } from './find.effective.grade.results';
 import { getListingCounts } from './get.instructor.listing.counts';
 import { getInstructorRosterPage } from './get.instructor.roster.page.query';
 import { getInstructorSectionMetadata } from './get.instructor.section.metadata.query';
@@ -47,6 +47,7 @@ export interface GetInstructorSectionResult {
 }
 
 export interface GetInstructorSectionListResult {
+	totalItemCount?: number;
 	countByListingId?: Map<string, InstructorListingCounts>;
 	sectionList: Section[];
 	sectionGameListingList: SectionGameListing[];

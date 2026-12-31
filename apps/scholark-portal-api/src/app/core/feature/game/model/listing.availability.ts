@@ -58,12 +58,14 @@ const ruleList: Rule[] = [
 	},
 ];
 
-export function getListingAvailability(listing: Listing, now = new Date()): { state: ListingAvailability; reason?: string } {
-	const rule = ruleList.find(({ matches }) => matches(listing, now));
+export function getListingAvailability(listing: Listing, now = new Date(), allowArchived = false): { state: ListingAvailability; reason?: string } {
+	const rule = ruleList.find(({ matches, reason }) => !(allowArchived && reason === 'archived') && matches(listing, now));
 	return rule ? { state: rule.state, reason: rule.reason } : { state: 'live' };
 }
 
-export function listingAvailabilitySql(alias: string, isPublic = false): string {
-	const caseList = ruleList.map(({ state, sql }) => `WHEN ${sql(alias, isPublic)} THEN '${state}'`);
+export function listingAvailabilitySql(alias: string, isPublic = false, allowArchived = false): string {
+	const caseList = ruleList
+		.filter(({ reason }) => !(allowArchived && reason === 'archived'))
+		.map(({ state, sql }) => `WHEN ${sql(alias, isPublic)} THEN '${state}'`);
 	return `CASE ${caseList.join(' ')} ELSE 'live' END`;
 }

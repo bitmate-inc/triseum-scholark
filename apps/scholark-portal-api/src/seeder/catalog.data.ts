@@ -1,10 +1,10 @@
+import type { GameAcquisitionMechanism } from '../app/core/feature/acquisition/model/game.acquisition.entity';
 import type { Course } from '../app/core/feature/education/model/course.entity';
 import { EducationCatalogStatus } from '../app/core/feature/education/model/education.catalog.status';
-import { SectionGameGradingMethod, type SectionGameGradingRuleConfig } from '../app/core/feature/education/model/section.game.grading.rule.entity';
 import { SectionGameListingDesignatedPayor } from '../app/core/feature/education/model/section.game.listing.entity';
-import type { GameAcquisitionMechanism } from '../app/core/feature/game/model/game.acquisition.entity';
-import type { GameProgressSnapshotContent } from '../app/core/feature/game/model/game.progress.snapshot.entity';
 import type { GameProgressStructure } from '../app/core/feature/game/model/game.progress.structure';
+import type { GameProgressSnapshotContent } from '../app/core/feature/gameplay/model/game.progress.snapshot.entity';
+import { SectionGameGradingMethod, type SectionGameGradingRuleConfig } from '../app/core/feature/grading/model/section.game.grading.rule.entity';
 import type { Media } from '../app/core/feature/media/model/media';
 import { TaxonomyType } from '../app/core/feature/taxonomy/model/taxonomy.term.entity';
 import { Currency } from '../app/core/shared/commerce/model/currency';

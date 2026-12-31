@@ -2,8 +2,8 @@ import { InjectRepository } from '@mikro-orm/nestjs';
 import { EntityRepository } from '@mikro-orm/postgresql';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
-import { GameAcquisition } from '../../game/model/game.acquisition.entity';
-import { acquisitionRevenueCte } from '../../game/query/acquisition.revenue.sql';
+import { GameAcquisition } from '../../acquisition/model/game.acquisition.entity';
+import { acquisitionRevenueCte } from '../../acquisition/query/acquisition.revenue.sql';
 
 export interface GetAdminAcquisitionReportQueryData {
 	from?: string;

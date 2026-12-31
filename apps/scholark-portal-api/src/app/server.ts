@@ -16,6 +16,7 @@ import swaggerConfig from '../config/swagger';
 import { createClassSerializerInterceptor } from '../lib/interceptor/class-serializer.interceptor.factory';
 import { REQUEST_AUTH_PROPERTY } from './core/infrastructure/auth/auth.constant';
 import { RedisClient } from './core/infrastructure/redis/redis.module';
+import { ApplicationErrorFilter } from './www/application.error.filter';
 import { WwwModule } from './www/www.module';
 import { createWwwOpenApiDocument } from './www/www.open-api.factory';
 
@@ -62,6 +63,7 @@ export async function configureApp(app: NestExpressApplication): Promise<void> {
 		server.server.trustProxy,
 	);
 	app.enableShutdownHooks();
+	app.useGlobalFilters(new ApplicationErrorFilter());
 	app.useGlobalInterceptors(createClassSerializerInterceptor(app));
 	app.useGlobalPipes(
 		new ValidationPipe({

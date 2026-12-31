@@ -1,22 +1,47 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+	IsIn,
+	IsOptional,
+	IsUUID
+} from 'class-validator';
 
 import { UserLibraryItem } from '../../core/feature/catalog/query/get.user.library.query';
-import {
-	type GameGradeActivityProgress,
-	type GameGradeProgress,
-	type GameGradeResultContent,
-	type GameGradeSectionResult,
-} from '../../core/feature/education/model/game.grade.result.entity';
-import { type GradeCalculationState,gradeCalculationState } from '../../core/feature/education/query/find.effective.grade.results';
-import { resolveGradingStructure } from '../../core/feature/education/service/resolve.grade.progress';
-import type { GameProgressSection, GameProgressSummary } from '../../core/feature/game/model/game.progress.snapshot.entity';
 import {
 	type GameProgressMetricDefinition,
 	type GameProgressSectionDefinition,
 	type GameProgressStructure,
 	POWER_SCORE_METRIC_KEY,
 } from '../../core/feature/game/model/game.progress.structure';
+import type { GameProgressSection, GameProgressSummary } from '../../core/feature/gameplay/model/game.progress.snapshot.entity';
+import {
+	type GameGradeActivityProgress,
+	type GameGradeProgress,
+	type GameGradeResultContent,
+	type GameGradeSectionResult,
+} from '../../core/feature/grading/model/game.grade.result.entity';
+import { type GradeCalculationState,gradeCalculationState } from '../../core/feature/grading/query/find.effective.grade.results';
+import { resolveGradingStructure } from '../../core/feature/grading/service/resolve.grade.progress';
 import { AssignmentRequirementsResponseDto } from '../catalog/section-game-listing.dto';
+import { PortalListQueryDto, PortalListResponseDto } from '../portal.list.dto';
+
+export class UserLibraryQueryDto extends PortalListQueryDto {
+
+	@ApiPropertyOptional({ enum: ['section'] })
+	@IsOptional()
+	@IsIn(['section'])
+	scope?: string;
+
+	@ApiPropertyOptional({ enum: ['summary'] })
+	@IsOptional()
+	@IsIn(['summary'])
+	view?: string;
+
+	@ApiPropertyOptional({ format: 'uuid' })
+	@IsOptional()
+	@IsUUID()
+	institutionId?: string;
+
+}
 
 class UserLibraryProgressSummaryResponseDto implements GameProgressSummary {
 
@@ -293,7 +318,13 @@ class UserLibraryItemResponseDto {
 
 }
 
-export class UserLibraryResponseDto {
+export class UserLibraryResponseDto extends PortalListResponseDto {
+
+	@ApiPropertyOptional({ type: [UserLibraryInstitutionResponseDto] })
+	institutionList?: UserLibraryInstitutionResponseDto[];
+
+	@ApiPropertyOptional({ format: 'uuid' })
+	recentInstitutionId?: string;
 
 	@ApiProperty({ type: [UserLibraryItemResponseDto] })
 	itemList!: UserLibraryItemResponseDto[];
