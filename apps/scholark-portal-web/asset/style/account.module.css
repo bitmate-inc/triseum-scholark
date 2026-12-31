@@ -55,6 +55,11 @@
 
 @media (max-width: 760px) {
   .accountPage { grid-template-columns: 1fr; min-height: auto; }
-  .accountIntro { min-height: 330px; padding: 56px 24px 42px; }
-  .accountPanel { padding: 48px 20px 70px; }
+  .accountIntro { display: none; }
+  .accountPanel { padding: 24px 16px 48px; }
 }
+.compactPage { min-height: 65vh; }
+.compactPage .accountPanel { padding-block: clamp(24px, 5vw, 64px); }
+.classContext { margin-bottom: 20px; padding: 14px; background: #e2ede7; color: #174e49; border-radius: 8px; overflow-wrap: anywhere; }
+.classContext p { margin-top: 4px; font-size: 14px; }
+.formFooter a, .textLink { color: #126862; }

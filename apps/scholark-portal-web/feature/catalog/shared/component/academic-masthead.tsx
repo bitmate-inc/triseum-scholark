@@ -34,17 +34,18 @@ export function AcademicMasthead({ item, resource, backHref, backLabel }: Academ
 					<h1 className={styles.academicTitle}>{item.name}</h1>
 					{item.summary ? <p className={styles.academicSummary}>{item.summary}</p> : null}
 					<div className={styles.academicMastheadMeta}>
-						{"code" in item ? <Badge variant="secondary">{item.code}</Badge> : null}
+						{"code" in item && item.code && !/^[a-f0-9-]{24,}$/i.test(item.code) ? <Badge variant="secondary">{item.code}</Badge> : null}
 						{institutionName ? <span><Building2 aria-hidden="true"/>{institutionName}</span> : null}
 					</div>
 					{section?.courseList.length ? (
 						<div className={styles.academicCourseLinks}>
 							<span>{t("relatedCourses")}</span>
 							{section.courseList.map((relatedCourse) => (
-								<Link href={`/course/${relatedCourse.slug}`} key={relatedCourse.id}>{relatedCourse.name}</Link>
+								<span key={relatedCourse.id}>{relatedCourse.name}</span>
 							))}
 						</div>
 					) : null}
+					{section?.instructorList.length ? <p className={styles.academicSummary}>{section.instructorList.map(({ name }) => name).join(" · ")}</p> : null}
 					{item.description && item.description !== item.summary ? (
 						<details className={styles.academicDescription}>
 							<summary>{t("aboutResource", { resource: t(`resourceTypes.${resource}`) })}</summary>

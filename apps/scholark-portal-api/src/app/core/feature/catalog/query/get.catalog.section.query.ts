@@ -1,4 +1,4 @@
-import { type Loaded,raw } from '@mikro-orm/core';
+import { raw } from '@mikro-orm/core';
 import { InjectRepository } from '@mikro-orm/nestjs';
 import { EntityRepository } from '@mikro-orm/postgresql';
 import { Injectable } from '@nestjs/common';
@@ -41,7 +41,8 @@ export class GetCatalogSectionListQueryResult extends GetListQueryResult {
 
 export class GetCatalogSectionFinderListQueryResult extends GetListQueryResult {
 
-	sectionList!: Loaded<Section, 'institution', 'id' | 'name' | 'code' | 'slug' | 'summary' | 'description'>[];
+	sectionList!: Section[];
+	availableCountBySectionId!: Map<string, number>;
 
 }
 
@@ -134,30 +135,58 @@ export class GetCatalogSectionFinderListQuery {
 		private readonly sectionRepository: EntityRepository<Section>,
 	) {}
 
-	async execute(searchQuery: string | undefined, limit: number, offset: number, institutionId?: string): Promise<GetCatalogSectionFinderListQueryResult> {
+	async execute(
+		searchQuery: string | undefined, limit: number, offset: number, institutionId?: string,
+		availability?: 'available' | 'closed',
+	): Promise<GetCatalogSectionFinderListQueryResult> {
 		const queryBuilder = this.sectionRepository.createQueryBuilder('section')
-			.leftJoinAndSelect('section.institution', 'institution');
+			.leftJoinAndSelect('section.institution', 'institution')
+			.leftJoinAndSelect('section.courseList', 'course')
+			.leftJoinAndSelect('section.instructorList', 'instructor');
 		if (institutionId) {
 			queryBuilder.andWhere({ institution: institutionId });
 		}
 
 		const trimmedSearchQuery = searchQuery?.trim();
 		if (trimmedSearchQuery) {
-			const normalizedSearchQuery = normalizeCatalogSearchQuery(trimmedSearchQuery);
-			const searchPattern = `%${normalizedSearchQuery}%`;
-			queryBuilder.andWhere({
-				$or: ['name', 'code', 'slug'].map((property) => ({
-					[raw((alias) => `translate(lower(${alias}.${property}), '${DIACRITIC_CHARACTER_LIST}', '${ASCII_CHARACTER_LIST}')`)]: {
-						$like: searchPattern,
-					},
-				})),
-			});
+			const searchPattern = `%${normalizeCatalogSearchQuery(trimmedSearchQuery)}%`;
+			const fieldList = ['section.name', 'section.code', 'section.slug', 'course.name', 'course.code', 'instructor.name'];
+			const condition = fieldList.map((field) =>
+				`translate(lower(${field}), '${DIACRITIC_CHARACTER_LIST}', '${ASCII_CHARACTER_LIST}') like ?`,
+			).join(' OR ');
+			queryBuilder.andWhere(`(${condition})`, fieldList.map(() => searchPattern));
 		}
-		queryBuilder.orderBy({ 'section.name': 'ASC' });
+
+		const availableListingSql = `
+			FROM section_game_listing AS listing
+			JOIN game_version AS version ON version.id = listing.game_version_id
+			JOIN game ON game.id = version.game_id
+			WHERE listing.revision_of IS NULL AND listing.published_at <= ?
+				AND version.published_at <= ? AND game.published_at <= ?
+				AND listing.start_at <= ? AND listing.end_at > ?
+				AND (listing.license_end_at IS NULL OR listing.license_end_at > ?)
+		`;
+		const now = new Date();
+		const dateList = [now, now, now, now, now, now];
+		if (availability) {
+			queryBuilder.andWhere(`${availability === 'closed' ? 'NOT ' : ''}EXISTS (
+				SELECT 1 ${availableListingSql} AND listing.section_id = section.id
+			)`, dateList);
+		}
+		queryBuilder.orderBy({ 'section.name': 'ASC', 'section.id': 'ASC' });
 		queryBuilder.limit(limit).offset(offset);
 
 		const [sectionList, totalItemCount] = await queryBuilder.getResultAndCount();
-		return { sectionList, totalItemCount };
+		const availableCountBySectionId = new Map<string, number>();
+		if (sectionList.length) {
+			const sectionIdList = sectionList.map(({ id }) => id!);
+			const rowList = await this.sectionRepository.getEntityManager().execute<{ section_id: string; count: number }[]>(`
+				SELECT listing.section_id, count(*)::int AS count ${availableListingSql}
+				AND listing.section_id IN (?) GROUP BY listing.section_id
+			`, [...dateList, sectionIdList]);
+			for (const { section_id, count } of rowList) availableCountBySectionId.set(section_id, count);
+		}
+		return { sectionList, totalItemCount, availableCountBySectionId };
 	}
 
 }

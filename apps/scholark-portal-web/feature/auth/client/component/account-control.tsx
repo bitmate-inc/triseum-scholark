@@ -7,6 +7,7 @@ import {
 	ChevronDown,
 	CreditCard,
 	GraduationCap,
+	KeyRound,
 	LogOut,
 	UserRound
 } from "lucide-react";
@@ -27,6 +28,7 @@ import { useAuthGetSessionQuery, useAuthLogoutMutation } from "../../../api/clie
 import {
 	getPortalForPath,
 	getPreferredPortal,
+	isAllowedPortal,
 	type PortalPath,
 	rememberPortal
 } from "../../../layout/client/lib/portal-preference";
@@ -50,11 +52,11 @@ export function AccountControl() {
 	const accountInitial = user.data?.firstName?.trim().charAt(0).toLocaleUpperCase(locale);
 
 	useEffect(() => {
-		if (routePortal) {
-			rememberPortal(routePortal);
+		if (routePortal && user.data && isAllowedPortal(routePortal, user.data.roles)) {
+			rememberPortal(user.data.id, routePortal);
 			setLastPortal(routePortal);
 		} else if (user.data) {
-			setLastPortal(getPreferredPortal(user.data.roles));
+			setLastPortal(getPreferredPortal(user.data));
 		}
 	}, [routePortal, user.data]);
 
@@ -88,7 +90,7 @@ export function AccountControl() {
 	}
 
 	function selectPortal(portal: PortalPath) {
-		rememberPortal(portal);
+		if (user.data) rememberPortal(user.data.id, portal);
 		setLastPortal(portal);
 		if (portalMenuRef.current) portalMenuRef.current.open = false;
 	}
@@ -108,7 +110,7 @@ export function AccountControl() {
 								{currentPortal === "/instructor" ? <GraduationCap aria-hidden="true"/> : null}
 								{currentPortal === "/publisher" ? <BarChart3 aria-hidden="true"/> : null}
 							</span>
-							<span className={styles.portalCurrentLabel}>{currentPortal === "/student" ? t("studentPortal") : currentPortal === "/instructor" ? t("instructorPortal") : t("publisherPortal")}</span>
+							<span className={styles.portalCurrentLabel}>{currentPortal === "/student" ? t("studentRole") : currentPortal === "/instructor" ? t("instructorRole") : t("publisherRole")}</span>
 							<ChevronDown aria-hidden="true"/>
 						</summary>
 						<nav aria-label={navigation("portalNavigation")} className={styles.portalMenuPanel} onClick={(event) => {
@@ -140,6 +142,7 @@ export function AccountControl() {
 							<p>{user.data.firstName || user.data.email}</p>
 							<Link href="/billing"><CreditCard aria-hidden="true"/>{t("billing")}</Link>
 							<Link href="/profile"><UserRound aria-hidden="true"/>{t("profile")}</Link>
+							<Link href="/profile/password"><KeyRound aria-hidden="true"/>{t("password")}</Link>
 							<LocaleSwitcher inMenu/>
 							<div className={styles.menuDivider}/>
 							<Button className={styles.signOutButton} disabled={logoutResult.isLoading} onClick={signOut} variant="ghost"><LogOut data-icon="inline-start"/>{t("signOut")}</Button>

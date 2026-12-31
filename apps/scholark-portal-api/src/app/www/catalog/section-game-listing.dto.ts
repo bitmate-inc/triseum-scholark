@@ -11,7 +11,9 @@ import {
 	GetCatalogSectionGameListingListFilterByDto,
 	GetCatalogSectionGameListingListQueryResult,
 } from '../../core/feature/catalog/query/get.catalog.section-game-listing.query';
+import type { SectionGameGradingRule } from '../../core/feature/education/model/section.game.grading.rule.entity';
 import { SectionGameListing, SectionGameListingDesignatedPayor } from '../../core/feature/education/model/section.game.listing.entity';
+import type { GameProgressStructure } from '../../core/feature/game/model/game.progress.structure';
 import { GameResponseDto, MoneyDto } from './game.dto';
 import { InstitutionResponseDto } from './institution.dto';
 
@@ -71,7 +73,78 @@ export class RedeemAcquisitionCodeResponseDto {
 
 }
 
+class AssignmentLevelResponseDto {
+
+	@ApiProperty()
+	sectionIndex!: string;
+
+	@ApiProperty()
+	label!: string;
+
+	@ApiPropertyOptional()
+	points?: number;
+
+}
+
+class AssignmentRangeResponseDto {
+
+	@ApiProperty()
+	minimum!: number;
+
+	@ApiProperty()
+	maximum!: number;
+
+	@ApiProperty()
+	value!: string;
+
+}
+
+export class AssignmentRequirementsResponseDto {
+
+	@ApiProperty()
+	method!: string;
+
+	@ApiProperty()
+	scoreMaximum!: number;
+
+	@ApiPropertyOptional()
+	completionThresholdPercent?: number;
+
+	@ApiProperty({ type: [AssignmentLevelResponseDto] })
+	levelList!: AssignmentLevelResponseDto[];
+
+	@ApiPropertyOptional({ type: [AssignmentRangeResponseDto] })
+	passFailRanges?: AssignmentRangeResponseDto[];
+
+	@ApiPropertyOptional({ type: [AssignmentRangeResponseDto] })
+	letterGradeRanges?: AssignmentRangeResponseDto[];
+
+	static fromRule(rule: SectionGameGradingRule | undefined, structure: GameProgressStructure | undefined): AssignmentRequirementsResponseDto | undefined {
+		if (!rule) return undefined;
+		const config = rule.config;
+		return {
+			method: config.method,
+			scoreMaximum: config.scoreMaximum,
+			completionThresholdPercent: config.completionThresholdPercent,
+			passFailRanges: config.passFailRanges,
+			letterGradeRanges: config.letterGradeRanges,
+			levelList: config.sectionIndexList.map((sectionIndex) => ({
+				sectionIndex,
+				label: structure?.sectionList.find((level) => level.sectionIndex === sectionIndex)?.label ?? sectionIndex,
+				points: config.levelPoints?.[sectionIndex],
+			})),
+		};
+	}
+
+}
+
 class SectionGameListingSectionResponseDto {
+
+	@ApiProperty({ type: [String] })
+	courseNameList!: string[];
+
+	@ApiProperty({ type: [String] })
+	instructorNameList!: string[];
 
 	@ApiProperty({ format: 'uuid' })
 	id!: string;
@@ -88,6 +161,9 @@ class SectionGameListingSectionResponseDto {
 }
 
 export class SectionGameListingResponseDto {
+
+	@ApiPropertyOptional({ type: AssignmentRequirementsResponseDto })
+	requirements?: AssignmentRequirementsResponseDto;
 
 	@ApiProperty({ format: 'uuid' })
 	id!: string;
@@ -140,9 +216,12 @@ export class SectionGameListingResponseDto {
 	@ApiProperty({ format: 'date-time', type: String })
 	updatedAt!: Date;
 
-	static fromEntity(sectionGameListing: SectionGameListing): SectionGameListingResponseDto {
+	static fromEntity(sectionGameListing: SectionGameListing, gradingRule?: SectionGameGradingRule): SectionGameListingResponseDto {
 		return {
+			requirements: AssignmentRequirementsResponseDto.fromRule(gradingRule, sectionGameListing.gameVersion.progressStructure),
 			section: {
+				courseNameList: sectionGameListing.section.courseList.getItems().map(({ name }) => name),
+				instructorNameList: sectionGameListing.section.instructorList.getItems().map(({ name }) => name),
 				id: sectionGameListing.section.id!,
 				institution: InstitutionResponseDto.fromEntity(sectionGameListing.section.institution),
 				name: sectionGameListing.section.name,
@@ -174,8 +253,8 @@ export class GetSectionGameListingResponseDto {
 	@ApiProperty({ type: SectionGameListingResponseDto })
 	sectionGameListing!: SectionGameListingResponseDto;
 
-	static fromEntity(sectionGameListing: SectionGameListing): GetSectionGameListingResponseDto {
-		return { sectionGameListing: SectionGameListingResponseDto.fromEntity(sectionGameListing) };
+	static fromEntity(sectionGameListing: SectionGameListing, gradingRule?: SectionGameGradingRule): GetSectionGameListingResponseDto {
+		return { sectionGameListing: SectionGameListingResponseDto.fromEntity(sectionGameListing, gradingRule) };
 	}
 
 }
@@ -190,7 +269,7 @@ export class GetSectionGameListingListResponseDto {
 
 	static fromQueryResult(result: GetCatalogSectionGameListingListQueryResult): GetSectionGameListingListResponseDto {
 		return {
-			sectionGameListingList: result.sectionGameListingList.map(SectionGameListingResponseDto.fromEntity),
+			sectionGameListingList: result.sectionGameListingList.map((listing) => SectionGameListingResponseDto.fromEntity(listing, result.gradingRuleByListingId.get(listing.id!))),
 			totalItemCount: result.totalItemCount,
 		};
 	}

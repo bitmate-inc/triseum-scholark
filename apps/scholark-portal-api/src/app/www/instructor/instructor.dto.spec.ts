@@ -50,6 +50,7 @@ describe('InstructorSectionResponseDto', () => {
 			gameVersion: { game: { title: 'ARTé: Mecenas' }, publisherVersion: '2.0', supportedUntil: '2026-11-01' },
 			id: 'listing-1',
 			isExpired: () => false,
+			canBeAcquired: () => true,
 		} as unknown as SectionGameListing;
 		const result = {
 			section: {

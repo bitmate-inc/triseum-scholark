@@ -43,7 +43,7 @@ export function SectionGameListingCodeRedemption({
 	async function submit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 
-		if (!code.trim()) {
+		if (!code.trim() || redemption.isLoading) {
 			return;
 		}
 
@@ -75,6 +75,7 @@ export function SectionGameListingCodeRedemption({
 				aria-label={t("acquisitionCode")}
 				id={`acquisition-code-${sectionGameListingId}`}
 				onChange={(event) => setCode(event.target.value)}
+				autoComplete="off"
 				placeholder={t("enterCode")}
 				value={code}
 			/>

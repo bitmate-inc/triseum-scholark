@@ -5,11 +5,12 @@ import { getTranslations } from "next-intl/server";
 
 import styles from "../../../../../asset/style/student.module.css";
 import { AcademicSearch } from "../../../../../feature/catalog/client/component/academic-search";
-import { getInstitutionRequest,getSectionFinderListRequest } from "../../../../../feature/catalog/server/request/education.request";
+import { getInstitutionRequest } from "../../../../../feature/catalog/server/request/education.request";
 import { Link } from "../../../../../i18n/navigation";
 import { isLocale } from "../../../../../i18n/routing";
 
 type StudentInstitutionSectionPageProps = {
+	searchParams: Promise<{ q?: string; offset?: string; availability?: string; from?: string }>;
 	params: Promise<{ institutionSlug: string; locale: string }>;
 };
 
@@ -23,15 +24,13 @@ export async function generateMetadata({ params }: StudentInstitutionSectionPage
 	return institution ? { title: t("detailTitle", { title: institution.name }), description: institution.summary } : {};
 }
 
-export default async function StudentInstitutionSectionPage({ params }: StudentInstitutionSectionPageProps) {
+export default async function StudentInstitutionSectionPage({ params, searchParams }: StudentInstitutionSectionPageProps) {
 	const { institutionSlug } = await params;
 	const institution = await getInstitutionRequest(institutionSlug);
 	if (!institution) notFound();
 
-	const [sectionListResponse, t] = await Promise.all([
-		getSectionFinderListRequest({ institutionId: institution.id, limit: 20, offset: 0 }),
-		getTranslations("academicPages"),
-	]);
+	const [t, query] = await Promise.all([getTranslations("academicPages"), searchParams]);
+	const backHref = typeof query.from === "string" && query.from.startsWith("/student/sections?") ? query.from : "/student/sections?search=institutions";
 
 	return (
 		<main className={styles.finderPage}>
@@ -41,7 +40,7 @@ export default async function StudentInstitutionSectionPage({ params }: StudentI
 					<h1>{institution.name}</h1>
 					<p>{institution.summary ?? t("institutionSectionsDescription")}</p>
 				</div>
-				<Link className={styles.finderLink} href="/student/sections?search=institutions">
+				<Link className={styles.finderLink} href={backHref}>
 					<Search aria-hidden="true"/>{t("findAnotherInstitution")}
 				</Link>
 			</header>
@@ -49,8 +48,12 @@ export default async function StudentInstitutionSectionPage({ params }: StudentI
 				<h2 id="institution-section-search">{t("searchSections")}</h2>
 				<AcademicSearch
 					filters={{ institutionId: institution.id }}
-					initialItemList={sectionListResponse.sectionList}
-					initialTotalItemCount={sectionListResponse.totalItemCount}
+					initialQuery={typeof query.q === "string" ? query.q : ""}
+					initialOffset={Math.max(0, Number(query.offset) || 0)}
+					initialAvailability={query.availability === "closed" ? "closed" : "available"}
+					supportHref={`/support?category=unlisted_section&institutionId=${institution.id}&institutionName=${encodeURIComponent(institution.name)}`}
+					initialItemList={[]}
+					initialTotalItemCount={0}
 					pageSize={20}
 					resource="section"
 					searchEndpoint="/api/v1/catalog/section/finder"

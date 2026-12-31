@@ -11,24 +11,37 @@ export function getPortalForPath(pathname: string): PortalPath | undefined {
 	return undefined;
 }
 
-export function getPreferredPortal(roles: readonly string[]): PortalPath {
-	if (typeof window === "undefined") return "/student";
+type Session = { id: string; roles: readonly string[] };
 
+export function isAllowedPortal(portal: string, roles: readonly string[]): portal is PortalPath {
+	return portal === "/student" || (portal === "/instructor" && roles.includes("instructor"))
+		|| (portal === "/publisher" && roles.includes("publisher_member"));
+}
+
+export function getPreferredPortal({ id, roles }: Session): PortalPath {
 	try {
-		const lastPortal = window.localStorage.getItem(lastPortalStorageKey);
-		if (lastPortal === "/instructor" && roles.includes("instructor")) return lastPortal;
-		if (lastPortal === "/publisher" && roles.includes("publisher_member")) return lastPortal;
+		const lastPortal = window.localStorage.getItem(`${lastPortalStorageKey}:${id}`);
+		if (lastPortal && isAllowedPortal(lastPortal, roles)) return lastPortal;
 	} catch {
-		return "/student";
+		// Storage can be disabled or unavailable during server rendering.
 	}
-
+	if (roles.includes("instructor")) return "/instructor";
+	if (roles.includes("publisher_member")) return "/publisher";
 	return "/student";
 }
 
-export function rememberPortal(portal: PortalPath): void {
+export function rememberPortal(id: string, portal: PortalPath): void {
 	try {
-		window.localStorage.setItem(lastPortalStorageKey, portal);
+		window.localStorage.setItem(`${lastPortalStorageKey}:${id}`, portal);
 	} catch {
 		return;
 	}
+}
+
+export function getLoginDestination(session: Session, backTo?: string): string {
+	if (backTo) {
+		const portal = getPortalForPath(backTo.split("?")[0]!);
+		if (!portal || isAllowedPortal(portal, session.roles)) return backTo;
+	}
+	return getPreferredPortal(session);
 }

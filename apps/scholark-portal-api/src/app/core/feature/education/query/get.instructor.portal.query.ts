@@ -23,9 +23,19 @@ export interface InstructorRosterOptions {
 	offset?: number;
 	search?: string;
 	progress?: string;
+	sortBy?: 'student' | 'progress' | 'lastReport';
+
+	sortDirection?: 'asc' | 'desc';
+}
+
+export interface InstructorListingCounts {
+	studentCount: number;
+	reportingCount: number;
+	hasGradingRule: boolean;
 }
 
 export interface GetInstructorSectionResult {
+	countByListingId?: Map<string, InstructorListingCounts>;
 	rosterCountByListingId: Map<string, number>;
 	includeProgressDetails: boolean;
 	section: Section;
@@ -37,8 +47,34 @@ export interface GetInstructorSectionResult {
 }
 
 export interface GetInstructorSectionListResult {
+	countByListingId?: Map<string, InstructorListingCounts>;
 	sectionList: Section[];
 	sectionGameListingList: SectionGameListing[];
+}
+
+async function getListingCounts(entityManager: EntityManager, listingIdList: string[], now: Date) {
+	const countByListingId = new Map<string, InstructorListingCounts>();
+	if (!listingIdList.length) return countByListingId;
+	const rowList = await entityManager.execute<(InstructorListingCounts & { id: string })[]>(`
+		WITH latest AS (
+			SELECT DISTINCT ON (section_game_listing_id, user_id) id, section_game_listing_id
+			FROM game_license
+			WHERE section_game_listing_id IN (?)
+			ORDER BY section_game_listing_id, user_id, CASE WHEN start_at > ? THEN 1 WHEN end_at > ? THEN 2 ELSE 0 END DESC,
+				start_at DESC, end_at DESC, created_at DESC, id DESC
+		)
+		SELECT listing.id, count(latest.id)::int AS "studentCount", count(progress.game_license_id)::int AS "reportingCount",
+			EXISTS (SELECT 1 FROM section_game_grading_rule WHERE section_game_listing_id = listing.id) AS "hasGradingRule"
+		FROM section_game_listing AS listing
+		JOIN game_version AS version ON version.id = listing.game_version_id
+		LEFT JOIN latest ON latest.section_game_listing_id = listing.id
+		LEFT JOIN game_progress_snapshot AS progress ON progress.game_license_id = latest.id
+			AND (version.progress_structure->>'schemaVersion' IS NULL OR progress.schema_version = (version.progress_structure->>'schemaVersion')::int)
+		WHERE listing.id IN (?)
+		GROUP BY listing.id
+	`, [listingIdList, now, now, listingIdList]);
+	for (const row of rowList) countByListingId.set(row.id, row);
+	return countByListingId;
 }
 
 @Injectable()
@@ -87,7 +123,8 @@ export class GetInstructorSectionListQuery {
 				{ populate: ['section', 'gameVersion.game'], orderBy: { createdAt: 'ASC' } },
 			);
 
-		return { sectionList, sectionGameListingList };
+		const countByListingId = await getListingCounts(this.entityManager, sectionGameListingList.map(({ id }) => id!), new Date());
+		return { sectionList, sectionGameListingList, countByListingId };
 	}
 
 }
@@ -170,6 +207,8 @@ export class GetInstructorSectionQuery {
 		}
 
 		return {
+			countByListingId: options.studentId || !sectionGameListingIdList.length ? undefined
+				: await getListingCounts(this.entityManager, sectionGameListingIdList, now),
 			section,
 			sectionGameListingList,
 			rosterCountByListingId: new Map(rosterRowList.map(({ listing_id, total }) => [listing_id, Number(total)])),

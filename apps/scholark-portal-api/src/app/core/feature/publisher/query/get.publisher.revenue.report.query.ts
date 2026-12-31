@@ -13,6 +13,7 @@ export enum PublisherRevenueInterval {
 
 export interface GetPublisherRevenueReportQueryData {
 	from?: string;
+	gameId?: string;
 	interval?: PublisherRevenueInterval;
 	scope?: 'section';
 	to?: string;
@@ -63,7 +64,7 @@ interface PublisherRevenueTimeSeriesRawRow extends Omit<PublisherRevenueTimeSeri
 	institutionRevenueMinorUnitAmount: RawNumber;
 }
 
-const dateTruncUnitByInterval: Record<PublisherRevenueInterval, string> = {
+export const dateTruncUnitByInterval: Record<PublisherRevenueInterval, string> = {
 	[PublisherRevenueInterval.DAY]: 'day',
 	[PublisherRevenueInterval.WEEK]: 'week',
 	[PublisherRevenueInterval.MONTH]: 'month',
@@ -82,7 +83,7 @@ function dateString(value: Date): string {
 	return value.toISOString().slice(0, 10);
 }
 
-function getDateRange(data: GetPublisherRevenueReportQueryData): { from: string; to: string } {
+export function getDateRange(data: GetPublisherRevenueReportQueryData): { from: string; to: string } {
 	const to = data.to ?? dateString(new Date());
 	const fromDate = dateValue(to);
 	fromDate.setUTCDate(fromDate.getUTCDate() - 29);
@@ -93,6 +94,28 @@ function getDateRange(data: GetPublisherRevenueReportQueryData): { from: string;
 	}
 
 	return { from, to };
+}
+
+export function publisherReportScope(data: GetPublisherRevenueReportQueryData): string {
+	const sectionOnly = data.scope === 'section';
+	return `
+				report_bounds AS (SELECT ?::date AS from_date, ?::date AS to_date),
+				report_games AS (
+					SELECT game.id, game.title, publisher.id AS publisher_id, publisher.name AS publisher_name
+					FROM game
+					JOIN publisher ON publisher.id = game.publisher_id
+					WHERE EXISTS (
+						SELECT 1 FROM publisher_member
+						WHERE publisher_member.publisher_id = publisher.id AND publisher_member.user_id = ?
+					)
+					${data.gameId ? 'AND game.id = ?' : ''}
+					${sectionOnly ? `AND EXISTS (
+						SELECT 1 FROM game_version AS version
+						JOIN section_game_listing AS listing ON listing.game_version_id = version.id
+						WHERE version.game_id = game.id
+					)` : ''}
+				),
+	`;
 }
 
 @Injectable()
@@ -114,21 +137,7 @@ export class GetPublisherRevenueReportQuery {
 		const dateTruncUnit = dateTruncUnitByInterval[interval];
 		const sectionOnly = data.scope === 'section';
 		const revenueCte = createAcquisitionRevenueCte(`
-				report_bounds AS (SELECT ?::date AS from_date, ?::date AS to_date),
-				report_games AS (
-					SELECT game.id, game.title, publisher.id AS publisher_id, publisher.name AS publisher_name
-					FROM game
-					JOIN publisher ON publisher.id = game.publisher_id
-					WHERE EXISTS (
-						SELECT 1 FROM publisher_member
-						WHERE publisher_member.publisher_id = publisher.id AND publisher_member.user_id = ?
-					)
-					${sectionOnly ? `AND EXISTS (
-						SELECT 1 FROM game_version AS version
-						JOIN section_game_listing AS listing ON listing.game_version_id = version.id
-						WHERE version.game_id = game.id
-					)` : ''}
-				),
+				${publisherReportScope(data)}
 				report_versions AS (
 					SELECT game_version.id, game_version.game_id
 					FROM game_version JOIN report_games ON report_games.id = game_version.game_id
@@ -178,7 +187,7 @@ export class GetPublisherRevenueReportQuery {
 			SELECT
 				COALESCE((SELECT jsonb_agg(per_game ORDER BY "publisherName", "gameTitle", currency, "gameId") FROM per_game), '[]') AS "reportList",
 				COALESCE((SELECT jsonb_agg(time_series ORDER BY "bucketStartAt", currency) FROM time_series), '[]') AS "timeSeriesList"
-		`, [from, to, userId]);
+		`, [from, to, userId, ...(data.gameId ? [data.gameId] : [])]);
 
 		return {
 			from,

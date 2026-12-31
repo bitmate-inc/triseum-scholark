@@ -14,7 +14,7 @@ export function PortalContextNavigation() {
 	const session = useAuthGetSessionQuery();
 	const isAuthPage = pathname === "/" || pathname.startsWith("/auth/");
 	const portal = session.data
-		? getPortalForPath(pathname) ?? getPreferredPortal(session.data.roles)
+		? getPortalForPath(pathname) ?? getPreferredPortal(session.data)
 		: undefined;
 
 	if (!portal || isAuthPage) return null;
@@ -22,8 +22,8 @@ export function PortalContextNavigation() {
 	return (
 		<nav aria-label={navigation("contextNavigation")} className={styles.contextNav}>
 			{portal === "/student" ? <>
-				<Link aria-current={(pathname === "/student" || pathname.startsWith("/library/") || pathname.startsWith("/section/") || pathname.startsWith("/section-game-listing/")) ? "page" : undefined} href="/student">{t("myGames")}</Link>
-				<Link aria-current={pathname.startsWith("/student/sections") ? "page" : undefined} href="/student/sections">{t("findSection")}</Link>
+				<Link aria-current={(pathname === "/student" || pathname.startsWith("/library/")) ? "page" : undefined} href="/student">{t("myGames")}</Link>
+				<Link aria-current={(pathname.startsWith("/student/sections") || pathname.startsWith("/section/") || pathname.startsWith("/section-game-listing/")) ? "page" : undefined} href="/student/sections">{t("findSection")}</Link>
 			</> : null}
 			{portal === "/instructor" ? <Link aria-current={pathname.startsWith("/instructor") ? "page" : undefined} href="/instructor">{navigation("instructorGames")}</Link> : null}
 			{portal === "/publisher" ? <Link aria-current={pathname === "/publisher" ? "page" : undefined} href="/publisher">{t("overview")}</Link> : null}

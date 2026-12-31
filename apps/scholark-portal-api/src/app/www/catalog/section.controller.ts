@@ -48,6 +48,7 @@ export class SectionController {
 			query.limit ?? 20,
 			query.offset ?? 0,
 			query.institutionId,
+			query.availability,
 		);
 		return GetSectionFinderListResponseDto.fromQueryResult(result);
 	}

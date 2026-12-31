@@ -1,6 +1,6 @@
-import { LockMode } from '@mikro-orm/core';
 import { randomBytes } from 'node:crypto';
 
+import { LockMode } from '@mikro-orm/core';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
 import { MikroOrmUnitOfWork } from '../../../../../lib/database/mikro.orm.unit.of.work';

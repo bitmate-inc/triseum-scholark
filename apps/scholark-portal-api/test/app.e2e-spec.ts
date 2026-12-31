@@ -51,7 +51,8 @@ describe('AppController (e2e)', () => {
 
 		app = moduleFixture.createNestApplication<NestExpressApplication>();
 		await configureApp(app);
-		await app.init();
+		// Keep one ephemeral listener for all agents instead of rebinding on each request.
+		await app.listen(0, '127.0.0.1');
 	});
 
 	it('/api/v1/health/alive (GET)', () => {
@@ -311,7 +312,7 @@ describe('AppController (e2e)', () => {
 		}
 	});
 
-	it('returns the signed-in student\'s mapped progress before grades are calculated', async () => {
+	it('shows mapped progress and a calculated live grade before the assignment closes', async () => {
 		const userAgent = request.agent(app.getHttpServer());
 		await userAgent
 			.post('/api/v1/auth/login')
@@ -330,7 +331,10 @@ describe('AppController (e2e)', () => {
 				expect.objectContaining({ sectionIndex: '0', label: 'Level 1' }),
 			]),
 		});
-		expect(libraryItem.gradeResult).toBeUndefined();
+		expect(libraryItem.gradeResult).toMatchObject({
+			isFinal: false,
+			content: { gradingProgress: 'fully_graded', scoreGiven: 85, scoreMaximum: 100 },
+		});
 	});
 
 	it('searches billing records by game title', async () => {
@@ -519,7 +523,8 @@ describe('AppController (e2e)', () => {
 
 			expect(response.body.acquisitionCodeList).toEqual([
 				expect.objectContaining({
-					code: `******-******-**${getAcquisitionCodeSuffix(rawCode)}`,
+					code: `Code ending in ${getAcquisitionCodeSuffix(rawCode)}`,
+					fullCodeAvailable: false,
 					gameTitle: expect.any(String),
 					sectionName: expect.any(String),
 					institutionName: expect.any(String),
@@ -1217,7 +1222,27 @@ describe('AppController (e2e)', () => {
 		}
 	});
 
-	it('assigns user2 to sections where user1 has acquired section games', async () => {
+	it('finds a cross-listed section by course and pages its assignments without duplicates', async () => {
+		const server = request(app.getHttpServer());
+		const sectionId = '00000000-0000-4000-8000-000000000221';
+		const finder = await server.get('/api/v1/catalog/section/finder')
+			.query({ q: 'European Cultural History', availability: 'available' }).expect(200);
+		const section = finder.body.sectionList.find((item: { id: string }) => item.id === sectionId);
+		expect(section.availableGameCount).toBe(2);
+		expect(section.courseList).toHaveLength(2);
+
+		const ids: string[] = [];
+		for (const offset of [0, 1, 2]) {
+			const page = await server.get('/api/v1/catalog/section-game-listing')
+				.query({ sectionId, offset, limit: 1 }).expect(200);
+			expect(page.body.totalItemCount).toBe(2);
+			expect(page.body.sectionGameListingList).toHaveLength(offset < 2 ? 1 : 0);
+			if (offset < 2) ids.push(page.body.sectionGameListingList[0].id);
+		}
+		expect(new Set(ids).size).toBe(2);
+	});
+
+	it('lists the assigned section once and shows the instructor the same live grade as the student', async () => {
 		const adminAgent = request.agent(app.getHttpServer());
 		await adminAgent
 			.post('/api/v1/auth/login')
@@ -1248,14 +1273,13 @@ describe('AppController (e2e)', () => {
 			.get('/api/v1/instructor/me/sections')
 			.expect(200);
 		const sectionSlugList = sectionResponse.body.sectionList.map(({ slug }: { slug: string }) => slug);
-		expect(sectionSlugList).toEqual(expect.arrayContaining([
-			'florence-seminar-fall-2026',
-			'triseum-demo-section',
-		]));
+		// The default seed cross-lists Florence under two courses. It should still be one section.
+		expect(sectionSlugList.filter((slug: string) => slug === 'florence-seminar-fall-2026')).toHaveLength(1);
 		const section = sectionResponse.body.sectionList.find(
 			({ slug }: { slug: string }) => slug === 'florence-seminar-fall-2026',
 		);
 		expect(section).toBeDefined();
+		expect(section.courseList).toHaveLength(2);
 		const sectionId = section.id;
 		const sectionDetailResponse = await instructorAgent
 			.get(`/api/v1/instructor/me/sections/${sectionId}`)
@@ -1267,7 +1291,10 @@ describe('AppController (e2e)', () => {
 			(student: { email: string }) => student.email === 'user1@scholark.com',
 		);
 		expect(seededLearner.progress.summary).toMatchObject({ completionPercent: 85, completed: true });
-		expect(seededLearner.gradeResult).toBeUndefined();
+		expect(seededLearner.gradeResult).toMatchObject({
+			isFinal: false,
+			content: { gradingProgress: 'fully_graded', scoreGiven: 85, scoreMaximum: 100 },
+		});
 	});
 
 	it('grades a section game from progress using an instructor rule', async () => {
@@ -1304,7 +1331,11 @@ describe('AppController (e2e)', () => {
 		expect(license).toBeDefined();
 		const sectionGameListing = await entityManager.findOne(SectionGameListing, { id: listing.id });
 		expect(sectionGameListing).toBeDefined();
-		const originalListingEndAt = sectionGameListing!.endAt;
+		const originalWindow = {
+			endAt: sectionGameListing!.endAt,
+			gradesFrozenAt: sectionGameListing!.gradesFrozenAt ?? null,
+			gradeFreezeCursor: sectionGameListing!.gradeFreezeCursor ?? null,
+		};
 
 		const gradingRuleIdList: string[] = [];
 		const learnerAgent = request.agent(app.getHttpServer());
@@ -1441,6 +1472,7 @@ describe('AppController (e2e)', () => {
 			const frozenLearner = frozenListing.studentList.find((student: { id: string }) => student.id === learner!.id);
 			expect(frozenLearner.progress.sectionList[0].metrics.points).toBe(10);
 			expect(frozenLearner.gradeResult).toMatchObject({
+				isFinal: true,
 				content: { scoreGiven: 50, scoreMaximum: 50 },
 			});
 
@@ -1463,6 +1495,7 @@ describe('AppController (e2e)', () => {
 			const libraryResponse = await learnerAgent.get('/api/v1/user/me/library').expect(200);
 			const libraryItem = libraryResponse.body.itemList.find((item: { id: string }) => item.id === license!.id);
 			expect(libraryItem.gradeResult).toMatchObject({
+				isFinal: true,
 				content: { scoreGiven: 100, scoreMaximum: 100 },
 			});
 
@@ -1476,7 +1509,7 @@ describe('AppController (e2e)', () => {
 				.send({})
 				.expect(403);
 		} finally {
-			await entityManager.nativeUpdate(SectionGameListing, { id: listing.id }, { endAt: originalListingEndAt });
+			await entityManager.nativeUpdate(SectionGameListing, { id: listing.id }, originalWindow);
 			await entityManager.nativeDelete(GameGradeResult, { gameLicense: license! });
 			await entityManager.nativeDelete(GameProgressSnapshot, { gameLicense: license! });
 			if (gradingRuleIdList.length > 0) {
@@ -1695,7 +1728,8 @@ describe('AppController (e2e)', () => {
 			.expect(200);
 		expect(detailResponse.body).toEqual(expect.objectContaining({
 			sectionName: section.name,
-			code: `******-******-**${getAcquisitionCodeSuffix(rawCode)}`,
+			code: rawCode,
+			fullCodeAvailable: true,
 			institutionName: seedSectionGameListing!.section.institution.name,
 			redemptionList: [expect.objectContaining({ userEmail: 'student2@scholark.com' })],
 			eventList: expect.arrayContaining([
@@ -1703,7 +1737,8 @@ describe('AppController (e2e)', () => {
 				expect.objectContaining({ eventType: 'code_redeemed', actorType: 'user' }),
 			]),
 		}));
-		expect(JSON.stringify(detailResponse.body)).not.toContain(rawCode);
+		expect(JSON.stringify(detailResponse.body.eventList)).not.toContain(rawCode);
+		expect(JSON.stringify(detailResponse.body.redemptionList)).not.toContain(rawCode);
 
 		const acquisitionDetailResponse = await adminAgent
 			.get(`/api/v1/admin/billing/acquisitions/${acquisition!.id}`)
@@ -1712,6 +1747,7 @@ describe('AppController (e2e)', () => {
 			codeId: codeEntity!.id,
 			codeMask: `******-******-**${getAcquisitionCodeSuffix(rawCode)}`,
 		}));
+		expect(JSON.stringify(acquisitionDetailResponse.body)).not.toContain(rawCode);
 		expect(acquisitionDetailResponse.body.eventList).toEqual(
 			expect.arrayContaining([expect.objectContaining({ eventType: 'code_redeemed', actorType: 'user' })]),
 		);

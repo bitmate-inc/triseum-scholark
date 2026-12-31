@@ -4,19 +4,20 @@ import styles from "../../../../asset/style/account.module.css";
 
 interface AccountPageProps {
 	children: ReactNode;
+	compact?: boolean;
 	kicker: string;
 	title: string;
 	description: string;
 }
 
-export function AccountPage({ children, kicker, title, description }: AccountPageProps) {
+export function AccountPage({ children, compact, kicker, title, description }: AccountPageProps) {
 	return (
-		<main className={styles.accountPage}>
-			<section className={styles.accountIntro}>
+		<main className={compact ? styles.compactPage : styles.accountPage}>
+			{!compact && <section className={styles.accountIntro}>
 				<p>{kicker}</p>
 				<h1>{title}</h1>
 				<p>{description}</p>
-			</section>
+			</section>}
 			<div className={styles.accountPanel}>{children}</div>
 		</main>
 	);

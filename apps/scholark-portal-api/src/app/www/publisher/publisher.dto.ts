@@ -3,7 +3,8 @@ import {
 	IsDateString,
 	IsEnum,
 	IsIn,
-	IsOptional
+	IsOptional,
+	IsUUID,
 } from 'class-validator';
 
 import {
@@ -15,6 +16,11 @@ import {
 } from '../../core/feature/publisher/query/get.publisher.revenue.report.query';
 
 export class GetPublisherRevenueReportQueryDto implements GetPublisherRevenueReportQueryData {
+
+	@ApiPropertyOptional({ format: 'uuid' })
+	@IsOptional()
+	@IsUUID()
+	gameId?: string;
 
 	@ApiPropertyOptional({ format: 'date', example: '2026-10-01' })
 	@IsOptional()
@@ -108,5 +114,57 @@ export class PublisherRevenueReportResponseDto implements GetPublisherRevenueRep
 	static fromQueryResult(result: GetPublisherRevenueReportQueryResult): PublisherRevenueReportResponseDto {
 		return result;
 	}
+
+}
+
+class PublisherUsageCountsResponseDto {
+
+	@ApiProperty()
+	eventCount!: number;
+
+	@ApiProperty()
+	learnerCount!: number;
+
+	@ApiProperty({ type: String, format: 'date-time', nullable: true })
+	lastActivityAt!: string | null;
+
+}
+
+class PublisherUsageItemResponseDto extends PublisherUsageCountsResponseDto {
+
+	@ApiProperty({ format: 'uuid' })
+	gameId!: string;
+
+	@ApiProperty()
+	gameTitle!: string;
+
+}
+
+class PublisherUsageBucketResponseDto extends PublisherUsageCountsResponseDto {
+
+	@ApiProperty({ format: 'date' })
+	bucketStartAt!: string;
+
+}
+
+export class PublisherUsageReportResponseDto {
+
+	@ApiProperty({ format: 'date' })
+	from!: string;
+
+	@ApiProperty({ format: 'date' })
+	to!: string;
+
+	@ApiProperty({ enum: PublisherRevenueInterval })
+	interval!: PublisherRevenueInterval;
+
+	@ApiProperty({ type: PublisherUsageCountsResponseDto })
+	total!: PublisherUsageCountsResponseDto;
+
+	@ApiProperty({ type: [PublisherUsageItemResponseDto] })
+	reportList!: PublisherUsageItemResponseDto[];
+
+	@ApiProperty({ type: [PublisherUsageBucketResponseDto] })
+	timeSeriesList!: PublisherUsageBucketResponseDto[];
 
 }

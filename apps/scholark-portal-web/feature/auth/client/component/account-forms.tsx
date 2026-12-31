@@ -53,15 +53,30 @@ import {
 	useAuthResetPasswordMutation,
 	useInstructorInvitationAcceptMutation,
 	useInstructorInvitationGetDetailsQuery,
+	useSectionGameListingGetSectionGameListingByIdQuery,
+	useSectionGetSectionBySlugQuery,
 	useUserChangePasswordMutation,
 	useUserGetOwnUserQuery,
 	useUserUpdateProfileMutation,
 } from "../../../api/client/api/generated-api";
-import { getPreferredPortal } from "../../../layout/client/lib/portal-preference";
+import { getLoginDestination } from "../../../layout/client/lib/portal-preference";
 import { getSafeSectionReturnPath } from "../../shared/section-return-path";
 import { getApiErrorMessage } from "../lib/api-error";
 
-function FormCard({ children, description, footer, title }: {
+function ClassContext({ backTo }: { backTo: string }) {
+	const listingId = backTo.match(/^\/section\/listing\/([^/]+)\/acquire/)?.[1];
+	const slug = backTo.match(/^\/section\/([^/]+)$/)?.[1];
+	const listing = useSectionGameListingGetSectionGameListingByIdQuery({ id: listingId ?? "" }, { skip: !listingId }).currentData?.sectionGameListing;
+	const section = useSectionGetSectionBySlugQuery({ slug: slug ?? "" }, { skip: !slug }).currentData?.section ?? listing?.section;
+	if (!section) return null;
+	return <div className={styles.classContext}>
+		<strong>{listing?.game.title ?? section.name}</strong>
+		<p>{[section.institution.name, listing && section.name].filter(Boolean).join(" · ")}</p>
+	</div>;
+}
+
+function FormCard({ backTo, children, description, footer, title }: {
+	backTo?: string;
 	children: ReactNode;
 	description: string;
 	footer?: ReactNode;
@@ -73,7 +88,7 @@ function FormCard({ children, description, footer, title }: {
 				<CardTitle className={styles.formTitle}>{title}</CardTitle>
 				<CardDescription>{description}</CardDescription>
 			</CardHeader>
-			<CardContent>{children}</CardContent>
+			<CardContent>{backTo && <ClassContext backTo={backTo}/>}{children}</CardContent>
 			{footer ? <CardFooter className={styles.formFooter}>{footer}</CardFooter> : null}
 		</Card>
 	);
@@ -123,10 +138,11 @@ export function LoginForm({ backTo }: { backTo?: string }) {
 	const t = useTranslations("auth");
 	const [login, result] = useAuthLoginMutation();
 	const sectionBackTo = getSafeSectionReturnPath(backTo);
-	const registerHref = sectionBackTo ? `/auth/register?backTo=${encodeURIComponent(sectionBackTo)}` : undefined;
+	const returnQuery = sectionBackTo ? `?backTo=${encodeURIComponent(sectionBackTo)}` : "";
 
 	async function submit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
+		if (result.isLoading) return;
 		const data = new FormData(event.currentTarget);
 		const response = await login({
 			loginRequestDto: {
@@ -135,15 +151,16 @@ export function LoginForm({ backTo }: { backTo?: string }) {
 			} 
 		});
 		if ("data" in response && response.data) {
-			window.location.assign(getPathname({ locale, href: backTo ?? getPreferredPortal(response.data.roles) }));
+			window.location.assign(getPathname({ locale, href: getLoginDestination(response.data, backTo) }));
 		}
 	}
 
 	return (
 		<FormCard
+			backTo={sectionBackTo}
 			title={t("signInTitle")}
 			description={t("signInDescription")}
-			footer={<>{registerHref ? <Link href={registerHref}>{t("createAccount")}</Link> : null}<Link href="/auth/forgot-password">{t("forgotPassword")}</Link></>}
+			footer={<><Link href={`/auth/register${returnQuery}`}>{t("joinClass")}</Link><Link href={`/auth/forgot-password${returnQuery}`}>{t("forgotPassword")}</Link></>}
 		>
 			<form onSubmit={submit}>
 				<FieldGroup>
@@ -194,9 +211,9 @@ export function RegisterForm({ backTo }: { backTo?: string }) {
 	}
 
 	return (
-		<FormCard title={t("registerTitle")} description={t("registerDescription")} footer={<Link href={signInHref}>{t("alreadyHaveAccount")}</Link>}>
+		<FormCard backTo={backTo} title={t("registerTitle")} description={t("registerDescription")} footer={<Link href={signInHref}>{t("alreadyHaveAccount")}</Link>}>
 			{result.isSuccess ? (
-				<Feedback success={t("registrationSuccess")}/>
+				<><Feedback success={t("registrationSuccess")}/><Link className={styles.textLink} href={backTo ? `/auth/verify-email?backTo=${encodeURIComponent(backTo)}` : "/auth/verify-email"}>{t("resendConfirmationTitle")}</Link></>
 			) : (
 				<form onSubmit={submit}>
 					<FieldGroup>
@@ -215,18 +232,19 @@ export function RegisterForm({ backTo }: { backTo?: string }) {
 	);
 }
 
-export function VerifyEmailForm() {
+export function VerifyEmailForm({ backTo }: { backTo?: string }) {
+	const locale = useLocale();
 	const t = useTranslations("auth");
 	const [resend, result] = useAuthResendVerificationMutation();
 
 	async function submit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 		const data = new FormData(event.currentTarget);
-		await resend({ emailRequestDto: { email: String(data.get("email")) } });
+		await resend({ emailRequestDto: { email: String(data.get("email")), backTo, locale: locale === "es" ? "es" : "en" } });
 	}
 
 	return (
-		<FormCard title={t("resendConfirmationTitle")} description={t("resendConfirmationDescription")} footer={<Link href="/auth/login">{t("backToSignIn")}</Link>}>
+		<FormCard backTo={backTo} title={t("resendConfirmationTitle")} description={t("resendConfirmationDescription")} footer={<Link href={backTo ? `/auth/login?backTo=${encodeURIComponent(backTo)}` : "/auth/login"}>{t("backToSignIn")}</Link>}>
 			<form onSubmit={submit}>
 				<FieldGroup>
 					<Feedback error={result.error} success={result.data?.message}/>
@@ -254,12 +272,12 @@ export function ConfirmEmail({ backTo, token }: { backTo?: string; token?: strin
 
 	useEffect(() => {
 		if (!result.data) return;
-		const destination = sectionBackTo ?? getPreferredPortal(result.data.roles);
+		const destination = getLoginDestination(result.data, sectionBackTo);
 		window.location.assign(getPathname({ locale, href: destination }));
 	}, [sectionBackTo, locale, result.data]);
 
 	return (
-		<FormCard title={t("confirmEmailTitle")} description={t("confirmEmailDescription")} footer={result.data ? undefined : <Link href={signInHref}>{t("continueToSignIn")}</Link>}>
+		<FormCard backTo={backTo} title={t("confirmEmailTitle")} description={t("confirmEmailDescription")} footer={result.data ? undefined : <Link href={signInHref}>{t("continueToSignIn")}</Link>}>
 			{!token ? <Feedback error={{ status: 400, data: { message: t("missingConfirmationToken") } }}/> : null}
 			{result.isLoading || (!result.isSuccess && !result.error && token) ? <p>{t("confirmingEmail")}</p> : null}
 			<Feedback error={result.error} success={result.data ? t("emailConfirmationComplete") : undefined}/>
@@ -380,18 +398,19 @@ export function InstructorInvitationAcceptance({ token }: { token?: string }) {
 	);
 }
 
-export function ForgotPasswordForm() {
+export function ForgotPasswordForm({ backTo }: { backTo?: string }) {
+	const locale = useLocale();
 	const t = useTranslations("auth");
 	const [requestReset, result] = useAuthRequestPasswordResetMutation();
 
 	async function submit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 		const data = new FormData(event.currentTarget);
-		await requestReset({ emailRequestDto: { email: String(data.get("email")) } });
+		await requestReset({ emailRequestDto: { email: String(data.get("email")), backTo, locale: locale === "es" ? "es" : "en" } });
 	}
 
 	return (
-		<FormCard title={t("forgotPasswordTitle")} description={t("forgotPasswordDescription")} footer={<Link href="/auth/login">{t("backToSignIn")}</Link>}>
+		<FormCard backTo={backTo} title={t("forgotPasswordTitle")} description={t("forgotPasswordDescription")} footer={<Link href={backTo ? `/auth/login?backTo=${encodeURIComponent(backTo)}` : "/auth/login"}>{t("backToSignIn")}</Link>}>
 			<form onSubmit={submit}>
 				<FieldGroup>
 					<Feedback error={result.error} success={result.data?.message}/>
@@ -403,7 +422,7 @@ export function ForgotPasswordForm() {
 	);
 }
 
-export function ResetPasswordForm({ token }: { token?: string }) {
+export function ResetPasswordForm({ token, backTo }: { token?: string; backTo?: string }) {
 	const t = useTranslations("auth");
 	const [resetPassword, result] = useAuthResetPasswordMutation();
 	const [formError, setFormError] = useState<string>();
@@ -421,7 +440,7 @@ export function ResetPasswordForm({ token }: { token?: string }) {
 	}
 
 	return (
-		<FormCard title={t("choosePasswordTitle")} description={t("choosePasswordDescription")} footer={<Link href="/auth/login">{t("backToSignIn")}</Link>}>
+		<FormCard backTo={backTo} title={t("choosePasswordTitle")} description={t("choosePasswordDescription")} footer={<Link href={backTo ? `/auth/login?backTo=${encodeURIComponent(backTo)}` : "/auth/login"}>{t("backToSignIn")}</Link>}>
 			{result.isSuccess ? <Feedback success={t("passwordUpdated")}/> : (
 				<form onSubmit={submit}>
 					<FieldGroup>

@@ -1,7 +1,11 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { type ReactNode, useEffect } from "react";
+import {
+	Fragment,
+	type ReactNode,
+	useEffect
+} from "react";
 
 import { usePathname, useRouter } from "../../../../i18n/navigation";
 import { useAuthGetSessionQuery } from "../../../api/client/api/generated-api";
@@ -29,7 +33,7 @@ export function PortalAccessGate({ children }: { children: ReactNode }) {
 		if (isPending || ownsSignIn) return;
 
 		if (isHome) {
-			if (session.data) router.replace(getPreferredPortal(session.data.roles));
+			if (session.data) router.replace(getPreferredPortal(session.data));
 			return;
 		}
 
@@ -44,7 +48,7 @@ export function PortalAccessGate({ children }: { children: ReactNode }) {
 		}
 
 		if (isUnauthorizedInstructor || isUnauthorizedPublisher) {
-			router.replace("/student");
+			if (session.data) router.replace(getPreferredPortal(session.data));
 		}
 	}, [isAuth, isHome, isUnauthorizedInstructor, isUnauthorizedPublisher, pathname, router, session.data, isPending, isSignedOut, ownsSignIn]);
 
@@ -56,5 +60,5 @@ export function PortalAccessGate({ children }: { children: ReactNode }) {
 	if (isHome && !session.data) return children;
 	if (isHome || isSignedOut || isUnauthorizedInstructor || isUnauthorizedPublisher) return <main className="portal-session-state" role="status">{t("openingPage")}</main>;
 
-	return children;
+	return <Fragment key={session.data?.id}>{children}</Fragment>;
 }

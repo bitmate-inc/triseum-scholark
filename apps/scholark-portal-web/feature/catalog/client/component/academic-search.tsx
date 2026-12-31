@@ -8,11 +8,11 @@ import {
 	Search,
 	X
 } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import styles from "../../../../asset/style/site.module.css";
-import { Link } from "../../../../i18n/navigation";
+import { Link, usePathname } from "../../../../i18n/navigation";
 import { AcademicCard } from "../../shared/component/academic-card";
 import type { AcademicResource, AcademicSearchItem } from "../../shared/model/education";
 import { useDebouncedValue } from "../hook/use-debounced-value";
@@ -29,6 +29,9 @@ type AcademicSearchProps = {
 	searchEndpoint?: string;
 	pageSize?: number;
 	itemHrefBase?: string;
+	initialQuery?: string;
+	initialOffset?: number;
+	initialAvailability?: string;
 };
 
 function getResponseList(response: Record<string, unknown>, resource: AcademicResource): AcademicSearchItem[] {
@@ -45,18 +48,25 @@ export function AcademicSearch({
 	searchEndpoint,
 	pageSize,
 	itemHrefBase,
+	initialQuery = "",
+	initialOffset = 0,
+	initialAvailability = "available",
 }: AcademicSearchProps) {
 	const t = useTranslations("catalog");
+	const format = useFormatter();
 	const singularResource = t(`resource.${resource}`);
 	const pluralResource = t(`resources.${resource}`);
-	const [query, setQuery] = useState("");
+	const pathname = usePathname();
+	const [query, setQuery] = useState(initialQuery);
+	const [availability, setAvailability] = useState(initialAvailability);
+	const [loadedAt, setLoadedAt] = useState<number>();
 	const [itemList, setItemList] = useState(initialItemList);
 	const [totalItemCount, setTotalItemCount] = useState(initialTotalItemCount);
-	const [pagination, setPagination] = useState({ query: "", offset: 0 });
-	const [settledQuery, setSettledQuery] = useState("");
-	const [settledOffset, setSettledOffset] = useState(0);
+	const [pagination, setPagination] = useState({ query: initialQuery, offset: initialOffset });
+	const [settledQuery, setSettledQuery] = useState(initialQuery);
+	const [settledOffset, setSettledOffset] = useState(initialOffset);
 	const [error, setError] = useState(false);
-	const [isFetching, setIsFetching] = useState(false);
+	const [isFetching, setIsFetching] = useState(!searchOnly || !!initialQuery);
 	const [retryCount, setRetryCount] = useState(0);
 	const debouncedQuery = useDebouncedValue(query, SEARCH_DEBOUNCE_MS).trim();
 	const pageOffset = pageSize && pagination.query === debouncedQuery ? pagination.offset : 0;
@@ -64,10 +74,15 @@ export function AcademicSearch({
 	const pageCount = pageSize ? Math.ceil(totalItemCount / pageSize) : 0;
 	const isSearching = query.trim() !== debouncedQuery || debouncedQuery !== settledQuery || pageOffset !== settledOffset || isFetching;
 	const shouldShowSearchContent = !searchOnly || Boolean(query.trim());
-	const filterQueryString = new URLSearchParams(filters).toString();
+	const filterQueryString = new URLSearchParams(resource === "section" ? { ...filters, availability } : filters).toString();
+	const returnParams = new URLSearchParams({ q: query, offset: String(pageOffset) });
+	if (resource === "section") returnParams.set("availability", availability);
+	else returnParams.set("search", "institutions");
+	const returnHref = `${pathname}?${returnParams}`;
 
 	useEffect(() => {
-		if (!debouncedQuery && (!pageSize || pageOffset === 0)) {
+		if (searchOnly && !debouncedQuery) {
+			setLoadedAt(undefined);
 			setItemList(initialItemList);
 			setTotalItemCount(initialTotalItemCount);
 			setPagination({ query: "", offset: 0 });
@@ -99,13 +114,16 @@ export function AcademicSearch({
 				return response.json() as Promise<Record<string, unknown>>;
 			})
 			.then((response) => {
+				if (controller.signal.aborted) return;
+				if (controller.signal.aborted) return;
+				setLoadedAt(Date.now());
 				setItemList(getResponseList(response, resource));
 				setTotalItemCount(Number(response.totalItemCount ?? 0));
 				setSettledQuery(debouncedQuery);
 				setSettledOffset(pageOffset);
 			})
 			.catch((requestError: unknown) => {
-				if (requestError instanceof DOMException && requestError.name === "AbortError") return;
+				if (controller.signal.aborted || (requestError instanceof DOMException && requestError.name === "AbortError")) return;
 				setError(true);
 				setSettledQuery(debouncedQuery);
 				setSettledOffset(pageOffset);
@@ -115,7 +133,12 @@ export function AcademicSearch({
 			});
 
 		return () => controller.abort();
-	}, [debouncedQuery, filterQueryString, initialItemList, initialTotalItemCount, pageOffset, pageSize, resource, retryCount, searchEndpoint]);
+	}, [debouncedQuery, filterQueryString, initialItemList, initialTotalItemCount, pageOffset, pageSize, resource, retryCount, searchEndpoint, searchOnly]);
+
+	useEffect(() => {
+		if (!loadedAt || !window.location.hash) return;
+		document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ block: "nearest" });
+	}, [loadedAt]);
 
 	return (
 		<div className={`${styles.academicSearch} ${searchOnly ? styles.academicSearchOnly : ""}`}>
@@ -127,7 +150,7 @@ export function AcademicSearch({
 					type="search"
 					value={query}
 					onChange={(event) => setQuery(event.target.value)}
-					placeholder={searchOnly && resource === "section" ? t("searchSectionsPlaceholder") : t("searchResourcePlaceholder", { resource: pluralResource })}
+					placeholder={resource === "section" ? t("searchSectionsPlaceholder") : t("searchResourcePlaceholder", { resource: pluralResource })}
 					autoComplete="off"
 				/>
 				{query ? (
@@ -136,19 +159,27 @@ export function AcademicSearch({
 					</Button>
 				) : null}
 			</div>
+			{resource === "section" && <label className={styles.availability}>{t("availability")}
+				<select value={availability} onChange={(event) => {
+					setAvailability(event.target.value);
+					setPagination({ query: debouncedQuery, offset: 0 });
+				}}>
+					<option value="available">{t("available")}</option><option value="closed">{t("closed")}</option>
+				</select>
+			</label>}
 			{shouldShowSearchContent ? <div className={styles.academicSearchResults}>
 				<div className={styles.resultsHeader}>
-					<p aria-live="polite">{t("resourceCount", { count: totalItemCount, resource: totalItemCount === 1 ? singularResource : pluralResource })}</p>
+					<p aria-live="polite">{loadedAt && t("resourceCount", { count: totalItemCount, resource: totalItemCount === 1 ? singularResource : pluralResource })}</p>
 					<span aria-live={isSearching ? "polite" : undefined} role={isSearching ? "status" : undefined}>
-						{isSearching ? t("updatingResults") : debouncedQuery ? t("matchingQuery", { query: debouncedQuery }) : t("allAvailable")}
+						{isSearching ? t("updatingResults") : error ? "" : debouncedQuery ? t("matchingQuery", { query: debouncedQuery }) : t("allAvailable")}
 					</span>
 				</div>
 				{shouldShowSearchContent && !isSearching && error ? (
-					<div className={styles.emptyState} role="alert"><h3>{t("couldNotLoadResource", { resource: pluralResource })}</h3><p>{t("trySearchAgain")}</p><Button onClick={() => setRetryCount((count) => count + 1)} type="button" variant="outline">{t("retry")}</Button></div>
+					<div className={styles.emptyState} role="alert"><h3>{t("couldNotLoadResource", { resource: pluralResource })}</h3><p>{loadedAt ? t("showingPrevious", { date: format.dateTime(new Date(loadedAt), { timeStyle: "short" }) }) : t("trySearchAgain")}</p><Button onClick={() => setRetryCount((count) => count + 1)} type="button" variant="outline">{t("retry")}</Button></div>
 				) : null}
-				{shouldShowSearchContent && itemList.length > 0 && (isSearching || !error) ? (
+				{shouldShowSearchContent && itemList.length > 0 ? (
 					<ul aria-busy={isSearching} className={styles.academicResultList}>
-						{itemList.map((item) => <AcademicCard href={itemHrefBase ? `${itemHrefBase}/${encodeURIComponent(item.slug)}` : undefined} item={item} resource={resource} key={item.id}/>)}
+						{itemList.map((item) => <AcademicCard href={`${itemHrefBase ?? "/section"}/${encodeURIComponent(item.slug)}?from=${encodeURIComponent(returnHref + "#" + item.id)}`} item={item} resource={resource} key={item.id}/>)}
 					</ul>
 				) : null}
 				{shouldShowSearchContent && pageSize && totalItemCount > pageSize && !error ? (

@@ -13,6 +13,7 @@ export type UserLibraryItem = {
 	acquisition?: GameAcquisition;
 	progressSnapshot?: GameProgressSnapshot;
 	gradeResult?: EffectiveGradeResult;
+	gradingRule?: SectionGameGradingRule;
 };
 
 @Injectable()
@@ -104,6 +105,7 @@ export class GetUserLibraryQuery {
 					acquisition: acquisitionByLicenseId.get(license.id!),
 					progressSnapshot: progressSnapshotByLicenseId.get(license.id!),
 					...(gradeResult ? { gradeResult } : {}),
+					...(ruleByListingId.has(license.sectionGameListing?.id) ? { gradingRule: ruleByListingId.get(license.sectionGameListing?.id) } : {}),
 				};
 			});
 	}

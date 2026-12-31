@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
 	IsEnum,
+	IsIn,
 	IsInt,
 	IsOptional,
 	IsString,
@@ -58,6 +59,11 @@ export class GetSectionListQueryDto extends GetListRequestQueryParamsDto {
 }
 
 export class GetSectionFinderListQueryDto {
+
+	@ApiPropertyOptional({ enum: ['available', 'closed'] })
+	@IsOptional()
+	@IsIn(['available', 'closed'])
+	availability?: 'available' | 'closed';
 
 	@ApiPropertyOptional({ format: 'uuid' })
 	@IsOptional()
@@ -253,6 +259,15 @@ class SectionFinderInstitutionResponseDto {
 
 class SectionFinderResponseDto {
 
+	@ApiProperty({ type: [SectionCourseResponseDto] })
+	courseList!: SectionCourseResponseDto[];
+
+	@ApiProperty({ type: [SectionInstructorResponseDto] })
+	instructorList!: SectionInstructorResponseDto[];
+
+	@ApiProperty({ minimum: 0 })
+	availableGameCount!: number;
+
 	@ApiProperty({ format: 'uuid' })
 	id!: string;
 
@@ -274,8 +289,11 @@ class SectionFinderResponseDto {
 	@ApiPropertyOptional()
 	description?: string;
 
-	static fromEntity(section: GetCatalogSectionFinderListQueryResult['sectionList'][number]): SectionFinderResponseDto {
+	static fromEntity(section: Section, availableGameCount: number): SectionFinderResponseDto {
 		return {
+			availableGameCount,
+			courseList: section.courseList.getItems().map(({ id, name, code, slug, courseType }) => ({ id: id!, name, code, slug, courseType })),
+			instructorList: section.instructorList.getItems().map(({ id, name, slug }) => ({ id: id!, name, slug })),
 			code: section.code,
 			description: section.description,
 			id: section.id!,
@@ -302,7 +320,7 @@ export class GetSectionFinderListResponseDto {
 
 	static fromQueryResult(result: GetCatalogSectionFinderListQueryResult): GetSectionFinderListResponseDto {
 		return {
-			sectionList: result.sectionList.map(SectionFinderResponseDto.fromEntity),
+			sectionList: result.sectionList.map((section) => SectionFinderResponseDto.fromEntity(section, result.availableCountBySectionId.get(section.id!) ?? 0)),
 			totalItemCount: result.totalItemCount,
 		};
 	}

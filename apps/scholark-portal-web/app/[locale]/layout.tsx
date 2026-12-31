@@ -72,7 +72,7 @@ export default async function RootLayout({
 	const messages = await getMessages();
 
 	return (
-		<html lang={locale}>
+		<html lang={locale} data-scroll-behavior="smooth">
 			<body className={`${geistSans.variable} ${geistMono.variable}`}>
 				<NextIntlClientProvider messages={messages}>
 					<StoreProvider>

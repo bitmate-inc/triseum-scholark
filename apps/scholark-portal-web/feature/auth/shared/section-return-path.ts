@@ -11,3 +11,10 @@ export function getSafeSectionReturnPath(value: unknown): string | undefined {
 export function isSectionAcquisitionPath(pathname: string): boolean {
 	return /^\/section\/listing\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/acquire\/?$/i.test(pathname);
 }
+
+export function getSafeLoginReturnPath(value: unknown): string | undefined {
+	if (typeof value !== "string" || value.length > 1024 || /[\\\u0000-\u001f#]/.test(value)) return undefined;
+	const path = value.split("?")[0]!;
+	if (!/^\/(?:student|instructor|publisher|library|section|section-game-listing|profile|billing|support)(?:\/[a-zA-Z0-9_-]+)*\/?$/.test(path)) return undefined;
+	return value;
+}

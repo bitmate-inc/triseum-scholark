@@ -156,7 +156,7 @@ export class AuthController {
 	async resendVerification(
 		@Body() body: EmailRequestDto
 	): Promise<MessageResponseDto> {
-		await this.verifyAndSendConfirmationEmail(body.email);
+		await this.verifyAndSendConfirmationEmail(body.email, body.backTo, body.locale);
 
 		return { message: 'If the account requires verification, an email has been sent' };
 	}
@@ -202,6 +202,8 @@ export class AuthController {
 		if (commandResult.isSuccess()) {
 			const emailResult = await this.sendResetPasswordEmailCommand.execute(
 				SendResetPasswordEmailCommandData.create({
+					backTo: body.backTo,
+					locale: body.locale,
 					token: commandResult.token!,
 					userId: commandResult.user!.id!,
 				}),

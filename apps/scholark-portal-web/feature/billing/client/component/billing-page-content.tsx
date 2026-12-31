@@ -13,7 +13,7 @@ import { useEffect, useState } from "react";
 import { useDispatch } from "react-redux";
 
 import styles from "../../../../asset/style/billing.module.css";
-import { useRouter } from "../../../../i18n/navigation";
+import { Link, useRouter } from "../../../../i18n/navigation";
 import { useAuthGetSessionQuery } from "../../../api/client/api/generated-api";
 import type { AppDispatch } from "../../../api/client/store/store";
 import { refreshUserAccess } from "../../../auth/client/lib/refresh-user-access";
@@ -43,7 +43,7 @@ export function BillingPageContent() {
 	const router = useRouter();
 	const session = useAuthGetSessionQuery();
 	const dispatch = useDispatch<AppDispatch>();
-	const { data, error, isLoading, refetch } = useGetPaymentAttemptsQuery(undefined, { skip: !session.data });
+	const { data, error, isFetching, isLoading, refetch, fulfilledTimeStamp } = useGetPaymentAttemptsQuery(undefined, { skip: !session.data });
 	const [revalidate, revalidation] = useRevalidatePaymentAttemptMutation();
 	const [feedback, setFeedback] = useState<{ attemptId: string; message: string }>();
 
@@ -54,6 +54,7 @@ export function BillingPageContent() {
 	}, [router, session.data, session.isError, session.isLoading]);
 
 	async function handleRevalidate(attempt: PaymentAttempt) {
+		if (revalidation.isLoading) return;
 		setFeedback(undefined);
 		try {
 			const result = await revalidate(attempt.id).unwrap();
@@ -87,9 +88,11 @@ export function BillingPageContent() {
 				<p>{t("description")}</p>
 			</header>
 
+			{isFetching && data && <p role="status">{t("loadingPayments")}</p>}
+			{error && data && <p role="alert">{t("refreshFailed", { date: fulfilledTimeStamp ? formatDate(new Date(fulfilledTimeStamp).toISOString(), locale) : "" })} <button type="button" className={styles.textButton} onClick={() => void refetch()}>{t("tryAgain")}</button></p>}
 			{isLoading ? (
 				<div className={styles.state}><RefreshCw className={styles.spin} aria-hidden="true"/><p>{t("loadingPayments")}</p></div>
-			) : error ? (
+			) : error && !data ? (
 				<div className={styles.state} role="alert"><AlertCircle aria-hidden="true"/><h2>{t("unavailable")}</h2><p>{t("loadFailed")}</p><button className={styles.textButton} onClick={() => void refetch()} type="button">{t("tryAgain")}</button></div>
 			) : attemptList.length === 0 ? (
 				<div className={styles.state}><CreditCard aria-hidden="true"/><h2>{t("noAttempts")}</h2><p>{t("noAttemptsDescription")}</p></div>
@@ -111,11 +114,14 @@ export function BillingPageContent() {
 									</dl>
 									{feedback?.attemptId === attempt.id ? <p className={styles.feedback} aria-live="polite">{feedback.message}</p> : null}
 								</div>
-								{attempt.canRevalidate ? (
-									<button className={styles.revalidateButton} disabled={revalidation.isLoading} onClick={() => void handleRevalidate(attempt)} type="button">
-										<RefreshCw aria-hidden="true"/>{revalidation.isLoading ? t("checking") : t("checkResume")}
-									</button>
-								) : null}
+								<div className={styles.paymentActions}>
+									{attempt.canRevalidate ? (
+										<button className={styles.revalidateButton} disabled={revalidation.isLoading} onClick={() => void handleRevalidate(attempt)} type="button">
+											<RefreshCw aria-hidden="true"/>{revalidation.isLoading ? t("checking") : t("checkResume")}
+										</button>
+									) : null}
+									{attempt.status === "fulfilled" ? <Link className={styles.textButton} href="/student">{t("myGames")}</Link> : <Link className={styles.textButton} href={`/support?${new URLSearchParams({ gameTitle: attempt.gameTitle, paymentDate: formatDate(attempt.createdAt, locale) })}`}>{t("paymentHelp")}</Link>}
+								</div>
 							</article>
 						))}
 					</div>

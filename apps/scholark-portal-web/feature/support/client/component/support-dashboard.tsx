@@ -37,6 +37,9 @@ type SupportContext = {
 	courseId?: string;
 	courseName?: string;
 	gameTitle?: string;
+	paymentDate?: string;
+	sectionName?: string;
+	lastReport?: string;
 	gameVersion?: string;
 	gameVersionId?: string;
 	institutionId?: string;
@@ -97,8 +100,8 @@ export function SupportDashboard({ initialContext }: { initialContext: SupportCo
 	const catalogError = institutionListQuery.isError || courseListQuery.isError;
 	const signInBackTo = getSupportPath(initialContext);
 
-	const ticketList = ticketListQuery.currentData?.itemList ?? [];
-	const ticketTotal = ticketListQuery.currentData?.total ?? 0;
+	const ticketList = ticketListQuery.data?.itemList ?? [];
+	const ticketTotal = ticketListQuery.data?.total ?? 0;
 	const ticketDetail = ticketDetailQuery.currentData;
 
 	function startNewRequest() {
@@ -113,6 +116,7 @@ export function SupportDashboard({ initialContext }: { initialContext: SupportCo
 
 	async function submitRequest(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
+		if (createResult.isLoading) return;
 		const formData = new FormData(event.currentTarget);
 		const readText = (key: string) => String(formData.get(key) ?? "").trim();
 		const input: CreateSupportTicketInput = {
@@ -152,7 +156,7 @@ export function SupportDashboard({ initialContext }: { initialContext: SupportCo
 
 	async function submitReply(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
-		if (!selectedTicketId || !replyBody.trim()) return;
+		if (!selectedTicketId || !replyBody.trim() || addMessageResult.isLoading) return;
 		try {
 			await addMessage({ body: replyBody.trim(), ticketId: selectedTicketId }).unwrap();
 			setReplyBody("");
@@ -185,8 +189,8 @@ export function SupportDashboard({ initialContext }: { initialContext: SupportCo
 							<Button onClick={startNewRequest} size="sm" type="button" variant="outline"><Plus aria-hidden="true"/>{t("newRequest")}</Button>
 						</div>
 						{ticketListQuery.isFetching ? <p className={styles.muted}>{t("loading")}</p> : null}
-						{ticketListQuery.isError ? <p className={styles.error} role="alert">{t("loadFailed")}</p> : null}
-						{!ticketListQuery.isFetching && !ticketListQuery.isError && ticketList.length === 0 ? (
+						{ticketListQuery.isError ? <p className={styles.error} role="alert">{t("loadFailed")} <button type="button" onClick={() => void ticketListQuery.refetch()}>{t("tryAgain")}</button></p> : null}
+						{ticketListQuery.isSuccess && !ticketListQuery.isFetching && ticketList.length === 0 ? (
 							<p className={styles.muted}>{t("noTicketsDescription")}</p>
 						) : null}
 						<ul className={styles.ticketList}>
@@ -263,7 +267,7 @@ export function SupportDashboard({ initialContext }: { initialContext: SupportCo
 									{category === "general" || category === "game_technical_support" ? (
 										<label className={styles.field}>
 											<span>{t("subject")}</span>
-											<input autoComplete="off" defaultValue={category === "game_technical_support" ? initialContext.gameTitle : undefined} maxLength={150} name="subject" required/>
+											<input autoComplete="off" defaultValue={initialContext.gameTitle?.slice(0, 150)} maxLength={150} name="subject" required/>
 										</label>
 									) : null}
 									{category === "game_technical_support" && initialContext.gameTitle ? (
@@ -305,7 +309,10 @@ export function SupportDashboard({ initialContext }: { initialContext: SupportCo
 									) : null}
 									<label className={`${styles.field} ${styles.messageField}`}>
 										<span>{t("message")}</span>
-										<textarea maxLength={5000} minLength={1} name="message" required rows={5}/>
+										<textarea maxLength={5000} minLength={1} name="message" required rows={5} defaultValue={initialContext.paymentDate ? [initialContext.gameTitle, initialContext.paymentDate].filter(Boolean).join(" · ") + "\n\n" : initialContext.gameTitle && category === "general" ? [initialContext.sectionName, initialContext.gameTitle, initialContext.gameVersion].filter(Boolean).join(" · ") + "\n\n" : category === "game_technical_support" ? [
+											initialContext.sectionName, initialContext.gameTitle, initialContext.gameVersion,
+											initialContext.lastReport && Number.isFinite(Date.parse(initialContext.lastReport)) ? formatDate(initialContext.lastReport, locale) : "",
+										].filter(Boolean).join(" · ") + "\n\n" : undefined}/>
 									</label>
 								</div>
 								<div className={styles.formActions}>

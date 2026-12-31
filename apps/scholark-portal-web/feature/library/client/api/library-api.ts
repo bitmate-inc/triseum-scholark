@@ -1,6 +1,9 @@
 import { api } from "../../../api/client/api/api-base";
+import type { AssignmentRequirements } from "../../../catalog/shared/model/education";
 
 export type UserLibraryItem = {
+	gradingEndAt?: string;
+	requirements?: AssignmentRequirements;
 	id: string;
 	game: {
 		id: string;
@@ -11,7 +14,7 @@ export type UserLibraryItem = {
 		id: string;
 		publisherVersion: string;
 		supportedUntil?: string;
-		runUrl: string;
+		runUrl?: string | null;
 		progressStructure?: {
 			schemaVersion: number;
 			sectionList: Array<{

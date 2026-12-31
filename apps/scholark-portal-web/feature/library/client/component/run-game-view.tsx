@@ -40,7 +40,7 @@ export function RunGameView({ id }: { id: string }) {
 	const launchError = launch.originalArgs === id ? launch.error : undefined;
 
 	useEffect(() => {
-		if (item?.status !== "active") {
+		if (item?.status !== "active" || !item.gameVersion.runUrl) {
 			requestedLicenseId.current = null;
 			return;
 		}
@@ -48,7 +48,7 @@ export function RunGameView({ id }: { id: string }) {
 			requestedLicenseId.current = id;
 			void createLaunchTicket(id);
 		}
-	}, [createLaunchTicket, id, item?.status]);
+	}, [createLaunchTicket, id, item?.status, item?.gameVersion.runUrl]);
 
 	const agreement = pendingAgreement(launchError);
 	const libraryAgreement = documents.currentData?.agreement;
@@ -81,14 +81,14 @@ export function RunGameView({ id }: { id: string }) {
 	if (isLoading) {
 		return <main className={styles.page}><RefreshCw className="animate-spin" aria-hidden="true"/><p>{t("preparingGame")}</p></main>;
 	}
-	if (error || !item || item.status !== "active" || launchError) {
+	if (error || !item || item.status !== "active" || !item.gameVersion.runUrl || launchError) {
 		const heading = error ? t("unavailable") : item?.status === "expired" ? t("accessExpired") : item?.status === "scheduled" ? t("accessScheduled") : launchError ? t("launchFailed") : t("gameUnavailable");
 		const description = error ? t("loadFailed") : item?.status === "expired" ? t("accessExpiredDescription") : item?.status === "scheduled" ? t("accessScheduledDescription") : launchError ? t("launchFailedDescription") : t("gameUnavailableDescription");
 		return (
 			<main className={styles.page}>
 				<AlertCircle aria-hidden="true"/>
 				<h1>{heading}</h1>
-				<p className={styles.detail} role="alert">{description}</p>
+				<p className={styles.detail} role="alert">{item?.status === "active" && !item.gameVersion.runUrl ? t("missingPlayUrl") : description}</p>
 				<ResourceList resources={documents.currentData?.resources}/>
 				<div className={styles.actions}>
 					{error ? <Button onClick={() => void refetch()} type="button"><RefreshCw data-icon="inline-start"/>{t("tryAgain")}</Button> : null}
@@ -105,9 +105,11 @@ export function RunGameView({ id }: { id: string }) {
 			<h1>{launchData ? t("gameAuthorized") : t("preparingGame")}</h1>
 			<p className={styles.detail}>{t("continueToVersion", { version: item.gameVersion.publisherVersion })}<GameVersionSupportBadge supportedUntil={item.gameVersion.supportedUntil}/></p>
 			<ResourceList resources={documents.currentData?.resources}/>
+			<p className={styles.note}>{t("launchInstructions")}</p>
+			<Link className={buttonVariants({ variant: "outline" })} href="/student">{t("returnToStudentPortal")}</Link>
 			{libraryAgreement && <a href={libraryAgreement.documentUrl} rel="noreferrer" target="_blank">{documentsText("readAgreement")}</a>}
 			{launchData?.launchMode === "direct" ? (
-				<a className={buttonVariants()} href={launchData.launchUrl} rel="noreferrer">{t("launchGame")}</a>
+				<a className={buttonVariants()} href={launchData.launchUrl} rel="noreferrer" target="_blank">{t("launchGame")}</a>
 			) : launchData ? (
 				<>
 					<p className={styles.detail}>{t("launchLinkValidity", { seconds: launchData.validForSeconds })}</p>

@@ -8,10 +8,12 @@ export default async function InstructorSectionGamePage({
 	searchParams,
 }: {
 	params: Promise<{ sectionId: string; gameListingId: string; locale: string }>;
-	searchParams: Promise<{ view?: string | string[] }>;
+	searchParams: Promise<{ q?: string; term?: string }>;
 }) {
 	const { sectionId, gameListingId, locale } = await params;
 	if (!isLocale(locale)) notFound();
 
-	return <InstructorSectionView groupedView={(await searchParams).view === "course"} sectionId={sectionId} gameListingId={gameListingId}/>;
+	const { q, term } = await searchParams;
+	const suffix = `?${new URLSearchParams({ q: typeof q === "string" ? q : "", term: typeof term === "string" ? term : "all" })}`;
+	return <InstructorSectionView key={gameListingId} suffix={suffix} sectionId={sectionId} gameListingId={gameListingId}/>;
 }

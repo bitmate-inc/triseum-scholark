@@ -1,4 +1,6 @@
-import { SectionGameListingAcquisitionConfirmation } from "../../../../../../feature/acquisition/client/component/section-game-listing-acquisition-confirmation";
+import {
+	SectionGameListingAcquisitionConfirmation
+} from "../../../../../../feature/acquisition/client/component/section-game-listing-acquisition-confirmation";
 import { getSectionGameListingRequest } from "../../../../../../feature/catalog/server/request/education.request";
 
 export const metadata = { referrer: "no-referrer" } as const;

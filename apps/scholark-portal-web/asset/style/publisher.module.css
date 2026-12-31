@@ -1,4 +1,4 @@
-.page { width: min(1320px, 100%); flex: 1 0 auto; margin: 0 auto; padding: 24px clamp(16px, 3vw, 48px) 40px; }
+.page { width: min(1180px, 100%); flex: 1 0 auto; margin: 0 auto; padding: 24px clamp(16px, 3vw, 48px) 40px; }
 .pageHeader { display: flex; align-items: end; justify-content: space-between; gap: 28px; padding-bottom: 12px; }
 .pageHeader h1 { margin: 8px 0 10px; font-size: clamp(24px, 3vw, 32px); font-weight: 650; line-height: 1.04; overflow-wrap: anywhere; }
 .kicker { margin: 0; color: #147a74; font-family: var(--font-geist-mono); font-size: 11px; font-weight: 700; text-transform: uppercase; }
@@ -15,7 +15,7 @@
 .intervalControl button:hover { color: var(--foreground); }
 .intervalControl .intervalSelected { color: #fff; background: #147a74; font-weight: 700; }
 .rangeError { color: #824331; font-size: 13px; }
-.metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 16px 0 24px; border-radius: 6px; background: rgba(255, 253, 247, 0.72); }
+.metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 16px 0 24px; border-radius: 6px; background: rgba(255, 253, 247, 0.72); }
 .metric { display: grid; min-width: 0; gap: 7px; padding: 14px 18px; }
 .metric + .metric { padding-left: 24px; border-left: 1px solid var(--border); }
 .metricLabel { margin: 0; color: var(--muted-foreground); font-family: var(--font-geist-mono); font-size: 13px; font-weight: 600; }
@@ -83,3 +83,32 @@
 .applyDates:disabled { opacity: .6; }
 
 .chartValues summary { padding: 8px 0; cursor: pointer; font-size: 14px; font-weight: 650; }
+
+.metrics { margin-top: 8px; }
+.metricValue { font: 650 24px/1.3 var(--font-geist-sans), sans-serif; }
+.metricLabel { font-family: inherit; }
+.currencyList { display: grid; gap: 8px; font-size: 14px; margin-bottom: 12px; }
+.currencyList > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px 24px; }
+.periodPreset { min-width: 0; max-width: 100%; }
+.periodPreset select { max-width: 100%; }
+.updateState { min-height: 22px; color: var(--muted-foreground); font-size: 13px; }
+.sortControls { display: flex; flex-wrap: wrap; gap: 8px; }
+.sortControls button { cursor: pointer; }
+.table th, .table td { font-size: 13px; overflow-wrap: anywhere; padding-inline: 8px; }
+.table thead th { font-family: inherit; }
+.sectionHeader { flex-wrap: wrap; }
+.sectionHeader h2 { font: 650 21px/1.3 var(--font-geist-sans), sans-serif; }
+@media (max-width: 760px) {
+	.metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+	.metric, .metric + .metric { padding: 8px 0; border: 0; }
+	.metricValue { font-size: 20px; }
+	.currencyList > div { display: grid; gap: 4px; }
+	.table, .table tbody, .table tr, .table td, .table th { display: block; width: 100%; min-width: 0; }
+	.table thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+	.table tbody tr { margin-bottom: 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); padding: 10px 12px; }
+	.table tbody td { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; }
+	.table tbody td::before { content: attr(data-label); color: var(--muted-foreground); }
+	.table tbody th { padding: 6px 0; font-size: 16px; }
+}
+
+.period { min-width: 0; overflow-wrap: anywhere; flex-shrink: 1; }

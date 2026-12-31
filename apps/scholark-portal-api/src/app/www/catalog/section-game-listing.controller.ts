@@ -97,13 +97,13 @@ export class SectionGameListingController {
 		if (!listingId) {
 			throw new NotFoundException('Invitation unavailable.');
 		}
-		const { sectionGameListing } = await this.getSectionGameListingQuery.execute({
+		const { sectionGameListing, gradingRule } = await this.getSectionGameListingQuery.execute({
 			filterBy: { id: listingId }, includePreviousInviteTerms: true,
 		});
 		if (!sectionGameListing) {
 			throw new NotFoundException('Invitation unavailable.');
 		}
-		return GetSectionGameListingResponseDto.fromEntity(sectionGameListing);
+		return GetSectionGameListingResponseDto.fromEntity(sectionGameListing, gradingRule);
 	}
 
 	@Post(':id/acquisition')
@@ -154,7 +154,7 @@ export class SectionGameListingController {
 			throw new NotFoundException('Section game listing not found');
 		}
 
-		return GetSectionGameListingResponseDto.fromEntity(result.sectionGameListing);
+		return GetSectionGameListingResponseDto.fromEntity(result.sectionGameListing, result.gradingRule);
 	}
 
 }

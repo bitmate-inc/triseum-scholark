@@ -1,4 +1,4 @@
-.page { width: min(1100px, 100%); flex: 1 0 auto; margin: 0 auto; padding: 24px clamp(16px, 3vw, 48px) 40px; }
+.page { width: min(1180px, 100%); flex: 1 0 auto; margin: 0 auto; padding: 24px clamp(16px, 3vw, 48px) 40px; }
 .pageHeader { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; padding-bottom: 16px; }
 .pageHeader > div { min-width: 0; }
 .kicker, .eyebrow { color: #147a74; font-family: var(--font-geist-mono); font-size: 12px; font-weight: 650; }
@@ -37,7 +37,7 @@
 .state p, .emptyState p { color: var(--muted-foreground); line-height: 1.5; }
 .retryButton { min-height: 40px; padding: 8px 12px; border: 1px solid var(--border); font-weight: 700; }
 .spin { animation: spin 1.2s linear infinite; }
-.finderPage { width: min(1100px, 100%); flex: 1 0 auto; margin: 0 auto; padding: 24px clamp(16px, 3vw, 48px) 40px; }
+.finderPage { width: min(1180px, 100%); flex: 1 0 auto; margin: 0 auto; padding: 24px clamp(16px, 3vw, 48px) 40px; }
 .finderHeading { max-width: 760px; padding-bottom: 16px; }
 .institutionFinderHeading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px 24px; max-width: none; }
 .institutionFinderHeading > div { flex: 1 1 340px; max-width: 760px; min-width: 0; }
@@ -120,3 +120,28 @@
 .progressMetrics > div { min-width: 0; padding: 5px 8px; border-radius: 4px; background: var(--background); font-size: 12px; overflow-wrap: anywhere; }
 .progressMetrics dt { color: var(--muted-foreground); }
 .progressMetrics dd { margin: 2px 0 0; font-size: 14px; font-weight: 650; font-variant-numeric: tabular-nums; }
+
+.period { margin: 20px 0 32px; }
+.period > h2 { font-size: 19px; font-weight: 650; }
+.sectionGroup { background: var(--card); border: 1px solid var(--border); border-radius: 12px; margin: 12px 0; overflow-wrap: anywhere; }
+.sectionGroup > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 14px 20px; font-size: 14px; color: var(--muted-foreground); }
+.sectionGroup .sectionLink { font-weight: 650; font-size: 16px; color: #126862; }
+.gameIdentity h3 { font-weight: 650; font-size: 19px; }
+.gameItem { padding: 18px 20px; }
+.gameRow:last-child { border-bottom: 0; }
+.requirement { font-size: 14px; margin: 8px 0; }
+.studentGameButton { --primary-foreground: var(--accent-foreground); min-height: 42px; height: auto; background: var(--accent); color: var(--accent-foreground); font-weight: 650; }
+.studentGameButton:hover { background: #e9ba35; }
+.progressTrigger { background: transparent; color: #126862; }
+.progressTrigger:hover { background: #e2ede7; }
+.progressDetailContent summary { cursor: pointer; color: #126862; }
+.progressDetailContent a { text-decoration: underline; }
+.progressDetailContent { overflow-wrap: anywhere; }
+@media (max-width: 620px) {
+  .gameItem { padding: 16px; grid-template-areas: "identity identity" "grade grade" "progress progress" "play details"; }
+  .gameItem > button.studentGameButton { grid-column: 1 / -1; }
+  .sectionGroup > header { padding: 14px 16px; }
+}
+
+.refreshState { min-height: 22px; color: var(--muted-foreground); font-size: 13px; }
+.refreshState svg { display: inline-block; }

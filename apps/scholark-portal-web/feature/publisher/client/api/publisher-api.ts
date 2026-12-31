@@ -1,4 +1,5 @@
 import { api } from "../../../api/client/api/api-base";
+import type { PublisherUsageReportResponseDto } from "../../../api/client/api/generated-api";
 
 export type PublisherRevenueInterval = "day" | "week" | "month" | "year";
 
@@ -23,6 +24,7 @@ export type PublisherRevenueTimeSeriesItem = {
 };
 
 export type PublisherRevenueReportResponse = {
+	gameId?: string;
 	from: string;
 	interval: PublisherRevenueInterval;
 	reportList: PublisherRevenueReportItem[];
@@ -30,18 +32,33 @@ export type PublisherRevenueReportResponse = {
 	to: string;
 };
 
+type PublisherReportFilters = {
+	from: string;
+	to: string;
+	interval: PublisherRevenueInterval;
+	gameId?: string;
+};
+
 const publisherApi = api.injectEndpoints({
 	endpoints: (build) => ({
+		getPublisherUsageReport: build.query<PublisherUsageReportResponseDto & { gameId?: string }, PublisherReportFilters>({
+			query: (filters) => ({
+				url: "/api/v1/publisher/me/usage",
+				params: { ...filters, scope: "section" },
+			}),
+			transformResponse: (response: PublisherUsageReportResponseDto, _meta, filters) => ({ ...response, gameId: filters.gameId }),
+		}),
 		getPublisherRevenueReport: build.query<
 			PublisherRevenueReportResponse,
-			{ from: string; interval: PublisherRevenueInterval; to: string }
+			PublisherReportFilters
 		>({
-			query: ({ from, interval, to }) => ({
+			query: (filters) => ({
 				url: "/api/v1/publisher/me/revenue",
-				params: { from, interval, scope: "section", to },
+				params: { ...filters, scope: "section" },
 			}),
+			transformResponse: (response: PublisherRevenueReportResponse, _meta, filters) => ({ ...response, gameId: filters.gameId }),
 		}),
 	}),
 });
 
-export const { useGetPublisherRevenueReportQuery } = publisherApi;
+export const { useGetPublisherRevenueReportQuery, useGetPublisherUsageReportQuery } = publisherApi;

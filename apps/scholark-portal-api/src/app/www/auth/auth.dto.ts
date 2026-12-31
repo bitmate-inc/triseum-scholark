@@ -19,6 +19,18 @@ export class EmailRequestDto {
 	@IsEmail()
 	email!: string;
 
+	@ApiPropertyOptional({ maxLength: 200, pattern: SECTION_RETURN_PATH_PATTERN.source })
+	@IsOptional()
+	@IsString()
+	@MaxLength(200)
+	@Matches(SECTION_RETURN_PATH_PATTERN)
+	backTo?: string;
+
+	@ApiPropertyOptional({ enum: ['en', 'es'] })
+	@IsOptional()
+	@IsIn(['en', 'es'])
+	locale?: 'en' | 'es';
+
 }
 
 export class LoginRequestDto extends EmailRequestDto {
@@ -44,18 +56,6 @@ export class RegisterRequestDto extends LoginRequestDto {
 	@IsString()
 	@MaxLength(100)
 	lastName?: string;
-
-	@ApiPropertyOptional({ maxLength: 200, pattern: SECTION_RETURN_PATH_PATTERN.source })
-	@IsOptional()
-	@IsString()
-	@MaxLength(200)
-	@Matches(SECTION_RETURN_PATH_PATTERN)
-	backTo?: string;
-
-	@ApiPropertyOptional({ enum: ['en', 'es'] })
-	@IsOptional()
-	@IsIn(['en', 'es'])
-	locale?: 'en' | 'es';
 
 }
 

@@ -37,7 +37,11 @@ import { Section } from '../../core/feature/education/model/section.entity';
 import { SectionGameGradingMethod, SectionGameGradingRule } from '../../core/feature/education/model/section.game.grading.rule.entity';
 import { SectionGameListing,SectionGameListingDesignatedPayor  } from '../../core/feature/education/model/section.game.listing.entity';
 import type { EffectiveGradeResult } from '../../core/feature/education/query/find.effective.grade.results';
-import type { GetInstructorSectionListResult, GetInstructorSectionResult } from '../../core/feature/education/query/get.instructor.portal.query';
+import type {
+	GetInstructorSectionListResult,
+	GetInstructorSectionResult,
+	InstructorListingCounts
+} from '../../core/feature/education/query/get.instructor.portal.query';
 import { GameLicense } from '../../core/feature/game/model/game.license.entity';
 import {
 	type GameProgressSection,
@@ -49,6 +53,8 @@ import type {
 	GameProgressSectionDefinition,
 	GameProgressStructure,
 } from '../../core/feature/game/model/game.progress.structure';
+import { isGameVersionSupported } from '../../core/feature/game/model/game.version.entity';
+import { MoneyDto } from '../catalog/game.dto';
 
 class GradePointRangeDto {
 
@@ -382,6 +388,33 @@ class InstructorCourseResponseDto {
 
 class InstructorSectionGameListingSummaryResponseDto {
 
+	@ApiProperty({ format: 'date-time', type: String })
+	startAt!: Date;
+
+	@ApiProperty({ format: 'date-time', type: String })
+	endAt!: Date;
+
+	@ApiProperty({ enum: SectionGameListingDesignatedPayor, enumName: 'SectionGameListingDesignatedPayor' })
+	designatedPayor!: SectionGameListingDesignatedPayor;
+
+	@ApiPropertyOptional({ type: MoneyDto })
+	price?: MoneyDto;
+
+	@ApiProperty()
+	isAvailable!: boolean;
+
+	@ApiProperty()
+	hasGradingRule!: boolean;
+
+	@ApiProperty()
+	isGradingFinalized!: boolean;
+
+	@ApiProperty()
+	studentCount!: number;
+
+	@ApiProperty()
+	reportingCount!: number;
+
 	@ApiProperty()
 	isPreviousRevision!: boolean;
 
@@ -397,8 +430,17 @@ class InstructorSectionGameListingSummaryResponseDto {
 	@ApiPropertyOptional({ format: 'date' })
 	supportedUntil?: string;
 
-	static fromEntity(sectionGameListing: SectionGameListing): InstructorSectionGameListingSummaryResponseDto {
+	static fromEntity(sectionGameListing: SectionGameListing, counts?: InstructorListingCounts): InstructorSectionGameListingSummaryResponseDto {
 		return {
+			startAt: sectionGameListing.startAt,
+			endAt: sectionGameListing.endAt,
+			designatedPayor: sectionGameListing.designatedPayor,
+			price: sectionGameListing.price ?? undefined,
+			isAvailable: !sectionGameListing.revisionOf && sectionGameListing.canBeAcquired() && isGameVersionSupported(sectionGameListing.gameVersion),
+			hasGradingRule: counts?.hasGradingRule ?? false,
+			isGradingFinalized: !!sectionGameListing.gradesFrozenAt,
+			studentCount: counts?.studentCount ?? 0,
+			reportingCount: counts?.reportingCount ?? 0,
 			gameTitle: sectionGameListing.gameVersion.game.title,
 			isPreviousRevision: Boolean(sectionGameListing.revisionOf),
 			id: sectionGameListing.id!,
@@ -438,6 +480,7 @@ export class InstructorSectionListItemResponseDto {
 	static fromEntity(
 		section: Section,
 		sectionGameListingList: SectionGameListing[] = [],
+		countByListingId?: Map<string, InstructorListingCounts>,
 	): InstructorSectionListItemResponseDto {
 		return {
 			code: section.code,
@@ -447,7 +490,7 @@ export class InstructorSectionListItemResponseDto {
 			language: section.language,
 			name: section.name,
 			slug: section.slug,
-			sectionGameListingList: sectionGameListingList.map(InstructorSectionGameListingSummaryResponseDto.fromEntity),
+			sectionGameListingList: sectionGameListingList.map((listing) => InstructorSectionGameListingSummaryResponseDto.fromEntity(listing, countByListingId?.get(listing.id!))),
 		};
 	}
 
@@ -463,6 +506,7 @@ export class InstructorSectionListResponseDto {
 			sectionList: result.sectionList.map((section) => InstructorSectionListItemResponseDto.fromEntity(
 				section,
 				result.sectionGameListingList.filter((listing) => listing.section.id === section.id),
+				result.countByListingId,
 			)),
 		};
 	}
@@ -531,31 +575,13 @@ class InstructorStudentResponseDto {
 
 }
 
-class InstructorSectionGameListingResponseDto {
-
-	@ApiProperty()
-	isPreviousRevision!: boolean;
-
-	@ApiProperty({ format: 'uuid' })
-	id!: string;
-
-	@ApiProperty()
-	gameTitle!: string;
+class InstructorSectionGameListingResponseDto extends InstructorSectionGameListingSummaryResponseDto {
 
 	@ApiProperty()
 	canCreateInvite!: boolean;
 
 	@ApiProperty()
-	isGradingFinalized!: boolean;
-
-	@ApiProperty()
 	isGradeCalculationPending!: boolean;
-
-	@ApiProperty()
-	publisherVersion!: string;
-
-	@ApiPropertyOptional({ format: 'date' })
-	supportedUntil?: string;
 
 	@ApiProperty({ type: [InstructorStudentResponseDto] })
 	studentList!: InstructorStudentResponseDto[];
@@ -578,6 +604,7 @@ class InstructorSectionGameListingResponseDto {
 		referenceDate: Date,
 		totalStudentCount: number,
 		includeProgressDetails: boolean,
+		counts?: InstructorListingCounts,
 	): InstructorSectionGameListingResponseDto {
 		const licenseList = gameLicenseList.filter((license) => license.sectionGameListing?.id === sectionGameListing.id);
 		const progressSnapshotByLicenseId = new Map(
@@ -591,8 +618,8 @@ class InstructorSectionGameListingResponseDto {
 		}
 
 		return {
-			gameTitle: sectionGameListing.gameVersion.game.title,
-			isPreviousRevision: Boolean(sectionGameListing.revisionOf),
+			...InstructorSectionGameListingSummaryResponseDto.fromEntity(sectionGameListing, counts),
+			hasGradingRule: !!gradingRule,
 			canCreateInvite: !sectionGameListing.revisionOf && sectionGameListing.designatedPayor === SectionGameListingDesignatedPayor.INSTITUTION
 				&& sectionGameListing.canBeAcquired(referenceDate),
 			isGradingFinalized: !!sectionGameListing.gradesFrozenAt,
@@ -628,6 +655,16 @@ class InstructorSectionGameListingResponseDto {
 }
 
 export class InstructorSectionRosterQueryDto {
+
+	@ApiPropertyOptional({ enum: ['student', 'progress', 'lastReport'] })
+	@IsOptional()
+	@IsIn(['student', 'progress', 'lastReport'])
+	sortBy?: 'student' | 'progress' | 'lastReport';
+
+	@ApiPropertyOptional({ enum: ['asc', 'desc'] })
+	@IsOptional()
+	@IsIn(['asc', 'desc'])
+	sortDirection?: 'asc' | 'desc';
 
 	@IsOptional()
 	@IsUUID()
@@ -678,6 +715,7 @@ export class InstructorSectionResponseDto {
 					referenceDate,
 					result.rosterCountByListingId.get(listing.id!) ?? 0,
 					result.includeProgressDetails,
+					result.countByListingId?.get(listing.id!),
 				),
 			),
 		};

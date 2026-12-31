@@ -5,5 +5,5 @@ import { AccountPage } from "../../../feature/auth/shared/component/account-page
 
 export default function ProfilePage() {
 	const t = useTranslations("accountPages");
-	return <AccountPage kicker={t("profile.kicker")} title={t("profile.title")} description={t("profile.description")}><ProfileForm/></AccountPage>;
+	return <AccountPage compact kicker={t("profile.kicker")} title={t("profile.title")} description={t("profile.description")}><ProfileForm/></AccountPage>;
 }

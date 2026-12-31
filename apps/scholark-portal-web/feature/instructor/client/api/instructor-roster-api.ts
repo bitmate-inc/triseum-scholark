@@ -68,6 +68,8 @@ const rosterApi = api.injectEndpoints({
 			offset?: number;
 			search?: string;
 			progress?: string;
+			sortBy?: "student" | "progress" | "lastReport";
+			sortDirection?: "asc" | "desc";
 		}>({
 			query: ({ sectionId, ...params }) => ({ url: `/api/v1/instructor/me/sections/${sectionId}`, params }),
 		}),

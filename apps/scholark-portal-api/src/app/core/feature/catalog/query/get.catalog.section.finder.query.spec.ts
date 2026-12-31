@@ -20,7 +20,8 @@ describe(GetCatalogSectionFinderListQuery.name, () => {
 		select: jest.fn().mockReturnThis(),
 	};
 	const createQueryBuilder = jest.fn(() => queryBuilder);
-	const query = new GetCatalogSectionFinderListQuery({ createQueryBuilder } as never);
+	const execute = jest.fn().mockResolvedValue([{ section_id: section.id, count: 2 }]);
+	const query = new GetCatalogSectionFinderListQuery({ createQueryBuilder, getEntityManager: () => ({ execute }) } as never);
 
 	beforeEach(() => {
 		jest.clearAllMocks();
@@ -34,11 +35,13 @@ describe(GetCatalogSectionFinderListQuery.name, () => {
 		expect(queryBuilder.andWhere).toHaveBeenNthCalledWith(1, { institution: 'institution-1' });
 		expect(queryBuilder.andWhere).toHaveBeenCalledTimes(2);
 		expect(queryBuilder.select).not.toHaveBeenCalled();
-		expect(queryBuilder.orderBy).toHaveBeenCalledWith({ 'section.name': 'ASC' });
+		expect(queryBuilder.orderBy).toHaveBeenCalledWith({ 'section.name': 'ASC', 'section.id': 'ASC' });
 		expect(queryBuilder.limit).toHaveBeenCalledWith(20);
 		expect(queryBuilder.offset).toHaveBeenCalledWith(40);
 		expect(queryBuilder.getResultAndCount).toHaveBeenCalledTimes(1);
-		expect(result).toEqual({ sectionList: [section], totalItemCount: 37 });
+		expect(result).toEqual({ sectionList: [section], totalItemCount: 37, availableCountBySectionId: new Map([[section.id, 2]]) });
+		expect(queryBuilder.andWhere.mock.calls[1][0]).toContain('course.name');
+		expect(queryBuilder.andWhere.mock.calls[1][0]).toContain('instructor.name');
 	});
 
 	it('lists an institution’s sections when no search term is provided', async () => {
@@ -47,6 +50,6 @@ describe(GetCatalogSectionFinderListQuery.name, () => {
 		expect(queryBuilder.andWhere).toHaveBeenCalledTimes(1);
 		expect(queryBuilder.andWhere).toHaveBeenCalledWith({ institution: 'institution-1' });
 		expect(queryBuilder.getResultAndCount).toHaveBeenCalledTimes(1);
-		expect(result).toEqual({ sectionList: [section], totalItemCount: 37 });
+		expect(result).toEqual({ sectionList: [section], totalItemCount: 37, availableCountBySectionId: new Map([[section.id, 2]]) });
 	});
 });

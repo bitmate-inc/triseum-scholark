@@ -8,6 +8,7 @@ import { GetListQueryData, GetListQueryResult } from '../../../../../lib/entity/
 import { GetOneQueryData } from '../../../../../lib/entity/query/get.one.query';
 import { GetListFilterByDto } from '../../../../../lib/entity/query/query.dto';
 import { StaticFactory } from '../../../../../lib/factory/static.factory';
+import { SectionGameGradingRule } from '../../education/model/section.game.grading.rule.entity';
 import { SectionGameListing } from '../../education/model/section.game.listing.entity';
 import { normalizeCatalogSearchQuery } from './catalog.search';
 
@@ -30,16 +31,20 @@ export class GetCatalogSectionGameListingListQueryData extends GetListQueryData 
 export class GetCatalogSectionGameListingListQueryResult extends GetListQueryResult {
 
 	sectionGameListingList!: SectionGameListing[];
+	gradingRuleByListingId!: Map<string, SectionGameGradingRule>;
 
 }
 
 export class GetCatalogSectionGameListingQueryData extends GetOneQueryData {
+
 	includePreviousInviteTerms?: boolean;
+
 }
 
 export class GetCatalogSectionGameListingQueryResult extends StaticFactory {
 
 	sectionGameListing?: SectionGameListing;
+	gradingRule?: SectionGameGradingRule;
 
 }
 
@@ -49,6 +54,8 @@ function addSectionGameListingRelations(
 	queryBuilder
 		.leftJoinAndSelect('sectionGameListing.section', 'section')
 		.leftJoinAndSelect('section.institution', 'institution')
+		.leftJoinAndSelect('section.instructorList', 'instructor')
+		.leftJoinAndSelect('section.courseList', 'course')
 		.leftJoinAndSelect('sectionGameListing.gameVersion', 'gameVersion')
 		.leftJoinAndSelect('gameVersion.game', 'game')
 		.leftJoinAndSelect('game.publisher', 'publisher')
@@ -70,7 +77,8 @@ export class GetCatalogSectionGameListingListQuery {
 		addSectionGameListingRelations(queryBuilder);
 
 		const currentDate = new Date();
-		queryBuilder.distinct().andWhere({
+		// MikroORM pages by root ID and counts distinct IDs for to-many joins.
+		queryBuilder.andWhere({
 			endAt: { $gt: currentDate },
 			$or: [{ licenseEndAt: null }, { licenseEndAt: { $gt: currentDate } }],
 			gameVersion: { publishedAt: { $lte: currentDate }, game: { publishedAt: { $lte: currentDate } } },
@@ -111,7 +119,13 @@ export class GetCatalogSectionGameListingListQuery {
 
 		const [sectionGameListingList, totalItemCount] = await queryBuilder.getResultAndCount();
 
-		return { sectionGameListingList, totalItemCount };
+		const gradingRuleList = sectionGameListingList.length
+			? await this.sectionGameListingRepository.getEntityManager().find(SectionGameGradingRule, {
+				sectionGameListing: { $in: sectionGameListingList },
+			})
+			: [];
+		const gradingRuleByListingId = new Map(gradingRuleList.map((rule) => [rule.sectionGameListing.id!, rule]));
+		return { sectionGameListingList, totalItemCount, gradingRuleByListingId };
 	}
 
 }
@@ -146,7 +160,10 @@ export class GetCatalogSectionGameListingQuery {
 		});
 
 		const sectionGameListing = await queryBuilder.getSingleResult();
-		return { sectionGameListing: sectionGameListing ?? undefined };
+		const gradingRule = sectionGameListing
+			? await this.sectionGameListingRepository.getEntityManager().findOne(SectionGameGradingRule, { sectionGameListing })
+			: null;
+		return { sectionGameListing: sectionGameListing ?? undefined, gradingRule: gradingRule ?? undefined };
 	}
 
 }

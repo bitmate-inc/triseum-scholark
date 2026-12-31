@@ -1,7 +1,6 @@
 "use client";
 
 import {
-	AlertCircle,
 	CalendarDays,
 	Gamepad2,
 	RefreshCw,
@@ -15,6 +14,7 @@ import {
 	type PublisherRevenueReportItem,
 	type PublisherRevenueTimeSeriesItem,
 	useGetPublisherRevenueReportQuery,
+	useGetPublisherUsageReportQuery,
 } from "../api/publisher-api";
 
 const intervalList: PublisherRevenueInterval[] = ["day", "week", "month", "year"];
@@ -137,7 +137,7 @@ function formatBucketLabel(date: string, interval: PublisherRevenueInterval, loc
 		: interval === "month"
 			? { month: "short", year: "2-digit" }
 			: { day: "numeric", month: "short" };
-	return new Intl.DateTimeFormat(locale, options).format(parseDate(date));
+	return new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" }).format(parseDate(date));
 }
 
 function RevenueChart({
@@ -259,36 +259,51 @@ export function PublisherDashboard() {
 	const [draftRange, setDraftRange] = useState(dateRange);
 	const [datePreset, setDatePreset] = useState("30");
 	const [interval, setInterval] = useState<PublisherRevenueInterval>("day");
+	const [gameId, setGameId] = useState("");
+	const [sortBy, setSortBy] = useState<"game" | "learners" | "events" | "paidAcquisitions" | "funded" | "paidSales" | "institutionRevenue">("game");
+	const [ascending, setAscending] = useState(true);
 	const isDraftInvalid = !draftRange.from || !draftRange.to || draftRange.from > draftRange.to;
-	const {
-		currentData,
-		error,
-		isFetching,
-		isLoading,
-		refetch,
-	} = useGetPublisherRevenueReportQuery(
-		{ from: dateRange.from, interval, to: dateRange.to },
-	);
-	const reportList = currentData?.reportList ?? [];
-	const timeSeriesList = currentData?.timeSeriesList ?? [];
-	const totalByCurrency = new Map<string, number>();
-	for (const report of reportList) {
-		totalByCurrency.set(
-			report.currency,
-			(totalByCurrency.get(report.currency) ?? 0) + report.paidSalesMinorUnitAmount + report.institutionRevenueMinorUnitAmount,
-		);
-	}
-	const grossSales = totalByCurrency.size
-		? [...totalByCurrency.entries()].map(([currency, amount]) => `${formatMoney(amount, currency, locale)} ${currency}`).join(" · ")
-		: "—";
-	const paidAcquisitionCount = reportList.reduce((total, report) => total + report.paidAcquisitionCount, 0);
-	const gameCount = new Set(reportList.map((report) => `${report.publisherId}:${report.gameId}`)).size;
-	const chartSeriesList = currentData ? getRevenueChartSeries(reportList, timeSeriesList, dateRange.from, dateRange.to, interval) : [];
+	const filters = { ...dateRange, interval, gameId: gameId || undefined };
+	const revenue = useGetPublisherRevenueReportQuery(filters);
+	const usage = useGetPublisherUsageReportQuery(filters);
+	const catalog = useGetPublisherRevenueReportQuery({ ...dateRange, interval }, { skip: !gameId });
+	const report = revenue.data;
+	const activity = usage.data && report && usage.data.gameId === report.gameId
+		&& usage.data.from === report.from && usage.data.to === report.to && usage.data.interval === report.interval
+		? usage.data : undefined;
+	const reportList = report?.reportList ?? [];
+	const gameList = [...new Map((gameId ? catalog.data?.reportList : reportList)?.map((item) => [item.gameId, item])).values()];
+	const activityByGameId = new Map(activity?.reportList.map((item) => [item.gameId, item]));
 	const dateFormatter = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" });
-	const isCurrentLoading = isLoading || (isFetching && !currentData);
-	const periodLabel = dateRange.from && dateRange.to
-		? `${dateFormatter.format(parseDate(dateRange.from))} – ${dateFormatter.format(parseDate(dateRange.to))}`
-		: t("chooseDateRange");
+	const date = (value: string) => dateFormatter.format(parseDate(value));
+	const periodLabel = report ? `${date(report.from)} – ${date(report.to)}` : `${date(dateRange.from)} – ${date(dateRange.to)}`;
+	const total = (key: "institutionFundedLicenseCount" | "paidAcquisitionCount") => reportList.reduce((sum, item) => sum + item[key], 0);
+	const currencyList = [...new Set(reportList.map(({ currency }) => currency))];
+	const revenueTotal = (currency: string, key: "paidSalesMinorUnitAmount" | "institutionRevenueMinorUnitAmount") =>
+		reportList.filter((item) => item.currency === currency).reduce((sum, item) => sum + item[key], 0);
+	const chartSeriesList = report?.timeSeriesList.length ? getRevenueChartSeries(reportList, report.timeSeriesList, report.from, report.to, report.interval)
+		.filter(({ amountList }) => amountList.some((amount) => amount > 0)) : [];
+	const sortedList = [...reportList].sort((a, b) => {
+		const value = (item: PublisherRevenueReportItem) => ({
+			learners: activityByGameId.get(item.gameId)?.learnerCount ?? -1,
+			events: activityByGameId.get(item.gameId)?.eventCount ?? -1,
+			paidAcquisitions: item.paidAcquisitionCount,
+			funded: item.institutionFundedLicenseCount,
+			paidSales: item.paidSalesMinorUnitAmount,
+			institutionRevenue: item.institutionRevenueMinorUnitAmount,
+		});
+		const order = sortBy === "game" ? a.gameTitle.localeCompare(b.gameTitle, locale) : value(a)[sortBy] - value(b)[sortBy];
+		return (ascending ? order : -order) || a.gameId.localeCompare(b.gameId);
+	});
+	const activityDate = (value: string | null | undefined) => value
+		? new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(new Date(value))
+		: "—";
+	const metricList = [
+		[t("paidAcquisitions"), total("paidAcquisitionCount").toLocaleString(locale)],
+		[t("funded"), total("institutionFundedLicenseCount").toLocaleString(locale)],
+		[t("learners"), activity?.total.learnerCount.toLocaleString(locale) ?? t("unavailableUsage")],
+		[t("events"), activity?.total.eventCount.toLocaleString(locale) ?? t("unavailableUsage")],
+	];
 
 	return (
 		<main className={styles.page}>
@@ -297,13 +312,20 @@ export function PublisherDashboard() {
 					<h1>{t("pageTitle")}</h1>
 					<p className={styles.description}>{t("description")}</p>
 				</div>
-				<p className={styles.period}>{periodLabel}</p>
+				<p className={styles.period}>{periodLabel} · UTC{report?.gameId && ` · ${reportList[0]?.gameTitle ?? ""}`}</p>
 			</header>
 
 			<form aria-label={t("filtersLabel")} className={styles.filters} onSubmit={(event) => {
 				event.preventDefault();
 				if (!isDraftInvalid) setDateRange(draftRange);
 			}}>
+				<label className={styles.periodPreset}>
+					<span>{t("game")}</span>
+					<select value={gameId} onChange={(event) => setGameId(event.target.value)}>
+						<option value="">{t("allGames")}</option>
+						{gameList.map((item) => <option value={item.gameId} key={item.gameId}>{item.gameTitle} · {item.publisherName}</option>)}
+					</select>
+				</label>
 				<label className={styles.periodPreset}>
 					<span>{t("periodPreset")}</span>
 					<select value={datePreset} onChange={(event) => {
@@ -365,94 +387,100 @@ export function PublisherDashboard() {
 			</form>
 
 			{isDraftInvalid ? <p className={styles.rangeError} role="alert">{t("invalidDateRange")}</p> : null}
-			{error && !currentData ? (
-				<div className={styles.state} role="alert">
-					<AlertCircle aria-hidden="true"/>
-					<h2>{t("unavailable")}</h2>
-					<p>{t("loadFailed")}</p>
-					<button className={styles.retryButton} onClick={() => refetch()} type="button">{t("tryAgain")}</button>
-				</div>
-			) : null}
-			{isCurrentLoading ? <div className={styles.state}><RefreshCw className={styles.spin} aria-hidden="true"/><p>{t("loading")}</p></div> : null}
-			{currentData && !error ? <>
+			<div className={styles.updateState}>
+				{(revenue.isFetching || usage.isFetching) && <p role="status">{report ? t("updating") : t("loading")}</p>}
+				{revenue.isError && <p role="alert">{report && revenue.fulfilledTimeStamp
+					? t("refreshFailed", { date: activityDate(new Date(revenue.fulfilledTimeStamp).toISOString()) })
+					: t("loadFailed")} <button type="button" className={styles.retryButton} onClick={() => void revenue.refetch()}>{t("tryAgain")}</button></p>}
+				{usage.isError && <p role="alert">{activity && usage.fulfilledTimeStamp
+					? t("refreshFailed", { date: activityDate(new Date(usage.fulfilledTimeStamp).toISOString()) })
+					: t("unavailableUsage")} <button type="button" className={styles.retryButton} onClick={() => void usage.refetch()}>{t("tryAgain")}</button></p>}
+			</div>
+			{!report && revenue.isFetching && <div className={styles.state}><RefreshCw className={styles.spin} aria-hidden="true"/></div>}
+			{report && !reportList.length && <div className={styles.emptyState}><h3>{t("emptyTitle")}</h3><p>{t("emptyDescription")}</p></div>}
+			{report && reportList.length > 0 && <>
 				<section aria-label={t("summaryLabel")} className={styles.metrics}>
-					<div className={styles.metric}>
-						<p className={styles.metricLabel}>{t("grossSales")}</p>
-						<strong className={styles.metricValue}>{grossSales}</strong>
-						<span className={styles.metricNote}>{t("grossSalesNote")}</span>
-					</div>
-					<div className={styles.metric}>
-						<p className={styles.metricLabel}>{t("paidAcquisitions")}</p>
-						<strong className={styles.metricValue}>{paidAcquisitionCount.toLocaleString(locale)}</strong>
-						<span className={styles.metricNote}>{t("acquisitionCountNote")}</span>
-					</div>
-					<div className={styles.metric}>
-						<p className={styles.metricLabel}>{t("games")}</p>
-						<strong className={styles.metricValue}>{gameCount.toLocaleString(locale)}</strong>
-						<span className={styles.metricNote}>{t("gameCountNote", { count: gameCount })}</span>
-					</div>
+					{metricList.map(([label, value]) => <div className={styles.metric} key={label}>
+						<p className={styles.metricLabel}>{label}</p>
+						<strong className={styles.metricValue}>{value}</strong>
+					</div>)}
 				</section>
-
-				<section aria-labelledby="publisher-revenue-chart-title" className={styles.revenueSection}>
+				<div className={styles.currencyList}>
+					{currencyList.map((currency) => {
+						const paid = revenueTotal(currency, "paidSalesMinorUnitAmount");
+						const funded = revenueTotal(currency, "institutionRevenueMinorUnitAmount");
+						return <div key={currency}>
+							<strong>{currency}</strong>
+							<span>{t("paidSales")} · {formatMoney(paid, currency, locale)}</span>
+							<span>{t("institutionRevenue")} · {formatMoney(funded, currency, locale)}</span>
+							<strong>{t("grossSales")} · {formatMoney(paid + funded, currency, locale)}</strong>
+						</div>;
+					})}
+				</div>
+				<p className={styles.metricNote}>{t("revenueNote")}</p>
+				<section className={styles.revenueSection}>
 					<div className={styles.sectionHeader}>
-						<div><p className={styles.kicker}>{t("reportLabel")}</p><h2 id="publisher-revenue-chart-title"><CalendarDays aria-hidden="true"/>{t("revenueOverTime")}</h2></div>
-					</div>
-					{gameCount > 0 ? (
-						<div className={styles.chartList}>
-							{chartSeriesList.map((series) => <RevenueChart
-								from={dateRange.from}
-								interval={interval}
-								key={series.currency}
-								locale={locale}
-								series={series}
-								to={dateRange.to}
-								t={t}
-							/>)}
+						<h2><Gamepad2 aria-hidden="true"/>{t("byGame")}</h2>
+						<div className={styles.sortControls}>
+							<label className={styles.periodPreset}>{t("sortBy")}<select value={sortBy} onChange={(event) => {
+								const value = event.target.value as typeof sortBy;
+								setSortBy(value);
+								setAscending(value === "game");
+							}}>
+								{(["game", "learners", "events", "paidAcquisitions", "funded", "paidSales", "institutionRevenue"] as const).map((value) =>
+									<option key={value} value={value}>{t(value)}</option>)}
+							</select></label>
+							<button type="button" className={styles.applyDates} onClick={() => setAscending(!ascending)}>{t(ascending ? "asc" : "desc")}</button>
 						</div>
-					) : (
-						<div className={styles.emptyState}><h3>{t("emptyTitle")}</h3><p>{t("emptyDescription")}</p></div>
-					)}
+					</div>
+					<div className={styles.tableWrap}>
+						<table className={styles.table}>
+							<thead><tr>
+								{(["game", "learners", "events", "lastActivity", "paidAcquisitions", "funded", "paidSales", "institutionRevenue"] as const).map((label) => <th scope="col" key={label}>{t(label)}</th>)}
+							</tr></thead>
+							<tbody>{sortedList.map((item) => {
+								const gameActivity = activityByGameId.get(item.gameId);
+								return <tr key={`${item.gameId}:${item.currency}`}>
+									<th scope="row">{item.gameTitle}<p className={styles.metricNote}>{item.publisherName} · {item.currency}</p></th>
+									<td data-label={t("learners")}>{gameActivity?.learnerCount.toLocaleString(locale) ?? "—"}</td>
+									<td data-label={t("events")}>{gameActivity?.eventCount.toLocaleString(locale) ?? "—"}</td>
+									<td data-label={t("lastActivity")}>{activityDate(gameActivity?.lastActivityAt)}</td>
+									<td data-label={t("paidAcquisitions")}>{item.paidAcquisitionCount.toLocaleString(locale)}</td>
+									<td data-label={t("funded")}>{item.institutionFundedLicenseCount.toLocaleString(locale)}</td>
+									<td data-label={t("paidSales")}>{formatMoney(item.paidSalesMinorUnitAmount, item.currency, locale)}</td>
+									<td data-label={t("institutionRevenue")}>{formatMoney(item.institutionRevenueMinorUnitAmount, item.currency, locale)}</td>
+								</tr>;
+							})}</tbody>
+						</table>
+					</div>
 				</section>
-
-				<section aria-labelledby="publisher-revenue-title" className={styles.revenueSection}>
+				{activity && <section className={styles.revenueSection}>
+					<div className={styles.sectionHeader}><h2>{t("activity")}</h2></div>
+					<p className={styles.description}>{t("usageNote")}</p>
+					{activity.total.lastActivityAt && <p>{t("lastActivity")} · {activityDate(activity.total.lastActivityAt)} UTC</p>}
+					{activity.timeSeriesList.length ? <details className={styles.chartValues}>
+						<summary>{t("reported")}</summary>
+						<table className={styles.table}>
+							<thead><tr><th>{t("chartDate")}</th><th>{t("learners")}</th><th>{t("events")}</th></tr></thead>
+							<tbody>{activity.timeSeriesList.map((bucket) => <tr key={bucket.bucketStartAt}>
+								<th scope="row">{date(bucket.bucketStartAt)}</th>
+								<td data-label={t("learners")}>{bucket.learnerCount.toLocaleString(locale)}</td>
+								<td data-label={t("events")}>{bucket.eventCount.toLocaleString(locale)}</td>
+							</tr>)}</tbody>
+						</table>
+					</details> : <p className={styles.emptyState}>{t("noEvents")}</p>}
+				</section>}
+				<section className={styles.revenueSection}>
 					<div className={styles.sectionHeader}>
-						<div><p className={styles.kicker}>{t("reportLabel")}</p><h2 id="publisher-revenue-title"><Gamepad2 aria-hidden="true"/>{t("revenueByGame")}</h2></div>
+						<h2><CalendarDays aria-hidden="true"/>{t("revenueOverTime")}</h2>
 					</div>
-					{reportList.length ? (
-						<div className={styles.tableWrap}>
-							<table className={styles.table}>
-								<thead>
-									<tr>
-										<th scope="col">{t("publisher")}</th>
-										<th scope="col">{t("game")}</th>
-										<th scope="col">{t("currency")}</th>
-										<th scope="col">{t("paidAcquisitions")}</th>
-										<th scope="col">{t("institutionRevenue")}</th>
-										<th scope="col">{t("grossSales")}</th>
-									</tr>
-								</thead>
-								<tbody>
-									{reportList.map((report) => (
-										<tr key={`${report.publisherId}:${report.gameId}:${report.currency}`}>
-											<td>{report.publisherName}</td>
-											<th scope="row">{report.gameTitle}</th>
-											<td>{report.currency}</td>
-											<td>{report.paidAcquisitionCount.toLocaleString(locale)}</td>
-											<td>{formatMoney(report.institutionRevenueMinorUnitAmount, report.currency, locale)}</td>
-											<td>{formatMoney(report.paidSalesMinorUnitAmount + report.institutionRevenueMinorUnitAmount, report.currency, locale)}</td>
-										</tr>
-									))}
-								</tbody>
-							</table>
-						</div>
-					) : (
-						<div className={styles.emptyState}>
-							<h3>{t("emptyTitle")}</h3>
-							<p>{t("emptyDescription")}</p>
-						</div>
-					)}
+					{chartSeriesList.length ? <div className={styles.chartList}>
+						{chartSeriesList.map((series) => <RevenueChart
+							from={report.from} to={report.to} interval={report.interval} key={series.currency} locale={locale} series={series} t={t}
+						/>)}
+					</div> : <p className={styles.emptyState}>{t("noRevenue")}</p>}
 				</section>
-			</> : null}
+			</>}
 		</main>
 	);
 }

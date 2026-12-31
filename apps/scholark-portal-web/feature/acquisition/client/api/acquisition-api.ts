@@ -1,5 +1,4 @@
 import { api } from "../../../api/client/api/api-base";
-
 import type { SectionGameListingResponse } from "../../../catalog/shared/model/education";
 
 const acquisitionApi = api.injectEndpoints({

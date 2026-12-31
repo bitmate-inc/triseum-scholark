@@ -9,10 +9,15 @@ import {
 	Trash2
 } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
-import { type FormEvent, useId, useState } from "react";
+import {
+	type FormEvent,
+	useId,
+	useState
+} from "react";
 
 import styles from "../../../../asset/style/instructor.module.css";
 import { getApiErrorMessage } from "../../../auth/client/lib/api-error";
+import { hasUncoveredScores, isCompletionCredit } from "../../../education/shared/grading";
 import { type InstructorRosterListing, useSaveInstructorGradingRuleMutation } from "../api/instructor-roster-api";
 
 type RangeDraft<T extends string> = { id: string; minimum: string; maximum: string; value: T };
@@ -100,14 +105,26 @@ export function GradingRuleEditor({ sectionId, listing, onSaved, onEdited, onSav
 		const hasOutcomes = Boolean(current?.passFailRanges?.length);
 		return hasLetters === hasOutcomes ? "" : hasLetters ? "letter" : "pass_fail";
 	});
+	const [credit, setCredit] = useState(isCompletionCredit(current));
+	const [confirmed, setConfirmed] = useState(false);
+	const replacingLegacy = Boolean(current && current.method !== "completion_points");
 	const [saved, setSaved] = useState(false);
 	const [error, setError] = useState("");
 	const [save, { isLoading }] = useSaveInstructorGradingRuleMutation();
 	const selected = selection.filter((index) => sectionList.some((section) => section.sectionIndex === index));
-	const points = Object.fromEntries(selected.map((index) => [index, Number(levelPoints[index] ?? 1)]));
+	const points = Object.fromEntries(selected.map((index) => [index, credit ? 1 : Number(levelPoints[index] ?? 1)]));
 	const maximum = Object.values(points).reduce((sum, value) => sum + value, 0);
 	const letterRanges = toRanges(letters).map((range) => ({ ...range, value: range.value.trim() }));
-	const outcomeRanges = toRanges(outcomes);
+	const outcomeRanges = credit ? [
+		{ minimum: 0, maximum: maximum - 1, value: "fail" as const },
+		{ minimum: maximum, maximum, value: "pass" as const },
+	] : toRanges(outcomes);
+	const ranges = credit || formatChoice === "pass_fail" ? outcomeRanges : letterRanges;
+	const hasGaps = !credit && !rangeError(ranges, maximum) && hasUncoveredScores(Object.values(points), ranges);
+	const exampleIndex = selected[0];
+	const exampleScore = exampleIndex ? points[exampleIndex] ?? 0 : 0;
+	const exampleGrade = ranges.find(({ minimum, maximum }) => minimum <= exampleScore && exampleScore <= maximum)?.value;
+	const previousScore = exampleIndex ? current?.levelPoints?.[exampleIndex] : undefined;
 
 	function clearFeedback() {
 		setSaved(false);
@@ -123,8 +140,8 @@ export function GradingRuleEditor({ sectionId, listing, onSaved, onEdited, onSav
 		event.preventDefault();
 		if (!structure || isLoading || !selected.length) return;
 		clearFeedback();
-		const ranges = formatChoice === "letter" ? letterRanges : outcomeRanges;
-		if (!formatChoice || !ranges.length) {
+		if (replacingLegacy && !confirmed) return;
+		if ((!credit && !formatChoice) || !ranges.length) {
 			setError(t("gradingChooseOutcomeRange"));
 			return;
 		}
@@ -143,8 +160,8 @@ export function GradingRuleEditor({ sectionId, listing, onSaved, onEdited, onSav
 					sectionIndexList: selected,
 					scoreMaximum: maximum,
 					levelPoints: points,
-					letterGradeRanges: formatChoice === "letter" ? letterRanges : undefined,
-					passFailRanges: formatChoice === "pass_fail" ? outcomeRanges : undefined,
+					letterGradeRanges: !credit && formatChoice === "letter" ? letterRanges : undefined,
+					passFailRanges: credit || formatChoice === "pass_fail" ? outcomeRanges : undefined,
 				}
 			}).unwrap();
 			setSaved(true);
@@ -161,12 +178,19 @@ export function GradingRuleEditor({ sectionId, listing, onSaved, onEdited, onSav
 
 	return <form className={styles.gradingEditor} onSubmit={submit} aria-busy={isLoading}>
 		<fieldset disabled={isLoading} className={styles.gradingFormFields}>
-			{current && current.method !== "completion_points" && <p className={styles.gradingHelp}>{t("gradingLegacyRuleHelp")}</p>}
+			<div className={styles.gradingFormatChoices}>
+				{[true, false].map((value) => <label key={String(value)} data-selected={credit === value}>
+					<input type="radio" name="grading-mode" checked={credit === value} onChange={() => { setCredit(value); markEdited(); }}/>
+					{library(value ? "completionCredit" : "graded")}
+				</label>)}
+			</div>
+			<p className={styles.gradingHelp}>{t("cutoff", { date: format.dateTime(new Date(listing.endAt), { dateStyle: "medium", timeStyle: "short" }) })} · {t("affected", { count: listing.studentCount })}</p>
+			{replacingLegacy && <p className={styles.gradingHelp}>{t("gradingLegacyRuleHelp")}</p>}
 			<fieldset className={styles.gradingPanel} aria-labelledby={levelsHeading}>
 				<div className={styles.gradingPanelHeader}>
 					<div>
 						<h3 id={levelsHeading}>{t("sectionsToGrade")}</h3>
-						<p className={styles.gradingHelp}>{t("gradingCompletedLevelsHelp")}</p>
+						<p className={styles.gradingHelp}>{credit ? t("creditHelp") : t("gradingCompletedLevelsHelp")}</p>
 					</div>
 					<div className={styles.gradingTotal}>
 						<span>{t("scoreMaximum")}</span><strong aria-live="polite">{format.number(maximum)}</strong>
@@ -181,7 +205,7 @@ export function GradingRuleEditor({ sectionId, listing, onSaved, onEdited, onSav
 								setSelection(event.target.checked ? [...selected, sectionIndex] : selected.filter((index) => index !== sectionIndex));
 								markEdited();
 							}}/><span>{label}</span></label>
-							{checked && <label className={styles.gradingLevelPoints}>{t("levelPoints")}<input type="number" min="0.01" step="any" required value={levelPoints[sectionIndex] ?? "1"} onChange={(event) => {
+							{checked && !credit && <label className={styles.gradingLevelPoints}>{t("levelPoints")}<input type="number" min="0.01" step="any" required value={levelPoints[sectionIndex] ?? "1"} onChange={(event) => {
 								setLevelPoints({ ...levelPoints, [sectionIndex]: event.target.value });
 								markEdited();
 							}}/></label>}
@@ -189,7 +213,7 @@ export function GradingRuleEditor({ sectionId, listing, onSaved, onEdited, onSav
 					})}
 				</div>
 			</fieldset>
-			<fieldset className={styles.gradingMappings}>
+			{!credit && <fieldset className={styles.gradingMappings}>
 				<legend>{t("gradingOutcomeFormat")}</legend>
 				<div className={styles.gradingFormatChoices}>
 					{(["letter", "pass_fail"] as const).map((choice) => <label key={choice} data-selected={formatChoice === choice}>
@@ -207,12 +231,20 @@ export function GradingRuleEditor({ sectionId, listing, onSaved, onEdited, onSav
 				{formatChoice === "pass_fail" && <RangeEditor<Outcome> title={t("passFailRanges")} rows={outcomes} maximum={maximum} onChange={(rows) => { setOutcomes(rows); markEdited(); }} defaultValue="pass" renderValue={(value, setValue) =>
 					<label>{t("gradingOutcome")}<select value={value} onChange={(event) => setValue(event.target.value === "fail" ? "fail" : "pass")}><option value="pass">{library("pass")}</option><option value="fail">{library("fail")}</option></select></label>
 				}/>}
-			</fieldset>
+			</fieldset>}
+			{hasGaps && <p className={styles.gradingError}>{t("uncovered")}</p>}
+			{selected.length > 0 && <div className={styles.gradingExample}>
+				{credit && <p>{t("creditScale", { total: maximum })}</p>}
+				<p>{t("example", { level: sectionList.find(({ sectionIndex }) => sectionIndex === exampleIndex)?.label ?? "", points: format.number(exampleScore), total: format.number(maximum) })} {exampleGrade && (credit ? library(exampleGrade === "pass" ? "creditEarned" : "creditPending") : exampleGrade === "pass" || exampleGrade === "fail" ? library(exampleGrade) : exampleGrade)}</p>
+				{previousScore != null && current && <p>{t("previousExample", { points: format.number(previousScore), total: format.number(current.scoreMaximum) })}</p>}
+			</div>}
+			{replacingLegacy && <label><input type="checkbox" checked={confirmed} onChange={(event) => { setConfirmed(event.target.checked); markEdited(); }}/> {t("replaceLegacy")}</label>}
+			{listing.isGradingFinalized && <p className={styles.gradingHelp}>{t("recalculate")}</p>}
 		</fieldset>
 		<div className={styles.gradingEditorActions}>
 			{saved && <span role="status"><Check aria-hidden="true"/>{t("gradingRuleSaved")}</span>}
 			{error && <span role="alert">{error}</span>}
-			<Button size="sm" disabled={isLoading || selected.length === 0} type="submit">
+			<Button size="sm" disabled={isLoading || selected.length === 0 || (replacingLegacy && !confirmed) || Object.values(points).some((value) => !Number.isFinite(value) || value <= 0)} type="submit">
 				{isLoading ? <RefreshCw className={styles.spin} aria-hidden="true"/> : <Save aria-hidden="true"/>}
 				{t(isLoading ? "savingGradingRule" : "gradingSave")}
 			</Button>

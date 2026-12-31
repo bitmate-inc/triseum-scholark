@@ -7,13 +7,14 @@ const injectedRtkApi = api.injectEndpoints({
 		>({
 			query: () => ({ url: `/api/v1/admin/session` }),
 		}),
-		adminGetInstitutionList: build.query<
-			AdminGetInstitutionListApiResponse,
-			AdminGetInstitutionListApiArg
+		adminGetUserList: build.query<
+			AdminGetUserListApiResponse,
+			AdminGetUserListApiArg
 		>({
 			query: (queryArg) => ({
-				url: `/api/v1/admin/institutions`,
+				url: `/api/v1/admin/users`,
 				params: {
+					sort: queryArg.sort,
 					status: queryArg.status,
 					limit: queryArg.limit,
 					offset: queryArg.offset,
@@ -22,97 +23,19 @@ const injectedRtkApi = api.injectEndpoints({
 				},
 			}),
 		}),
-		adminCreateInstitution: build.mutation<
-			AdminCreateInstitutionApiResponse,
-			AdminCreateInstitutionApiArg
-		>({
-			query: (queryArg) => ({
-				url: `/api/v1/admin/institutions`,
-				method: "POST",
-				body: queryArg.createAdminInstitutionRequestDto,
-			}),
+		adminGetUser: build.query<AdminGetUserApiResponse, AdminGetUserApiArg>({
+			query: (queryArg) => ({ url: `/api/v1/admin/users/${queryArg.id}` }),
 		}),
-		adminGetInstitutionById: build.query<
-			AdminGetInstitutionByIdApiResponse,
-			AdminGetInstitutionByIdApiArg
+		adminGetAcquisitionList: build.query<
+			AdminGetAcquisitionListApiResponse,
+			AdminGetAcquisitionListApiArg
 		>({
 			query: (queryArg) => ({
-				url: `/api/v1/admin/institutions/${queryArg.id}`,
-			}),
-		}),
-		adminUpdateInstitution: build.mutation<
-			AdminUpdateInstitutionApiResponse,
-			AdminUpdateInstitutionApiArg
-		>({
-			query: (queryArg) => ({
-				url: `/api/v1/admin/institutions/${queryArg.id}`,
-				method: "PATCH",
-				body: queryArg.updateAdminInstitutionRequestDto,
-			}),
-		}),
-		adminGetSectionList: build.query<
-			AdminGetSectionListApiResponse,
-			AdminGetSectionListApiArg
-		>({
-			query: (queryArg) => ({
-				url: `/api/v1/admin/sections`,
+				url: `/api/v1/admin/billing/acquisitions`,
 				params: {
-					institutionId: queryArg.institutionId,
-					courseId: queryArg.courseId,
-					taxonomyTermId: queryArg.taxonomyTermId,
-					status: queryArg.status,
-					limit: queryArg.limit,
-					offset: queryArg.offset,
-					q: queryArg.q,
-					id: queryArg.id,
-				},
-			}),
-		}),
-		adminCreateSection: build.mutation<
-			AdminCreateSectionApiResponse,
-			AdminCreateSectionApiArg
-		>({
-			query: (queryArg) => ({
-				url: `/api/v1/admin/sections`,
-				method: "POST",
-				body: queryArg.createAdminSectionRequestDto,
-			}),
-		}),
-		adminGetSectionById: build.query<
-			AdminGetSectionByIdApiResponse,
-			AdminGetSectionByIdApiArg
-		>({
-			query: (queryArg) => ({ url: `/api/v1/admin/sections/${queryArg.id}` }),
-		}),
-		adminUpdateSection: build.mutation<
-			AdminUpdateSectionApiResponse,
-			AdminUpdateSectionApiArg
-		>({
-			query: (queryArg) => ({
-				url: `/api/v1/admin/sections/${queryArg.id}`,
-				method: "PATCH",
-				body: queryArg.updateAdminSectionRequestDto,
-			}),
-		}),
-		adminCreateSectionGameListing: build.mutation<
-			AdminCreateSectionGameListingApiResponse,
-			AdminCreateSectionGameListingApiArg
-		>({
-			query: (queryArg) => ({
-				url: `/api/v1/admin/section-game-listings`,
-				method: "POST",
-				body: queryArg.createAdminSectionGameListingRequestDto,
-			}),
-		}),
-		adminGetSectionGameListingList: build.query<
-			AdminGetSectionGameListingListApiResponse,
-			AdminGetSectionGameListingListApiArg
-		>({
-			query: (queryArg) => ({
-				url: `/api/v1/admin/section-game-listings`,
-				params: {
-					institutionId: queryArg.institutionId,
-					sectionId: queryArg.sectionId,
+					sort: queryArg.sort,
+					mechanism: queryArg.mechanism,
+					userId: queryArg.userId,
 					gameId: queryArg.gameId,
 					limit: queryArg.limit,
 					offset: queryArg.offset,
@@ -121,32 +44,35 @@ const injectedRtkApi = api.injectEndpoints({
 				},
 			}),
 		}),
-		adminGetSectionGameListingById: build.query<
-			AdminGetSectionGameListingByIdApiResponse,
-			AdminGetSectionGameListingByIdApiArg
+		adminGetAcquisitionReport: build.query<
+			AdminGetAcquisitionReportApiResponse,
+			AdminGetAcquisitionReportApiArg
 		>({
 			query: (queryArg) => ({
-				url: `/api/v1/admin/section-game-listings/${queryArg.id}`,
-			}),
-		}),
-		adminUpdateSectionGameListing: build.mutation<
-			AdminUpdateSectionGameListingApiResponse,
-			AdminUpdateSectionGameListingApiArg
-		>({
-			query: (queryArg) => ({
-				url: `/api/v1/admin/section-game-listings/${queryArg.id}`,
-				method: "PATCH",
-				body: queryArg.updateAdminSectionGameListingRequestDto,
-			}),
-		}),
-		adminGetInstructorList: build.query<
-			AdminGetInstructorListApiResponse,
-			AdminGetInstructorListApiArg
-		>({
-			query: (queryArg) => ({
-				url: `/api/v1/admin/instructors`,
+				url: `/api/v1/admin/billing/acquisition-report`,
 				params: {
-					institutionId: queryArg.institutionId,
+					from: queryArg["from"],
+					to: queryArg.to,
+				},
+			}),
+		}),
+		adminGetAcquisition: build.query<
+			AdminGetAcquisitionApiResponse,
+			AdminGetAcquisitionApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/admin/billing/acquisitions/${queryArg.id}`,
+			}),
+		}),
+		adminGetPaymentAttemptList: build.query<
+			AdminGetPaymentAttemptListApiResponse,
+			AdminGetPaymentAttemptListApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/admin/billing/payment-attempts`,
+				params: {
+					sort: queryArg.sort,
+					status: queryArg.status,
 					limit: queryArg.limit,
 					offset: queryArg.offset,
 					q: queryArg.q,
@@ -154,32 +80,73 @@ const injectedRtkApi = api.injectEndpoints({
 				},
 			}),
 		}),
-		adminCreateInstructor: build.mutation<
-			AdminCreateInstructorApiResponse,
-			AdminCreateInstructorApiArg
+		adminBillingGetPaymentAttempt: build.query<
+			AdminBillingGetPaymentAttemptApiResponse,
+			AdminBillingGetPaymentAttemptApiArg
 		>({
 			query: (queryArg) => ({
-				url: `/api/v1/admin/instructors`,
+				url: `/api/v1/admin/billing/payment-attempts/${queryArg.id}`,
+			}),
+		}),
+		adminGetLicenseList: build.query<
+			AdminGetLicenseListApiResponse,
+			AdminGetLicenseListApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/admin/billing/licenses`,
+				params: {
+					sort: queryArg.sort,
+					status: queryArg.status,
+					limit: queryArg.limit,
+					offset: queryArg.offset,
+					q: queryArg.q,
+					id: queryArg.id,
+				},
+			}),
+		}),
+		adminGetAcquisitionCodeList: build.query<
+			AdminGetAcquisitionCodeListApiResponse,
+			AdminGetAcquisitionCodeListApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/admin/billing/acquisition-codes`,
+				params: {
+					sort: queryArg.sort,
+					institutionId: queryArg.institutionId,
+					status: queryArg.status,
+					limit: queryArg.limit,
+					offset: queryArg.offset,
+					q: queryArg.q,
+					id: queryArg.id,
+				},
+			}),
+		}),
+		adminGetAcquisitionCode: build.query<
+			AdminGetAcquisitionCodeApiResponse,
+			AdminGetAcquisitionCodeApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/admin/acquisition-codes/${queryArg.id}`,
+			}),
+		}),
+		adminCreateAcquisitionCodes: build.mutation<
+			AdminCreateAcquisitionCodesApiResponse,
+			AdminCreateAcquisitionCodesApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/admin/acquisition-codes`,
 				method: "POST",
-				body: queryArg.createAdminInstructorRequestDto,
+				body: queryArg.createAdminAcquisitionCodesRequestDto,
 			}),
 		}),
-		adminGetInstructorById: build.query<
-			AdminGetInstructorByIdApiResponse,
-			AdminGetInstructorByIdApiArg
+		adminRevokeAcquisitionCode: build.mutation<
+			AdminRevokeAcquisitionCodeApiResponse,
+			AdminRevokeAcquisitionCodeApiArg
 		>({
 			query: (queryArg) => ({
-				url: `/api/v1/admin/instructors/${queryArg.id}`,
-			}),
-		}),
-		adminUpdateInstructor: build.mutation<
-			AdminUpdateInstructorApiResponse,
-			AdminUpdateInstructorApiArg
-		>({
-			query: (queryArg) => ({
-				url: `/api/v1/admin/instructors/${queryArg.id}`,
+				url: `/api/v1/admin/acquisition-codes/${queryArg.id}/revoke`,
 				method: "PATCH",
-				body: queryArg.updateAdminInstructorRequestDto,
+				body: queryArg.revokeAdminAcquisitionCodeRequestDto,
 			}),
 		}),
 		adminGetPublisherList: build.query<
@@ -189,6 +156,7 @@ const injectedRtkApi = api.injectEndpoints({
 			query: (queryArg) => ({
 				url: `/api/v1/admin/publishers`,
 				params: {
+					sort: queryArg.sort,
 					limit: queryArg.limit,
 					offset: queryArg.offset,
 					q: queryArg.q,
@@ -222,6 +190,20 @@ const injectedRtkApi = api.injectEndpoints({
 		>({
 			query: (queryArg) => ({ url: `/api/v1/admin/publishers/${queryArg.id}` }),
 		}),
+		adminCatalogGetGameVersionOptions: build.query<
+			AdminCatalogGetGameVersionOptionsApiResponse,
+			AdminCatalogGetGameVersionOptionsApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/admin/game-version-options`,
+				params: {
+					limit: queryArg.limit,
+					offset: queryArg.offset,
+					q: queryArg.q,
+					id: queryArg.id,
+				},
+			}),
+		}),
 		adminGetGameList: build.query<
 			AdminGetGameListApiResponse,
 			AdminGetGameListApiArg
@@ -229,6 +211,7 @@ const injectedRtkApi = api.injectEndpoints({
 			query: (queryArg) => ({
 				url: `/api/v1/admin/games`,
 				params: {
+					sort: queryArg.sort,
 					publisherId: queryArg.publisherId,
 					publication: queryArg.publication,
 					limit: queryArg.limit,
@@ -311,7 +294,11 @@ const injectedRtkApi = api.injectEndpoints({
 			query: (queryArg) => ({
 				url: `/api/v1/admin/game-listings`,
 				params: {
+					sort: queryArg.sort,
 					type: queryArg["type"],
+					state: queryArg.state,
+					openWindow: queryArg.openWindow,
+					availability: queryArg.availability,
 					limit: queryArg.limit,
 					offset: queryArg.offset,
 					q: queryArg.q,
@@ -326,6 +313,7 @@ const injectedRtkApi = api.injectEndpoints({
 			query: (queryArg) => ({
 				url: `/api/v1/admin/taxonomy`,
 				params: {
+					sort: queryArg.sort,
 					type: queryArg["type"],
 					limit: queryArg.limit,
 					offset: queryArg.offset,
@@ -344,6 +332,20 @@ const injectedRtkApi = api.injectEndpoints({
 				body: queryArg.createAdminTaxonomyTermRequestDto,
 			}),
 		}),
+		adminGetTaxonomyUsage: build.query<
+			AdminGetTaxonomyUsageApiResponse,
+			AdminGetTaxonomyUsageApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/admin/taxonomy/${queryArg.pathId}/usage`,
+				params: {
+					limit: queryArg.limit,
+					offset: queryArg.offset,
+					q: queryArg.q,
+					id: queryArg.queryId,
+				},
+			}),
+		}),
 		adminUpdateTaxonomyTerm: build.mutation<
 			AdminUpdateTaxonomyTermApiResponse,
 			AdminUpdateTaxonomyTermApiArg
@@ -354,14 +356,15 @@ const injectedRtkApi = api.injectEndpoints({
 				body: queryArg.updateAdminTaxonomyTermRequestDto,
 			}),
 		}),
-		adminGetUserList: build.query<
-			AdminGetUserListApiResponse,
-			AdminGetUserListApiArg
+		adminGetInstitutionList: build.query<
+			AdminGetInstitutionListApiResponse,
+			AdminGetInstitutionListApiArg
 		>({
 			query: (queryArg) => ({
-				url: `/api/v1/admin/users`,
+				url: `/api/v1/admin/institutions`,
 				params: {
 					status: queryArg.status,
+					sort: queryArg.sort,
 					limit: queryArg.limit,
 					offset: queryArg.offset,
 					q: queryArg.q,
@@ -369,49 +372,46 @@ const injectedRtkApi = api.injectEndpoints({
 				},
 			}),
 		}),
-		adminGetAcquisitionList: build.query<
-			AdminGetAcquisitionListApiResponse,
-			AdminGetAcquisitionListApiArg
+		adminCreateInstitution: build.mutation<
+			AdminCreateInstitutionApiResponse,
+			AdminCreateInstitutionApiArg
 		>({
 			query: (queryArg) => ({
-				url: `/api/v1/admin/billing/acquisitions`,
-				params: {
-					mechanism: queryArg.mechanism,
-					limit: queryArg.limit,
-					offset: queryArg.offset,
-					q: queryArg.q,
-					id: queryArg.id,
-				},
+				url: `/api/v1/admin/institutions`,
+				method: "POST",
+				body: queryArg.createAdminInstitutionRequestDto,
 			}),
 		}),
-		adminGetAcquisitionReport: build.query<
-			AdminGetAcquisitionReportApiResponse,
-			AdminGetAcquisitionReportApiArg
+		adminGetInstitutionById: build.query<
+			AdminGetInstitutionByIdApiResponse,
+			AdminGetInstitutionByIdApiArg
 		>({
 			query: (queryArg) => ({
-				url: `/api/v1/admin/billing/acquisition-report`,
-				params: {
-					from: queryArg["from"],
-					to: queryArg.to,
-				},
+				url: `/api/v1/admin/institutions/${queryArg.id}`,
 			}),
 		}),
-		adminGetAcquisition: build.query<
-			AdminGetAcquisitionApiResponse,
-			AdminGetAcquisitionApiArg
+		adminUpdateInstitution: build.mutation<
+			AdminUpdateInstitutionApiResponse,
+			AdminUpdateInstitutionApiArg
 		>({
 			query: (queryArg) => ({
-				url: `/api/v1/admin/billing/acquisitions/${queryArg.id}`,
+				url: `/api/v1/admin/institutions/${queryArg.id}`,
+				method: "PATCH",
+				body: queryArg.updateAdminInstitutionRequestDto,
 			}),
 		}),
-		adminGetPaymentAttemptList: build.query<
-			AdminGetPaymentAttemptListApiResponse,
-			AdminGetPaymentAttemptListApiArg
+		adminGetSectionList: build.query<
+			AdminGetSectionListApiResponse,
+			AdminGetSectionListApiArg
 		>({
 			query: (queryArg) => ({
-				url: `/api/v1/admin/billing/payment-attempts`,
+				url: `/api/v1/admin/sections`,
 				params: {
+					institutionId: queryArg.institutionId,
+					courseId: queryArg.courseId,
+					taxonomyTermId: queryArg.taxonomyTermId,
 					status: queryArg.status,
+					sort: queryArg.sort,
 					limit: queryArg.limit,
 					offset: queryArg.offset,
 					q: queryArg.q,
@@ -419,14 +419,68 @@ const injectedRtkApi = api.injectEndpoints({
 				},
 			}),
 		}),
-		adminGetLicenseList: build.query<
-			AdminGetLicenseListApiResponse,
-			AdminGetLicenseListApiArg
+		adminCreateSection: build.mutation<
+			AdminCreateSectionApiResponse,
+			AdminCreateSectionApiArg
 		>({
 			query: (queryArg) => ({
-				url: `/api/v1/admin/billing/licenses`,
+				url: `/api/v1/admin/sections`,
+				method: "POST",
+				body: queryArg.createAdminSectionRequestDto,
+			}),
+		}),
+		adminEducationGetSectionRoster: build.query<
+			AdminEducationGetSectionRosterApiResponse,
+			AdminEducationGetSectionRosterApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/admin/sections/${queryArg.id}/roster`,
+			}),
+		}),
+		adminGetSectionById: build.query<
+			AdminGetSectionByIdApiResponse,
+			AdminGetSectionByIdApiArg
+		>({
+			query: (queryArg) => ({ url: `/api/v1/admin/sections/${queryArg.id}` }),
+		}),
+		adminUpdateSection: build.mutation<
+			AdminUpdateSectionApiResponse,
+			AdminUpdateSectionApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/admin/sections/${queryArg.id}`,
+				method: "PATCH",
+				body: queryArg.updateAdminSectionRequestDto,
+			}),
+		}),
+		adminCreateSectionGameListing: build.mutation<
+			AdminCreateSectionGameListingApiResponse,
+			AdminCreateSectionGameListingApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/admin/section-game-listings`,
+				method: "POST",
+				body: queryArg.createAdminSectionGameListingRequestDto,
+			}),
+		}),
+		adminGetSectionGameListingList: build.query<
+			AdminGetSectionGameListingListApiResponse,
+			AdminGetSectionGameListingListApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/admin/section-game-listings`,
 				params: {
-					status: queryArg.status,
+					institutionId: queryArg.institutionId,
+					sectionId: queryArg.sectionId,
+					courseId: queryArg.courseId,
+					gameId: queryArg.gameId,
+					gameVersionId: queryArg.gameVersionId,
+					designatedPayor: queryArg.designatedPayor,
+					availability: queryArg.availability,
+					pricing: queryArg.pricing,
+					state: queryArg.state,
+					sort: queryArg.sort,
+					openWindow: queryArg.openWindow,
 					limit: queryArg.limit,
 					offset: queryArg.offset,
 					q: queryArg.q,
@@ -434,13 +488,73 @@ const injectedRtkApi = api.injectEndpoints({
 				},
 			}),
 		}),
-		adminGetAcquisitionCodeList: build.query<
-			AdminGetAcquisitionCodeListApiResponse,
-			AdminGetAcquisitionCodeListApiArg
+		adminGetSectionGameListingById: build.query<
+			AdminGetSectionGameListingByIdApiResponse,
+			AdminGetSectionGameListingByIdApiArg
 		>({
 			query: (queryArg) => ({
-				url: `/api/v1/admin/billing/acquisition-codes`,
+				url: `/api/v1/admin/section-game-listings/${queryArg.id}`,
 				params: {
+					includeRelated: queryArg.includeRelated,
+				},
+			}),
+		}),
+		adminUpdateSectionGameListing: build.mutation<
+			AdminUpdateSectionGameListingApiResponse,
+			AdminUpdateSectionGameListingApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/admin/section-game-listings/${queryArg.id}`,
+				method: "PATCH",
+				body: queryArg.updateAdminSectionGameListingRequestDto,
+			}),
+		}),
+		adminEducationGetSectionGameLicensePage: build.query<
+			AdminEducationGetSectionGameLicensePageApiResponse,
+			AdminEducationGetSectionGameLicensePageApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/admin/section-game-listings/${queryArg.pathId}/licenses`,
+				params: {
+					limit: queryArg.limit,
+					offset: queryArg.offset,
+					q: queryArg.q,
+					id: queryArg.queryId,
+				},
+			}),
+		}),
+		adminEducationExtendSectionGameLicenses: build.mutation<
+			AdminEducationExtendSectionGameLicensesApiResponse,
+			AdminEducationExtendSectionGameLicensesApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/admin/section-game-listings/${queryArg.id}/licenses`,
+				method: "PATCH",
+				body: queryArg.extendSectionGameLicensesRequestDto,
+			}),
+		}),
+		adminEducationGetSectionGameCodePage: build.query<
+			AdminEducationGetSectionGameCodePageApiResponse,
+			AdminEducationGetSectionGameCodePageApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/admin/section-game-listings/${queryArg.pathId}/codes`,
+				params: {
+					limit: queryArg.limit,
+					offset: queryArg.offset,
+					q: queryArg.q,
+					id: queryArg.queryId,
+				},
+			}),
+		}),
+		adminGetInstructorList: build.query<
+			AdminGetInstructorListApiResponse,
+			AdminGetInstructorListApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/admin/instructors`,
+				params: {
+					sort: queryArg.sort,
 					institutionId: queryArg.institutionId,
 					limit: queryArg.limit,
 					offset: queryArg.offset,
@@ -449,32 +563,32 @@ const injectedRtkApi = api.injectEndpoints({
 				},
 			}),
 		}),
-		adminGetAcquisitionCode: build.query<
-			AdminGetAcquisitionCodeApiResponse,
-			AdminGetAcquisitionCodeApiArg
+		adminCreateInstructor: build.mutation<
+			AdminCreateInstructorApiResponse,
+			AdminCreateInstructorApiArg
 		>({
 			query: (queryArg) => ({
-				url: `/api/v1/admin/acquisition-codes/${queryArg.id}`,
-			}),
-		}),
-		adminCreateAcquisitionCodes: build.mutation<
-			AdminCreateAcquisitionCodesApiResponse,
-			AdminCreateAcquisitionCodesApiArg
-		>({
-			query: (queryArg) => ({
-				url: `/api/v1/admin/acquisition-codes`,
+				url: `/api/v1/admin/instructors`,
 				method: "POST",
-				body: queryArg.createAdminAcquisitionCodesRequestDto,
+				body: queryArg.createAdminInstructorRequestDto,
 			}),
 		}),
-		adminRevokeAcquisitionCode: build.mutation<
-			AdminRevokeAcquisitionCodeApiResponse,
-			AdminRevokeAcquisitionCodeApiArg
+		adminGetInstructorById: build.query<
+			AdminGetInstructorByIdApiResponse,
+			AdminGetInstructorByIdApiArg
 		>({
 			query: (queryArg) => ({
-				url: `/api/v1/admin/acquisition-codes/${queryArg.id}/revoke`,
+				url: `/api/v1/admin/instructors/${queryArg.id}`,
+			}),
+		}),
+		adminUpdateInstructor: build.mutation<
+			AdminUpdateInstructorApiResponse,
+			AdminUpdateInstructorApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/admin/instructors/${queryArg.id}`,
 				method: "PATCH",
-				body: queryArg.revokeAdminAcquisitionCodeRequestDto,
+				body: queryArg.updateAdminInstructorRequestDto,
 			}),
 		}),
 		adminGetCourseList: build.query<
@@ -486,6 +600,7 @@ const injectedRtkApi = api.injectEndpoints({
 				params: {
 					institutionId: queryArg.institutionId,
 					status: queryArg.status,
+					sort: queryArg.sort,
 					limit: queryArg.limit,
 					offset: queryArg.offset,
 					q: queryArg.q,
@@ -517,6 +632,80 @@ const injectedRtkApi = api.injectEndpoints({
 				url: `/api/v1/admin/courses/${queryArg.id}`,
 				method: "PATCH",
 				body: queryArg.updateAdminCourseRequestDto,
+			}),
+		}),
+		adminGameDocumentsResources: build.query<
+			AdminGameDocumentsResourcesApiResponse,
+			AdminGameDocumentsResourcesApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/admin/games/${queryArg.gameId}/resources`,
+			}),
+		}),
+		adminGameDocumentsCreateResource: build.mutation<
+			AdminGameDocumentsCreateResourceApiResponse,
+			AdminGameDocumentsCreateResourceApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/admin/games/${queryArg.gameId}/resources`,
+				method: "POST",
+				body: queryArg.resourceRequestDto,
+			}),
+		}),
+		adminGameDocumentsUpdateResource: build.mutation<
+			AdminGameDocumentsUpdateResourceApiResponse,
+			AdminGameDocumentsUpdateResourceApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/admin/games/${queryArg.gameId}/resources/${queryArg.id}`,
+				method: "PUT",
+				body: queryArg.resourceRequestDto,
+			}),
+		}),
+		adminGameDocumentsAgreements: build.query<
+			AdminGameDocumentsAgreementsApiResponse,
+			AdminGameDocumentsAgreementsApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/admin/publishers/${queryArg.publisherId}/agreements`,
+			}),
+		}),
+		adminGameDocumentsCreateAgreement: build.mutation<
+			AdminGameDocumentsCreateAgreementApiResponse,
+			AdminGameDocumentsCreateAgreementApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/admin/publishers/${queryArg.publisherId}/agreements`,
+				method: "POST",
+				body: queryArg.agreementRequestDto,
+			}),
+		}),
+		adminGameDocumentsUpdateAgreement: build.mutation<
+			AdminGameDocumentsUpdateAgreementApiResponse,
+			AdminGameDocumentsUpdateAgreementApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/admin/publishers/${queryArg.publisherId}/agreements/${queryArg.id}`,
+				method: "PUT",
+				body: queryArg.agreementRequestDto,
+			}),
+		}),
+		adminGameDocumentsAgreement: build.query<
+			AdminGameDocumentsAgreementApiResponse,
+			AdminGameDocumentsAgreementApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/admin/games/${queryArg.gameId}/versions/${queryArg.versionId}/agreement`,
+			}),
+		}),
+		adminGameDocumentsAssignAgreement: build.mutation<
+			AdminGameDocumentsAssignAgreementApiResponse,
+			AdminGameDocumentsAssignAgreementApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/admin/games/${queryArg.gameId}/versions/${queryArg.versionId}/agreement`,
+				method: "PUT",
+				body: queryArg.agreementAssignmentDto,
 			}),
 		}),
 		adminInstructorAccountCreateInvitation: build.mutation<
@@ -556,6 +745,8 @@ const injectedRtkApi = api.injectEndpoints({
 			query: (queryArg) => ({
 				url: `/api/v1/admin/support-tickets`,
 				params: {
+					sort: queryArg.sort,
+					queue: queryArg.queue,
 					q: queryArg.q,
 					category: queryArg.category,
 					status: queryArg.status,
@@ -767,6 +958,7 @@ const injectedRtkApi = api.injectEndpoints({
 			query: (queryArg) => ({
 				url: `/api/v1/catalog/section/finder`,
 				params: {
+					availability: queryArg.availability,
 					institutionId: queryArg.institutionId,
 					q: queryArg.q,
 					limit: queryArg.limit,
@@ -812,6 +1004,16 @@ const injectedRtkApi = api.injectEndpoints({
 		>({
 			query: (queryArg) => ({
 				url: `/api/v1/catalog/section-game-listing/${queryArg.id}/redeem-code`,
+				method: "POST",
+				body: queryArg.redeemAcquisitionCodeRequestDto,
+			}),
+		}),
+		sectionGameListingGetPreviousInvite: build.mutation<
+			SectionGameListingGetPreviousInviteApiResponse,
+			SectionGameListingGetPreviousInviteApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/catalog/section-game-listing/${queryArg.id}/previous-invite`,
 				method: "POST",
 				body: queryArg.redeemAcquisitionCodeRequestDto,
 			}),
@@ -887,6 +1089,50 @@ const injectedRtkApi = api.injectEndpoints({
 		>({
 			query: (queryArg) => ({
 				url: `/api/v1/instructor/me/sections/${queryArg.sectionId}`,
+				params: {
+					sortBy: queryArg.sortBy,
+					sortDirection: queryArg.sortDirection,
+					listingId: queryArg.listingId,
+					studentId: queryArg.studentId,
+					offset: queryArg.offset,
+					search: queryArg.search,
+					progress: queryArg.progress,
+				},
+			}),
+		}),
+		instructorGetProgressStatistics: build.query<
+			InstructorGetProgressStatisticsApiResponse,
+			InstructorGetProgressStatisticsApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/instructor/me/sections/${queryArg.sectionId}/game-listings/${queryArg.listingId}/progress-statistics`,
+			}),
+		}),
+		instructorGetAcquisitionLinks: build.query<
+			InstructorGetAcquisitionLinksApiResponse,
+			InstructorGetAcquisitionLinksApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/instructor/me/sections/${queryArg.sectionId}/game-listings/${queryArg.listingId}/acquisition-links`,
+			}),
+		}),
+		instructorEmailAcquisitionLink: build.mutation<
+			InstructorEmailAcquisitionLinkApiResponse,
+			InstructorEmailAcquisitionLinkApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/instructor/me/sections/${queryArg.sectionId}/game-listings/${queryArg.listingId}/acquisition-email`,
+				method: "POST",
+				body: queryArg.emailSectionAcquisitionLinkRequestDto,
+			}),
+		}),
+		instructorCreateSectionInvite: build.mutation<
+			InstructorCreateSectionInviteApiResponse,
+			InstructorCreateSectionInviteApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/instructor/me/sections/${queryArg.sectionId}/game-listings/${queryArg.sectionGameListingId}/invite`,
+				method: "POST",
 			}),
 		}),
 		instructorCreateSectionGameGradingRule: build.mutation<
@@ -896,7 +1142,7 @@ const injectedRtkApi = api.injectEndpoints({
 			query: (queryArg) => ({
 				url: `/api/v1/instructor/me/sections/${queryArg.sectionId}/game-listings/${queryArg.sectionGameListingId}/grading-rules`,
 				method: "POST",
-				body: queryArg.createInstructorSectionGameGradingRuleRequestDto,
+				body: queryArg.saveInstructorLevelGradingRuleRequestDto,
 			}),
 		}),
 		instructorInvitationGetDetails: build.query<
@@ -920,6 +1166,21 @@ const injectedRtkApi = api.injectEndpoints({
 				body: queryArg.acceptInstructorInvitationRequestDto,
 			}),
 		}),
+		publisherGetUsage: build.query<
+			PublisherGetUsageApiResponse,
+			PublisherGetUsageApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/publisher/me/usage`,
+				params: {
+					gameId: queryArg.gameId,
+					from: queryArg["from"],
+					interval: queryArg.interval,
+					scope: queryArg.scope,
+					to: queryArg.to,
+				},
+			}),
+		}),
 		publisherGetRevenue: build.query<
 			PublisherGetRevenueApiResponse,
 			PublisherGetRevenueApiArg
@@ -927,17 +1188,70 @@ const injectedRtkApi = api.injectEndpoints({
 			query: (queryArg) => ({
 				url: `/api/v1/publisher/me/revenue`,
 				params: {
+					gameId: queryArg.gameId,
 					from: queryArg["from"],
 					interval: queryArg.interval,
+					scope: queryArg.scope,
 					to: queryArg.to,
 				},
+			}),
+		}),
+		gameDocumentsPublicResources: build.query<
+			GameDocumentsPublicResourcesApiResponse,
+			GameDocumentsPublicResourcesApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/catalog/game/${queryArg.slug}/resources`,
+				params: {
+					versionId: queryArg.versionId,
+				},
+			}),
+		}),
+		gameDocumentsLicenseDocuments: build.query<
+			GameDocumentsLicenseDocumentsApiResponse,
+			GameDocumentsLicenseDocumentsApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/user/me/library/${queryArg.licenseId}/documents`,
+			}),
+		}),
+		gameDocumentsAcceptAgreement: build.mutation<
+			GameDocumentsAcceptAgreementApiResponse,
+			GameDocumentsAcceptAgreementApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/user/me/library/${queryArg.licenseId}/agreement`,
+				method: "POST",
+				body: queryArg.acceptAgreementDto,
+			}),
+		}),
+		gameDocumentsInstructorResources: build.query<
+			GameDocumentsInstructorResourcesApiResponse,
+			GameDocumentsInstructorResourcesApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/instructor/listings/${queryArg.listingId}/resources`,
 			}),
 		}),
 		userGetLibrary: build.query<
 			UserGetLibraryApiResponse,
 			UserGetLibraryApiArg
 		>({
-			query: () => ({ url: `/api/v1/user/me/library` }),
+			query: (queryArg) => ({
+				url: `/api/v1/user/me/library`,
+				params: {
+					scope: queryArg.scope,
+					view: queryArg.view,
+				},
+			}),
+		}),
+		userGetLibraryItem: build.query<
+			UserGetLibraryItemApiResponse,
+			UserGetLibraryItemApiArg
+		>({
+			query: (queryArg) => ({
+				url: `/api/v1/user/me/library/${queryArg.licenseId}`,
+			}),
 		}),
 		userLaunchGame: build.mutation<
 			UserLaunchGameApiResponse,
@@ -979,7 +1293,12 @@ const injectedRtkApi = api.injectEndpoints({
 			UserGetPaymentAttemptsApiResponse,
 			UserGetPaymentAttemptsApiArg
 		>({
-			query: () => ({ url: `/api/v1/user/me/payment-attempts` }),
+			query: (queryArg) => ({
+				url: `/api/v1/user/me/payment-attempts`,
+				params: {
+					scope: queryArg.scope,
+				},
+			}),
 		}),
 		userRevalidatePaymentAttempt: build.mutation<
 			UserRevalidatePaymentAttemptApiResponse,
@@ -1046,114 +1365,141 @@ const injectedRtkApi = api.injectEndpoints({
 export { injectedRtkApi as generatedApi };
 export type AdminGetSessionApiResponse = /** status 200  */ UserResponseDto;
 export type AdminGetSessionApiArg = void;
-export type AdminGetInstitutionListApiResponse =
-/** status 200  */ GetInstitutionListResponseDto;
-export type AdminGetInstitutionListApiArg = {
-	status?: EducationCatalogStatus;
+export type AdminGetUserListApiResponse =
+/** status 200  */ GetAdminUserListResponseDto;
+export type AdminGetUserListApiArg = {
+	sort?:
+    | "name-asc"
+    | "name-desc"
+    | "email-asc"
+    | "email-desc"
+    | "status-asc"
+    | "status-desc"
+    | "created-asc"
+    | "created-desc";
+	status?: UserStatus;
 	limit?: number;
 	offset?: number;
 	q?: string;
 	id?: string[];
 };
-export type AdminCreateInstitutionApiResponse =
-/** status 201  */ GetInstitutionResponseDto;
-export type AdminCreateInstitutionApiArg = {
-	createAdminInstitutionRequestDto: CreateAdminInstitutionRequestDto;
-};
-export type AdminGetInstitutionByIdApiResponse =
-/** status 200  */ GetInstitutionResponseDto;
-export type AdminGetInstitutionByIdApiArg = {
+export type AdminGetUserApiResponse =
+/** status 200  */ AdminUserListItemResponseDto;
+export type AdminGetUserApiArg = {
 	id: string;
 };
-export type AdminUpdateInstitutionApiResponse =
-/** status 200  */ GetInstitutionResponseDto;
-export type AdminUpdateInstitutionApiArg = {
-	id: string;
-	updateAdminInstitutionRequestDto: UpdateAdminInstitutionRequestDto;
-};
-export type AdminGetSectionListApiResponse =
-/** status 200  */ GetAdminSectionListResponseDto;
-export type AdminGetSectionListApiArg = {
-	institutionId?: string;
-	courseId?: string;
-	taxonomyTermId?: string;
-	status?: EducationCatalogStatus;
-	limit?: number;
-	offset?: number;
-	q?: string;
-	id?: string[];
-};
-export type AdminCreateSectionApiResponse =
-/** status 201  */ GetSectionResponseDto;
-export type AdminCreateSectionApiArg = {
-	createAdminSectionRequestDto: CreateAdminSectionRequestDto;
-};
-export type AdminGetSectionByIdApiResponse =
-/** status 200  */ GetSectionResponseDto;
-export type AdminGetSectionByIdApiArg = {
-	id: string;
-};
-export type AdminUpdateSectionApiResponse =
-/** status 200  */ GetSectionResponseDto;
-export type AdminUpdateSectionApiArg = {
-	id: string;
-	updateAdminSectionRequestDto: UpdateAdminSectionRequestDto;
-};
-export type AdminCreateSectionGameListingApiResponse =
-/** status 201  */ GetAdminSectionGameListingResponseDto;
-export type AdminCreateSectionGameListingApiArg = {
-	createAdminSectionGameListingRequestDto: CreateAdminSectionGameListingRequestDto;
-};
-export type AdminGetSectionGameListingListApiResponse =
-/** status 200  */ GetAdminSectionGameListingListResponseDto;
-export type AdminGetSectionGameListingListApiArg = {
-	institutionId?: string;
-	sectionId?: string;
+export type AdminGetAcquisitionListApiResponse =
+/** status 200  */ GetAdminAcquisitionListResponseDto;
+export type AdminGetAcquisitionListApiArg = {
+	sort?:
+    | "recorded-asc"
+    | "recorded-desc"
+    | "game-asc"
+    | "game-desc"
+    | "amount-asc"
+    | "amount-desc"
+    | "method-asc"
+    | "method-desc";
+	mechanism?: GameAcquisitionMechanism;
+	userId?: string;
 	gameId?: string;
 	limit?: number;
 	offset?: number;
 	q?: string;
 	id?: string[];
 };
-export type AdminGetSectionGameListingByIdApiResponse =
-/** status 200  */ GetAdminSectionGameListingResponseDto;
-export type AdminGetSectionGameListingByIdApiArg = {
+export type AdminGetAcquisitionReportApiResponse =
+/** status 200  */ GetAdminAcquisitionReportResponseDto;
+export type AdminGetAcquisitionReportApiArg = {
+	from?: string;
+	to?: string;
+};
+export type AdminGetAcquisitionApiResponse =
+/** status 200  */ GetAdminAcquisitionDetailResponseDto;
+export type AdminGetAcquisitionApiArg = {
 	id: string;
 };
-export type AdminUpdateSectionGameListingApiResponse =
-/** status 200  */ GetAdminSectionGameListingResponseDto;
-export type AdminUpdateSectionGameListingApiArg = {
-	id: string;
-	updateAdminSectionGameListingRequestDto: UpdateAdminSectionGameListingRequestDto;
-};
-export type AdminGetInstructorListApiResponse =
-/** status 200  */ GetAdminInstructorListResponseDto;
-export type AdminGetInstructorListApiArg = {
-	institutionId?: string;
+export type AdminGetPaymentAttemptListApiResponse =
+/** status 200  */ GetAdminPaymentAttemptListResponseDto;
+export type AdminGetPaymentAttemptListApiArg = {
+	sort?:
+    | "recorded-asc"
+    | "recorded-desc"
+    | "game-asc"
+    | "game-desc"
+    | "amount-asc"
+    | "amount-desc"
+    | "status-asc"
+    | "status-desc";
+	status?: GamePaymentAttemptStatus;
 	limit?: number;
 	offset?: number;
 	q?: string;
 	id?: string[];
 };
-export type AdminCreateInstructorApiResponse =
-/** status 201  */ GetAdminInstructorResponseDto;
-export type AdminCreateInstructorApiArg = {
-	createAdminInstructorRequestDto: CreateAdminInstructorRequestDto;
-};
-export type AdminGetInstructorByIdApiResponse =
-/** status 200  */ GetAdminInstructorResponseDto;
-export type AdminGetInstructorByIdApiArg = {
+export type AdminBillingGetPaymentAttemptApiResponse =
+/** status 200  */ AdminPaymentAttemptDetailResponseDto;
+export type AdminBillingGetPaymentAttemptApiArg = {
 	id: string;
 };
-export type AdminUpdateInstructorApiResponse =
-/** status 200  */ GetAdminInstructorResponseDto;
-export type AdminUpdateInstructorApiArg = {
+export type AdminGetLicenseListApiResponse =
+/** status 200  */ GetAdminLicenseListResponseDto;
+export type AdminGetLicenseListApiArg = {
+	sort?:
+    | "recorded-asc"
+    | "recorded-desc"
+    | "game-asc"
+    | "game-desc"
+    | "start-asc"
+    | "start-desc"
+    | "end-asc"
+    | "end-desc";
+	status?: "active" | "scheduled" | "expired";
+	limit?: number;
+	offset?: number;
+	q?: string;
+	id?: string[];
+};
+export type AdminGetAcquisitionCodeListApiResponse =
+/** status 200  */ GetAdminAcquisitionCodeListResponseDto;
+export type AdminGetAcquisitionCodeListApiArg = {
+	sort?:
+    | "suffix-asc"
+    | "suffix-desc"
+    | "status-asc"
+    | "status-desc"
+    | "issued-asc"
+    | "issued-desc"
+    | "expiry-asc"
+    | "expiry-desc"
+    | "redeemed-asc"
+    | "redeemed-desc";
+	institutionId?: string;
+	status?: "active" | "expired" | "revoked";
+	limit?: number;
+	offset?: number;
+	q?: string;
+	id?: string[];
+};
+export type AdminGetAcquisitionCodeApiResponse =
+/** status 200  */ AdminAcquisitionCodeListItemResponseDto;
+export type AdminGetAcquisitionCodeApiArg = {
 	id: string;
-	updateAdminInstructorRequestDto: UpdateAdminInstructorRequestDto;
+};
+export type AdminCreateAcquisitionCodesApiResponse =
+/** status 201  */ CreateAdminAcquisitionCodesResponseDto;
+export type AdminCreateAcquisitionCodesApiArg = {
+	createAdminAcquisitionCodesRequestDto: CreateAdminAcquisitionCodesRequestDto;
+};
+export type AdminRevokeAcquisitionCodeApiResponse = unknown;
+export type AdminRevokeAcquisitionCodeApiArg = {
+	id: string;
+	revokeAdminAcquisitionCodeRequestDto: RevokeAdminAcquisitionCodeRequestDto;
 };
 export type AdminGetPublisherListApiResponse =
 /** status 200  */ GetAdminPublisherListResponseDto;
 export type AdminGetPublisherListApiArg = {
+	sort?: "name-asc" | "name-desc";
 	limit?: number;
 	offset?: number;
 	q?: string;
@@ -1175,9 +1521,24 @@ export type AdminGetPublisherByIdApiResponse =
 export type AdminGetPublisherByIdApiArg = {
 	id: string;
 };
+export type AdminCatalogGetGameVersionOptionsApiResponse =
+/** status 200  */ GetAdminGameVersionOptionsResponseDto;
+export type AdminCatalogGetGameVersionOptionsApiArg = {
+	limit?: number;
+	offset?: number;
+	q?: string;
+	id?: string[];
+};
 export type AdminGetGameListApiResponse =
 /** status 200  */ GetAdminGameListResponseDto;
 export type AdminGetGameListApiArg = {
+	sort?:
+    | "name-asc"
+    | "name-desc"
+    | "publisher-asc"
+    | "publisher-desc"
+    | "publication-asc"
+    | "publication-desc";
 	publisherId?: string;
 	publication?: "published" | "unpublished" | "scheduled";
 	limit?: number;
@@ -1230,7 +1591,19 @@ export type AdminUpdatePublicGameListingApiArg = {
 export type AdminGetGameListingListApiResponse =
 /** status 200  */ GetAdminGameListingListResponseDto;
 export type AdminGetGameListingListApiArg = {
+	sort?:
+    | "game-asc"
+    | "game-desc"
+    | "publication-asc"
+    | "publication-desc"
+    | "start-asc"
+    | "start-desc"
+    | "end-asc"
+    | "end-desc";
 	type: "public" | "section";
+	state?: "draft" | "scheduled" | "active" | "expiring" | "expired";
+	openWindow?: "1";
+	availability?: "draft" | "scheduled" | "live" | "closed" | "blocked";
 	limit?: number;
 	offset?: number;
 	q?: string;
@@ -1239,6 +1612,7 @@ export type AdminGetGameListingListApiArg = {
 export type AdminGetTaxonomyTermListApiResponse =
 /** status 200  */ GetAdminTaxonomyTermListResponseDto;
 export type AdminGetTaxonomyTermListApiArg = {
+	sort?: "name-asc" | "name-desc" | "type-asc" | "type-desc";
 	type?: TaxonomyType;
 	limit?: number;
 	offset?: number;
@@ -1250,88 +1624,189 @@ export type AdminCreateTaxonomyTermApiResponse =
 export type AdminCreateTaxonomyTermApiArg = {
 	createAdminTaxonomyTermRequestDto: CreateAdminTaxonomyTermRequestDto;
 };
+export type AdminGetTaxonomyUsageApiResponse = unknown;
+export type AdminGetTaxonomyUsageApiArg = {
+	pathId: string;
+	limit?: number;
+	offset?: number;
+	q?: string;
+	queryId?: string[];
+};
 export type AdminUpdateTaxonomyTermApiResponse =
 /** status 200  */ AdminTaxonomyTermResponseDto;
 export type AdminUpdateTaxonomyTermApiArg = {
 	id: string;
 	updateAdminTaxonomyTermRequestDto: UpdateAdminTaxonomyTermRequestDto;
 };
-export type AdminGetUserListApiResponse =
-/** status 200  */ GetAdminUserListResponseDto;
-export type AdminGetUserListApiArg = {
-	status?: UserStatus;
+export type AdminGetInstitutionListApiResponse =
+/** status 200  */ GetInstitutionListResponseDto;
+export type AdminGetInstitutionListApiArg = {
+	status?: EducationCatalogStatus;
+	sort?:
+    | "status-asc"
+    | "status-desc"
+    | "name-asc"
+    | "name-desc"
+    | "created-desc"
+    | "created-asc";
 	limit?: number;
 	offset?: number;
 	q?: string;
 	id?: string[];
 };
-export type AdminGetAcquisitionListApiResponse =
-/** status 200  */ GetAdminAcquisitionListResponseDto;
-export type AdminGetAcquisitionListApiArg = {
-	mechanism?: GameAcquisitionMechanism;
-	limit?: number;
-	offset?: number;
-	q?: string;
-	id?: string[];
+export type AdminCreateInstitutionApiResponse =
+/** status 201  */ GetInstitutionResponseDto;
+export type AdminCreateInstitutionApiArg = {
+	createAdminInstitutionRequestDto: CreateAdminInstitutionRequestDto;
 };
-export type AdminGetAcquisitionReportApiResponse =
-/** status 200  */ GetAdminAcquisitionReportResponseDto;
-export type AdminGetAcquisitionReportApiArg = {
-	from?: string;
-	to?: string;
-};
-export type AdminGetAcquisitionApiResponse =
-/** status 200  */ GetAdminAcquisitionDetailResponseDto;
-export type AdminGetAcquisitionApiArg = {
+export type AdminGetInstitutionByIdApiResponse =
+/** status 200  */ GetInstitutionResponseDto;
+export type AdminGetInstitutionByIdApiArg = {
 	id: string;
 };
-export type AdminGetPaymentAttemptListApiResponse =
-/** status 200  */ GetAdminPaymentAttemptListResponseDto;
-export type AdminGetPaymentAttemptListApiArg = {
-	status?: GamePaymentAttemptStatus;
+export type AdminUpdateInstitutionApiResponse =
+/** status 200  */ GetInstitutionResponseDto;
+export type AdminUpdateInstitutionApiArg = {
+	id: string;
+	updateAdminInstitutionRequestDto: UpdateAdminInstitutionRequestDto;
+};
+export type AdminGetSectionListApiResponse =
+/** status 200  */ GetAdminSectionListResponseDto;
+export type AdminGetSectionListApiArg = {
+	institutionId?: string;
+	courseId?: string;
+	taxonomyTermId?: string;
+	status?: EducationCatalogStatus;
+	sort?:
+    "name-asc" | "name-desc" | "code-asc" | "code-desc" | "institution-asc";
 	limit?: number;
 	offset?: number;
 	q?: string;
 	id?: string[];
 };
-export type AdminGetLicenseListApiResponse =
-/** status 200  */ GetAdminLicenseListResponseDto;
-export type AdminGetLicenseListApiArg = {
-	status?: "active" | "scheduled" | "expired";
+export type AdminCreateSectionApiResponse =
+/** status 201  */ GetSectionResponseDto;
+export type AdminCreateSectionApiArg = {
+	createAdminSectionRequestDto: CreateAdminSectionRequestDto;
+};
+export type AdminEducationGetSectionRosterApiResponse =
+/** status 200  */ AdminSectionRosterResponseDto;
+export type AdminEducationGetSectionRosterApiArg = {
+	id: string;
+};
+export type AdminGetSectionByIdApiResponse =
+/** status 200  */ GetSectionResponseDto;
+export type AdminGetSectionByIdApiArg = {
+	id: string;
+};
+export type AdminUpdateSectionApiResponse =
+/** status 200  */ GetSectionResponseDto;
+export type AdminUpdateSectionApiArg = {
+	id: string;
+	updateAdminSectionRequestDto: UpdateAdminSectionRequestDto;
+};
+export type AdminCreateSectionGameListingApiResponse =
+/** status 201  */ GetAdminSectionGameListingResponseDto;
+export type AdminCreateSectionGameListingApiArg = {
+	createAdminSectionGameListingRequestDto: CreateAdminSectionGameListingRequestDto;
+};
+export type AdminGetSectionGameListingListApiResponse =
+/** status 200  */ GetAdminSectionGameListingListResponseDto;
+export type AdminGetSectionGameListingListApiArg = {
+	institutionId?: string;
+	sectionId?: string;
+	courseId?: string;
+	gameId?: string;
+	gameVersionId?: string;
+	designatedPayor?: "student" | "institution";
+	availability?: "draft" | "scheduled" | "live" | "closed" | "blocked";
+	pricing?: "complete" | "missing";
+	state?: "draft" | "scheduled" | "active" | "expiring" | "expired";
+	sort?:
+    | "start-desc"
+    | "start-asc"
+    | "end-asc"
+    | "end-desc"
+    | "game-asc"
+    | "game-desc"
+    | "institution-asc"
+    | "section-asc"
+    | "section-desc"
+    | "institution-desc"
+    | "price-asc"
+    | "price-desc";
+	openWindow?: "1";
 	limit?: number;
 	offset?: number;
 	q?: string;
 	id?: string[];
 };
-export type AdminGetAcquisitionCodeListApiResponse =
-/** status 200  */ GetAdminAcquisitionCodeListResponseDto;
-export type AdminGetAcquisitionCodeListApiArg = {
+export type AdminGetSectionGameListingByIdApiResponse =
+/** status 200  */ GetAdminSectionGameListingDetailResponseDto;
+export type AdminGetSectionGameListingByIdApiArg = {
+	id: string;
+	includeRelated?: string;
+};
+export type AdminUpdateSectionGameListingApiResponse =
+/** status 200  */ GetAdminSectionGameListingResponseDto;
+export type AdminUpdateSectionGameListingApiArg = {
+	id: string;
+	updateAdminSectionGameListingRequestDto: UpdateAdminSectionGameListingRequestDto;
+};
+export type AdminEducationGetSectionGameLicensePageApiResponse = unknown;
+export type AdminEducationGetSectionGameLicensePageApiArg = {
+	pathId: string;
+	limit?: number;
+	offset?: number;
+	q?: string;
+	queryId?: string[];
+};
+export type AdminEducationExtendSectionGameLicensesApiResponse = unknown;
+export type AdminEducationExtendSectionGameLicensesApiArg = {
+	id: string;
+	extendSectionGameLicensesRequestDto: ExtendSectionGameLicensesRequestDto;
+};
+export type AdminEducationGetSectionGameCodePageApiResponse = unknown;
+export type AdminEducationGetSectionGameCodePageApiArg = {
+	pathId: string;
+	limit?: number;
+	offset?: number;
+	q?: string;
+	queryId?: string[];
+};
+export type AdminGetInstructorListApiResponse =
+/** status 200  */ GetAdminInstructorListResponseDto;
+export type AdminGetInstructorListApiArg = {
+	sort?: "name-asc" | "name-desc" | "account-asc" | "account-desc";
 	institutionId?: string;
 	limit?: number;
 	offset?: number;
 	q?: string;
 	id?: string[];
 };
-export type AdminGetAcquisitionCodeApiResponse =
-/** status 200  */ AdminAcquisitionCodeListItemResponseDto;
-export type AdminGetAcquisitionCodeApiArg = {
+export type AdminCreateInstructorApiResponse =
+/** status 201  */ GetAdminInstructorResponseDto;
+export type AdminCreateInstructorApiArg = {
+	createAdminInstructorRequestDto: CreateAdminInstructorRequestDto;
+};
+export type AdminGetInstructorByIdApiResponse =
+/** status 200  */ GetAdminInstructorResponseDto;
+export type AdminGetInstructorByIdApiArg = {
 	id: string;
 };
-export type AdminCreateAcquisitionCodesApiResponse =
-/** status 201  */ CreateAdminAcquisitionCodesResponseDto;
-export type AdminCreateAcquisitionCodesApiArg = {
-	createAdminAcquisitionCodesRequestDto: CreateAdminAcquisitionCodesRequestDto;
-};
-export type AdminRevokeAcquisitionCodeApiResponse = unknown;
-export type AdminRevokeAcquisitionCodeApiArg = {
+export type AdminUpdateInstructorApiResponse =
+/** status 200  */ GetAdminInstructorResponseDto;
+export type AdminUpdateInstructorApiArg = {
 	id: string;
-	revokeAdminAcquisitionCodeRequestDto: RevokeAdminAcquisitionCodeRequestDto;
+	updateAdminInstructorRequestDto: UpdateAdminInstructorRequestDto;
 };
 export type AdminGetCourseListApiResponse =
 /** status 200  */ GetCourseListResponseDto;
 export type AdminGetCourseListApiArg = {
 	institutionId?: string;
 	status?: EducationCatalogStatus;
+	sort?:
+    "name-asc" | "name-desc" | "code-asc" | "code-desc" | "institution-asc";
 	limit?: number;
 	offset?: number;
 	q?: string;
@@ -1352,6 +1827,47 @@ export type AdminUpdateCourseApiResponse =
 export type AdminUpdateCourseApiArg = {
 	id: string;
 	updateAdminCourseRequestDto: UpdateAdminCourseRequestDto;
+};
+export type AdminGameDocumentsResourcesApiResponse = unknown;
+export type AdminGameDocumentsResourcesApiArg = {
+	gameId: string;
+};
+export type AdminGameDocumentsCreateResourceApiResponse = unknown;
+export type AdminGameDocumentsCreateResourceApiArg = {
+	gameId: string;
+	resourceRequestDto: ResourceRequestDto;
+};
+export type AdminGameDocumentsUpdateResourceApiResponse = unknown;
+export type AdminGameDocumentsUpdateResourceApiArg = {
+	gameId: string;
+	id: string;
+	resourceRequestDto: ResourceRequestDto;
+};
+export type AdminGameDocumentsAgreementsApiResponse = unknown;
+export type AdminGameDocumentsAgreementsApiArg = {
+	publisherId: string;
+};
+export type AdminGameDocumentsCreateAgreementApiResponse = unknown;
+export type AdminGameDocumentsCreateAgreementApiArg = {
+	publisherId: string;
+	agreementRequestDto: AgreementRequestDto;
+};
+export type AdminGameDocumentsUpdateAgreementApiResponse = unknown;
+export type AdminGameDocumentsUpdateAgreementApiArg = {
+	publisherId: string;
+	id: string;
+	agreementRequestDto: AgreementRequestDto;
+};
+export type AdminGameDocumentsAgreementApiResponse = unknown;
+export type AdminGameDocumentsAgreementApiArg = {
+	gameId: string;
+	versionId: string;
+};
+export type AdminGameDocumentsAssignAgreementApiResponse = unknown;
+export type AdminGameDocumentsAssignAgreementApiArg = {
+	gameId: string;
+	versionId: string;
+	agreementAssignmentDto: AgreementAssignmentDto;
 };
 export type AdminInstructorAccountCreateInvitationApiResponse =
 /** status 201  */ CreateAdminInstructorInvitationResponseDto;
@@ -1374,6 +1890,14 @@ export type AdminPublisherMemberLinkMemberApiArg = {
 export type AdminSupportGetTicketListApiResponse =
 /** status 200  */ SupportTicketListResponseDto;
 export type AdminSupportGetTicketListApiArg = {
+	sort?:
+    | "activity-asc"
+    | "activity-desc"
+    | "urgency-asc"
+    | "urgency-desc"
+    | "status-asc"
+    | "status-desc";
+	queue?: "needs-reply" | "urgent";
 	q?: string;
 	category?: SupportTicketCategory;
 	status?: SupportTicketStatus;
@@ -1499,6 +2023,7 @@ export type CourseGetCourseByIdApiArg = {
 export type SectionFindSectionsApiResponse =
 /** status 200  */ GetSectionFinderListResponseDto;
 export type SectionFindSectionsApiArg = {
+	availability?: "available" | "closed";
 	institutionId?: string;
 	q?: string;
 	limit?: number;
@@ -1529,6 +2054,12 @@ export type SectionGetSectionByIdApiArg = {
 export type SectionGameListingRedeemAcquisitionCodeApiResponse =
 /** status 200  */ RedeemAcquisitionCodeResponseDto;
 export type SectionGameListingRedeemAcquisitionCodeApiArg = {
+	id: string;
+	redeemAcquisitionCodeRequestDto: RedeemAcquisitionCodeRequestDto;
+};
+export type SectionGameListingGetPreviousInviteApiResponse =
+/** status 200  */ GetSectionGameListingResponseDto;
+export type SectionGameListingGetPreviousInviteApiArg = {
 	id: string;
 	redeemAcquisitionCodeRequestDto: RedeemAcquisitionCodeRequestDto;
 };
@@ -1599,13 +2130,42 @@ export type InstructorGetSectionApiResponse =
 /** status 200  */ InstructorSectionResponseDto;
 export type InstructorGetSectionApiArg = {
 	sectionId: string;
+	sortBy?: "student" | "progress" | "lastReport";
+	sortDirection?: "asc" | "desc";
+	listingId?: string;
+	studentId?: string;
+	offset?: number;
+	search?: string;
+	progress?: "all" | "unreported" | "incomplete" | "complete";
+};
+export type InstructorGetProgressStatisticsApiResponse = unknown;
+export type InstructorGetProgressStatisticsApiArg = {
+	sectionId: string;
+	listingId: string;
+};
+export type InstructorGetAcquisitionLinksApiResponse = unknown;
+export type InstructorGetAcquisitionLinksApiArg = {
+	sectionId: string;
+	listingId: string;
+};
+export type InstructorEmailAcquisitionLinkApiResponse = unknown;
+export type InstructorEmailAcquisitionLinkApiArg = {
+	sectionId: string;
+	listingId: string;
+	emailSectionAcquisitionLinkRequestDto: EmailSectionAcquisitionLinkRequestDto;
+};
+export type InstructorCreateSectionInviteApiResponse =
+/** status 201  */ InstructorSectionInviteResponseDto;
+export type InstructorCreateSectionInviteApiArg = {
+	sectionId: string;
+	sectionGameListingId: string;
 };
 export type InstructorCreateSectionGameGradingRuleApiResponse =
 /** status 201  */ InstructorSectionGameGradingRuleResponseDto;
 export type InstructorCreateSectionGameGradingRuleApiArg = {
 	sectionId: string;
 	sectionGameListingId: string;
-	createInstructorSectionGameGradingRuleRequestDto: CreateInstructorSectionGameGradingRuleRequestDto;
+	saveInstructorLevelGradingRuleRequestDto: SaveInstructorLevelGradingRuleRequestDto;
 };
 export type InstructorInvitationGetDetailsApiResponse =
 /** status 200  */ InstructorInvitationResponseDto;
@@ -1617,16 +2177,53 @@ export type InstructorInvitationAcceptApiResponse =
 export type InstructorInvitationAcceptApiArg = {
 	acceptInstructorInvitationRequestDto: AcceptInstructorInvitationRequestDto;
 };
+export type PublisherGetUsageApiResponse =
+/** status 200  */ PublisherUsageReportResponseDto;
+export type PublisherGetUsageApiArg = {
+	gameId?: string;
+	from?: string;
+	interval?: "day" | "week" | "month" | "year";
+	scope?: "section";
+	to?: string;
+};
 export type PublisherGetRevenueApiResponse =
 /** status 200  */ PublisherRevenueReportResponseDto;
 export type PublisherGetRevenueApiArg = {
+	gameId?: string;
 	from?: string;
 	interval?: "day" | "week" | "month" | "year";
+	scope?: "section";
 	to?: string;
+};
+export type GameDocumentsPublicResourcesApiResponse = unknown;
+export type GameDocumentsPublicResourcesApiArg = {
+	slug: string;
+	versionId?: string;
+};
+export type GameDocumentsLicenseDocumentsApiResponse = unknown;
+export type GameDocumentsLicenseDocumentsApiArg = {
+	licenseId: string;
+};
+export type GameDocumentsAcceptAgreementApiResponse = unknown;
+export type GameDocumentsAcceptAgreementApiArg = {
+	licenseId: string;
+	acceptAgreementDto: AcceptAgreementDto;
+};
+export type GameDocumentsInstructorResourcesApiResponse = unknown;
+export type GameDocumentsInstructorResourcesApiArg = {
+	listingId: string;
 };
 export type UserGetLibraryApiResponse =
 /** status 200  */ UserLibraryResponseDto;
-export type UserGetLibraryApiArg = void;
+export type UserGetLibraryApiArg = {
+	scope?: "section";
+	view?: "summary";
+};
+export type UserGetLibraryItemApiResponse =
+/** status 200  */ UserLibraryResponseDto;
+export type UserGetLibraryItemApiArg = {
+	licenseId: string;
+};
 export type UserLaunchGameApiResponse =
 /** status 201  */ GameLaunchResponseDto;
 export type UserLaunchGameApiArg = {
@@ -1645,7 +2242,9 @@ export type UserGetCheckoutStatusApiArg = {
 };
 export type UserGetPaymentAttemptsApiResponse =
 /** status 200  */ UserPaymentAttemptListResponseDto;
-export type UserGetPaymentAttemptsApiArg = void;
+export type UserGetPaymentAttemptsApiArg = {
+	scope?: "section";
+};
 export type UserRevalidatePaymentAttemptApiResponse =
 /** status 200  */ GameCheckoutStatusResponseDto;
 export type UserRevalidatePaymentAttemptApiArg = {
@@ -1683,6 +2282,509 @@ export type UserResponseDto = {
 	email: string;
 	firstName?: string | null;
 	lastName?: string | null;
+};
+export type UserStatus = "pending" | "active";
+export type AdminUserListItemResponseDto = {
+	id: string;
+	email: string;
+	firstName?: string;
+	lastName?: string;
+	status: UserStatus;
+	createdAt?: string;
+	isAdmin: boolean;
+};
+export type GetAdminUserListResponseDto = {
+	userList: AdminUserListItemResponseDto[];
+	totalItemCount: number;
+};
+export type GameAcquisitionMechanism =
+  "user_paid" | "institution_funded" | "complimentary";
+export type AdminAcquisitionListItemResponseDto = {
+	id: string;
+	userEmail: string;
+	userName: string;
+	gameTitle: string;
+	price: object;
+	mechanism: GameAcquisitionMechanism;
+	createdAt?: string;
+	licenseStartAt?: string;
+	licenseEndAt?: string;
+	publisherVersion?: string;
+	sectionGameListingId?: string;
+	sectionName?: string;
+	institutionName?: string;
+	launchBlocker?: string;
+};
+export type GetAdminAcquisitionListResponseDto = {
+	acquisitionList: AdminAcquisitionListItemResponseDto[];
+	totalItemCount: number;
+};
+export type InstitutionLicenseReportItemResponseDto = {
+	/** Calculated institution package and additional license revenue in minor currency units. */
+	institutionRevenueMinorUnitAmount: number;
+	currency?: string;
+	activeLicenseCount: number;
+	sectionId: string;
+	sectionName: string;
+	codeIssuedCount: number;
+	codeRedemptionCount: number;
+	expiredLicenseCount: number;
+	gameTitle: string;
+	/** Number of licenses covered by the institution package. */
+	includedLicenseQuantity?: number;
+	institutionFundedLicenseCount: number;
+	institutionId: string;
+	institutionName: string;
+	listingId: string;
+	publisherName: string;
+	publisherVersion: string;
+	supportedUntil?: string;
+	scheduledLicenseCount: number;
+	uniqueCodeRedeemerCount: number;
+	uniqueLicenseeCount: number;
+};
+export type PublisherAcquisitionReportItemResponseDto = {
+	currency: string;
+	gameId: string;
+	gameTitle: string;
+	institutionFundedLicenseCount: number;
+	paidAcquisitionCount: number;
+	/** Calculated institution package and additional license revenue in minor currency units. */
+	institutionRevenueMinorUnitAmount: number;
+	/** Captured paid amount in minor currency units. */
+	paidSalesMinorUnitAmount: number;
+	publisherId: string;
+	publisherName: string;
+};
+export type GetAdminAcquisitionReportResponseDto = {
+	institutionReportList: InstitutionLicenseReportItemResponseDto[];
+	publisherReportList: PublisherAcquisitionReportItemResponseDto[];
+};
+export type AdminAcquisitionEventResponseDto = {
+	id: string;
+	eventType: string;
+	actorType: string;
+	actorName?: string;
+	reason?: string;
+	providerReference?: string;
+	correlationId?: string;
+	metadata?: {
+		[key: string]: any;
+	};
+	createdAt: string;
+};
+export type GetAdminAcquisitionDetailResponseDto = {
+	id: string;
+	mechanism: "user_paid" | "institution_funded" | "complimentary";
+	price: object;
+	userName: string;
+	userEmail: string;
+	userId: string;
+	sectionGameListingId?: string;
+	gameId: string;
+	publicListingId?: string;
+	gameTitle: string;
+	publisherVersion?: string;
+	supportedUntil?: string;
+	language?: string;
+	courseType?: string;
+	sectionName?: string;
+	institutionName?: string;
+	license: object;
+	paymentAttempt?: object;
+	codeRedemption?: object;
+	createdAt?: string;
+	eventList: AdminAcquisitionEventResponseDto[];
+};
+export type GamePaymentAttemptStatus = "pending" | "fulfilled" | "failed";
+export type AdminPaymentAttemptListItemResponseDto = {
+	id: string;
+	userEmail: string;
+	userName: string;
+	gameTitle: string;
+	acquisitionId?: string;
+	price: object;
+	status: GamePaymentAttemptStatus;
+	licenseDurationDays?: number;
+	licenseEndAt?: string;
+	createdAt?: string;
+	fulfilledAt?: string;
+};
+export type GetAdminPaymentAttemptListResponseDto = {
+	paymentAttemptList: AdminPaymentAttemptListItemResponseDto[];
+	totalItemCount: number;
+};
+export type AdminPaymentAttemptDetailResponseDto = {
+	id: string;
+	userEmail: string;
+	userName: string;
+	gameTitle: string;
+	acquisitionId?: string;
+	price: object;
+	status: GamePaymentAttemptStatus;
+	licenseDurationDays?: number;
+	licenseEndAt?: string;
+	createdAt?: string;
+	fulfilledAt?: string;
+	userId: string;
+	sectionGameListingId?: string;
+	publicListingId?: string;
+	gameId?: string;
+	stripeCheckoutSessionId?: string;
+	stripePaymentIntentId?: string;
+};
+export type AdminLicenseListItemResponseDto = {
+	id: string;
+	userEmail: string;
+	userName: string;
+	gameTitle: string;
+	startAt: string;
+	endAt: string;
+	status: "active" | "scheduled" | "expired";
+	createdAt?: string;
+};
+export type GetAdminLicenseListResponseDto = {
+	licenseList: AdminLicenseListItemResponseDto[];
+	totalItemCount: number;
+};
+export type AdminAcquisitionCodeRedemptionResponseDto = {
+	id: string;
+	userName: string;
+	userEmail: string;
+	userId: string;
+	redeemedAt?: string;
+};
+export type AdminAcquisitionCodeListItemResponseDto = {
+	sectionGameListingId?: string;
+	id: string;
+	code: string;
+	codeSuffix: string;
+	fullCodeAvailable: boolean;
+	isEmailInvitation: boolean;
+	status: "active" | "expired" | "revoked";
+	expiresAt: string;
+	createdAt?: string;
+	revokedAt?: string;
+	sectionId?: string;
+	sectionName?: string;
+	institutionId?: string;
+	institutionName?: string;
+	gameTitle?: string;
+	publisherVersion?: string;
+	supportedUntil?: string;
+	language?: string;
+	courseType?: string;
+	designatedPayor?: string;
+	licenseDurationDays?: number;
+	licenseEndAt?: string;
+	price?: object;
+	redemptionList: AdminAcquisitionCodeRedemptionResponseDto[];
+	eventList: AdminAcquisitionEventResponseDto[];
+};
+export type GetAdminAcquisitionCodeListResponseDto = {
+	acquisitionCodeList: AdminAcquisitionCodeListItemResponseDto[];
+	totalItemCount: number;
+};
+export type CreateAdminAcquisitionCodesResponseDto = {
+	codeList: string[];
+};
+export type CreateAdminAcquisitionCodesRequestDto = {
+	sectionGameListingId: string;
+	quantity: number;
+	expiresAt: string;
+};
+export type RevokeAdminAcquisitionCodeRequestDto = {
+	reason: string;
+};
+export type AdminPublisherListItemResponseDto = {
+	id: string;
+	name: string;
+	slug: string;
+	websiteUrl?: string;
+};
+export type GetAdminPublisherListResponseDto = {
+	publisherList: AdminPublisherListItemResponseDto[];
+	totalItemCount: number;
+};
+export type AdminPublisherGameVersionResponseDto = {
+	id: string;
+	publisherVersion: string;
+	supportedUntil?: string;
+	description?: string;
+	runUrl?: string | null;
+	publishedAt?: string;
+};
+export type AdminPublisherGameResponseDto = {
+	id: string;
+	title: string;
+	slug: string;
+	summary?: string;
+	publishedAt?: string;
+	gameVersionList: AdminPublisherGameVersionResponseDto[];
+};
+export type AdminPublisherMemberResponseDto = {
+	id: string;
+	email: string;
+};
+export type AdminPublisherResponseDto = {
+	id: string;
+	name: string;
+	slug: string;
+	websiteUrl?: string;
+	gameList: AdminPublisherGameResponseDto[];
+	memberList: AdminPublisherMemberResponseDto[];
+};
+export type GetAdminPublisherResponseDto = {
+	publisher: AdminPublisherResponseDto;
+};
+export type CreateAdminPublisherRequestDto = {
+	name: string;
+	slug: string;
+	websiteUrl?: string;
+};
+export type UpdateAdminPublisherRequestDto = {
+	name?: string;
+	slug?: string;
+	websiteUrl?: string;
+};
+export type AdminGameCustomizationResponseDto = {
+	id: string;
+	createdAt: string;
+	publishedAt?: string;
+};
+export type AdminGameVersionOptionResponseDto = {
+	id: string;
+	gameId: string;
+	gameTitle: string;
+	publisherVersion: string;
+	supportedUntil?: string;
+	customizationList: AdminGameCustomizationResponseDto[];
+};
+export type GetAdminGameVersionOptionsResponseDto = {
+	optionList: AdminGameVersionOptionResponseDto[];
+	totalItemCount: number;
+};
+export type AdminGamePublisherResponseDto = {
+	id: string;
+	name: string;
+	slug: string;
+};
+export type AdminGameListItemResponseDto = {
+	id: string;
+	title: string;
+	slug: string;
+	publisher: AdminGamePublisherResponseDto;
+	publishedAt?: string;
+	featured?: boolean;
+};
+export type GetAdminGameListResponseDto = {
+	gameList: AdminGameListItemResponseDto[];
+	totalItemCount: number;
+};
+export type MoneyDto = {
+	minorUnitAmount: number;
+	currency: "USD";
+};
+export type AdminGamePublicListingPriceGroupResponseDto = {
+	id: string;
+	price: MoneyDto;
+	languageList: string[];
+};
+export type AdminGamePublicListingResponseDto = {
+	availability: object;
+	editRevision: number;
+	id: string;
+	priceGroupList: AdminGamePublicListingPriceGroupResponseDto[];
+	available: boolean;
+	publishedAt?: string;
+	startAt: string;
+	endAt?: string;
+};
+export type AdminGameVersionResponseDto = {
+	editRevision: number;
+	id: string;
+	publisherVersion: string;
+	supportedUntil?: string;
+	description?: string;
+	runUrl?: string | null;
+	progressStructure?: object;
+	publishedAt?: string;
+	publicListingList: AdminGamePublicListingResponseDto[];
+	customizationList: AdminGameCustomizationResponseDto[];
+};
+export type AdminGameResponseDto = {
+	id: string;
+	title: string;
+	slug: string;
+	summary?: string;
+	description?: string;
+	publisher: AdminGamePublisherResponseDto;
+	publishedAt?: string;
+	featured?: boolean;
+	versionList: AdminGameVersionResponseDto[];
+};
+export type GetAdminGameResponseDto = {
+	game: AdminGameResponseDto;
+};
+export type CreateAdminGameRequestDto = {
+	description?: string;
+	featured?: boolean;
+	publishedAt?: string;
+	publisherId: string;
+	slug: string;
+	summary?: string;
+	title: string;
+};
+export type UpdateAdminGameRequestDto = {
+	description?: string;
+	featured?: boolean;
+	publishedAt?: string | null;
+	slug?: string;
+	summary?: string;
+	title?: string;
+};
+export type AdminProgressEventMetricDto = {
+	key: string;
+	path: string;
+	aggregate: "latest" | "maximum";
+};
+export type AdminProgressEventMappingDto = {
+	eventType: string;
+	eventSchemaVersion: number;
+	sectionIndex: string;
+	matchPath?: string;
+	sectionPath?: string;
+	matchValue?: string;
+	complete?: boolean;
+	metrics?: AdminProgressEventMetricDto[];
+};
+export type AdminGameProgressMetricDefinitionDto = {
+	key: string;
+	label: string;
+	pointsPossible?: number;
+};
+export type AdminGameProgressSectionDefinitionDto = {
+	sectionIndex: string;
+	label: string;
+	metricList: AdminGameProgressMetricDefinitionDto[];
+};
+export type AdminGameProgressStructureDto = {
+	eventMappings?: AdminProgressEventMappingDto[];
+	schemaVersion: number;
+	sectionList: AdminGameProgressSectionDefinitionDto[];
+};
+export type CreateAdminGameVersionRequestDto = {
+	publisherVersion: string;
+	description?: string;
+	runUrl?: string | null;
+	progressStructure?: AdminGameProgressStructureDto;
+	publishedAt?: string;
+	supportedUntil?: string;
+};
+export type UpdateAdminGameVersionRequestDto = {
+	expectedRevision?: number;
+	eventMappings?: AdminProgressEventMappingDto[];
+	publisherVersion?: string;
+	description?: string;
+	runUrl?: string | null;
+	progressStructure?: AdminGameProgressStructureDto | null;
+	publishedAt?: string | null;
+	supportedUntil?: string | null;
+};
+export type AdminGameListingPriceRequestDto = {
+	minorUnitAmount: number;
+	currency: "USD";
+};
+export type AdminGameListingPriceGroupRequestDto = {
+	languageList: string[];
+	price: AdminGameListingPriceRequestDto;
+};
+export type CreateAdminPublicGameListingRequestDto = {
+	gameVersionId: string;
+	priceGroupList: AdminGameListingPriceGroupRequestDto[];
+	available: boolean;
+	startAt?: string;
+	endAt?: string;
+	publishedAt?: string;
+};
+export type UpdateAdminPublicGameListingRequestDto = {
+	expectedRevision?: number;
+	gameVersionId?: string;
+	priceGroupList?: AdminGameListingPriceGroupRequestDto[];
+	available?: boolean;
+	startAt?: string;
+	endAt?: string | null;
+	publishedAt?: string | null;
+};
+export type AdminGameListingGameResponseDto = {
+	id: string;
+	title: string;
+	slug: string;
+};
+export type AdminGameListingPublisherResponseDto = {
+	id: string;
+	name: string;
+	slug: string;
+};
+export type AdminGameListingVersionResponseDto = {
+	id: string;
+	publisherVersion: string;
+	supportedUntil?: string;
+};
+export type AdminGameListingPriceGroupResponseDto = {
+	id: string;
+	price: MoneyDto;
+	languageList: string[];
+};
+export type SectionGameListingDesignatedPayor = "student" | "institution";
+export type AdminGameListingListItemResponseDto = {
+	availability: object;
+	listingType: "public" | "section";
+	id: string;
+	price?: MoneyDto;
+	game: AdminGameListingGameResponseDto;
+	publisher: AdminGameListingPublisherResponseDto;
+	gameVersion: AdminGameListingVersionResponseDto;
+	priceGroupList?: AdminGameListingPriceGroupResponseDto[];
+	language?: string;
+	courseType?: string;
+	available?: boolean;
+	publishedAt?: string;
+	designatedPayor?: SectionGameListingDesignatedPayor;
+	includedLicenseQuantity?: number;
+	licenseDurationDays?: number;
+	licenseEndAt?: string;
+	section?: object;
+	startAt?: string;
+	endAt?: string;
+};
+export type GetAdminGameListingListResponseDto = {
+	listingList: AdminGameListingListItemResponseDto[];
+	totalItemCount: number;
+};
+export type TaxonomyType = "category" | "genre" | "skill" | "subject" | "theme";
+export type AdminTaxonomyTermListItemResponseDto = {
+	id: string;
+	type: TaxonomyType;
+	label: string;
+	slug: string;
+};
+export type GetAdminTaxonomyTermListResponseDto = {
+	taxonomyTermList: AdminTaxonomyTermListItemResponseDto[];
+	totalItemCount: number;
+};
+export type AdminTaxonomyTermResponseDto = {
+	taxonomyTerm: AdminTaxonomyTermListItemResponseDto;
+};
+export type CreateAdminTaxonomyTermRequestDto = {
+	label: string;
+	slug: string;
+	type: TaxonomyType;
+};
+export type UpdateAdminTaxonomyTermRequestDto = {
+	label?: string;
+	slug?: string;
+	type?: TaxonomyType;
 };
 export type MediaResponseDto = {
 	type: "image" | "video";
@@ -1722,6 +2824,13 @@ export type UpdateAdminInstitutionRequestDto = {
 	summary?: string;
 	websiteUrl?: string;
 };
+export type SectionCourseResponseDto = {
+	courseType: "standard" | "game-based";
+	id: string;
+	name: string;
+	code: string;
+	slug: string;
+};
 export type AdminSectionListItemResponseDto = {
 	id: string;
 	institution: InstitutionResponseDto;
@@ -1729,25 +2838,18 @@ export type AdminSectionListItemResponseDto = {
 	code: string;
 	slug: string;
 	language: string;
-	courseType: "standard" | "game-based";
+	courseList: SectionCourseResponseDto[];
 	status: EducationCatalogStatus;
 };
 export type GetAdminSectionListResponseDto = {
 	sectionList: AdminSectionListItemResponseDto[];
 	totalItemCount: number;
 };
-export type SectionCourseResponseDto = {
-	id: string;
-	name: string;
-	code: string;
-	slug: string;
-};
 export type SectionInstructorResponseDto = {
 	id: string;
 	name: string;
 	slug: string;
 };
-export type TaxonomyType = "category" | "genre" | "skill" | "subject" | "theme";
 export type SectionTaxonomyTermResponseDto = {
 	id: string;
 	type: TaxonomyType;
@@ -1761,7 +2863,6 @@ export type SectionResponseDto = {
 	code: string;
 	slug: string;
 	language: string;
-	courseType: "standard" | "game-based";
 	cover?: MediaResponseDto;
 	summary?: string;
 	description?: string;
@@ -1775,8 +2876,7 @@ export type GetSectionResponseDto = {
 };
 export type CreateAdminSectionRequestDto = {
 	code: string;
-	courseType: "standard" | "game-based";
-	courseIdList?: string[];
+	courseIdList: string[];
 	description?: string;
 	institutionId: string;
 	language: string;
@@ -1786,9 +2886,17 @@ export type CreateAdminSectionRequestDto = {
 	summary?: string;
 	taxonomyTermIdList?: string[];
 };
+export type AdminSectionGameListingUserResponseDto = {
+	id: string;
+	email: string;
+	firstName?: string;
+	lastName?: string;
+};
+export type AdminSectionRosterResponseDto = {
+	userList: AdminSectionGameListingUserResponseDto[];
+};
 export type UpdateAdminSectionRequestDto = {
 	code?: string;
-	courseType?: "standard" | "game-based";
 	courseIdList?: string[];
 	description?: string;
 	institutionId?: string;
@@ -1810,12 +2918,10 @@ export type AdminSectionGameListingPublisherResponseDto = {
 	name: string;
 	slug: string;
 };
-export type SectionGameListingDesignatedPayor = "student" | "institution";
-export type MoneyDto = {
-	minorUnitAmount: number;
-	currency: "USD";
-};
 export type AdminSectionGameListingResponseDto = {
+	availability: object;
+	editRevision: number;
+	revisionOf?: string;
 	id: string;
 	institution: AdminSectionGameListingInstitutionResponseDto;
 	sectionId: string;
@@ -1827,15 +2933,20 @@ export type AdminSectionGameListingResponseDto = {
 	publisher: AdminSectionGameListingPublisherResponseDto;
 	gameVersionId: string;
 	publisherVersion: string;
+	supportedUntil?: string;
 	designatedPayor: SectionGameListingDesignatedPayor;
 	price?: MoneyDto;
+	includedLicensePrice?: MoneyDto;
+	additionalLicensePrice?: MoneyDto;
 	includedLicenseQuantity?: number;
 	customizationId?: string;
 	customizationCreatedAt?: string;
 	customizationPublishedAt?: string;
-	licenseDurationDays: number;
+	licenseDurationDays?: number;
+	licenseEndAt?: string;
 	language: string;
 	courseType: string;
+	courseId?: string;
 	startAt: string;
 	endAt: string;
 	publishedAt?: string;
@@ -1844,17 +2955,17 @@ export type AdminSectionGameListingResponseDto = {
 export type GetAdminSectionGameListingResponseDto = {
 	sectionGameListing: AdminSectionGameListingResponseDto;
 };
-export type AdminGameListingPriceRequestDto = {
-	minorUnitAmount: number;
-	currency: "USD";
-};
 export type CreateAdminSectionGameListingRequestDto = {
 	sectionId: string;
+	courseId?: string;
 	gameVersionId: string;
 	designatedPayor: "student" | "institution";
 	price?: AdminGameListingPriceRequestDto;
+	includedLicensePrice?: AdminGameListingPriceRequestDto;
+	additionalLicensePrice?: AdminGameListingPriceRequestDto;
 	includedLicenseQuantity?: number;
-	licenseDurationDays: number;
+	licenseDurationDays?: number;
+	licenseEndAt?: string;
 	customizationId?: string;
 	startAt: string;
 	endAt: string;
@@ -1864,18 +2975,47 @@ export type GetAdminSectionGameListingListResponseDto = {
 	sectionGameListingList: AdminSectionGameListingResponseDto[];
 	totalItemCount: number;
 };
+export type AdminSectionGameListingLicenseResponseDto = {
+	id: string;
+	email: string;
+	firstName?: string;
+	lastName?: string;
+	licenseId: string;
+	licenseStartAt: string;
+	licenseEndAt: string;
+};
+export type AdminSectionGameListingCodeResponseDto = {
+	id: string;
+	code?: string;
+	codeSuffix: string;
+	isEmailInvitation?: boolean;
+	expiresAt: string;
+	revokedAt?: string;
+	usedCount: number;
+};
+export type GetAdminSectionGameListingDetailResponseDto = {
+	sectionGameListing: AdminSectionGameListingResponseDto;
+	userList: AdminSectionGameListingLicenseResponseDto[];
+	acquisitionCodeList: AdminSectionGameListingCodeResponseDto[];
+};
 export type UpdateAdminSectionGameListingRequestDto = {
+	expectedRevision?: number;
 	sectionId?: string;
+	courseId?: string;
 	gameVersionId?: string;
 	designatedPayor?: "student" | "institution";
 	price?: AdminGameListingPriceRequestDto | null;
+	includedLicensePrice?: AdminGameListingPriceRequestDto | null;
+	additionalLicensePrice?: AdminGameListingPriceRequestDto | null;
 	includedLicenseQuantity?: number | null;
-	licenseDurationDays?: number;
+	licenseDurationDays?: number | null;
+	licenseEndAt?: string | null;
 	customizationId?: string | null;
 	startAt?: string;
 	endAt?: string;
 	publishedAt?: string | null;
 };
+export type ExtendSectionGameLicensesRequestDto = {};
 export type AdminInstructorListItemResponseDto = {
 	id: string;
 	name: string;
@@ -1927,413 +3067,12 @@ export type UpdateAdminInstructorRequestDto = {
 	name?: string;
 	slug?: string;
 };
-export type AdminPublisherListItemResponseDto = {
-	id: string;
-	name: string;
-	slug: string;
-	websiteUrl?: string;
-};
-export type GetAdminPublisherListResponseDto = {
-	publisherList: AdminPublisherListItemResponseDto[];
-	totalItemCount: number;
-};
-export type AdminPublisherGameVersionResponseDto = {
-	id: string;
-	publisherVersion: string;
-	description?: string;
-	runUrl: string;
-	publishedAt?: string;
-};
-export type AdminPublisherGameResponseDto = {
-	id: string;
-	title: string;
-	slug: string;
-	summary?: string;
-	publishedAt?: string;
-	gameVersionList: AdminPublisherGameVersionResponseDto[];
-};
-export type AdminPublisherResponseDto = {
-	id: string;
-	name: string;
-	slug: string;
-	websiteUrl?: string;
-	gameList: AdminPublisherGameResponseDto[];
-};
-export type GetAdminPublisherResponseDto = {
-	publisher: AdminPublisherResponseDto;
-};
-export type CreateAdminPublisherRequestDto = {
-	name: string;
-	slug: string;
-	websiteUrl?: string;
-};
-export type UpdateAdminPublisherRequestDto = {
-	name?: string;
-	slug?: string;
-	websiteUrl?: string;
-};
-export type AdminGamePublisherResponseDto = {
-	id: string;
-	name: string;
-	slug: string;
-};
-export type AdminGameListItemResponseDto = {
-	id: string;
-	title: string;
-	slug: string;
-	publisher: AdminGamePublisherResponseDto;
-	publishedAt?: string;
-	featured?: boolean;
-};
-export type GetAdminGameListResponseDto = {
-	gameList: AdminGameListItemResponseDto[];
-	totalItemCount: number;
-};
-export type AdminGamePublicListingPriceGroupResponseDto = {
-	id: string;
-	price: MoneyDto;
-	languageList: string[];
-};
-export type AdminGamePublicListingResponseDto = {
-	id: string;
-	priceGroupList: AdminGamePublicListingPriceGroupResponseDto[];
-	available: boolean;
-	publishedAt?: string;
-	startAt: string;
-	endAt?: string;
-};
-export type AdminGameCustomizationResponseDto = {
-	id: string;
-	createdAt: string;
-	publishedAt?: string;
-};
-export type AdminGameVersionResponseDto = {
-	id: string;
-	publisherVersion: string;
-	description?: string;
-	runUrl: string;
-	progressStructure?: object;
-	publishedAt?: string;
-	publicListingList: AdminGamePublicListingResponseDto[];
-	customizationList: AdminGameCustomizationResponseDto[];
-};
-export type AdminGameResponseDto = {
-	id: string;
-	title: string;
-	slug: string;
-	summary?: string;
-	description?: string;
-	publisher: AdminGamePublisherResponseDto;
-	publishedAt?: string;
-	featured?: boolean;
-	versionList: AdminGameVersionResponseDto[];
-};
-export type GetAdminGameResponseDto = {
-	game: AdminGameResponseDto;
-};
-export type CreateAdminGameRequestDto = {
-	description?: string;
-	featured?: boolean;
-	publishedAt?: string;
-	publisherId: string;
-	slug: string;
-	summary?: string;
-	title: string;
-};
-export type UpdateAdminGameRequestDto = {
-	description?: string;
-	featured?: boolean;
-	publishedAt?: string | null;
-	slug?: string;
-	summary?: string;
-	title?: string;
-};
-export type AdminGameProgressMetricDefinitionDto = {
-	key: string;
-	label: string;
-	pointsPossible?: number;
-};
-export type AdminGameProgressSectionDefinitionDto = {
-	sectionIndex: string;
-	label: string;
-	metricList: AdminGameProgressMetricDefinitionDto[];
-};
-export type AdminGameProgressStructureDto = {
-	schemaVersion: number;
-	sectionList: AdminGameProgressSectionDefinitionDto[];
-};
-export type CreateAdminGameVersionRequestDto = {
-	publisherVersion: string;
-	description?: string;
-	runUrl: string;
-	progressStructure?: AdminGameProgressStructureDto;
-	publishedAt?: string;
-};
-export type UpdateAdminGameVersionRequestDto = {
-	publisherVersion?: string;
-	description?: string;
-	runUrl?: string;
-	progressStructure?: AdminGameProgressStructureDto | null;
-	publishedAt?: string | null;
-};
-export type AdminGameListingPriceGroupRequestDto = {
-	languageList: string[];
-	price: AdminGameListingPriceRequestDto;
-};
-export type CreateAdminPublicGameListingRequestDto = {
-	gameVersionId: string;
-	priceGroupList: AdminGameListingPriceGroupRequestDto[];
-	available: boolean;
-	startAt?: string;
-	endAt?: string;
-	publishedAt?: string;
-};
-export type UpdateAdminPublicGameListingRequestDto = {
-	priceGroupList?: AdminGameListingPriceGroupRequestDto[];
-	available?: boolean;
-	startAt?: string;
-	endAt?: string | null;
-	publishedAt?: string | null;
-};
-export type AdminGameListingGameResponseDto = {
-	id: string;
-	title: string;
-	slug: string;
-};
-export type AdminGameListingPublisherResponseDto = {
-	id: string;
-	name: string;
-	slug: string;
-};
-export type AdminGameListingVersionResponseDto = {
-	id: string;
-	publisherVersion: string;
-};
-export type AdminGameListingPriceGroupResponseDto = {
-	id: string;
-	price: MoneyDto;
-	languageList: string[];
-};
-export type AdminGameListingListItemResponseDto = {
-	listingType: "public" | "section";
-	id: string;
-	price?: MoneyDto;
-	game: AdminGameListingGameResponseDto;
-	publisher: AdminGameListingPublisherResponseDto;
-	gameVersion: AdminGameListingVersionResponseDto;
-	priceGroupList?: AdminGameListingPriceGroupResponseDto[];
-	language?: string;
-	courseType?: string;
-	available?: boolean;
-	publishedAt?: string;
-	designatedPayor?: SectionGameListingDesignatedPayor;
-	includedLicenseQuantity?: number;
-	licenseDurationDays?: number;
-	section?: object;
-	startAt?: string;
-	endAt?: string;
-};
-export type GetAdminGameListingListResponseDto = {
-	listingList: AdminGameListingListItemResponseDto[];
-	totalItemCount: number;
-};
-export type AdminTaxonomyTermListItemResponseDto = {
-	id: string;
-	type: TaxonomyType;
-	label: string;
-	slug: string;
-};
-export type GetAdminTaxonomyTermListResponseDto = {
-	taxonomyTermList: AdminTaxonomyTermListItemResponseDto[];
-	totalItemCount: number;
-};
-export type AdminTaxonomyTermResponseDto = {
-	taxonomyTerm: AdminTaxonomyTermListItemResponseDto;
-};
-export type CreateAdminTaxonomyTermRequestDto = {
-	label: string;
-	slug: string;
-	type: TaxonomyType;
-};
-export type UpdateAdminTaxonomyTermRequestDto = {
-	label?: string;
-	slug?: string;
-	type?: TaxonomyType;
-};
-export type UserStatus = "pending" | "active";
-export type AdminUserListItemResponseDto = {
-	id: string;
-	email: string;
-	firstName?: string;
-	lastName?: string;
-	status: UserStatus;
-	createdAt?: string;
-	isAdmin: boolean;
-};
-export type GetAdminUserListResponseDto = {
-	userList: AdminUserListItemResponseDto[];
-	totalItemCount: number;
-};
-export type GameAcquisitionMechanism =
-  "user_paid" | "institution_funded" | "complimentary";
-export type AdminAcquisitionListItemResponseDto = {
-	id: string;
-	userEmail: string;
-	userName: string;
-	gameTitle: string;
-	price: object;
-	mechanism: GameAcquisitionMechanism;
-	createdAt?: string;
-	licenseStartAt?: string;
-	licenseEndAt?: string;
-};
-export type GetAdminAcquisitionListResponseDto = {
-	acquisitionList: AdminAcquisitionListItemResponseDto[];
-	totalItemCount: number;
-};
-export type InstitutionLicenseReportItemResponseDto = {
-	activeLicenseCount: number;
-	sectionId: string;
-	sectionName: string;
-	codeIssuedCount: number;
-	codeRedemptionCount: number;
-	expiredLicenseCount: number;
-	gameTitle: string;
-	/** Informational listing quantity; it is not enforced as a license cap. */
-	includedLicenseQuantity?: number;
-	institutionFundedLicenseCount: number;
-	institutionId: string;
-	institutionName: string;
-	listingId: string;
-	publisherName: string;
-	publisherVersion: string;
-	scheduledLicenseCount: number;
-	uniqueCodeRedeemerCount: number;
-	uniqueLicenseeCount: number;
-};
-export type PublisherAcquisitionReportItemResponseDto = {
-	currency: string;
-	gameId: string;
-	gameTitle: string;
-	institutionFundedLicenseCount: number;
-	paidAcquisitionCount: number;
-	/** Captured paid amount in minor currency units. */
-	paidSalesMinorUnitAmount: number;
-	publisherId: string;
-	publisherName: string;
-};
-export type GetAdminAcquisitionReportResponseDto = {
-	institutionReportList: InstitutionLicenseReportItemResponseDto[];
-	publisherReportList: PublisherAcquisitionReportItemResponseDto[];
-};
-export type AdminAcquisitionEventResponseDto = {
-	id: string;
-	eventType: string;
-	actorType: string;
-	actorName?: string;
-	reason?: string;
-	providerReference?: string;
-	correlationId?: string;
-	metadata?: {
-		[key: string]: any;
-	};
-	createdAt: string;
-};
-export type GetAdminAcquisitionDetailResponseDto = {
-	id: string;
-	mechanism: "user_paid" | "institution_funded" | "complimentary";
-	price: object;
-	userName: string;
-	userEmail: string;
-	gameTitle: string;
-	publisherVersion?: string;
-	language?: string;
-	courseType?: string;
-	sectionName?: string;
-	institutionName?: string;
-	license: object;
-	paymentAttempt?: object;
-	codeRedemption?: object;
-	createdAt?: string;
-	eventList: AdminAcquisitionEventResponseDto[];
-};
-export type GamePaymentAttemptStatus = "pending" | "fulfilled" | "failed";
-export type AdminPaymentAttemptListItemResponseDto = {
-	id: string;
-	userEmail: string;
-	userName: string;
-	gameTitle: string;
-	price: object;
-	status: GamePaymentAttemptStatus;
-	licenseDurationDays: number;
-	createdAt?: string;
-	fulfilledAt?: string;
-};
-export type GetAdminPaymentAttemptListResponseDto = {
-	paymentAttemptList: AdminPaymentAttemptListItemResponseDto[];
-	totalItemCount: number;
-};
-export type AdminLicenseListItemResponseDto = {
-	id: string;
-	userEmail: string;
-	userName: string;
-	gameTitle: string;
-	startAt: string;
-	endAt: string;
-	status: "active" | "scheduled" | "expired";
-	createdAt?: string;
-};
-export type GetAdminLicenseListResponseDto = {
-	licenseList: AdminLicenseListItemResponseDto[];
-	totalItemCount: number;
-};
-export type AdminAcquisitionCodeRedemptionResponseDto = {
-	id: string;
-	userName: string;
-	userEmail: string;
-	redeemedAt?: string;
-};
-export type AdminAcquisitionCodeListItemResponseDto = {
-	id: string;
-	code: string;
-	status: "active" | "expired" | "revoked";
-	expiresAt: string;
-	createdAt?: string;
-	revokedAt?: string;
-	sectionId?: string;
-	sectionName?: string;
-	institutionId?: string;
-	institutionName?: string;
-	gameTitle?: string;
-	publisherVersion?: string;
-	language?: string;
-	courseType?: string;
-	designatedPayor?: string;
-	licenseDurationDays?: number;
-	price?: object;
-	redemptionList: AdminAcquisitionCodeRedemptionResponseDto[];
-	eventList: AdminAcquisitionEventResponseDto[];
-};
-export type GetAdminAcquisitionCodeListResponseDto = {
-	acquisitionCodeList: AdminAcquisitionCodeListItemResponseDto[];
-	totalItemCount: number;
-};
-export type CreateAdminAcquisitionCodesResponseDto = {
-	codeList: string[];
-};
-export type CreateAdminAcquisitionCodesRequestDto = {
-	sectionGameListingId: string;
-	quantity: number;
-	expiresAt: string;
-};
-export type RevokeAdminAcquisitionCodeRequestDto = {
-	reason: string;
-};
 export type CourseResponseDto = {
 	id: string;
 	institution: InstitutionResponseDto;
 	name: string;
 	code: string;
+	courseType: "standard" | "game-based";
 	slug: string;
 	cover?: MediaResponseDto;
 	summary?: string;
@@ -2349,6 +3088,7 @@ export type GetCourseResponseDto = {
 };
 export type CreateAdminCourseRequestDto = {
 	description?: string;
+	courseType?: "standard" | "game-based";
 	institutionId: string;
 	name: string;
 	code: string;
@@ -2357,6 +3097,7 @@ export type CreateAdminCourseRequestDto = {
 };
 export type UpdateAdminCourseRequestDto = {
 	description?: string;
+	courseType?: "standard" | "game-based";
 	code?: string;
 	institutionId?: string;
 	name?: string;
@@ -2364,6 +3105,9 @@ export type UpdateAdminCourseRequestDto = {
 	status?: EducationCatalogStatus;
 	summary?: string;
 };
+export type ResourceRequestDto = {};
+export type AgreementRequestDto = {};
+export type AgreementAssignmentDto = {};
 export type CreateAdminInstructorInvitationResponseDto = {
 	message: string;
 	expiresAt: string;
@@ -2400,6 +3144,7 @@ export type SupportTicketListItemResponseDto = {
 	institutionName?: string;
 	courseName?: string;
 	gameTitle?: string;
+	gameId?: string;
 	requester?: SupportRequesterResponseDto;
 	lastActivityAt: string;
 };
@@ -2431,6 +3176,7 @@ export type SupportTicketDetailResponseDto = {
 	institutionName?: string;
 	courseName?: string;
 	gameTitle?: string;
+	gameId?: string;
 	requester?: SupportRequesterResponseDto;
 	lastActivityAt: string;
 	messageList: SupportMessageResponseDto[];
@@ -2438,6 +3184,7 @@ export type SupportTicketDetailResponseDto = {
 	instructorName?: string;
 	requestedSectionName?: string;
 	gameVersion?: string;
+	supportedUntil?: string;
 };
 export type CreateAdminSupportTicketMessageRequestDto = {
 	body: string;
@@ -2463,18 +3210,22 @@ export type MessageResponseDto = {
 };
 export type RegisterRequestDto = {
 	email: string;
+	backTo?: string;
+	locale?: "en" | "es";
 	password: string;
 	firstName?: string;
 	lastName?: string;
-	backTo?: string;
-	locale?: "en" | "es";
 };
 export type LoginRequestDto = {
 	email: string;
+	backTo?: string;
+	locale?: "en" | "es";
 	password: string;
 };
 export type EmailRequestDto = {
 	email: string;
+	backTo?: string;
+	locale?: "en" | "es";
 };
 export type TokenRequestDto = {
 	token: string;
@@ -2542,7 +3293,8 @@ export type GameVersionResponseDto = {
 	publicListingList: PublicGameListingResponseDto[];
 	description?: string;
 	publisherVersion: string;
-	runUrl: string;
+	supportedUntil?: string;
+	runUrl?: string | null;
 	publishedAt?: string;
 };
 export type GetGameResponseDto = {
@@ -2555,6 +3307,9 @@ export type SectionFinderInstitutionResponseDto = {
 	slug: string;
 };
 export type SectionFinderResponseDto = {
+	courseList: SectionCourseResponseDto[];
+	instructorList: SectionInstructorResponseDto[];
+	availableGameCount: number;
 	id: string;
 	institution: SectionFinderInstitutionResponseDto;
 	name: string;
@@ -2573,23 +3328,46 @@ export type GetSectionListResponseDto = {
 };
 export type RedeemAcquisitionCodeResponseDto = {
 	licenseId: string;
-	licenseDurationDays: number;
+	licenseDurationDays?: number;
+	licenseEndAt?: string;
 };
 export type RedeemAcquisitionCodeRequestDto = {
 	code: string;
 };
+export type AssignmentLevelResponseDto = {
+	sectionIndex: string;
+	label: string;
+	points?: number;
+};
+export type AssignmentRangeResponseDto = {
+	minimum: number;
+	maximum: number;
+	value: string;
+};
+export type AssignmentRequirementsResponseDto = {
+	method: string;
+	scoreMaximum: number;
+	completionThresholdPercent?: number;
+	levelList: AssignmentLevelResponseDto[];
+	passFailRanges?: AssignmentRangeResponseDto[];
+	letterGradeRanges?: AssignmentRangeResponseDto[];
+};
 export type SectionGameListingSectionResponseDto = {
+	courseNameList: string[];
+	instructorNameList: string[];
 	id: string;
 	name: string;
 	slug: string;
 	institution: InstitutionResponseDto;
 };
 export type SectionGameListingResponseDto = {
+	requirements?: AssignmentRequirementsResponseDto;
 	id: string;
 	section: SectionGameListingSectionResponseDto;
 	game: GameResponseDto;
 	designatedPayor: SectionGameListingDesignatedPayor;
 	gameVersionId: string;
+	supportedUntil?: string;
 	price?: MoneyDto;
 	includedLicenseQuantity?: number;
 	customizationId?: string;
@@ -2597,16 +3375,17 @@ export type SectionGameListingResponseDto = {
 	courseType: string;
 	startAt: string;
 	endAt: string;
-	licenseDurationDays: number;
+	licenseDurationDays?: number;
+	licenseEndAt?: string;
 	createdAt: string;
 	updatedAt: string;
+};
+export type GetSectionGameListingResponseDto = {
+	sectionGameListing: SectionGameListingResponseDto;
 };
 export type GetSectionGameListingListResponseDto = {
 	sectionGameListingList: SectionGameListingResponseDto[];
 	totalItemCount: number;
-};
-export type GetSectionGameListingResponseDto = {
-	sectionGameListing: SectionGameListingResponseDto;
 };
 export type InstructorProfileResponseDto = {
 	id: string;
@@ -2618,6 +3397,26 @@ export type InstructorInstitutionResponseDto = {
 	name: string;
 	slug: string;
 };
+export type InstructorCourseResponseDto = {
+	id: string;
+	name: string;
+};
+export type InstructorSectionGameListingSummaryResponseDto = {
+	startAt: string;
+	endAt: string;
+	designatedPayor: SectionGameListingDesignatedPayor;
+	price?: MoneyDto;
+	isAvailable: boolean;
+	hasGradingRule: boolean;
+	isGradingFinalized: boolean;
+	studentCount: number;
+	reportingCount: number;
+	isPreviousRevision: boolean;
+	id: string;
+	gameTitle: string;
+	publisherVersion: string;
+	supportedUntil?: string;
+};
 export type InstructorSectionListItemResponseDto = {
 	id: string;
 	institution: InstructorInstitutionResponseDto;
@@ -2625,7 +3424,8 @@ export type InstructorSectionListItemResponseDto = {
 	code: string;
 	slug: string;
 	language: string;
-	courseType: "standard" | "game-based";
+	courseList: InstructorCourseResponseDto[];
+	sectionGameListingList: InstructorSectionGameListingSummaryResponseDto[];
 };
 export type InstructorSectionListResponseDto = {
 	sectionList: InstructorSectionListItemResponseDto[];
@@ -2662,6 +3462,8 @@ export type InstructorGradeSectionResultResponseDto = {
 };
 export type InstructorGradeResultContentResponseDto = {
 	scoreGiven: number | null;
+	letterGrade?: string;
+	passFail?: "pass" | "fail";
 	scoreMaximum: number;
 	percentage: number | null;
 	activityProgress: "unknown" | "in_progress" | "completed";
@@ -2669,6 +3471,7 @@ export type InstructorGradeResultContentResponseDto = {
 	sectionResultList: InstructorGradeSectionResultResponseDto[];
 };
 export type InstructorGradeResultResponseDto = {
+	isFinal: boolean;
 	content: InstructorGradeResultContentResponseDto;
 	createdAt: string;
 };
@@ -2683,10 +3486,25 @@ export type InstructorStudentResponseDto = {
 	progress?: InstructorProgressResponseDto;
 	gradeResult?: InstructorGradeResultResponseDto;
 };
+export type GradePointRangeDto = {
+	minimum: number;
+	maximum: number;
+	value: string;
+};
+export type PassFailPointRangeDto = {
+	minimum: number;
+	maximum: number;
+	value: "pass" | "fail";
+};
 export type CreateInstructorSectionGameGradingRuleRequestDto = {
+	levelPoints?: {
+		[key: string]: number;
+	};
+	letterGradeRanges?: GradePointRangeDto[];
+	passFailRanges?: PassFailPointRangeDto[];
 	schemaVersion: number;
 	progressSchemaVersion: number;
-	method: "points" | "completion_threshold";
+	method: "points" | "completion_points" | "completion_threshold";
 	sectionIndexList: string[];
 	scoreMaximum: number;
 	completionThresholdPercent?: number;
@@ -2711,13 +3529,22 @@ export type InstructorProgressStructureResponseDto = {
 	sectionList: InstructorProgressStructureSectionResponseDto[];
 };
 export type InstructorSectionGameListingResponseDto = {
+	startAt: string;
+	endAt: string;
+	designatedPayor: SectionGameListingDesignatedPayor;
+	price?: MoneyDto;
+	isAvailable: boolean;
+	hasGradingRule: boolean;
+	isGradingFinalized: boolean;
+	studentCount: number;
+	reportingCount: number;
+	isPreviousRevision: boolean;
 	id: string;
 	gameTitle: string;
-	canCreateInvite: boolean;
-	isGradingFinalized: boolean;
-	isGradeCalculationPending: boolean;
 	publisherVersion: string;
 	supportedUntil?: string;
+	canCreateInvite: boolean;
+	isGradeCalculationPending: boolean;
 	studentList: InstructorStudentResponseDto[];
 	totalStudentCount: number;
 	gradingRule?: InstructorSectionGameGradingRuleResponseDto;
@@ -2726,6 +3553,26 @@ export type InstructorSectionGameListingResponseDto = {
 export type InstructorSectionResponseDto = {
 	section: InstructorSectionListItemResponseDto;
 	sectionGameListingList: InstructorSectionGameListingResponseDto[];
+};
+export type EmailSectionAcquisitionLinkRequestDto = {
+	email: string;
+	locale: "en" | "es";
+};
+export type InstructorSectionInviteResponseDto = {
+	code: string;
+	expiresAt: string;
+};
+export type SaveInstructorLevelGradingRuleRequestDto = {
+	letterGradeRanges?: GradePointRangeDto[];
+	passFailRanges?: PassFailPointRangeDto[];
+	schemaVersion: number;
+	progressSchemaVersion: number;
+	sectionIndexList: string[];
+	scoreMaximum: number;
+	method: "completion_points";
+	levelPoints: {
+		[key: string]: number;
+	};
 };
 export type InstructorInvitationResponseDto = {
 	accountExists: boolean;
@@ -2745,12 +3592,40 @@ export type AcceptInstructorInvitationRequestDto = {
 	password?: string;
 	token: string;
 };
+export type PublisherUsageCountsResponseDto = {
+	eventCount: number;
+	learnerCount: number;
+	lastActivityAt: string | null;
+};
+export type PublisherUsageItemResponseDto = {
+	eventCount: number;
+	learnerCount: number;
+	lastActivityAt: string | null;
+	gameId: string;
+	gameTitle: string;
+};
+export type PublisherUsageBucketResponseDto = {
+	eventCount: number;
+	learnerCount: number;
+	lastActivityAt: string | null;
+	bucketStartAt: string;
+};
+export type PublisherUsageReportResponseDto = {
+	from: string;
+	to: string;
+	interval: "day" | "week" | "month" | "year";
+	total: PublisherUsageCountsResponseDto;
+	reportList: PublisherUsageItemResponseDto[];
+	timeSeriesList: PublisherUsageBucketResponseDto[];
+};
 export type PublisherRevenueReportItemResponseDto = {
 	currency: string;
 	gameId: string;
 	gameTitle: string;
 	institutionFundedLicenseCount: number;
 	paidAcquisitionCount: number;
+	/** Calculated institution package and additional license revenue in minor currency units. */
+	institutionRevenueMinorUnitAmount: number;
 	/** Gross paid acquisition amount in minor currency units. */
 	paidSalesMinorUnitAmount: number;
 	publisherId: string;
@@ -2760,6 +3635,8 @@ export type PublisherRevenueTimeSeriesResponseDto = {
 	bucketStartAt: string;
 	currency: string;
 	paidAcquisitionCount: number;
+	/** Calculated institution package and additional license revenue in minor currency units. */
+	institutionRevenueMinorUnitAmount: number;
 	/** Gross paid acquisition amount in minor currency units. */
 	paidSalesMinorUnitAmount: number;
 };
@@ -2770,6 +3647,7 @@ export type PublisherRevenueReportResponseDto = {
 	timeSeriesList: PublisherRevenueTimeSeriesResponseDto[];
 	to: string;
 };
+export type AcceptAgreementDto = {};
 export type UserLibraryGameResponseDto = {
 	id: string;
 	title: string;
@@ -2792,13 +3670,20 @@ export type UserLibraryProgressStructureResponseDto = {
 export type UserLibraryVersionResponseDto = {
 	id: string;
 	publisherVersion: string;
-	runUrl: string;
+	supportedUntil?: string;
+	runUrl?: string | null;
 	progressStructure?: UserLibraryProgressStructureResponseDto;
+};
+export type UserLibraryInstitutionResponseDto = {
+	id: string;
+	name: string;
+	slug: string;
 };
 export type UserLibrarySectionResponseDto = {
 	id: string;
 	name: string;
 	slug: string;
+	institution: UserLibraryInstitutionResponseDto;
 };
 export type UserLibraryProgressSummaryResponseDto = {
 	playTimeSeconds?: number | null;
@@ -2832,6 +3717,8 @@ export type UserLibraryGradeSectionResultResponseDto = {
 };
 export type UserLibraryGradeResultContentResponseDto = {
 	scoreGiven: number | null;
+	letterGrade?: string;
+	passFail?: "pass" | "fail";
 	scoreMaximum: number;
 	percentage: number | null;
 	activityProgress: "unknown" | "in_progress" | "completed";
@@ -2839,10 +3726,13 @@ export type UserLibraryGradeResultContentResponseDto = {
 	sectionResultList: UserLibraryGradeSectionResultResponseDto[];
 };
 export type UserLibraryGradeResultResponseDto = {
+	isFinal: boolean;
 	content: UserLibraryGradeResultContentResponseDto;
 	createdAt: string;
 };
 export type UserLibraryItemResponseDto = {
+	gradingEndAt?: string;
+	requirements?: AssignmentRequirementsResponseDto;
 	id: string;
 	game: UserLibraryGameResponseDto;
 	gameVersion: UserLibraryVersionResponseDto;
@@ -2866,9 +3756,10 @@ export type UserLibraryResponseDto = {
 export type GameLaunchResponseDto = {
 	licenseId: string;
 	launchUrl: string;
-	launchTicket: string;
+	launchMode: "direct" | "proxy";
+	launchTicket?: string;
 	gameVersionId: string;
-	validForSeconds: number;
+	validForSeconds?: number;
 };
 export type UpdateProfileRequestDto = {
 	firstName: string;
@@ -2912,26 +3803,23 @@ export type CreateSupportTicketMessageRequestDto = {
 };
 export const {
 	useAdminGetSessionQuery,
-	useAdminGetInstitutionListQuery,
-	useAdminCreateInstitutionMutation,
-	useAdminGetInstitutionByIdQuery,
-	useAdminUpdateInstitutionMutation,
-	useAdminGetSectionListQuery,
-	useAdminCreateSectionMutation,
-	useAdminGetSectionByIdQuery,
-	useAdminUpdateSectionMutation,
-	useAdminCreateSectionGameListingMutation,
-	useAdminGetSectionGameListingListQuery,
-	useAdminGetSectionGameListingByIdQuery,
-	useAdminUpdateSectionGameListingMutation,
-	useAdminGetInstructorListQuery,
-	useAdminCreateInstructorMutation,
-	useAdminGetInstructorByIdQuery,
-	useAdminUpdateInstructorMutation,
+	useAdminGetUserListQuery,
+	useAdminGetUserQuery,
+	useAdminGetAcquisitionListQuery,
+	useAdminGetAcquisitionReportQuery,
+	useAdminGetAcquisitionQuery,
+	useAdminGetPaymentAttemptListQuery,
+	useAdminBillingGetPaymentAttemptQuery,
+	useAdminGetLicenseListQuery,
+	useAdminGetAcquisitionCodeListQuery,
+	useAdminGetAcquisitionCodeQuery,
+	useAdminCreateAcquisitionCodesMutation,
+	useAdminRevokeAcquisitionCodeMutation,
 	useAdminGetPublisherListQuery,
 	useAdminCreatePublisherMutation,
 	useAdminUpdatePublisherMutation,
 	useAdminGetPublisherByIdQuery,
+	useAdminCatalogGetGameVersionOptionsQuery,
 	useAdminGetGameListQuery,
 	useAdminCreateGameMutation,
 	useAdminUpdateGameMutation,
@@ -2943,21 +3831,40 @@ export const {
 	useAdminGetGameListingListQuery,
 	useAdminGetTaxonomyTermListQuery,
 	useAdminCreateTaxonomyTermMutation,
+	useAdminGetTaxonomyUsageQuery,
 	useAdminUpdateTaxonomyTermMutation,
-	useAdminGetUserListQuery,
-	useAdminGetAcquisitionListQuery,
-	useAdminGetAcquisitionReportQuery,
-	useAdminGetAcquisitionQuery,
-	useAdminGetPaymentAttemptListQuery,
-	useAdminGetLicenseListQuery,
-	useAdminGetAcquisitionCodeListQuery,
-	useAdminGetAcquisitionCodeQuery,
-	useAdminCreateAcquisitionCodesMutation,
-	useAdminRevokeAcquisitionCodeMutation,
+	useAdminGetInstitutionListQuery,
+	useAdminCreateInstitutionMutation,
+	useAdminGetInstitutionByIdQuery,
+	useAdminUpdateInstitutionMutation,
+	useAdminGetSectionListQuery,
+	useAdminCreateSectionMutation,
+	useAdminEducationGetSectionRosterQuery,
+	useAdminGetSectionByIdQuery,
+	useAdminUpdateSectionMutation,
+	useAdminCreateSectionGameListingMutation,
+	useAdminGetSectionGameListingListQuery,
+	useAdminGetSectionGameListingByIdQuery,
+	useAdminUpdateSectionGameListingMutation,
+	useAdminEducationGetSectionGameLicensePageQuery,
+	useAdminEducationExtendSectionGameLicensesMutation,
+	useAdminEducationGetSectionGameCodePageQuery,
+	useAdminGetInstructorListQuery,
+	useAdminCreateInstructorMutation,
+	useAdminGetInstructorByIdQuery,
+	useAdminUpdateInstructorMutation,
 	useAdminGetCourseListQuery,
 	useAdminCreateCourseMutation,
 	useAdminGetCourseByIdQuery,
 	useAdminUpdateCourseMutation,
+	useAdminGameDocumentsResourcesQuery,
+	useAdminGameDocumentsCreateResourceMutation,
+	useAdminGameDocumentsUpdateResourceMutation,
+	useAdminGameDocumentsAgreementsQuery,
+	useAdminGameDocumentsCreateAgreementMutation,
+	useAdminGameDocumentsUpdateAgreementMutation,
+	useAdminGameDocumentsAgreementQuery,
+	useAdminGameDocumentsAssignAgreementMutation,
 	useAdminInstructorAccountCreateInvitationMutation,
 	useAdminInstructorAccountLinkAccountMutation,
 	useAdminPublisherMemberLinkMemberMutation,
@@ -2989,6 +3896,7 @@ export const {
 	useSectionGetSectionBySlugQuery,
 	useSectionGetSectionByIdQuery,
 	useSectionGameListingRedeemAcquisitionCodeMutation,
+	useSectionGameListingGetPreviousInviteMutation,
 	useSectionGameListingAcquireSectionGameListingMutation,
 	useSectionGameListingGetSectionGameListingListQuery,
 	useSectionGameListingGetSectionGameListingByIdQuery,
@@ -2998,11 +3906,21 @@ export const {
 	useInstructorGetProfileQuery,
 	useInstructorGetSectionListQuery,
 	useInstructorGetSectionQuery,
+	useInstructorGetProgressStatisticsQuery,
+	useInstructorGetAcquisitionLinksQuery,
+	useInstructorEmailAcquisitionLinkMutation,
+	useInstructorCreateSectionInviteMutation,
 	useInstructorCreateSectionGameGradingRuleMutation,
 	useInstructorInvitationGetDetailsQuery,
 	useInstructorInvitationAcceptMutation,
+	usePublisherGetUsageQuery,
 	usePublisherGetRevenueQuery,
+	useGameDocumentsPublicResourcesQuery,
+	useGameDocumentsLicenseDocumentsQuery,
+	useGameDocumentsAcceptAgreementMutation,
+	useGameDocumentsInstructorResourcesQuery,
 	useUserGetLibraryQuery,
+	useUserGetLibraryItemQuery,
 	useUserLaunchGameMutation,
 	useUserGetOwnUserQuery,
 	useUserUpdateProfileMutation,

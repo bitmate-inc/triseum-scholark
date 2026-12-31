@@ -18,6 +18,7 @@ import {
 	type GameProgressStructure,
 	POWER_SCORE_METRIC_KEY,
 } from '../../core/feature/game/model/game.progress.structure';
+import { AssignmentRequirementsResponseDto } from '../catalog/section-game-listing.dto';
 
 class UserLibraryProgressSummaryResponseDto implements GameProgressSummary {
 
@@ -230,6 +231,12 @@ class UserLibrarySectionResponseDto {
 
 class UserLibraryItemResponseDto {
 
+	@ApiPropertyOptional({ format: 'date-time', type: String })
+	gradingEndAt?: Date;
+
+	@ApiPropertyOptional({ type: AssignmentRequirementsResponseDto })
+	requirements?: AssignmentRequirementsResponseDto;
+
 	@ApiProperty()
 	id!: string;
 
@@ -289,7 +296,7 @@ export class UserLibraryResponseDto {
 		const now = new Date();
 
 		return {
-			itemList: result.map(({ license, acquisition, progressSnapshot, gradeResult }) => {
+			itemList: result.map(({ license, acquisition, progressSnapshot, gradeResult, gradingRule }) => {
 				const sectionGameListing = license.sectionGameListing;
 
 				return {
@@ -304,6 +311,8 @@ export class UserLibraryResponseDto {
 						},
 					} : undefined,
 					sectionGameListingId: sectionGameListing?.id,
+					gradingEndAt: sectionGameListing?.endAt,
+					requirements: AssignmentRequirementsResponseDto.fromRule(gradingRule, license.gameVersion.progressStructure),
 					customizationId: license.customization?.id,
 					endAt: license.endAt,
 					createdAt: license.createdAt!,
@@ -333,7 +342,7 @@ export class UserLibraryResponseDto {
 					status: license.isActive(now) ? 'active' : license.startAt > now ? 'scheduled' : 'expired',
 					acquisitionMechanism: acquisition?.mechanism ?? 'unknown',
 					progress: progressSnapshot ? {
-						...(summaryOnly ? { summary: { completionPercent: getCompletionPercent(progressSnapshot, license.gameVersion.progressStructure) } } : {
+						...(summaryOnly ? { summary: { completed: progressSnapshot.content.summary?.completed, completionPercent: getCompletionPercent(progressSnapshot, license.gameVersion.progressStructure) } } : {
 							...progressSnapshot.content,
 							sectionList: progressSnapshot.content.sectionList?.map((section) => ({
 								...section,

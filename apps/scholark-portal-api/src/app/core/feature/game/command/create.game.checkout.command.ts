@@ -1,6 +1,6 @@
-import { LockMode } from '@mikro-orm/core';
 import { randomUUID } from 'node:crypto';
 
+import { LockMode } from '@mikro-orm/core';
 import {
 	HttpException,
 	HttpStatus,
@@ -168,10 +168,10 @@ export class CreateGameCheckoutCommand {
 					publicListingPriceGroup: priceGroup,
 					status: GamePaymentAttemptStatus.PENDING,
 					user,
-			});
-			await this.paymentAttemptRepository.save(attempt);
+				});
+				await this.paymentAttemptRepository.save(attempt);
 
-			return () => this.createSessionForAttempt(attempt, sessionData);
+				return () => this.createSessionForAttempt(attempt, sessionData);
 			});
 			return typeof preparedCheckout === 'function' ? preparedCheckout() : preparedCheckout;
 		});
@@ -242,10 +242,10 @@ export class CreateGameCheckoutCommand {
 					status: GamePaymentAttemptStatus.PENDING,
 					user,
 					customization: sectionGameListing.customization,
-			});
-			await this.paymentAttemptRepository.save(attempt);
+				});
+				await this.paymentAttemptRepository.save(attempt);
 
-			return () => this.createSessionForAttempt(attempt, sessionData);
+				return () => this.createSessionForAttempt(attempt, sessionData);
 			});
 			return typeof preparedCheckout === 'function' ? preparedCheckout() : preparedCheckout;
 		});

@@ -49,13 +49,26 @@ export type Section = {
 	taxonomyTermList: TaxonomyTerm[];
 };
 
+export type AssignmentRequirements = {
+	method: string;
+	scoreMaximum: number;
+	completionThresholdPercent?: number;
+	levelList: { sectionIndex: string; label: string; points?: number }[];
+	passFailRanges?: { minimum: number; maximum: number; value: string }[];
+	letterGradeRanges?: { minimum: number; maximum: number; value: string }[];
+};
+
 export type SectionFinderItem = Pick<Section, "id" | "name" | "code" | "slug" | "summary" | "description"> & {
 	institution: Pick<Institution, "id" | "name" | "slug">;
+	courseList: Section["courseList"];
+	instructorList: Instructor[];
+	availableGameCount: number;
 };
 
 export type SectionGameListing = {
 	id: string;
-	section: Pick<Section, "id" | "name" | "slug" | "institution">;
+	section: Pick<Section, "id" | "name" | "slug" | "institution"> & { courseNameList: string[]; instructorNameList: string[] };
+	requirements?: AssignmentRequirements;
 	game: Game;
 	designatedPayor: "student" | "institution";
 	gameVersionId: string;
@@ -106,6 +119,7 @@ export type SectionGameListingResponse = {
 };
 
 export type EducationListQuery = {
+	availability?: "available" | "closed";
 	q?: string;
 	limit?: number;
 	offset?: number;

@@ -14,8 +14,9 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 	return { title: t("sectionLibraryTitle"), description: t("sectionLibraryDescription") };
 }
 
-export default async function StudentSectionFinderPage({ searchParams }: { searchParams: Promise<{ search?: string }> }) {
-	const showInstitutionSearch = (await searchParams).search === "institutions";
+export default async function StudentSectionFinderPage({ searchParams }: { searchParams: Promise<{ search?: string; q?: string; offset?: string }> }) {
+	const { search: view, q, offset } = await searchParams;
+	const showInstitutionSearch = view === "institutions";
 	const t = await getTranslations("academicPages");
 
 	const search = (
@@ -28,6 +29,9 @@ export default async function StudentSectionFinderPage({ searchParams }: { searc
 			<section aria-labelledby="student-section-search" className={styles.finderSection}>
 				<h2 id="student-section-search">{t("searchInstitutions")}</h2>
 				<AcademicSearch
+					initialQuery={typeof q === "string" ? q : ""}
+					initialOffset={Math.max(0, Number(offset) || 0)}
+					supportHref="/support?category=unlisted_institution"
 					initialItemList={[]}
 					initialTotalItemCount={0}
 					itemHrefBase="/student/sections"

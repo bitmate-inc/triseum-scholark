@@ -14,6 +14,7 @@ import { GameProgressSnapshot } from '../src/app/core/feature/game/model/game.pr
 import { acquisitionRevenueCte } from '../src/app/core/feature/game/query/acquisition.revenue.sql';
 import { GameProgressSnapshotRepository } from '../src/app/core/feature/game/repository/game.progress.snapshot.repository';
 import { GetPublisherRevenueReportQuery } from '../src/app/core/feature/publisher/query/get.publisher.revenue.report.query';
+import { GetPublisherUsageReportQuery } from '../src/app/core/feature/publisher/query/get.publisher.usage.report.query';
 import { MikroOrmTransactionContext } from '../src/lib/database/mikro.orm.transaction.context';
 import { MikroOrmUnitOfWork } from '../src/lib/database/mikro.orm.unit.of.work';
 import loadConfig from '../src/mikro-orm.config';
@@ -114,6 +115,20 @@ describe('Frozen grade history (e2e)', () => {
 					expect.objectContaining({ bucketStartAt: '2029-12-29', paidSalesMinorUnitAmount: 2500 }),
 				]);
 				await em.execute(`
+					INSERT INTO game_play_event (game_license_id, game_version_id, event_id, event_type, schema_version, payload, occurred_at, received_at)
+					SELECT license.id, license.game_version_id, gen_random_uuid(), 'played', 1, '{}', activity.at, now()
+					FROM game_license AS license CROSS JOIN unnest(ARRAY[
+						'2029-12-01T00:00:00Z'::timestamptz, '2029-12-31T23:59:59Z', '2030-01-01T00:00:00Z'
+					]) AS activity(at) WHERE license.id = ?
+				`, [id]);
+				const usage = new GetPublisherUsageReportQuery(em);
+				const range = { from: '2029-12-01', to: '2029-12-31', gameId: report.reportList[0].gameId };
+				const activity = await usage.execute(license.user.id!, range);
+				expect(activity.total).toMatchObject({ eventCount: 2, learnerCount: 1 });
+				expect(activity.timeSeriesList.map((item) => item.bucketStartAt)).toEqual(['2029-12-01', '2029-12-31']);
+				expect(JSON.stringify(activity)).not.toContain(license.user.id!);
+				expect((await usage.execute(crypto.randomUUID(), range)).reportList).toEqual([]);
+				await em.execute(`
 					WITH teacher AS (
 						INSERT INTO instructor (name, slug) VALUES ('Roster fixture', gen_random_uuid()) RETURNING id
 					), membership AS (
@@ -141,6 +156,16 @@ describe('Frozen grade history (e2e)', () => {
 				expect(firstPage?.gameLicenseList).toHaveLength(50);
 				expect(secondPage?.gameLicenseList).toHaveLength(1);
 				expect(firstPage?.gameLicenseList.map(({ id }) => id)).not.toContain(secondPage?.gameLicenseList[0].id);
+				const reversed = await rosterQuery.execute(license.user.id!, listing.section.id!, {
+					...rosterArgs, sortBy: 'student', sortDirection: 'desc',
+				});
+				expect(reversed?.gameLicenseList[0].id).toBe(secondPage?.gameLicenseList[0].id);
+				for (const sortBy of ['progress', 'lastReport'] as const) {
+					const sorted = await rosterQuery.execute(license.user.id!, listing.section.id!, {
+						listingId: listing.id, sortBy, sortDirection: 'desc',
+					});
+					expect(sorted?.gameLicenseList[0].id).toBe(license.id);
+				}
 
 				await progressRepository.replace({
 					gameLicense: license, schemaVersion: 1, updatedAt: new Date('2030-01-03T00:00:00Z'),

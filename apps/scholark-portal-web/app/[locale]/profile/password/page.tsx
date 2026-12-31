@@ -5,5 +5,5 @@ import { AccountPage } from "../../../../feature/auth/shared/component/account-p
 
 export default function ChangePasswordPage() {
 	const t = useTranslations("accountPages");
-	return <AccountPage kicker={t("changePassword.kicker")} title={t("changePassword.title")} description={t("changePassword.description")}><ChangePasswordForm/></AccountPage>;
+	return <AccountPage compact kicker={t("changePassword.kicker")} title={t("changePassword.title")} description={t("changePassword.description")}><ChangePasswordForm/></AccountPage>;
 }
