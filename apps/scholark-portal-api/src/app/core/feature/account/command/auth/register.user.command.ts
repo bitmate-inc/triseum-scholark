@@ -1,3 +1,4 @@
+import { UniqueConstraintViolationException } from '@mikro-orm/core';
 import { Injectable } from '@nestjs/common';
 import {
 	IsEmail,
@@ -7,6 +8,7 @@ import {
 	Length,
 } from 'class-validator';
 
+import { MikroOrmUnitOfWork } from '../../../../../../lib/database/mikro.orm.unit.of.work';
 import { CommandResult } from '../../../../../../lib/entity/command/command.result';
 import { StaticFactory } from '../../../../../../lib/factory/static.factory';
 import { BCryptPasswordEncoder } from '../../../../../../lib/security/encoder/bcrypt.password-encoder';
@@ -41,12 +43,14 @@ export class RegisterUserCommandResult extends CommandResult {
 
 	user?: User;
 
-	static userExistsFail(user: User) {
-		return this.fail({
+	duplicateEmail?: boolean;
+
+	static userExistsFail(email: string) {
+		return Object.assign(this.fail({
 			validationResult: ValidationResult.createFromErrorMessage(
-				`User with email "${user.email}" already exists`,
+				`User with email "${email}" already exists`,
 			),
-		});
+		}), { duplicateEmail: true });
 	}
 
 }
@@ -56,6 +60,7 @@ export class RegisterUserCommand {
 
 	constructor(
 		private readonly validator: Validator,
+		private readonly unitOfWork: MikroOrmUnitOfWork,
 		private readonly userRepository: UserEntityRepository,
 		private readonly accountIdentityRepository: AccountIdentityRepository,
 		private readonly passwordEncoder: BCryptPasswordEncoder,
@@ -73,22 +78,28 @@ export class RegisterUserCommand {
 		const existingUser = await this.userRepository.findOneBy({ email });
 
 		if (!!existingUser) {
-			return RegisterUserCommandResult.userExistsFail(existingUser);
+			return RegisterUserCommandResult.userExistsFail(email);
 		}
 
-		let user = new User();
-
-		user.email = email;
-		user.firstName = data.firstName?.trim() || undefined;
-		user.lastName = data.lastName?.trim() || undefined;
-		user.status = UserStatus.PENDING;
-		user = await this.userRepository.save(user);
-
 		const passwordHash = await this.passwordEncoder.encode(data.plainPassword);
-
-		await this.accountIdentityRepository.createLocalIdentity({ email, passwordHash, user });
-
-		return RegisterUserCommandResult.success({ user });
+		try {
+			return await this.unitOfWork.transactional(async () => {
+				const user = new User();
+				user.email = email;
+				user.firstName = data.firstName?.trim() || undefined;
+				user.lastName = data.lastName?.trim() || undefined;
+				user.status = UserStatus.PENDING;
+				await this.userRepository.save(user);
+				await this.accountIdentityRepository.createLocalIdentity({ email, passwordHash, user });
+				return RegisterUserCommandResult.success({ user });
+			});
+		} catch (error) {
+			// A concurrent registration may have committed after the initial lookup.
+			if (error instanceof UniqueConstraintViolationException && error.message.includes('user_account_email_unique')) {
+				return RegisterUserCommandResult.userExistsFail(email);
+			}
+			throw error;
+		}
 	}
 
 }

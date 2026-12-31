@@ -56,7 +56,7 @@ import {
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 const dateTimeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-const statusLabels = { active: 'Active', expired: 'Expired', revoked: 'Revoked' };
+const statusLabels = { active: 'Active', used: 'Used', expired: 'Expired', revoked: 'Revoked' };
 
 function formatDate(value?: string): string {
 	return value ? dateFormat.format(new Date(value)) : 'Unknown';
@@ -169,7 +169,7 @@ export function AcquisitionCodeListPage() {
 					{ label: 'Status', sort: ['status-asc', 'status-desc'], cell: (code) => <AcquisitionCodeStatus status={code.status}/> },
 					{ label: 'Valid through', sort: ['expiry-asc', 'expiry-desc'], cell: (code) => <time dateTime={code.expiresAt}>{formatDate(code.expiresAt)}</time> },
 					{ label: 'Issued', sort: ['issued-asc', 'issued-desc'], cell: (code) => <time dateTime={code.createdAt}>{formatDate(code.createdAt)}</time> },
-					{ label: 'Redeemed', sort: ['redeemed-asc', 'redeemed-desc'], cell: (code) => code.redemptionList.length.toLocaleString() },
+					{ label: 'Redeemed', sort: ['redeemed-asc', 'redeemed-desc'], cell: (code) => code.redemptionCount.toLocaleString() },
 				]}/>}
 			</div>
 		</AdminTablePagination>
@@ -185,27 +185,31 @@ export function AcquisitionCodeListPage() {
 export function AcquisitionCodeDetailPage() {
 	const { id = '' } = useParams();
 	const { back } = useAdminNavigation();
-	const [code, setCode] = useState<AdminAcquisitionCode>();
+	const { params, offset } = useAdminFilters();
+	const redemptionOffset = params.get('tab') === 'redemptions' ? offset : 0;
+	const eventOffset = params.get('tab') === 'activity' ? offset : 0;
+	const [loaded, setLoaded] = useState<{ code: AdminAcquisitionCode; redemptionOffset: number; eventOffset: number }>();
+	const code = loaded?.code.id === id ? loaded.code : undefined;
+	const loading = loaded?.redemptionOffset !== redemptionOffset || loaded?.eventOffset !== eventOffset;
 	const [error, setError] = useState<string>();
 	const [reload, setReload] = useState(0);
 
 	useEffect(() => {
 		const controller = new AbortController();
-		setCode(undefined);
 		setError(undefined);
-		void getAdminAcquisitionCode(id, controller.signal).then((value) => {
-			if (!controller.signal.aborted) setCode(value);
+		void getAdminAcquisitionCode(id, controller.signal, redemptionOffset, eventOffset).then((value) => {
+			if (!controller.signal.aborted) setLoaded({ code: value, redemptionOffset, eventOffset });
 		}).catch((cause) => {
 			if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Acquisition code could not be loaded.');
 		});
 		return () => controller.abort();
-	}, [id, reload]);
+	}, [id, reload, redemptionOffset, eventOffset]);
 
 	return <section className="page-content education-page acquisition-admin-page" aria-labelledby="page-title">
 		<Link className="back-link" state={back?.state} to={back?.path ?? '/acquisition-codes'}><ArrowLeft aria-hidden="true" size={15}/> {adminReturnLabel(back?.path, 'Back to acquisition codes')}</Link>
 		{error && <div className="detail-error" role="alert"><AlertCircle aria-hidden="true" size={18}/><span>{error}</span><Button onClick={() => setReload((key) => key + 1)} size="sm" type="button" variant="outline">Try again</Button></div>}
 		{!error && !code && <div className="detail-loading" role="status">Loading acquisition code…</div>}
-		{code && <AcquisitionCodeDetails code={code} key={code.id} onUpdate={setCode}/>}
+		{code && <AcquisitionCodeDetails code={code} key={code.id} loading={loading} onUpdate={(value) => setLoaded({ code: value, redemptionOffset, eventOffset })}/>}
 	</section>;
 }
 
@@ -215,10 +219,12 @@ const detailTabs = [
 	['activity', 'Activity'],
 ] as const;
 
-function AcquisitionCodeDetails({ code, onUpdate }: { code: AdminAcquisitionCode; onUpdate: (code: AdminAcquisitionCode) => void }) {
+function AcquisitionCodeDetails({ code, onUpdate, loading }: { loading: boolean; code: AdminAcquisitionCode; onUpdate: (code: AdminAcquisitionCode) => void }) {
 	const { hash, search, state } = useLocation();
 	const { fromHere } = useAdminNavigation();
 	const { fromHere: educationFromHere } = useEducationNavigation();
+	const { offset, update } = useAdminFilters();
+	const onOffset = (next: number) => update({ offset: next ? String(next) : '' });
 	const requestedTab = new URLSearchParams(search).get('tab');
 	const tab = detailTabs.find(([value]) => value === requestedTab)?.[0] ?? (hash.startsWith('#code-') ? 'activity' : 'overview');
 	const display = getAcquisitionCodeDisplay(code);
@@ -240,7 +246,7 @@ function AcquisitionCodeDetails({ code, onUpdate }: { code: AdminAcquisitionCode
 		setRevoking(false);
 		setRevokeNotice('Code revoked.');
 		try {
-			onUpdate(await getAdminAcquisitionCode(code.id));
+			onUpdate(await getAdminAcquisitionCode(code.id, undefined, tab === 'redemptions' ? offset : 0, tab === 'activity' ? offset : 0));
 		} catch {
 			setRevokeNotice('Code revoked. Reload to see the updated activity.');
 		}
@@ -279,7 +285,7 @@ function AcquisitionCodeDetails({ code, onUpdate }: { code: AdminAcquisitionCode
 						<dl className="detail-grid">
 							<div><dt>Issued</dt><dd>{formatDate(code.createdAt)}</dd></div>
 							<div><dt>Valid through</dt><dd>{formatDate(code.expiresAt)}</dd></div>
-							<div><dt>Redemptions</dt><dd><Link state={state} to="?tab=redemptions">{code.redemptionList.length.toLocaleString()}</Link></dd></div>
+							<div><dt>Redemptions</dt><dd><Link state={state} to="?tab=redemptions">{code.redemptionCount.toLocaleString()}</Link></dd></div>
 							{code.revokedAt && <div><dt>Revoked</dt><dd>{formatDate(code.revokedAt)}</dd></div>}
 						</dl>
 					</section>
@@ -298,25 +304,29 @@ function AcquisitionCodeDetails({ code, onUpdate }: { code: AdminAcquisitionCode
 				</div>
 			</>}
 			{tab === 'redemptions' && <section aria-labelledby="acquisition-redemption-title">
-				<div className="education-list-heading"><h2 id="acquisition-redemption-title">Redemptions <span className="education-muted">({code.redemptionList.length.toLocaleString()})</span></h2></div>
-				<div className="table-frame">
-					{code.redemptionList.length > 0 ? <EducationTable label="Code redemptions" records={code.redemptionList} getId={(item) => item.id} columns={[
-						{ label: 'User', cell: (item) => <Link className="education-record-link" state={fromHere} to={`/users/${item.userId}?tab=access`}>{item.userName}</Link> },
-						{ label: 'Email', cell: (item) => item.userEmail },
-						{ label: 'Redeemed', cell: (item) => <time dateTime={item.redeemedAt}>{formatDate(item.redeemedAt)}</time> },
-					]}/> : <div className="empty-state"><div className="empty-mark"><Users aria-hidden="true" size={20}/></div><strong>No redemptions yet</strong></div>}
-				</div>
+				<div className="education-list-heading"><h2 id="acquisition-redemption-title">Redemptions <span className="education-muted">({code.redemptionCount.toLocaleString()})</span></h2></div>
+				<AdminTablePagination offset={offset} limit={50} total={code.redemptionCount} onOffset={onOffset} loading={loading}>
+					<div className="table-frame">
+						{code.redemptionList.length > 0 ? <EducationTable label="Code redemptions" records={code.redemptionList} getId={(item) => item.id} columns={[
+							{ label: 'User', cell: (item) => <Link className="education-record-link" state={fromHere} to={`/users/${item.userId}?tab=access`}>{item.userName}</Link> },
+							{ label: 'Email', cell: (item) => item.userEmail },
+							{ label: 'Redeemed', cell: (item) => <time dateTime={item.redeemedAt}>{formatDate(item.redeemedAt)}</time> },
+						]}/> : <div className="empty-state"><div className="empty-mark"><Users aria-hidden="true" size={20}/></div><strong>No redemptions yet</strong></div>}
+					</div>
+				</AdminTablePagination>
 			</section>}
 			{tab === 'activity' && <section aria-labelledby="code-activity">
 				<div className="education-list-heading"><h2 id="code-activity" tabIndex={-1}>Code activity</h2></div>
-				<div className="table-frame">
-					{code.eventList.length > 0 ? <ol className="acquisition-event-list">{code.eventList.map((event) => <li className={hash === `#code-event-${event.id}` ? 'is-targeted' : undefined}
-						id={`code-event-${event.id}`} key={event.id} tabIndex={-1}>
-						<div className="acquisition-event-heading"><strong>{event.eventType.replaceAll('_', ' ')}</strong><time dateTime={event.createdAt}>{dateTimeFormat.format(new Date(event.createdAt))}</time></div>
-						<p>{event.actorName ?? event.actorType}</p>
-						{event.reason && <p className="acquisition-event-reason">{event.reason}</p>}
-					</li>)}</ol> : <div className="empty-state"><div className="empty-mark"><History aria-hidden="true" size={20}/></div><strong>No code events recorded</strong></div>}
-				</div>
+				<AdminTablePagination offset={offset} limit={50} total={code.eventCount} onOffset={onOffset} loading={loading}>
+					<div className="table-frame">
+						{code.eventList.length > 0 ? <ol className="acquisition-event-list">{code.eventList.map((event) => <li className={hash === `#code-event-${event.id}` ? 'is-targeted' : undefined}
+							id={`code-event-${event.id}`} key={event.id} tabIndex={-1}>
+							<div className="acquisition-event-heading"><strong>{event.eventType.replaceAll('_', ' ')}</strong><time dateTime={event.createdAt}>{dateTimeFormat.format(new Date(event.createdAt))}</time></div>
+							<p>{event.actorName ?? event.actorType}</p>
+							{event.reason && <p className="acquisition-event-reason">{event.reason}</p>}
+						</li>)}</ol> : <div className="empty-state"><div className="empty-mark"><History aria-hidden="true" size={20}/></div><strong>No code events recorded</strong></div>}
+					</div>
+				</AdminTablePagination>
 			</section>}
 		</div>
 		{isRevoking && <RevokeCodeDialog label={display.label} gameTitle={code.gameTitle} onClose={() => setRevoking(false)} onRevoke={revoke}/>}

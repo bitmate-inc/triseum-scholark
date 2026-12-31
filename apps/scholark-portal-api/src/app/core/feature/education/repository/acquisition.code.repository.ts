@@ -38,8 +38,13 @@ export class AcquisitionCodeRepository extends MikroOrmEntityRepository<Acquisit
 	async findForRevocation(id: string): Promise<AcquisitionCode | undefined> {
 		return (await this.repository.findOne(
 			{ id },
-			{ lockMode: LockMode.PESSIMISTIC_WRITE },
+			{ lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true },
 		)) ?? undefined;
+	}
+
+	hasRedemption(code: AcquisitionCode): Promise<boolean> {
+		return this.repository.getEntityManager().count(AcquisitionCodeRedemption, { acquisitionCode: code })
+			.then((count) => count > 0);
 	}
 
 	async claim(code: AcquisitionCode, userId: string, redeemedAt: Date, recipient?: Pick<User, 'email' | 'isActive'>): Promise<AcquisitionCodeRedemption | undefined> {

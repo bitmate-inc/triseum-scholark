@@ -39,7 +39,8 @@ import {
 	AdminAcquisitionCodeListItemResponseDto,
 	CreateAdminAcquisitionCodesResponseDto,
 	GetAdminAcquisitionCodeListQueryDto,
-	GetAdminAcquisitionCodeListResponseDto
+	GetAdminAcquisitionCodeListResponseDto,
+	GetAdminAcquisitionCodeQueryDto,
 } from './admin.acquisition-code.dto';
 import { CreateAdminAcquisitionCodesRequestDto , RevokeAdminAcquisitionCodeRequestDto } from './admin.acquisition-code.mutation.dto';
 import { GetAdminAcquisitionReportQueryDto, GetAdminAcquisitionReportResponseDto } from './admin.acquisition-report.dto';
@@ -151,7 +152,7 @@ export class AdminBillingController {
 
 	@Get('billing/acquisition-codes')
 	@Header('Cache-Control', 'no-store')
-	@ApiOperation({ operationId: 'admin_getAcquisitionCodeList', summary: 'List institution acquisition codes and their redeemers for portal administration' })
+	@ApiOperation({ operationId: 'admin_getAcquisitionCodeList', summary: 'List institution acquisition codes with counts and the latest redeemer' })
 	@ApiOkResponse({ type: GetAdminAcquisitionCodeListResponseDto })
 	async getAcquisitionCodeList(
 		@Query() query: GetAdminAcquisitionCodeListQueryDto,
@@ -166,26 +167,24 @@ export class AdminBillingController {
 
 	@Get('acquisition-codes/:id')
 	@Header('Cache-Control', 'no-store')
-	@ApiOperation({ operationId: 'admin_getAcquisitionCode', summary: 'Get an institution acquisition code and its redeemers for portal administration' })
+	@ApiOperation({ operationId: 'admin_getAcquisitionCode', summary: 'Get an institution acquisition code with up to 50 redemptions and 50 events per page' })
 	@ApiOkResponse({ type: AdminAcquisitionCodeListItemResponseDto })
 	@ApiNotFoundResponse({ description: 'Acquisition code not found' })
 	async getAcquisitionCode(
 		@Param('id', ParseUUIDPipe) id: string,
+		@Query() history: GetAdminAcquisitionCodeQueryDto,
 	): Promise<AdminAcquisitionCodeListItemResponseDto> {
 		const result = await this.getAdminAcquisitionCodeListQuery.execute({
 			filterBy: { id },
+			history,
 			pagination: { limit: 1, offset: 0 },
 		});
-		const acquisitionCode = result.acquisitionCodeList[0];
+		const [acquisitionCode] = GetAdminAcquisitionCodeListResponseDto.fromQueryResult(result).acquisitionCodeList;
 		if (!acquisitionCode) {
 			throw new NotFoundException('Acquisition code not found.');
 		}
 
-		return AdminAcquisitionCodeListItemResponseDto.fromEntity(
-			acquisitionCode,
-			result.redemptionListByCodeId.get(acquisitionCode.id!) ?? [],
-			result.eventListByCodeId.get(acquisitionCode.id!) ?? [],
-		);
+		return acquisitionCode;
 	}
 
 	@Post('acquisition-codes')

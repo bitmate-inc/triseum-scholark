@@ -53,7 +53,7 @@ describe(GetUserLibraryQuery.name, () => {
 
 		const result = await query.execute('user-1');
 
-		expect(result).toEqual([{ license, acquisition, progressSnapshot }]);
+		expect(result).toEqual([{ license, acquisition, progressSnapshot, referenceDate: expect.any(Date) }]);
 		expect(entityManager.find).toHaveBeenCalledWith(GameProgressSnapshot, {
 			gameLicense: { $in: [license] },
 		}, { exclude: ['cutoffSnapshot'] });

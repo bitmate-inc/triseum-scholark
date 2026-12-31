@@ -61,7 +61,7 @@ describe('GetInstructorSectionQuery', () => {
 			1,
 			SectionGameListing,
 			{ section: 'section-1', id: 'listing-1' },
-			expect.objectContaining({ populate: ['gameVersion.game.publisher'] }),
+			expect.objectContaining({ populate: ['gameVersion.game.publisher', 'customization'] }),
 		);
 		expect(find).toHaveBeenNthCalledWith(
 			2,
@@ -81,6 +81,7 @@ describe('GetInstructorSectionQuery', () => {
 			{ exclude: ['cutoffSnapshot'] },
 		);
 		expect(result).toEqual({
+			referenceDate: expect.any(Date),
 			section,
 			sectionGameListingList: listingList,
 			rosterCountByListingId: new Map([['listing-1', 1]]),
@@ -94,16 +95,17 @@ describe('GetInstructorSectionQuery', () => {
 
 	it.each([false, true])('returns the correct detail grade when the listing has expired: %s', async (expired) => {
 		const progressStructure = { schemaVersion: 1, sectionList: [] };
-		const listing = { id: 'listing-1', endAt: new Date(Date.now() + (expired ? -60_000 : 60_000)) };
+		const listing = { id: 'listing-1', gradesFrozenAt: expired ? new Date() : undefined, endAt: new Date(Date.now() + (expired ? -60_000 : 60_000)) };
 		const license = { id: 'license-1', sectionGameListing: listing, gameVersion: { progressStructure } };
 		const snapshot = { gameLicense: license, schemaVersion: 1, content: { summary: { completionPercent: 85 } } };
 		const rule = {
+			revision: 1,
 			sectionGameListing: listing,
 			config: {
 				method: 'completion_threshold', progressSchemaVersion: 1, sectionIndexList: [], scoreMaximum: 10, completionThresholdPercent: 80,
 			},
 		};
-		const frozen = { gameLicense: license, gradingRule: rule, content: { scoreGiven: 0 } };
+		const frozen = { ruleRevision: 1, gameLicense: license, gradingRule: rule, content: { scoreGiven: 0 } };
 
 		findOne.mockResolvedValueOnce({ instructor: { id: 'instructor-1' } }).mockResolvedValueOnce({ id: 'section-1' });
 		find.mockResolvedValueOnce([listing]).mockResolvedValueOnce([license]).mockResolvedValueOnce([rule]).mockResolvedValueOnce([snapshot]);

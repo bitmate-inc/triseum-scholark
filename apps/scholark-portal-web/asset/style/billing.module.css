@@ -16,7 +16,8 @@
 .titleLine h3 { font-family: var(--font-display); font-size: 26px; font-weight: 400; line-height: 1.1; overflow-wrap: anywhere; }
 .status { display: inline-flex; align-items: center; min-height: 24px; border: 1px solid var(--border); padding: 2px 8px; color: var(--muted-foreground); font-family: var(--font-geist-mono); font-size: 10px; font-weight: 700; text-transform: uppercase; white-space: nowrap; }
 .fulfilled { border-color: #147a74; color: #0f625d; background: #e6f0e8; }
-.failed { border-color: #c65039; color: #9f3725; background: #f8e9e3; }
+.failed, .reconciliation_required { border-color: #c65039; color: #9f3725; background: #f8e9e3; }
+.selected { border-color: #147a74; }
 .pending { border-color: #45677a; color: #345364; background: #e8eef1; }
 .facts { display: flex; flex-wrap: wrap; gap: 20px 28px; margin-top: 14px; }
 .facts dt { color: var(--muted-foreground); font-family: var(--font-geist-mono); font-size: 10px; text-transform: uppercase; }

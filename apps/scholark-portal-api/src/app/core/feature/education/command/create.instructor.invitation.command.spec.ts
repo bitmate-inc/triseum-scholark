@@ -15,12 +15,13 @@ describe(CreateInstructorInvitationCommand.name, () => {
 	const transactionEntityManager = { find, findOne, flush, persist };
 	const transactional = jest.fn(async (callback: (entityManager: unknown) => unknown) => callback(transactionEntityManager));
 	const entityManager = { transactional } as unknown as EntityManager;
+	const findByTokenForUpdate = jest.fn();
 	const sendMail = jest.fn();
 	const mailer = { sendMail };
 	const mailerConfiguration = { jsonTransport: true };
 	const command = new CreateInstructorInvitationCommand(
 		entityManager as never,
-		{ findBy: find, saveBatch: async (list: unknown[]) => { list.forEach((entity) => persist(entity)); await flush(); } } as never,
+		{ findBy: find, findByTokenForUpdate, saveBatch: async (list: unknown[]) => { list.forEach((entity) => persist(entity)); await flush(); } } as never,
 		{ findByInstructorId: findOne, findByUserId: findOne } as never,
 		{ findOneBy: (query: unknown) => findOne(User, query) } as never,
 		{ findOneBy: (query: unknown, options: unknown) => findOne(Instructor, query, options) } as never,
@@ -35,6 +36,7 @@ describe(CreateInstructorInvitationCommand.name, () => {
 
 	beforeEach(() => {
 		find.mockReset();
+		findByTokenForUpdate.mockReset();
 		findOne.mockReset();
 		flush.mockReset();
 		persist.mockReset();
@@ -101,6 +103,30 @@ describe(CreateInstructorInvitationCommand.name, () => {
 		});
 
 		expect(result).not.toHaveProperty('invitationUrl');
+	});
+
+	it.each(['transport', 'rejected', 'accepted'])('handles %s during delivery of a replacement', async (outcome) => {
+		const instructor = { id: 'instructor-1', name: 'Economics' };
+		const previous = Object.assign(new InstructorInvitation(), { expiresAt: new Date(Date.now() + 60_000), tokenHash: 'old' });
+		findOne.mockResolvedValueOnce(instructor).mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 'admin-1' })
+			.mockResolvedValueOnce(null).mockResolvedValueOnce(instructor);
+		find.mockResolvedValueOnce([previous]);
+		sendMail.mockImplementationOnce(async () => {
+			if (outcome === 'accepted') persist.mock.calls[1][0].accept();
+			if (outcome === 'rejected') return { rejected: ['teacher@example.com'] };
+			throw new Error('Mail unavailable');
+		});
+		findByTokenForUpdate.mockImplementation((hash) => persist.mock.calls.find(([item]) => item.tokenHash === hash)?.[0]);
+		const result = command.execute({ email: 'teacher@example.com', instructorId: 'instructor-1', invitedByUserId: 'admin-1' });
+		if (outcome === 'accepted') {
+			await expect(result).resolves.toMatchObject({ email: 'teacher@example.com' });
+			expect(previous.isRevoked()).toBe(true);
+			expect(persist.mock.calls[1][0].isAccepted()).toBe(true);
+		} else {
+			await expect(result).rejects.toMatchObject({ status: 503 });
+			expect(previous.isActive()).toBe(true);
+			expect(persist.mock.calls[1][0].isRevoked()).toBe(true);
+		}
 	});
 
 	it('does not issue an invitation for an instructor already linked to an account', async () => {

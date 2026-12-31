@@ -2,7 +2,6 @@ import { EntityManager } from '@mikro-orm/postgresql';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
 import { createAcquisitionRevenueCte } from '../../game/query/acquisition.revenue.sql';
-import { PublisherMember } from '../model/publisher.member.entity';
 
 export enum PublisherRevenueInterval {
 	DAY = 'day',
@@ -122,11 +121,6 @@ export function publisherReportScope(data: GetPublisherRevenueReportQueryData): 
 export class GetPublisherRevenueReportQuery {
 
 	constructor(private readonly entityManager: EntityManager) {}
-
-	async hasAccess(userId: string): Promise<boolean> {
-		const memberCount = await this.entityManager.count(PublisherMember, { user: userId });
-		return memberCount > 0;
-	}
 
 	async execute(
 		userId: string,

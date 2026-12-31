@@ -1,13 +1,7 @@
-import {
-	BadRequestException,
-	Injectable,
-	PayloadTooLargeException,
-} from '@nestjs/common';
+import { Injectable, PayloadTooLargeException } from '@nestjs/common';
 
 import { SaveGameProgressCommand } from '../../core/feature/game/command/save.game.progress.command';
 import { SaveGameStateCommand } from '../../core/feature/game/command/save.game.state.command';
-import { type GameProgressStructure,POWER_SCORE_METRIC_KEY } from '../../core/feature/game/model/game.progress.structure';
-import { GamePlayEventRepository } from '../../core/feature/game/repository/game.play.event.repository';
 import { GameStateRepository } from '../../core/feature/game/repository/game.state.repository';
 import type { GameProgressSnapshotDto, GameStateDto } from './game-interaction.dto';
 import { GameLaunchSessionService } from './game-launch-session.service';
@@ -16,7 +10,6 @@ import { GameLaunchSessionService } from './game-launch-session.service';
 export class GameInteractionService {
 
 	constructor(
-		private readonly eventRepository: GamePlayEventRepository,
 		private readonly stateRepository: GameStateRepository,
 		private readonly gameLaunchSessionService: GameLaunchSessionService,
 		private readonly saveGameProgressCommand: SaveGameProgressCommand,
@@ -40,7 +33,6 @@ export class GameInteractionService {
 	async saveProgress(cookieHeader: string | undefined, progressData: GameProgressSnapshotDto): Promise<{ updatedAt: Date; schemaVersion: number }> {
 		const license = await this.gameLaunchSessionService.authorizeGameSession(cookieHeader);
 		assertJsonSize(progressData, 256 * 1024, 'Game progress payload is too large');
-		assertValidProgressData(progressData, license.gameVersion.progressStructure);
 
 		const updatedAt = await this.saveGameProgressCommand.execute(license, progressData);
 		return { updatedAt, schemaVersion: progressData.schemaVersion };
@@ -60,21 +52,7 @@ export class GameInteractionService {
 			...eventData,
 			occurredAt: new Date(eventData.occurredAt),
 		};
-		if (license.gameVersion.progressStructure?.eventMappings?.length) {
-			await this.saveGameProgressCommand.recordMappedEvent(license, event, this.eventRepository);
-			return { accepted: true, eventId: eventData.eventId };
-		}
-
-		await this.eventRepository.record({
-			eventId: eventData.eventId,
-			eventType: eventData.eventType,
-			gameLicense: license,
-			gameVersion: license.gameVersion,
-			occurredAt: new Date(eventData.occurredAt),
-			payload: eventData.payload,
-			schemaVersion: eventData.schemaVersion,
-		});
-
+		await this.saveGameProgressCommand.recordEvent(license, event);
 		return { accepted: true, eventId: eventData.eventId };
 	}
 
@@ -102,63 +80,6 @@ export class GameInteractionService {
 		return this.saveGameStateCommand.execute(license, stateData);
 	}
 
-}
-
-function assertValidProgressData(
-	progressData: GameProgressSnapshotDto,
-	progressStructure?: GameProgressStructure,
-): void {
-	assertNumericMetricMap(progressData.summary?.metrics);
-
-	const sectionList = progressData.sectionList ?? [];
-	if (progressStructure && progressData.schemaVersion !== progressStructure.schemaVersion) {
-		throw new BadRequestException('Game progress schema version does not match the GameVersion structure.');
-	}
-	if (sectionList.length > 0 && !progressStructure) {
-		throw new BadRequestException('Game progress structure is not configured for this GameVersion.');
-	}
-
-	const sectionDefinitionByIndex = new Map(
-		(progressStructure?.sectionList ?? []).map((sectionDefinition) => [sectionDefinition.sectionIndex, sectionDefinition]),
-	);
-	const sectionIndexSet = new Set<string>();
-	for (const section of sectionList) {
-		if (sectionIndexSet.has(section.sectionIndex)) {
-			throw new BadRequestException('Game progress section indices must be unique');
-		}
-
-		assertNumericMetricMap(section.metrics);
-		const sectionDefinition = sectionDefinitionByIndex.get(section.sectionIndex);
-		if (!sectionDefinition) {
-			throw new BadRequestException(`Unknown GameVersion section index: ${section.sectionIndex}.`);
-		}
-		const metricByKey = new Map(sectionDefinition.metricList.map((metric) => [metric.key, metric]));
-		for (const [metricKey, value] of Object.entries(section.metrics ?? {})) {
-			const metric = metricByKey.get(metricKey);
-			if (!metric) {
-				throw new BadRequestException(`Unknown metric ${metricKey} for section ${section.sectionIndex}.`);
-			}
-			if (metricKey === POWER_SCORE_METRIC_KEY && value != null && section.completed !== true) {
-				throw new BadRequestException('Power score requires a won level.');
-			}
-			if (value != null && metric.pointsPossible !== undefined && (value < 0 || value > metric.pointsPossible)) {
-				throw new BadRequestException(`Metric ${metricKey} must be between zero and ${metric.pointsPossible}.`);
-			}
-		}
-		sectionIndexSet.add(section.sectionIndex);
-	}
-}
-
-function assertNumericMetricMap(metrics: Record<string, number | null> | null | undefined): void {
-	if (metrics == null) {
-		return;
-	}
-
-	for (const [key, value] of Object.entries(metrics)) {
-		if (key.trim().length === 0 || key.length > 200 || (value !== null && (typeof value !== 'number' || !Number.isFinite(value)))) {
-			throw new BadRequestException('Game progress metrics must have valid names and finite numeric values');
-		}
-	}
 }
 
 function assertJsonSize(value: object, maxByteLength: number, errorMessage: string): void {

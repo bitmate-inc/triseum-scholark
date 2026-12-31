@@ -63,14 +63,25 @@ export class SectionGameListingRepository extends MikroOrmEntityRepository<Secti
 
 	async findDueForGradeFreeze(now: Date): Promise<SectionGameListing | undefined> {
 		return (await this.repository.findOne(
-			{ gradesFrozenAt: null, endAt: { $lt: now } },
+			{ gradesFrozenAt: null, endAt: { $lt: now }, $or: [{ gradeFreezeRetryAt: null }, { gradeFreezeRetryAt: { $lte: now } }] },
 			{ orderBy: { endAt: 'ASC', id: 'ASC' }, lockMode: LockMode.PESSIMISTIC_PARTIAL_WRITE, refresh: true },
 		)) ?? undefined;
 	}
 
 
-	async queueGradeRecalculation(id: string): Promise<void> {
-		await this.repository.nativeUpdate({ id }, { gradesFrozenAt: null, gradeFreezeCursor: null });
+	async deferGradeFreeze(listing: SectionGameListing, now: Date): Promise<void> {
+		const failureCount = listing.gradeFreezeFailureCount + 1;
+		const retryDelay = Math.min(300_000, 5_000 * 2 ** (failureCount - 1));
+		await this.repository.nativeUpdate({
+			id: listing.id,
+			gradesFrozenAt: null,
+			gradeFreezeCursor: listing.gradeFreezeCursor ?? null,
+			gradeFreezeFailureCount: listing.gradeFreezeFailureCount,
+			updatedAt: listing.updatedAt,
+		}, {
+			gradeFreezeFailureCount: failureCount,
+			gradeFreezeRetryAt: new Date(now.getTime() + retryDelay),
+		});
 	}
 
 	// Keep issued licenses, codes and grading rules attached to their original assignment.
@@ -91,7 +102,7 @@ export class SectionGameListingRepository extends MikroOrmEntityRepository<Secti
 				additional_license_price_currency, additional_license_price_minor_unit_amount,
 				institution_price_history, institution_package_recorded, included_license_quantity,
 				license_duration_days, license_end_at, customization_id, start_at, end_at, grades_frozen_at,
-				grade_freeze_cursor, published_at, created_at, updated_at, revision_of
+				grade_freeze_cursor, grade_freeze_failure_count, grade_freeze_retry_at, published_at, created_at, updated_at, revision_of
 			)
 			SELECT section_id, course_id, game_version_id, language, course_type, designated_payor,
 				price_currency, price_minor_unit_amount,
@@ -102,7 +113,7 @@ export class SectionGameListingRepository extends MikroOrmEntityRepository<Secti
 					OR GREATEST(start_at, published_at) > now() OR GREATEST(start_at, published_at) >= end_at,
 				included_license_quantity,
 				license_duration_days, license_end_at, customization_id, start_at, end_at, grades_frozen_at,
-				grade_freeze_cursor, published_at, created_at, updated_at, id
+				grade_freeze_cursor, grade_freeze_failure_count, grade_freeze_retry_at, published_at, created_at, updated_at, id
 			FROM section_game_listing AS listing
 			WHERE id = ? AND (
 				${hasRelationships}

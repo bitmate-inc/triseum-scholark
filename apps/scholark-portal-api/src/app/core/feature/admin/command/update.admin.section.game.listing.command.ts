@@ -141,10 +141,9 @@ export class UpdateAdminSectionGameListingCommand {
 			const additionalLicensePrice = data.additionalLicensePrice === undefined ? sectionGameListing.additionalLicensePrice : data.additionalLicensePrice;
 			validateSectionGameListingPricing({ designatedPayor, price, includedLicenseQuantity, includedLicensePrice, additionalLicensePrice });
 
-			const course = sectionChanged || data.courseId !== undefined || section.courseList.getItems().length === 0
-				? resolveSectionListingCourse(section, data.courseId)
-				: section.courseList.getItems().find(({ id }) => id === sectionGameListing.course?.id) ?? sectionGameListing.course;
-			const courseType = course?.courseType ?? sectionGameListing.courseType;
+			const courseId = data.courseId ?? (sectionChanged ? undefined : sectionGameListing.course?.id);
+			const course = resolveSectionListingCourse(section, courseId);
+			const courseType = course.courseType;
 			const language = data.sectionId !== undefined ? section.language : sectionGameListing.language;
 
 			const previousIncluded = sectionGameListing.includedLicensePrice;
@@ -161,9 +160,10 @@ export class UpdateAdminSectionGameListingCommand {
 				|| includedLicensePrice?.currency !== previousIncluded?.currency
 				|| additionalLicensePrice?.currency !== previousAdditional?.currency;
 			const archived = cohortChanged && await this.sectionGameListingRepository.preserveAcquisitionTerms(sectionGameListing);
+			if (cohortChanged) {
+				sectionGameListing.resetGradeFreeze();
+			}
 			if (archived) {
-				sectionGameListing.gradesFrozenAt = undefined;
-				sectionGameListing.gradeFreezeCursor = undefined;
 				sectionGameListing.institutionPriceHistory = undefined;
 			} else if (!cohortChanged && previousIncluded && previousAdditional && includedLicensePrice && additionalLicensePrice
 				&& (previousIncluded.minorUnitAmount !== includedLicensePrice.minorUnitAmount

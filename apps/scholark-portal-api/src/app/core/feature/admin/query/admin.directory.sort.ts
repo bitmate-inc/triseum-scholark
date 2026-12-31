@@ -28,7 +28,12 @@ const fields = {
 	},
 	acquisitionCode: {
 		suffix: ['acquisitionCode.codeSuffix'],
-		status: 'case when "acquisitionCode".revoked_at is not null then 2 when "acquisitionCode".expires_at <= now() then 1 else 0 end',
+		status: `case
+			when "acquisitionCode".recipient_email_digest is not null and exists (
+				select 1 from acquisition_code_redemption r where r.acquisition_code_id = "acquisitionCode".id
+			) then 3
+			when "acquisitionCode".revoked_at is not null then 2
+			when "acquisitionCode".expires_at <= now() then 1 else 0 end`,
 		issued: ['acquisitionCode.createdAt'],
 		expiry: ['acquisitionCode.expiresAt'],
 		redeemed: '(select count(*) from acquisition_code_redemption r where r.acquisition_code_id = "acquisitionCode".id)',

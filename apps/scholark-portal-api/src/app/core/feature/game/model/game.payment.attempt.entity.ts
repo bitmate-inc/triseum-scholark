@@ -20,6 +20,7 @@ export enum GamePaymentAttemptStatus {
 	PENDING = 'pending',
 	FULFILLED = 'fulfilled',
 	FAILED = 'failed',
+	RECONCILIATION_REQUIRED = 'reconciliation_required',
 }
 
 @Entity({ tableName: 'game_payment_attempt' })
@@ -54,6 +55,9 @@ export class GamePaymentAttempt extends StaticFactory {
 
 	@Enum(() => GamePaymentAttemptStatus)
 	status: GamePaymentAttemptStatus = GamePaymentAttemptStatus.PENDING;
+
+	@Property({ nullable: true })
+	fulfillmentFailureMessage?: string | null;
 
 	@Embedded(() => Money, { prefix: 'price_' })
 	price!: Money;

@@ -7,7 +7,8 @@ import {
 	IsUUID,
 	Matches,
 	MaxLength,
-	MinLength
+	MinLength,
+	ValidateIf,
 } from 'class-validator';
 
 export class CreateAdminGameRequestDto {
@@ -56,13 +57,13 @@ export class CreateAdminGameRequestDto {
 export class UpdateAdminGameRequestDto {
 
 	@ApiPropertyOptional({ maxLength: 10000 })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsString()
 	@MaxLength(10000)
 	description?: string;
 
 	@ApiPropertyOptional()
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsBoolean()
 	featured?: boolean;
 
@@ -72,20 +73,20 @@ export class UpdateAdminGameRequestDto {
 	publishedAt?: string | null;
 
 	@ApiPropertyOptional({ maxLength: 160, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsString()
 	@MaxLength(160)
 	@Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
 	slug?: string;
 
 	@ApiPropertyOptional({ maxLength: 500 })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsString()
 	@MaxLength(500)
 	summary?: string;
 
 	@ApiPropertyOptional({ maxLength: 160, minLength: 1 })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsString()
 	@MinLength(1)
 	@MaxLength(160)

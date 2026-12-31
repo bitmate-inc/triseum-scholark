@@ -7,6 +7,13 @@ import type {
 } from '../model/game.grade.result.entity';
 import { SectionGameGradingMethod, type SectionGameGradingRuleConfig } from '../model/section.game.grading.rule.entity';
 
+const POINT_SCALE = 1_000_000;
+
+export function gradePointUnits(points: number): number {
+	const units = Math.round(points * POINT_SCALE);
+	return units / POINT_SCALE === points ? units : Number.NaN;
+}
+
 export function calculateSectionGameGrade(
 	progressSchemaVersion: number,
 	progressStructure: GameProgressStructure | undefined,
@@ -17,10 +24,10 @@ export function calculateSectionGameGrade(
 }
 
 export function applyGradePointRanges(result: GameGradeResultContent, config: SectionGameGradingRuleConfig): GameGradeResultContent {
-	const score = result.scoreGiven;
-	if (score == null) return result;
+	if (result.scoreGiven == null) return result;
+	const score = Math.round(result.scoreGiven * POINT_SCALE);
 	const match = <T>(ranges: { minimum: number; maximum: number; value: T }[] | undefined) =>
-		ranges?.find(({ minimum, maximum }) => minimum <= score && score <= maximum)?.value;
+		ranges?.find(({ minimum, maximum }) => Math.round(minimum * POINT_SCALE) <= score && score <= Math.round(maximum * POINT_SCALE))?.value;
 	const letterGrade = match(config.letterGradeRanges);
 	const passFail = match(config.passFailRanges);
 	return { ...result, ...(letterGrade && { letterGrade }), ...(passFail && { passFail }) };
@@ -94,10 +101,11 @@ function calculateGrade(
 			const completed = progressSectionByIndex.get(sectionIndex)?.completed === true;
 			return { sectionIndex, label, pointsPossible, points: completed ? pointsPossible : 0, percentage: completed ? 100 : 0 };
 		});
-		const scoreGiven = sectionResultList.reduce((total, section) => total + section.points, 0);
+		const scoreUnits = sectionResultList.reduce((total, section) => total + Math.round(section.points * POINT_SCALE), 0);
+		const scoreGiven = scoreUnits / POINT_SCALE;
 		const completed = sectionResultList.every((section) => section.percentage === 100);
 		return {
-			...result, sectionResultList, scoreGiven, percentage: scoreGiven / config.scoreMaximum * 100,
+			...result, sectionResultList, scoreGiven, percentage: scoreUnits / Math.round(config.scoreMaximum * POINT_SCALE) * 100,
 			activityProgress: completed ? 'completed' : 'in_progress',
 			gradingProgress: completed ? 'fully_graded' : 'pending',
 		};

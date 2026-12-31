@@ -1,4 +1,5 @@
 import { api } from "../../../api/client/api/api-base";
+import type { PaymentAttemptStatus } from "../../../billing/client/api/billing-api";
 import type { SectionGameListingResponse } from "../../../catalog/shared/model/education";
 
 const acquisitionApi = api.injectEndpoints({
@@ -17,7 +18,7 @@ const acquisitionApi = api.injectEndpoints({
 				url: `/api/v1/catalog/section-game-listing/${sectionGameListingId}/previous-invite`,
 			}),
 		}),
-		getCheckoutStatus: build.query<{ status: "pending" | "fulfilled" | "failed" }, string>({
+		getCheckoutStatus: build.query<{ status: PaymentAttemptStatus }, string>({
 			query: (checkoutSessionId) => ({
 				url: `/api/v1/user/me/checkout-status?checkoutSessionId=${encodeURIComponent(checkoutSessionId)}`,
 			}),

@@ -27,7 +27,7 @@ export async function getInstructorSectionMetadata(entityManager: EntityManager,
 	const sectionGameListingList = await entityManager.find(
 		SectionGameListing,
 		{ section: section.id!, ...(options.listingId && { id: options.listingId }) },
-		{ populate: ['gameVersion.game.publisher'], orderBy: { createdAt: 'ASC' } },
+		{ populate: ['gameVersion.game.publisher', 'customization'], orderBy: { createdAt: 'ASC' } },
 	);
 
 	return { section, sectionGameListingList };

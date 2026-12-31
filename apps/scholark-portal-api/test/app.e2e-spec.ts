@@ -1,12 +1,16 @@
-import { MikroORM } from '@mikro-orm/core';
+import { MikroORM, RequestContext } from '@mikro-orm/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import type { Transporter } from 'nodemailer';
+import Stripe from 'stripe';
 import request from 'supertest';
 
 import { hashAccountAuthToken } from '../src/app/core/feature/account/auth/token/account.auth-token.hash';
+import { RegisterUserCommand, RegisterUserCommandData } from '../src/app/core/feature/account/command/auth/register.user.command';
 import { AccountAuthToken, AccountAuthTokenType } from '../src/app/core/feature/account/model/account.auth-token.entity';
 import { AccountIdentity } from '../src/app/core/feature/account/model/account.identity.entity';
+import { AccountIdentityRepository } from '../src/app/core/feature/account/repository/account.identity.repository';
+import { CalculateGameLicenseGradeCommand } from '../src/app/core/feature/education/command/calculate.game.license.grade.command';
 import { FreezeDueSectionGradesCommand } from '../src/app/core/feature/education/command/freeze.due.section.grades.command';
 import { AcquisitionCode } from '../src/app/core/feature/education/model/acquisition.code.entity';
 import { AcquisitionCodeRedemption } from '../src/app/core/feature/education/model/acquisition.code.redemption.entity';
@@ -24,12 +28,14 @@ import { GameAcquisition, GameAcquisitionMechanism } from '../src/app/core/featu
 import { GameAcquisitionEvent } from '../src/app/core/feature/game/model/game.acquisition.event.entity';
 import { GameLicense } from '../src/app/core/feature/game/model/game.license.entity';
 import { GameProgressSnapshot } from '../src/app/core/feature/game/model/game.progress.snapshot.entity';
+import { getListingAvailability, listingAvailabilitySql } from '../src/app/core/feature/game/model/listing.availability';
 import { SupportMessage } from '../src/app/core/feature/support/model/support.message.entity';
 import { SupportTicket } from '../src/app/core/feature/support/model/support.ticket.entity';
 import { SupportTicketEvent } from '../src/app/core/feature/support/model/support.ticket.event.entity';
 import { User, UserStatus } from '../src/app/core/feature/user/model/user.entity';
 import { RedisExpressSessionRevoker } from '../src/app/core/infrastructure/auth/transport/express-session/redis.express-session.revoker';
 import { MailerClient } from '../src/app/core/infrastructure/nodemailer/nodemailer.module';
+import { StripeClient } from '../src/app/core/infrastructure/stripe/stripe.module';
 import { Currency } from '../src/app/core/shared/commerce/model/currency';
 import { Money } from '../src/app/core/shared/commerce/model/money.entity';
 import { configureApp } from '../src/app/server';
@@ -38,8 +44,12 @@ import { WwwModule } from './../src/app/www/www.module';
 
 describe('AppController (e2e)', () => {
 	let app: NestExpressApplication;
+	const unexpectedPaymentCall = jest.fn(() => {
+		throw new Error('Unexpected Stripe call in the offline test suite');
+	});
 
 	beforeAll(async () => {
+		process.env.STRIPE_WEBHOOK_SECRET = 'whsec_e2e';
 		process.env.GAME_PROXY_ENABLED = 'true';
 		if (!process.env.GAME_PROXY_PUBLIC_ORIGIN?.trim()) {
 			process.env.GAME_PROXY_ALLOW_SAME_ORIGIN_DEV = 'true';
@@ -47,9 +57,18 @@ describe('AppController (e2e)', () => {
 
 		const moduleFixture: TestingModule = await Test.createTestingModule({
 			imports: [WwwModule],
-		}).compile();
+		})
+			.overrideProvider(StripeClient())
+			.useValue({
+				checkout: { sessions: { create: unexpectedPaymentCall, retrieve: unexpectedPaymentCall } },
+				paymentIntents: { retrieve: unexpectedPaymentCall },
+				webhooks: Stripe.webhooks,
+			})
+			.compile();
 
-		app = moduleFixture.createNestApplication<NestExpressApplication>();
+		app = moduleFixture.createNestApplication<NestExpressApplication>({ bodyParser: false });
+		// Drive each freeze batch explicitly so reads between batches are deterministic.
+		jest.spyOn(app.get(FreezeDueSectionGradesCommand), 'onApplicationBootstrap').mockImplementation(() => undefined);
 		await configureApp(app);
 		// Keep one ephemeral listener for all agents instead of rebinding on each request.
 		await app.listen(0, '127.0.0.1');
@@ -62,8 +81,63 @@ describe('AppController (e2e)', () => {
 			.expect('');
 	});
 
+	it('verifies the exact webhook bytes and rejects a different signed body', async () => {
+		const payload = '{  "id": "test", "type": "ignored" }';
+		const signature = Stripe.webhooks.generateTestHeaderString({ payload, secret: 'whsec_e2e' });
+		const send = (body: string) => request(app.getHttpServer()).post('/api/v1/stripe/webhook')
+			.set('stripe-signature', signature).type('json').send(body);
+		await send(payload).expect(200);
+		await send(payload.trimEnd() + ' ').expect(400);
+	});
+
+	it('rejects oversized JSON before the login handler', async () => {
+		await request(app.getHttpServer()).post('/api/v1/auth/login')
+			.send({ email: 'oversize@test.invalid', password: 'a'.repeat(2 * 1024 * 1024) }).expect(413);
+	});
+
+	it('rolls back registration when the identity write fails', async () => {
+		const email = `register-${crypto.randomUUID()}@test.invalid`;
+		const em = app.get(MikroORM).em.fork();
+		const save = jest.spyOn(app.get(AccountIdentityRepository), 'createLocalIdentity').mockRejectedValueOnce(new Error('identity write failed'));
+		try {
+			await expect(RequestContext.create(em, async () => app.get(RegisterUserCommand).execute(
+				RegisterUserCommandData.create({ email, plainPassword: 'a-test-password' }),
+			))).rejects.toThrow('identity write failed');
+			expect(await em.count(User, { email })).toBe(0);
+		} finally {
+			save.mockRestore();
+			await em.nativeDelete(User, { email });
+		}
+	});
+
+	it('allows a single registration and email confirmation under contention', async () => {
+		const email = `register-${crypto.randomUUID()}@test.invalid`;
+		const em = app.get(MikroORM).em.fork();
+		const postTwice = async (path: string, body: object) => {
+			const responses = await Promise.all([1, 2].map(() => request(app.getHttpServer()).post(path).send(body)));
+			return responses.map(({ status }) => status).sort();
+		};
+		try {
+			expect(await postTwice('/api/v1/auth/register', { email, password: 'a-test-password' })).toEqual([201, 409]);
+			const user = await em.findOneOrFail(User, { email });
+			expect(await em.count(AccountIdentity, { user })).toBe(1);
+			const token = AccountAuthToken.createTokenValue();
+			em.persist(AccountAuthToken.create({
+				user, type: AccountAuthTokenType.EMAIL_VERIFICATION,
+				valueHash: hashAccountAuthToken(token), expiresAt: new Date(Date.now() + 60_000),
+			}));
+			await em.flush();
+			expect(await postTwice('/api/v1/auth/email/confirmation', { token })).toEqual([200, 400]);
+			expect((await em.refresh(user))?.status).toBe(UserStatus.ACTIVE);
+		} finally {
+			await em.nativeDelete(User, { email });
+		}
+	});
+
 	it('preserves admin OpenAPI operation IDs after splitting the controllers', async () => {
 		const response = await request(app.getHttpServer()).get('/api/v1/doc-json').expect(200);
+		expect(response.body.paths['/api/v1/user/me/library/{licenseId}/launch'].post.responses['409']
+			.content['application/json'].schema.required).toEqual(['code', 'agreement']);
 		expect(response.body.paths['/api/v1/admin/sections'].get.operationId).toBe('admin_getSectionList');
 		expect(response.body.paths['/api/v1/admin/games'].get.operationId).toBe('admin_getGameList');
 		expect(response.body.paths['/api/v1/admin/billing/acquisitions'].get.operationId).toBe('admin_getAcquisitionList');
@@ -103,6 +177,40 @@ describe('AppController (e2e)', () => {
 			await newSession.get('/api/v1/user/me').expect(200);
 		} finally {
 			await em.nativeDelete(User, { id: user.id });
+		}
+	});
+
+	it('keeps discovery and issuance aligned on listing cutoffs and runtime requirements', async () => {
+		const em = app.get(MikroORM).em.fork();
+		await em.begin();
+		try {
+			const id = '00000000-0000-4000-8000-000000000232';
+			const check = async (state: string) => {
+				em.clear();
+				const listing = await em.findOneOrFail(SectionGameListing, { id }, { populate: ['gameVersion.game', 'customization'] });
+				const [row] = await em.getConnection().execute<{ state: string }[]>(`
+					SELECT ${listingAvailabilitySql('listing')} AS state FROM section_game_listing AS listing
+					JOIN game_version AS "gameVersion" ON "gameVersion".id = listing.game_version_id
+					JOIN game ON game.id = "gameVersion".game_id
+					LEFT JOIN game_customization AS customization ON customization.id = listing.customization_id
+					WHERE listing.id = ?
+				`, [id], 'all', em.getTransactionContext());
+				expect(row.state).toBe(state);
+				expect(getListingAvailability(listing).state).toBe(state);
+				return listing;
+			};
+			const listing = await check('live');
+			await em.nativeUpdate(SectionGameListing, { id }, { licenseEndAt: new Date(Date.now() - 60_000), licenseDurationDays: null });
+			await check('closed');
+			await em.nativeUpdate(SectionGameListing, { id }, { licenseEndAt: null, licenseDurationDays: 120 });
+			await em.getConnection().execute("UPDATE game_version SET supported_until = '2000-01-01' WHERE id = ?",
+				[listing.gameVersion.id], 'all', em.getTransactionContext());
+			await check('blocked');
+			await em.getConnection().execute("UPDATE game_version SET supported_until = null, run_url = null WHERE id = ?",
+				[listing.gameVersion.id], 'all', em.getTransactionContext());
+			await check('blocked');
+		} finally {
+			await em.rollback();
 		}
 	});
 
@@ -266,7 +374,7 @@ describe('AppController (e2e)', () => {
 			},
 			{ populate: ['gameVersion'] },
 		);
-		expect(license).toBeDefined();
+		expect(license).toBeTruthy();
 		expect(license!.gameVersion.isPublished()).toBe(true);
 
 		const gameAgent = request.agent(app.getHttpServer());
@@ -727,6 +835,8 @@ describe('AppController (e2e)', () => {
 				.expect(409);
 
 			await agent.patch(`/api/v1/admin/courses/${courseId}`).send({ courseType: 'standard' }).expect(200);
+			await agent.patch(`/api/v1/admin/courses/${courseId}`).send({ status: 'inactive' }).expect(409);
+			await agent.patch(`/api/v1/admin/sections/${sectionId}`).send({ name: null }).expect(400);
 
 			await agent.patch(`/api/v1/admin/sections/${sectionId}`)
 				.send({ courseIdList: [] })
@@ -767,6 +877,7 @@ describe('AppController (e2e)', () => {
 				.patch(`/api/v1/admin/institutions/${institutionId}`)
 				.send({ status: 'active' })
 				.expect(200);
+			await agent.patch(`/api/v1/admin/sections/${sectionId}`).send({ status: 'active' }).expect(409);
 			await agent
 				.patch(`/api/v1/admin/courses/${courseId}`)
 				.send({ status: 'active' })
@@ -1028,15 +1139,17 @@ describe('AppController (e2e)', () => {
 				})
 				.expect(409);
 
+			const scenarioTime = Date.now();
+			const listingDate = (days: number) => new Date(scenarioTime + days * 86_400_000).toISOString();
 			const listingInput = {
 				sectionId,
 				designatedPayor: 'student',
-				endAt: '2027-01-01T00:00:00.000Z',
+				endAt: listingDate(30),
 				gameVersionId,
 				includedLicenseQuantity: 5,
 				licenseDurationDays: 90,
 				price: { currency: 'USD', minorUnitAmount: 1200 },
-				startAt: '2026-10-01T00:00:00.000Z',
+				startAt: listingDate(-30),
 			};
 			const listingResponse = await agent
 				.post('/api/v1/admin/section-game-listings')
@@ -1089,7 +1202,7 @@ describe('AppController (e2e)', () => {
 			expect(studentListing.body.sectionGameListing.additionalLicensePrice ?? null).toBeNull();
 			await agent
 				.patch(`/api/v1/admin/section-game-listings/${sectionGameListingId}`)
-				.send({ endAt: '2027-02-01T00:00:00.000Z' })
+				.send({ endAt: listingDate(45) })
 				.expect(200);
 			await agent
 				.patch(`/api/v1/admin/section-game-listings/${sectionGameListingId}`)
@@ -1097,14 +1210,14 @@ describe('AppController (e2e)', () => {
 				.expect(200);
 			await agent
 				.patch(`/api/v1/admin/section-game-listings/${sectionGameListingId}`)
-				.send({ endAt: '2027-03-01T00:00:00.000Z' })
+				.send({ endAt: listingDate(60) })
 				.expect(200)
 				.expect(({ body }) => {
-					expect(body.sectionGameListing).toMatchObject({ id: sectionGameListingId, endAt: '2027-03-01T00:00:00.000Z' });
+					expect(body.sectionGameListing).toMatchObject({ id: sectionGameListingId, endAt: listingDate(60) });
 				});
 			const replacementResponse = await agent
 				.post('/api/v1/admin/section-game-listings')
-				.send({ ...listingInput, endAt: '2027-06-01T00:00:00.000Z', publishedAt: '2000-01-01T00:00:00.000Z', startAt: '2027-03-01T00:00:00.000Z' })
+				.send({ ...listingInput, endAt: listingDate(90), publishedAt: '2000-01-01T00:00:00.000Z', startAt: listingDate(60) })
 				.expect(201);
 			replacementSectionGameListingId = replacementResponse.body.sectionGameListing.id;
 			expect(replacementSectionGameListingId).not.toBe(sectionGameListingId);
@@ -1328,16 +1441,18 @@ describe('AppController (e2e)', () => {
 			user: learner!,
 			sectionGameListing: listing.id,
 		});
-		expect(license).toBeDefined();
+		expect(license).toBeTruthy();
 		const sectionGameListing = await entityManager.findOne(SectionGameListing, { id: listing.id });
 		expect(sectionGameListing).toBeDefined();
 		const originalWindow = {
 			endAt: sectionGameListing!.endAt,
 			gradesFrozenAt: sectionGameListing!.gradesFrozenAt ?? null,
 			gradeFreezeCursor: sectionGameListing!.gradeFreezeCursor ?? null,
+			gradeFreezeFailureCount: 0, gradeFreezeRetryAt: null,
 		};
 
 		const gradingRuleIdList: string[] = [];
+		const batchEmailPrefix = `grade-batch-${crypto.randomUUID()}-`;
 		const learnerAgent = request.agent(app.getHttpServer());
 		const gameAgent = request.agent(app.getHttpServer());
 		try {
@@ -1379,7 +1494,7 @@ describe('AppController (e2e)', () => {
 				})
 				.expect(201);
 			gradingRuleIdList.push(createRuleResponse.body.id);
-			expect(createRuleResponse.body).not.toHaveProperty('revision');
+			expect(createRuleResponse.body.revision).toBe(1);
 
 			const updatedSectionResponse = await instructorAgent
 				.get(`/api/v1/instructor/me/sections/${section.id}`)
@@ -1390,6 +1505,10 @@ describe('AppController (e2e)', () => {
 			const learnerResult = updatedListing.studentList.find((student: { id: string }) => student.id === learner!.id);
 			expect(updatedListing.gradingRule.id).toBe(createRuleResponse.body.id);
 			expect(learnerResult.gradeResult).toMatchObject({ isFinal: false, content: { scoreGiven: 100 } });
+			const summary = await learnerAgent.get('/api/v1/user/me/library?scope=section&view=summary').expect(200);
+			const summaryItem = summary.body.itemList.find((item: { id: string }) => item.id === license!.id);
+			expect(summaryItem.gradeResult.content).toMatchObject({ scoreGiven: 100, sectionResultList: [] });
+			expect(summaryItem.progress.sectionList).toBeUndefined();
 
 			await gameAgent
 				.put('/api/v1/game/progress')
@@ -1430,6 +1549,7 @@ describe('AppController (e2e)', () => {
 				.expect(201);
 			gradingRuleIdList.push(revisedRuleResponse.body.id);
 			expect(revisedRuleResponse.body.id).toBe(createRuleResponse.body.id);
+			expect(revisedRuleResponse.body.revision).toBe(2);
 
 			const revisedSectionResponse = await instructorAgent
 				.get(`/api/v1/instructor/me/sections/${section.id}`)
@@ -1489,7 +1609,48 @@ describe('AppController (e2e)', () => {
 				})
 				.expect(201);
 
-			while (await app.get(FreezeDueSectionGradesCommand).execute(new Date())) { /* Drain due batches. */ }
+			// Include a second batch, even when the demo course has a single student.
+			await entityManager.getConnection().execute(`
+				WITH students AS (
+					INSERT INTO user_account (email, created_at, updated_at)
+					SELECT ? || n || '@test.invalid', now(), now() FROM generate_series(1, 100) n RETURNING id
+				)
+				INSERT INTO game_license (user_id, section_game_listing_id, game_version_id, language, course_type, start_at, end_at, created_at)
+				SELECT students.id, l.id, l.game_version_id, l.language, l.course_type, l.start_at, l.end_at, now()
+				FROM students CROSS JOIN section_game_listing l WHERE l.id = ?
+			`, [batchEmailPrefix, listing.id]);
+			const expectPending = async () => {
+				const response = await learnerAgent.get('/api/v1/user/me/library').expect(200);
+				const item = response.body.itemList.find((value: { id: string }) => value.id === license!.id);
+				expect(item.gradeCalculationState).toBe('pending');
+				expect(item.gradeResult).toBeUndefined();
+			};
+			await expectPending();
+			const worker = app.get(FreezeDueSectionGradesCommand);
+			const now = new Date();
+			const failOnce = jest.spyOn(app.get(CalculateGameLicenseGradeCommand), 'freezeBatch').mockRejectedValueOnce(new Error('interrupted batch'));
+			try {
+				await worker.execute(now);
+				const deferred = await entityManager.findOneOrFail(SectionGameListing, { id: listing.id }, { refresh: true });
+				expect(deferred.gradeFreezeFailureCount).toBe(1);
+				expect(deferred.gradeFreezeRetryAt!.getTime()).toBe(now.getTime() + 5000);
+			} finally {
+				failOnce.mockRestore();
+			}
+			const retryAt = new Date(now.getTime() + 5001);
+			expect(await worker.execute(retryAt)).toBe(true);
+			expect(await entityManager.count(GameGradeResult, { gradingRule: gradingRuleIdList[0], ruleRevision: 3 })).toBe(100);
+			await expectPending();
+			// A second edit must reset the cursor and invalidate the partial replacement.
+			await instructorAgent.post(`/api/v1/instructor/me/sections/${section.id}/game-listings/${listing.id}/grading-rules`)
+				.send({
+					method: 'completion_points', progressSchemaVersion: 1, schemaVersion: 1,
+					scoreMaximum: 100, levelPoints: { '0': 100 }, sectionIndexList: ['0'],
+					letterGradeRanges: [{ minimum: 0, maximum: 100, value: 'A' }],
+				}).expect(201);
+			await expectPending();
+			for (let batch = 0; batch < 3; batch++) await worker.execute(retryAt);
+			expect(await entityManager.count(GameGradeResult, { gradingRule: gradingRuleIdList[0], ruleRevision: 4 })).toBe(101);
 			expect(await entityManager.count(GameGradeResult, { gameLicense: license! })).toBe(1);
 
 			const libraryResponse = await learnerAgent.get('/api/v1/user/me/library').expect(200);
@@ -1510,7 +1671,10 @@ describe('AppController (e2e)', () => {
 				.expect(403);
 		} finally {
 			await entityManager.nativeUpdate(SectionGameListing, { id: listing.id }, originalWindow);
-			await entityManager.nativeDelete(GameGradeResult, { gameLicense: license! });
+			if (gradingRuleIdList.length) {
+				await entityManager.nativeDelete(GameGradeResult, { gradingRule: { $in: gradingRuleIdList } });
+			}
+			await entityManager.nativeDelete(User, { email: { $like: batchEmailPrefix + '%' } });
 			await entityManager.nativeDelete(GameProgressSnapshot, { gameLicense: license! });
 			if (gradingRuleIdList.length > 0) {
 				await entityManager.nativeDelete(SectionGameGradingRule, { id: { $in: gradingRuleIdList } });
@@ -1755,5 +1919,6 @@ describe('AppController (e2e)', () => {
 
 	afterAll(async () => {
 		await app.close();
+		expect(unexpectedPaymentCall).not.toHaveBeenCalled();
 	});
 });

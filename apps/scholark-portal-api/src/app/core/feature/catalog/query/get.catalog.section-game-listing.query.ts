@@ -8,6 +8,7 @@ import { GetListQueryData, GetListQueryResult } from '../../../../../lib/entity/
 import { GetOneQueryData } from '../../../../../lib/entity/query/get.one.query';
 import { GetListFilterByDto } from '../../../../../lib/entity/query/query.dto';
 import { StaticFactory } from '../../../../../lib/factory/static.factory';
+import { sectionListingAvailabilityFilter } from '../../education/model/section.game.availability';
 import { SectionGameGradingRule } from '../../education/model/section.game.grading.rule.entity';
 import { SectionGameListing } from '../../education/model/section.game.listing.entity';
 import { normalizeCatalogSearchQuery } from './catalog.search';
@@ -56,6 +57,7 @@ function addSectionGameListingRelations(
 		.leftJoinAndSelect('section.institution', 'institution')
 		.leftJoinAndSelect('section.instructorList', 'instructor')
 		.leftJoinAndSelect('section.courseList', 'course')
+		.leftJoinAndSelect('sectionGameListing.customization', 'customization')
 		.leftJoinAndSelect('sectionGameListing.gameVersion', 'gameVersion')
 		.leftJoinAndSelect('gameVersion.game', 'game')
 		.leftJoinAndSelect('game.publisher', 'publisher')
@@ -76,16 +78,9 @@ export class GetCatalogSectionGameListingListQuery {
 
 		addSectionGameListingRelations(queryBuilder);
 
-		const currentDate = new Date();
 		// MikroORM pages by root ID and counts distinct IDs for to-many joins.
-		queryBuilder.andWhere({
-			endAt: { $gt: currentDate },
-			$or: [{ licenseEndAt: null }, { licenseEndAt: { $gt: currentDate } }],
-			gameVersion: { publishedAt: { $lte: currentDate }, game: { publishedAt: { $lte: currentDate } } },
-			publishedAt: { $lte: currentDate },
-			revisionOf: null,
-			startAt: { $lte: currentDate },
-		});
+		const { sql, parameters } = sectionListingAvailabilityFilter('"sectionGameListing"', new Date());
+		queryBuilder.andWhere(sql, parameters);
 
 		if (data.filterBy?.id) {
 			queryBuilder.andWhere({ id: { $in: data.filterBy.id } });
@@ -146,18 +141,22 @@ export class GetCatalogSectionGameListingQuery {
 		const queryBuilder = this.sectionGameListingRepository.createQueryBuilder('sectionGameListing');
 
 		addSectionGameListingRelations(queryBuilder);
-		
+
 		const currentDate = new Date();
-		queryBuilder.where({
-			endAt: { $gt: currentDate },
-			id: data.filterBy.id,
-			publishedAt: { $lte: currentDate },
-			startAt: { $lte: currentDate },
-			...(data.includePreviousInviteTerms ? { revisionOf: { $ne: null } } : {
-				gameVersion: { publishedAt: { $lte: currentDate }, game: { publishedAt: { $lte: currentDate } } },
-				revisionOf: null,
-			}),
-		});
+		queryBuilder.where({ id: data.filterBy.id });
+		if (data.includePreviousInviteTerms) {
+			// Historical invitations keep their original publication terms.
+			queryBuilder.andWhere({
+				endAt: { $gt: currentDate },
+				$or: [{ licenseEndAt: null }, { licenseEndAt: { $gt: currentDate } }],
+				publishedAt: { $lte: currentDate },
+				revisionOf: { $ne: null },
+				startAt: { $lte: currentDate },
+			});
+		} else {
+			const { sql, parameters } = sectionListingAvailabilityFilter('"sectionGameListing"', currentDate);
+			queryBuilder.andWhere(sql, parameters);
+		}
 
 		const sectionGameListing = await queryBuilder.getSingleResult();
 		const gradingRule = sectionGameListing

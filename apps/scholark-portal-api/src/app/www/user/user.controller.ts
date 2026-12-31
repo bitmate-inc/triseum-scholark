@@ -18,6 +18,7 @@ import {
 	UseGuards,
 } from '@nestjs/common';
 import {
+	ApiConflictResponse,
 	ApiCookieAuth,
 	ApiCreatedResponse,
 	ApiOkResponse,
@@ -29,7 +30,8 @@ import { ChangePasswordCommand, ChangePasswordCommandData } from '../../core/fea
 import { GetUserLibraryQuery } from '../../core/feature/catalog/query/get.user.library.query';
 import { CreateGameLaunchTicketCommand, CreateGameLaunchTicketCommandData } from '../../core/feature/game/command/create.game.launch.ticket.command';
 import { RevalidateGamePaymentAttemptCommand } from '../../core/feature/game/command/revalidate.game.payment.attempt.command';
-import { GamePaymentAttemptRepository } from '../../core/feature/game/repository/game.payment.attempt.repository';
+import { GetUserCheckoutStatusQuery } from '../../core/feature/game/query/get.user.checkout.status.query';
+import { GetUserPaymentAttemptListQuery } from '../../core/feature/game/query/get.user.payment.attempt.list.query';
 import { UpdateUserCommand, UpdateUserCommandData } from '../../core/feature/user/command/update.user.command';
 import { User } from '../../core/feature/user/model/user.entity';
 import { GetUserQuery, GetUserQueryData } from '../../core/feature/user/query/get.user.query';
@@ -57,7 +59,8 @@ export class UserController {
 		private readonly changePasswordCommand: ChangePasswordCommand,
 		private readonly getUserQuery: GetUserQuery,
 		private readonly getUserLibraryQuery: GetUserLibraryQuery,
-		private readonly gamePaymentAttemptRepository: GamePaymentAttemptRepository,
+		private readonly getUserCheckoutStatusQuery: GetUserCheckoutStatusQuery,
+		private readonly getUserPaymentAttemptListQuery: GetUserPaymentAttemptListQuery,
 		private readonly revalidateGamePaymentAttemptCommand: RevalidateGamePaymentAttemptCommand,
 		private readonly createGameLaunchTicketCommand: CreateGameLaunchTicketCommand,
 		private readonly updateUserCommand: UpdateUserCommand,
@@ -74,7 +77,7 @@ export class UserController {
 		@Query('view') view?: string,
 	): Promise<UserLibraryResponseDto> {
 		return UserLibraryResponseDto.fromQueryResult(
-			await this.getUserLibraryQuery.execute(session.user.id, scope === 'section'),
+			await this.getUserLibraryQuery.execute(session.user.id, scope === 'section', undefined, view === 'summary'),
 			view === 'summary',
 		);
 	}
@@ -95,6 +98,26 @@ export class UserController {
 	@HttpCode(HttpStatus.CREATED)
 	@Header('Cache-Control', 'no-store')
 	@ApiCreatedResponse({ type: GameLaunchResponseDto })
+	@ApiConflictResponse({
+		description: 'The current agreement requires acceptance before launch.',
+		schema: {
+			type: 'object',
+			required: ['code', 'agreement'],
+			properties: {
+				code: { type: 'string', enum: ['agreement_required'] },
+				agreement: {
+					type: 'object',
+					required: ['id', 'title', 'version', 'documentUrl'],
+					properties: {
+						id: { type: 'string', format: 'uuid' },
+						title: { type: 'string' },
+						version: { type: 'string' },
+						documentUrl: { type: 'string', format: 'uri' },
+					},
+				},
+			},
+		},
+	})
 	async launchGame(
 		@AuthSession() session: AuthSessionData,
 		@Param('licenseId', ParseUUIDPipe) licenseId: string,
@@ -140,11 +163,11 @@ export class UserController {
 		@AuthSession() session: AuthSessionData,
 		@Query('checkoutSessionId') checkoutSessionId: string,
 	): Promise<GameCheckoutStatusResponseDto> {
-		const attempt = await this.gamePaymentAttemptRepository.findByCheckoutSessionIdAndUser(checkoutSessionId, session.user.id);
-		if (!attempt) {
+		const result = await this.getUserCheckoutStatusQuery.execute(checkoutSessionId, session.user.id);
+		if (!result) {
 			throw new NotFoundException('Checkout session not found');
 		}
-		return { status: attempt.status };
+		return result;
 	}
 
 	@Get('payment-attempts')
@@ -154,7 +177,7 @@ export class UserController {
 		@AuthSession() session: AuthSessionData,
 		@Query('scope') scope?: string,
 	): Promise<UserPaymentAttemptListResponseDto> {
-		const attemptList = await this.gamePaymentAttemptRepository.findAllByUserId(session.user.id, scope === 'section');
+		const attemptList = await this.getUserPaymentAttemptListQuery.execute(session.user.id, scope === 'section');
 		return { itemList: attemptList.map(UserPaymentAttemptResponseDto.fromEntity) };
 	}
 

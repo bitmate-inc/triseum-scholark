@@ -1,3 +1,4 @@
+import type { Opt } from '@mikro-orm/core';
 import {
 	Entity,
 	ManyToOne,
@@ -6,6 +7,7 @@ import {
 	Unique,
 } from '@mikro-orm/decorators/legacy';
 
+import type { GameProgressStructure } from '../../game/model/game.progress.structure';
 import { User } from '../../user/model/user.entity';
 import { SectionGameListing } from './section.game.listing.entity';
 
@@ -41,6 +43,18 @@ export class SectionGameGradingRule {
 
 	@ManyToOne(() => User, { deleteRule: 'restrict' })
 	createdBy!: User;
+
+	@Property({ type: 'integer', default: 1 })
+	revision: number & Opt = 1;
+
+	@ManyToOne(() => User, { deleteRule: 'restrict', nullable: true })
+	updatedBy?: User;
+
+	@Property({ type: 'datetime', nullable: true })
+	updatedAt?: Date;
+
+	@Property({ type: 'json', nullable: true })
+	progressStructure?: GameProgressStructure;
 
 	@Property({ type: 'json' })
 	config!: SectionGameGradingRuleConfig;

@@ -37,12 +37,15 @@ export class ImportTriseumCli extends CommandRunner {
 		const uri = process.env.TRISEUM_READONLY_DATABASE_URL;
 		if (!uri || !process.env.MIKRO_ORM_DATABASE_URL) throw new Error('Set TRISEUM_READONLY_DATABASE_URL and MIKRO_ORM_DATABASE_URL');
 		const manifest: ImportManifest = options.manifest ? JSON.parse(await readFile(options.manifest, 'utf8')) : {};
+		const startedAt = Date.now();
+		const source = await readTriseumSource(uri, options.only);
+		const sourceReadMs = Date.now() - startedAt;
 		const orm = await MikroORM.init({ ...createConfig(), preferTs: true, dynamicImportProvider: async (specifier) => loadEntity(specifier.startsWith('file:') ? fileURLToPath(specifier) : specifier) });
 		try {
 			const report = await orm.em.fork().transactional((em) =>
-				new TriseumImporter(em, manifest, options.apply === true).run(() => readTriseumSource(uri, options.only), options.only),
+				new TriseumImporter(em, manifest, options.apply === true).run(source, options.only),
 			);
-			process.stdout.write(JSON.stringify(report, null, 2) + '\n');
+			process.stdout.write(JSON.stringify({ ...report, sourceReadMs, totalMs: Date.now() - startedAt }, null, 2) + '\n');
 		} finally {
 			await orm.close();
 		}

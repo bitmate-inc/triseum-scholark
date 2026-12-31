@@ -18,8 +18,8 @@ import { MikroOrmUnitOfWork } from '../../../../../lib/database/mikro.orm.unit.o
 import { MailerClient } from '../../../infrastructure/nodemailer/nodemailer.module';
 import { RedisClient } from '../../../infrastructure/redis/redis.module';
 import { GameAcquisitionEventActorType } from '../../game/model/game.acquisition.event.entity';
-import { isGameVersionSupported } from '../../game/model/game.version.entity';
 import { digestAcquisitionCode, digestAcquisitionRecipient } from '../model/acquisition.code.util';
+import { getSectionListingAvailability } from '../model/section.game.availability';
 import { SectionGameListingDesignatedPayor } from '../model/section.game.listing.entity';
 import { AcquisitionCodeRepository } from '../repository/acquisition.code.repository';
 import { InstructorUserRepository } from '../repository/instructor.user.repository';
@@ -59,8 +59,7 @@ export class EmailSectionAcquisitionLinkCommand {
 		const listing = link && await this.listings.findForInstructor(input.listingId, input.sectionId, link.instructor.id!);
 		if (!listing) throw new NotFoundException('Section game listing not found.');
 		const now = new Date();
-		if (listing.revisionOf || !listing.canBeAcquired(now) || !isGameVersionSupported(listing.gameVersion, now)
-			|| (listing.customization && !listing.customization.isPublished(now))) {
+		if (getSectionListingAvailability(listing, now).state !== 'live') {
 			throw new BadRequestException('The section game is not open for acquisitions.');
 		}
 
@@ -106,7 +105,7 @@ export class EmailSectionAcquisitionLinkCommand {
 		await this.unitOfWork.transactional(async () => {
 			const invitation = await this.codes.findForRedemption(digestAcquisitionCode(code));
 			const locked = invitation?.id && await this.codes.findForRevocation(invitation.id);
-			if (locked) {
+			if (locked && !locked.revokedAt && !await this.codes.hasRedemption(locked)) {
 				locked.revokedAt = new Date();
 				await this.codes.save(locked);
 			}

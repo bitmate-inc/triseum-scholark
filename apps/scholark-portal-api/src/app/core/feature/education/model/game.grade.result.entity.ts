@@ -48,6 +48,9 @@ export class GameGradeResult {
 	@ManyToOne(() => SectionGameGradingRule, { deleteRule: 'restrict' })
 	gradingRule!: SectionGameGradingRule;
 
+	@Property({ type: 'integer', default: 1 })
+	ruleRevision: number & Opt = 1;
+
 	@ManyToOne(() => GameProgressSnapshot, { deleteRule: 'restrict', nullable: true })
 	progressSnapshot?: GameProgressSnapshot;
 

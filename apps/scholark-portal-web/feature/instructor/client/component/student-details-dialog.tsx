@@ -88,7 +88,7 @@ export function StudentDetailsDialog({ listing, sectionId, student, studentName 
 									? t(section.percentage === 100 ? "levelWon" : "levelNotWon")
 									: library("gradeSectionValue", { points: formatNumber(section.points, locale), pointsPossible: formatNumber(section.pointsPossible, locale), percentage: formatNumber(section.percentage, locale) })}</span></li>)}</ul></div> : null}
 							</>
-						) : <p>{details.isFetching ? t("loadingStudentDetails") : details.isError ? t("gradeUnavailable") : fullListing?.isGradeCalculationPending ? t("gradingCalculating") : gradingRule ? t("gradePending") : t("gradingRuleMissing")}</p>}
+						) : <p>{details.isFetching ? t("loadingStudentDetails") : details.isError ? t("gradeUnavailable") : fullStudent?.gradeCalculationState === "needs_review" ? t("reviewGrade") : fullListing?.isGradeCalculationPending ? t("gradingCalculating") : gradingRule ? t("gradePending") : t("gradingRuleMissing")}</p>}
 					</section>
 				</div>
 			</Modal>}

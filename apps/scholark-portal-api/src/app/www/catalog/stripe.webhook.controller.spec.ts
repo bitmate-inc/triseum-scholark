@@ -6,7 +6,7 @@ describe(StripeWebhookController.name, () => {
 		const processCommand = { execute: jest.fn().mockRejectedValue(failure) };
 		const controller = new StripeWebhookController(processCommand as never);
 
-		await expect(controller.processWebhook({ rawBody: Buffer.from('{}') } as never, 'signature'))
+		await expect(controller.processWebhook({ body: Buffer.from('{}') } as never, 'signature'))
 			.rejects.toBe(failure);
 		expect(processCommand.execute).toHaveBeenCalledWith(Buffer.from('{}'), 'signature');
 	});

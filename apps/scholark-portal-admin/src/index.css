@@ -167,7 +167,7 @@ h1 { margin: 0; font-size: 25px; font-weight: 650; line-height: 1.2; }
 .billing-state { display: inline-flex; width: fit-content; max-width: 100%; align-items: center; padding: 3px 7px; border-radius: 4px; color: #526157; background: #eef1ed; font-size: 12px; font-weight: 650; text-transform: capitalize; }
 .billing-state-user_paid, .billing-state-fulfilled, .billing-state-active { color: #306b4e; background: #e8f3eb; }
 .billing-state-institution_funded, .billing-state-pending, .billing-state-scheduled { color: #476578; background: #edf2f5; }
-.billing-state-failed, .billing-state-expired { color: #895a49; background: #f7ece8; }
+.billing-state-failed, .billing-state-expired, .billing-state-reconciliation_required { color: #895a49; background: #f7ece8; }
 .status-pending { color: #895a33; background: #f7eee1; }
 .game-publisher-link { overflow: hidden; color: var(--forest); font-size: 10px; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
 .game-publisher-link:hover { text-decoration: underline; }
@@ -1320,6 +1320,7 @@ body:has(.mobile-navigation[open]) { overflow: hidden; }
 .acquisition-table-cell code, .acquisition-admin-page h1 code { overflow-wrap: anywhere; }
 .acquisition-status { display: inline-flex; width: fit-content; padding: 3px 7px; border-radius: 4px; color: var(--muted); background: #f0f3f0; font-size: 12px; font-weight: 650; text-transform: capitalize; }
 .acquisition-status.is-active { color: var(--forest-dark); background: var(--mint); }
+.acquisition-status.is-used { color: #30517b; background: #e7effb; }
 .acquisition-status.is-expired { color: #703b1d; background: #f8edda; }
 .acquisition-status.is-revoked { color: #8d342b; background: #f9e9e6; }
 .acquisition-overview { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 12px; }

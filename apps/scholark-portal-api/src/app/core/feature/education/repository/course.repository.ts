@@ -1,4 +1,4 @@
-import { EntityRepository } from '@mikro-orm/core';
+import { EntityRepository, LockMode } from '@mikro-orm/core';
 import { InjectRepository } from '@mikro-orm/nestjs';
 import { Injectable } from '@nestjs/common';
 
@@ -15,6 +15,15 @@ export class CourseRepository extends MikroOrmEntityRepository<Course> {
 		transactionContext: MikroOrmTransactionContext,
 	) {
 		super(Course, repository, transactionContext);
+	}
+
+	// Serialize assignments with course edits, acquiring multiple locks in ID order.
+	findForSectionAssignment(idList: string[]): Promise<Course[]> {
+		return this.repository.find({ id: { $in: idList } }, {
+			lockMode: LockMode.PESSIMISTIC_WRITE,
+			orderBy: { id: 'ASC' },
+			refresh: true,
+		});
 	}
 
 	countActiveByInstitution(institutionId: string): Promise<number> {

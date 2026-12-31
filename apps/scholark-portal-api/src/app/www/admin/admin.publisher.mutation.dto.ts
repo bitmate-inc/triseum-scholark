@@ -37,7 +37,7 @@ export class CreateAdminPublisherRequestDto {
 export class UpdateAdminPublisherRequestDto {
 
 	@ApiPropertyOptional({ maxLength: 160, minLength: 1 })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsString()
 	@MinLength(1)
 	@MaxLength(160)
@@ -45,14 +45,14 @@ export class UpdateAdminPublisherRequestDto {
 	name?: string;
 
 	@ApiPropertyOptional({ maxLength: 160, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsString()
 	@MaxLength(160)
 	@Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
 	slug?: string;
 
 	@ApiPropertyOptional({ format: 'uri', maxLength: 2048 })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@ValidateIf((_object, value) => value !== '')
 	@IsString()
 	@MaxLength(2048)

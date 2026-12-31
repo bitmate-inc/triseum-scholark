@@ -7,11 +7,12 @@ import {
 	IsOptional,
 	IsUUID,
 	Min,
+	ValidateIf,
 	ValidateNested,
 } from 'class-validator';
 
 import { SectionGameListingDesignatedPayor } from '../../core/feature/education/model/section.game.listing.entity';
-import { AdminGameListingPriceRequestDto } from './admin.game-listing.mutation.dto';
+import { AdminGameListingPriceRequestDto, AdminStudentGameListingPriceRequestDto } from './admin.game-listing.mutation.dto';
 
 export class CreateAdminSectionGameListingRequestDto {
 
@@ -32,11 +33,11 @@ export class CreateAdminSectionGameListingRequestDto {
 	@IsEnum(SectionGameListingDesignatedPayor)
 	designatedPayor!: SectionGameListingDesignatedPayor;
 
-	@ApiPropertyOptional({ type: AdminGameListingPriceRequestDto })
+	@ApiPropertyOptional({ type: AdminStudentGameListingPriceRequestDto })
 	@IsOptional()
 	@ValidateNested()
-	@Type(() => AdminGameListingPriceRequestDto)
-	price?: AdminGameListingPriceRequestDto;
+	@Type(() => AdminStudentGameListingPriceRequestDto)
+	price?: AdminStudentGameListingPriceRequestDto;
 
 	@ApiPropertyOptional({ type: AdminGameListingPriceRequestDto })
 	@IsOptional()
@@ -90,36 +91,36 @@ export class CreateAdminSectionGameListingRequestDto {
 export class UpdateAdminSectionGameListingRequestDto {
 
 	@ApiPropertyOptional({ minimum: 0 })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsInt()
 	@Min(0)
 	expectedRevision?: number;
 
 	@ApiPropertyOptional({ format: 'uuid' })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsUUID()
 	sectionId?: string;
 
 	@ApiPropertyOptional({ format: 'uuid' })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsUUID()
 	courseId?: string;
 
 	@ApiPropertyOptional({ format: 'uuid' })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsUUID()
 	gameVersionId?: string;
 
 	@ApiPropertyOptional({ enum: SectionGameListingDesignatedPayor })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsEnum(SectionGameListingDesignatedPayor)
 	designatedPayor?: SectionGameListingDesignatedPayor;
 
-	@ApiPropertyOptional({ type: AdminGameListingPriceRequestDto, nullable: true })
+	@ApiPropertyOptional({ type: AdminStudentGameListingPriceRequestDto, nullable: true })
 	@IsOptional()
 	@ValidateNested()
-	@Type(() => AdminGameListingPriceRequestDto)
-	price?: AdminGameListingPriceRequestDto | null;
+	@Type(() => AdminStudentGameListingPriceRequestDto)
+	price?: AdminStudentGameListingPriceRequestDto | null;
 
 	@ApiPropertyOptional({ type: AdminGameListingPriceRequestDto, nullable: true })
 	@IsOptional()
@@ -156,12 +157,12 @@ export class UpdateAdminSectionGameListingRequestDto {
 	customizationId?: string | null;
 
 	@ApiPropertyOptional({ format: 'date-time' })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsDateString()
 	startAt?: string;
 
 	@ApiPropertyOptional({ format: 'date-time' })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsDateString()
 	endAt?: string;
 

@@ -6,6 +6,7 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { SwaggerModule } from '@nestjs/swagger';
 import type { RedisClientType } from '@redis/client';
 import { RedisStore } from 'connect-redis';
+import type { ErrorRequestHandler } from 'express';
 import session from 'express-session';
 import passport from 'passport';
 
@@ -39,12 +40,23 @@ export async function configureApp(app: NestExpressApplication): Promise<void> {
 	}));
 	app.use(passport.initialize({ userProperty: REQUEST_AUTH_PROPERTY }));
 	app.use(passport.session());
-	app.useBodyParser('json', { limit: '50mb' });
+	// Verify the exact webhook bytes. Ordinary JSON requests need only the parsed object.
+	app.useBodyParser('raw', {
+		limit: '1mb',
+		type: request => request.method === 'POST' && request.url?.split('?')[0] === '/api/v1/stripe/webhook',
+	});
+	// Allow the 1 MiB game state plus its request envelope.
+	app.useBodyParser('json', { limit: '2mb' });
 	app.useBodyParser('urlencoded', { extended: false });
 	app.useBodyParser('text', {
 		limit: '5mb',
 		type: ['application/xml', 'text/xml'],
 	});
+	const handlePayloadLimit: ErrorRequestHandler = (error, _request, response, next) => {
+		if (error?.type !== 'entity.too.large') return next(error);
+		response.status(413).json({ statusCode: 413, message: 'Request body exceeds the allowed size.' });
+	};
+	app.use(handlePayloadLimit);
 	app.set(
 		'trust proxy',
 		server.server.trustProxy,
@@ -72,7 +84,7 @@ export async function configureApp(app: NestExpressApplication): Promise<void> {
 
 export async function bootstrap(): Promise<void> {
 	const app = await NestFactory.create<NestExpressApplication>(WwwModule, {
-		rawBody: true,
+		bodyParser: false,
 	});
   
 	await configureApp(app);

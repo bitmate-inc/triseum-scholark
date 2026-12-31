@@ -30,7 +30,6 @@ describe(GameInteractionService.name, () => {
 		const sessionService = { authorizeGameSession: jest.fn().mockResolvedValue(license) };
 		const progressRepository = { findOneBy: jest.fn(), replace: jest.fn(async (data: unknown) => data) };
 		const service = new GameInteractionService(
-			eventRepository as never,
 			stateRepository as never,
 			sessionService as unknown as GameLaunchSessionService,
 			new SaveGameProgressCommand(
@@ -38,6 +37,7 @@ describe(GameInteractionService.name, () => {
 				{ transactional: async (work: () => Promise<void>) => work() } as never,
 				{} as never,
 				{ findOneBy: jest.fn().mockResolvedValue({ isActive: () => true }) } as never,
+				eventRepository as never,
 			),
 			{} as never,
 		);
@@ -69,7 +69,6 @@ describe(GameInteractionService.name, () => {
 		const sessionService = { authorizeGameSession: jest.fn().mockResolvedValue(license) };
 		const progressRepository = { findOneBy: jest.fn(), replace: jest.fn(async (data: unknown) => data) };
 		const service = new GameInteractionService(
-			eventRepository as never,
 			stateRepository as never,
 			sessionService as unknown as GameLaunchSessionService,
 			new SaveGameProgressCommand(
@@ -77,6 +76,7 @@ describe(GameInteractionService.name, () => {
 				{ transactional: async (work: () => Promise<void>) => work() } as never,
 				{} as never,
 				{ findOneBy: jest.fn().mockResolvedValue({ isActive: () => true }) } as never,
+				eventRepository as never,
 			),
 			{} as never,
 		);
@@ -98,7 +98,6 @@ describe(GameInteractionService.name, () => {
 		const sessionService = { authorizeGameSession: jest.fn().mockResolvedValue(license) };
 		const progressRepository = { findOneBy: jest.fn(), replace: jest.fn(async (data: unknown) => data) };
 		const service = new GameInteractionService(
-			eventRepository as never,
 			stateRepository as never,
 			sessionService as unknown as GameLaunchSessionService,
 			new SaveGameProgressCommand(
@@ -106,6 +105,7 @@ describe(GameInteractionService.name, () => {
 				{ transactional: async (work: () => Promise<void>) => work() } as never,
 				{} as never,
 				{ findOneBy: jest.fn().mockResolvedValue({ isActive: () => true }) } as never,
+				eventRepository as never,
 			),
 			{} as never,
 		);
@@ -132,6 +132,7 @@ describe(GameInteractionService.name, () => {
 	});
 
 	it('keeps wins and the best eligible power score when a different save reports progress', async () => {
+		const eventRepository = { record: jest.fn() };
 		const level = { sectionIndex: '0', completed: true, metrics: { powerScore: 600 } };
 		const otherLevel = { sectionIndex: '1', completed: true, metrics: { powerScore: -10 } };
 		const license = {
@@ -151,13 +152,13 @@ describe(GameInteractionService.name, () => {
 		};
 		const service = new GameInteractionService(
 			{} as never,
-			{} as never,
 			{ authorizeGameSession: jest.fn().mockResolvedValue(license) } as never,
 			new SaveGameProgressCommand(
 				progressRepository as never,
 				{ transactional: async (work: () => Promise<unknown>) => work() } as never,
 				{} as never,
 				{ findOneBy: jest.fn().mockResolvedValue({ isActive: () => true }) } as never,
+				eventRepository as never,
 			),
 			{} as never,
 		);
@@ -201,7 +202,6 @@ describe(GameInteractionService.name, () => {
 			record: jest.fn(async ({ eventId }: { eventId: string }) => { recorded.add(eventId); }),
 		};
 		const service = new GameInteractionService(
-			eventRepository as never,
 			{} as never,
 			{ authorizeGameSession: jest.fn().mockResolvedValue(license) } as never,
 			new SaveGameProgressCommand(
@@ -209,6 +209,7 @@ describe(GameInteractionService.name, () => {
 				{ transactional: async (work: () => Promise<unknown>) => work() } as never,
 				{} as never,
 				{ findOneBy: jest.fn().mockResolvedValue({ isActive: () => true }) } as never,
+				eventRepository as never,
 			),
 			{} as never,
 		);
@@ -235,7 +236,6 @@ describe(GameInteractionService.name, () => {
 		const stateRepository = { findOneBy: jest.fn().mockResolvedValue({ savedAt }), replace: jest.fn() };
 		const license = { id: 'license-id', gameVersion: { id: 'version-id' } };
 		const service = new GameInteractionService(
-			{} as never,
 			stateRepository as never,
 			{ authorizeGameSession: jest.fn().mockResolvedValue(license) } as never,
 			{} as never,
@@ -260,7 +260,6 @@ describe(GameInteractionService.name, () => {
 		const sessionService = { authorizeGameSession: jest.fn().mockResolvedValue(license) };
 		const progressRepository = { findOneBy: jest.fn(), replace: jest.fn(async (data: unknown) => data) };
 		const service = new GameInteractionService(
-			eventRepository as never,
 			stateRepository as never,
 			sessionService as unknown as GameLaunchSessionService,
 			new SaveGameProgressCommand(
@@ -268,6 +267,7 @@ describe(GameInteractionService.name, () => {
 				{ transactional: async (work: () => Promise<void>) => work() } as never,
 				{} as never,
 				{ findOneBy: jest.fn().mockResolvedValue({ isActive: () => true }) } as never,
+				eventRepository as never,
 			),
 			{} as never,
 		);
@@ -296,7 +296,6 @@ describe(GameInteractionService.name, () => {
 		const sessionService = { authorizeGameSession: jest.fn().mockResolvedValue(license) };
 		const progressRepository = { findOneBy: jest.fn(), replace: jest.fn(async (data: unknown) => data) };
 		const service = new GameInteractionService(
-			eventRepository as never,
 			stateRepository as never,
 			sessionService as unknown as GameLaunchSessionService,
 			new SaveGameProgressCommand(
@@ -304,6 +303,7 @@ describe(GameInteractionService.name, () => {
 				{ transactional: async (work: () => Promise<void>) => work() } as never,
 				{} as never,
 				{ findOneBy: jest.fn().mockResolvedValue({ isActive: () => true }) } as never,
+				eventRepository as never,
 			),
 			{} as never,
 		);

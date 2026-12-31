@@ -1,21 +1,24 @@
 import type Stripe from 'stripe';
 
+import { StripeCheckoutGateway } from '../../../infrastructure/stripe/stripe.checkout.gateway';
 import { GamePaymentAttemptStatus } from '../model/game.payment.attempt.entity';
 import {
 	CreateGameCheckoutCommand,
 	CreateGameCheckoutCommandData,
 	CreateSectionGameListingCheckoutCommandData
 } from './create.game.checkout.command';
+import { ReconcileGamePaymentCommand } from './reconcile.game.payment.command';
 
 function createContext(purchaseType: 'public' | 'section', sessionOverrides: Partial<Stripe.Checkout.Session> = {}, licenseEndAt?: Date) {
 	const user = { id: '00000000-0000-4000-8000-000000000001' };
 	const game = {
 		id: '00000000-0000-4000-8000-000000000002',
 		isPublished: jest.fn().mockReturnValue(true),
+		publishedAt: new Date(Date.now() - 1000),
 		slug: 'test-game',
 		title: 'Test Game',
 	};
-	const gameVersion = { game, id: '00000000-0000-4000-8000-000000000007', isPublished: jest.fn().mockReturnValue(true) };
+	const gameVersion = { game, publishedAt: game.publishedAt, runUrl: 'https://games.test', id: '00000000-0000-4000-8000-000000000007', isPublished: jest.fn().mockReturnValue(true) };
 	const priceGroup = {
 		id: '00000000-0000-4000-8000-000000000008',
 		languageList: { getItems: () => [{ language: 'en' }] },
@@ -25,11 +28,13 @@ function createContext(purchaseType: 'public' | 'section', sessionOverrides: Par
 		canBeAcquired: jest.fn().mockReturnValue(true),
 		gameVersion,
 		id: '00000000-0000-4000-8000-000000000003',
-		endAt: new Date('2024-12-31T00:00:00.000Z'),
+		endAt: new Date(Date.now() + 86400000),
 		priceGroupList: { getItems: () => [priceGroup] },
 		publishedAt: new Date(Date.now() - 1000),
 	};
 	const sectionGameListing = {
+		publishedAt: game.publishedAt,
+		endAt: publicListing.endAt,
 		canBeAcquired: jest.fn().mockReturnValue(true),
 		customization: undefined,
 		designatedPayor: 'student',
@@ -72,19 +77,29 @@ function createContext(purchaseType: 'public' | 'section', sessionOverrides: Par
 		...sessionOverrides,
 	} as Stripe.Checkout.Session;
 	const paymentAttemptRepository = {
-		findPendingByUserAndPublicListing: jest.fn().mockResolvedValue(purchaseType === 'public' ? attempt : undefined),
-		findPendingByUserAndSectionGameListing: jest.fn().mockResolvedValue(purchaseType === 'section' ? attempt : undefined),
-		findById: jest.fn().mockResolvedValue(undefined),
-		markPendingAsFailed: jest.fn().mockResolvedValue(true),
+		findUnresolvedByUserAndPublicListing: jest.fn().mockResolvedValue(purchaseType === 'public' ? attempt : undefined),
+		findUnresolvedByUserAndSectionGameListing: jest.fn().mockResolvedValue(purchaseType === 'section' ? attempt : undefined),
+		findByIdForUpdate: jest.fn().mockResolvedValue(attempt),
+		markUnlinkedAttemptAsFailed: jest.fn(),
 		save: jest.fn().mockImplementation(async (entity) => {
-			if (!entity.id) entity.id = '00000000-0000-4000-8000-000000000006';
+			if (!entity.id) {
+				entity.id = '00000000-0000-4000-8000-000000000006';
+				paymentAttemptRepository.findByIdForUpdate.mockResolvedValue(entity);
+			}
 			return entity;
 		}),
 	};
 	const stripe = {
 		checkout: {
 			sessions: {
-				create: jest.fn().mockResolvedValue({ id: 'cs_test_new', url: 'https://checkout.stripe.test/new' }),
+				create: jest.fn().mockImplementation(async (params) => ({
+					...checkoutSession,
+					amount_total: params.line_items[0].price_data.unit_amount,
+					id: 'cs_test_new',
+					metadata: params.metadata,
+					status: 'open',
+					url: 'https://checkout.stripe.test/new',
+				})),
 				retrieve: jest.fn().mockResolvedValue(checkoutSession),
 			},
 		},
@@ -93,12 +108,31 @@ function createContext(purchaseType: 'public' | 'section', sessionOverrides: Par
 	const fulfillGamePaymentCommand = {
 		execute: jest.fn().mockImplementation(async () => {
 			attempt.status = GamePaymentAttemptStatus.FULFILLED;
+			return attempt.status;
 		}),
 	};
 	const redisClient = {
 		eval: jest.fn().mockResolvedValue(1),
 		set: jest.fn().mockResolvedValue('OK'),
 	};
+	const checkout = new StripeCheckoutGateway(stripe as unknown as Stripe);
+	let transactionActive = false;
+	const unitOfWork = {
+		transactional: async (work: () => Promise<unknown>) => {
+			transactionActive = true;
+			try {
+				return await work();
+			} finally {
+				transactionActive = false;
+			}
+		},
+	};
+	const reconcile = new ReconcileGamePaymentCommand(
+		checkout,
+		paymentAttemptRepository as never,
+		fulfillGamePaymentCommand as never,
+		unitOfWork as never,
+	);
 	const command = new CreateGameCheckoutCommand(
 		{ validate: jest.fn().mockResolvedValue(undefined) } as never,
 		{ findForAcquisition: jest.fn().mockResolvedValue(publicListing) } as never,
@@ -109,14 +143,16 @@ function createContext(purchaseType: 'public' | 'section', sessionOverrides: Par
 		{ findOneBy: jest.fn().mockResolvedValue(user) } as never,
 		paymentAttemptRepository as never,
 		{ findForAcquisition: jest.fn().mockResolvedValue(sectionGameListing) } as never,
-		stripe as unknown as Stripe,
+		checkout,
 		redisClient as never,
 		{ portalUrl: 'https://portal.example.test' } as never,
-		fulfillGamePaymentCommand as never,
-		{ transactional: (work: () => Promise<unknown>) => work() } as never,
+		reconcile,
+		unitOfWork as never,
 	);
 
 	return {
+		transactionActive: () => transactionActive,
+		checkoutSession,
 		attempt,
 		sectionGameListing,
 		command,
@@ -177,13 +213,13 @@ describe(CreateGameCheckoutCommand.name, () => {
 			`checkout-retry:${context.attempt.id}`,
 			'revalidation',
 		);
-		expect(result.checkoutUrl).toBe('https://portal.example.test/library');
+		expect(result.checkoutUrl).toBe(`https://portal.example.test/billing?attemptId=${context.attempt.id}`);
 		expect(context.stripe.checkout.sessions.create).not.toHaveBeenCalled();
 	});
 
 	it('snapshots the public listing end date on a new payment attempt', async () => {
 		const context = createContext('public');
-		(context.paymentAttemptRepository.findPendingByUserAndPublicListing as jest.Mock).mockResolvedValue(undefined);
+		(context.paymentAttemptRepository.findUnresolvedByUserAndPublicListing as jest.Mock).mockResolvedValue(undefined);
 
 		await context.command.createGameCheckout(CreateGameCheckoutCommandData.create({
 			language: 'en',
@@ -200,7 +236,7 @@ describe(CreateGameCheckoutCommand.name, () => {
 	it('snapshots the fixed license end date on a new section checkout', async () => {
 		const licenseEndAt = new Date(Date.now() + 86_400_000);
 		const context = createContext('section', {}, licenseEndAt);
-		context.paymentAttemptRepository.findPendingByUserAndSectionGameListing.mockResolvedValue(undefined);
+		context.paymentAttemptRepository.findUnresolvedByUserAndSectionGameListing.mockResolvedValue(undefined);
 
 		await context.command.createSectionGameListingCheckout(CreateSectionGameListingCheckoutCommandData.create({
 			sectionGameListingId: context.sectionGameListing.id,
@@ -229,6 +265,7 @@ describe(CreateGameCheckoutCommand.name, () => {
 
 	it('marks an expired attempt failed before creating a replacement attempt', async () => {
 		const context = createContext('public', { status: 'expired' });
+		context.paymentAttemptRepository.findUnresolvedByUserAndPublicListing.mockResolvedValueOnce(context.attempt).mockResolvedValue(undefined);
 
 		const result = await context.command.createGameCheckout(CreateGameCheckoutCommandData.create({
 			language: 'en',
@@ -236,8 +273,8 @@ describe(CreateGameCheckoutCommand.name, () => {
 			userId: context.user.id,
 		}));
 
-		expect(context.paymentAttemptRepository.markPendingAsFailed).toHaveBeenCalledWith(context.attempt.id, 'cs_test_existing');
-		expect(context.paymentAttemptRepository.save).toHaveBeenCalledTimes(2);
+		expect(context.attempt.status).toBe(GamePaymentAttemptStatus.FAILED);
+		expect(context.paymentAttemptRepository.save).toHaveBeenCalledTimes(3);
 		expect(context.stripe.checkout.sessions.create).toHaveBeenCalledWith(
 			expect.any(Object),
 			expect.objectContaining({ idempotencyKey: 'scholark-checkout:00000000-0000-4000-8000-000000000006' }),
@@ -247,8 +284,7 @@ describe(CreateGameCheckoutCommand.name, () => {
 
 	it('does not create a replacement if a concurrent webhook fulfilled the expired attempt', async () => {
 		const context = createContext('public', { status: 'expired' });
-		context.paymentAttemptRepository.markPendingAsFailed.mockResolvedValue(false);
-		context.paymentAttemptRepository.findById.mockResolvedValue({ status: GamePaymentAttemptStatus.FULFILLED });
+		context.paymentAttemptRepository.findByIdForUpdate.mockResolvedValue({ ...context.attempt, status: GamePaymentAttemptStatus.FULFILLED });
 
 		const result = await context.command.createGameCheckout(CreateGameCheckoutCommandData.create({
 			language: 'en',
@@ -256,7 +292,7 @@ describe(CreateGameCheckoutCommand.name, () => {
 			userId: context.user.id,
 		}));
 
-		expect(result.checkoutUrl).toBe('https://portal.example.test/library');
+		expect(result.checkoutUrl).toBe(`https://portal.example.test/billing?attemptId=${context.attempt.id}`);
 		expect(context.stripe.checkout.sessions.create).not.toHaveBeenCalled();
 		expect(context.paymentAttemptRepository.save).not.toHaveBeenCalled();
 	});
@@ -270,6 +306,6 @@ describe(CreateGameCheckoutCommand.name, () => {
 			publicListingId: context.publicListing.id,
 			userId: context.user.id,
 		}))).rejects.toMatchObject({ status: 429 });
-		expect(context.paymentAttemptRepository.findPendingByUserAndPublicListing).not.toHaveBeenCalled();
+		expect(context.paymentAttemptRepository.findUnresolvedByUserAndPublicListing).not.toHaveBeenCalled();
 	});
 });

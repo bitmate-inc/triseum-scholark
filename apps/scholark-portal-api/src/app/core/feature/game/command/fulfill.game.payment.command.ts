@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import type Stripe from 'stripe';
 
 import { MikroOrmUnitOfWork } from '../../../../../lib/database/mikro.orm.unit.of.work';
@@ -7,6 +7,11 @@ import {
 	GameAcquisitionEventActorType,
 	GameAcquisitionEventType,
 } from '../model/game.acquisition.event.entity';
+import {
+	assertCheckoutMatchesAttempt,
+	checkoutPaymentIntentId,
+	isCheckoutPaid
+} from '../model/game.checkout.session';
 import { GamePaymentAttempt, GamePaymentAttemptStatus } from '../model/game.payment.attempt.entity';
 import { GameAcquisitionEventRepository } from '../repository/game.acquisition.event.repository';
 import { GamePaymentAttemptRepository } from '../repository/game.payment.attempt.repository';
@@ -26,6 +31,8 @@ export type GamePaymentFulfillmentSource = 'webhook' | 'revalidation';
 @Injectable()
 export class FulfillGamePaymentCommand {
 
+	private readonly logger = new Logger(FulfillGamePaymentCommand.name);
+
 	constructor(
 		private readonly paymentAttemptRepository: GamePaymentAttemptRepository,
 		private readonly acquisitionEventRepository: GameAcquisitionEventRepository,
@@ -38,99 +45,97 @@ export class FulfillGamePaymentCommand {
 		session: Stripe.Checkout.Session,
 		correlationId: string,
 		source: GamePaymentFulfillmentSource,
-	): Promise<void> {
-		if (session.payment_status !== 'paid' || !session.id) {
+	): Promise<GamePaymentAttemptStatus> {
+		if (!isCheckoutPaid(session)) {
 			throw new Error('Stripe Checkout session is not paid');
 		}
 
-		await this.unitOfWork.transactional(async () => {
-			const attemptId = session.metadata?.attemptId;
-			await this.paymentAttemptRepository.lockListingForFulfillment(attemptId, session.id);
-			let attempt: GamePaymentAttempt | undefined;
+		let verifiedAttemptId: string | undefined;
+		try {
+			const status = await this.unitOfWork.transactional(async () => {
+				const attemptId = session.metadata?.attemptId;
+				await this.paymentAttemptRepository.lockListingForFulfillment(attemptId, session.id);
+				const attempt = attemptId
+					? await this.paymentAttemptRepository.findByIdForUpdate(attemptId)
+					: await this.paymentAttemptRepository.findByCheckoutSessionIdForUpdate(session.id);
 
-			if (attemptId) {
-				attempt = await this.paymentAttemptRepository.findByIdForUpdate(attemptId);
-			} else {
-				attempt = await this.paymentAttemptRepository.findByCheckoutSessionIdForUpdate(session.id);
-			}
+				if (!attempt) throw new Error('Payment attempt not found');
+				assertCheckoutMatchesAttempt(session, attempt);
+				if (attempt.status === GamePaymentAttemptStatus.FULFILLED) return attempt.status;
 
-			if (!attempt) {
-				throw new Error('Payment attempt not found');
+				verifiedAttemptId = attempt.id;
+				return this.issueLicense(attempt, session, correlationId, source);
+			});
+			if (status === GamePaymentAttemptStatus.RECONCILIATION_REQUIRED) {
+				this.logger.error(`Paid attempt ${verifiedAttemptId} requires reconciliation`);
 			}
-			if (session.metadata?.attemptId && session.metadata.attemptId !== attempt.id) {
-				throw new Error('Stripe Checkout attempt metadata does not match the payment attempt');
+			return status;
+		} catch (error) {
+			if (verifiedAttemptId) {
+				// The issuance transaction rolled back. Preserve the verified payment for support
+				// and let the webhook retry transient failures.
+				this.logger.error(`Failed to fulfill paid attempt ${verifiedAttemptId}`, error);
+				await this.paymentAttemptRepository.recordFulfillmentFailure(
+					verifiedAttemptId, session.id, checkoutPaymentIntentId(session),
+				);
 			}
-			if (attempt.stripeCheckoutSessionId && attempt.stripeCheckoutSessionId !== session.id) {
-				throw new Error('Stripe Checkout session does not match the payment attempt');
-			}
+			throw error;
+		}
+	}
 
-			const purchaseType = attempt.sectionGameListing ? 'section' : 'public';
-			const metadataMatchesAttempt =
-				(!session.client_reference_id || session.client_reference_id === attempt.user.id)
-				&& (!session.metadata?.userId || session.metadata.userId === attempt.user.id)
-				&& (!session.metadata?.listingId || session.metadata.listingId === (attempt.publicListing?.revisionOf ?? attempt.publicListing?.id ?? attempt.sectionGameListing?.revisionOf ?? attempt.sectionGameListing?.id))
-				&& (!session.metadata?.sectionGameListingId || session.metadata.sectionGameListingId === (attempt.sectionGameListing?.revisionOf ?? attempt.sectionGameListing?.id))
-				&& session.metadata?.purchaseType === purchaseType;
+	private async issueLicense(
+		attempt: GamePaymentAttempt,
+		session: Stripe.Checkout.Session,
+		correlationId: string,
+		source: GamePaymentFulfillmentSource,
+	): Promise<GamePaymentAttemptStatus> {
+		let result: AcquireSectionGameListingCommandResult | AcquirePublicListingCommandResult;
 
-			if (!metadataMatchesAttempt) {
-				throw new Error('Stripe Checkout metadata does not match the payment attempt');
-			}
-			if (session.amount_total !== attempt.price.minorUnitAmount
-				|| session.currency !== attempt.price.currency.toLowerCase()) {
-				throw new Error('Stripe Checkout amount does not match the payment attempt');
-			}
-
-			if (attempt.status === GamePaymentAttemptStatus.FULFILLED) {
-				return;
-			}
-
-			let result: AcquireSectionGameListingCommandResult | AcquirePublicListingCommandResult;
-
-			if (attempt.sectionGameListing) {
-				result = await this.acquireSectionGameListingCommand.execute(AcquireSectionGameListingCommandData.create({
-					sectionGameListingId: attempt.sectionGameListing.id!,
-					paymentAttempt: attempt,
-					userId: attempt.user.id!,
-				}));
-			} else {
-				if (!attempt.publicListing) {
-					throw new Error('Public game listing not found for payment attempt');
-				}
-				result = await this.acquirePublicGameListingCommand.execute(AcquirePublicListingCommandData.create({
-					publicListingId: attempt.publicListing.id!,
-					paymentAttempt: attempt,
-					userId: attempt.user.id!,
-				}));
-			}
-
-			if (result.validationResult) {
-				throw new Error(result.validationResult.toString());
-			}
-			if (!result.acquisition) {
-				throw new Error('Acquisition was not created for the payment attempt');
-			}
-
-			attempt.status = GamePaymentAttemptStatus.FULFILLED;
-			attempt.stripeCheckoutSessionId = session.id;
-			const paymentIntentId = typeof session.payment_intent === 'string' ? session.payment_intent : undefined;
-			attempt.stripePaymentIntentId = paymentIntentId;
-			attempt.fulfilledAt = new Date();
-
-			await this.paymentAttemptRepository.save(attempt);
-			await this.acquisitionEventRepository.save(GameAcquisitionEvent.create({
-				acquisition: result.acquisition,
-				actorType: GameAcquisitionEventActorType.STRIPE,
-				correlationId,
-				eventType: GameAcquisitionEventType.PAYMENT_FULFILLED,
-				metadata: {
-					paymentAttemptId: attempt.id,
-					source,
-					stripeCheckoutSessionId: session.id,
-					stripePaymentIntentId: paymentIntentId,
-				},
-				providerReference: session.id,
+		if (attempt.sectionGameListing) {
+			result = await this.acquireSectionGameListingCommand.execute(AcquireSectionGameListingCommandData.create({
+				sectionGameListingId: attempt.sectionGameListing.id!,
+				paymentAttempt: attempt,
+				userId: attempt.user.id!,
 			}));
-		});
+		} else {
+			if (!attempt.publicListing) {
+				throw new Error('Public game listing not found for payment attempt');
+			}
+			result = await this.acquirePublicGameListingCommand.execute(AcquirePublicListingCommandData.create({
+				publicListingId: attempt.publicListing.id!,
+				paymentAttempt: attempt,
+				userId: attempt.user.id!,
+			}));
+		}
+
+		const paymentIntentId = checkoutPaymentIntentId(session);
+		attempt.stripeCheckoutSessionId = session.id;
+		attempt.stripePaymentIntentId = paymentIntentId;
+		if (result.validationResult || !result.acquisition) {
+			attempt.status = GamePaymentAttemptStatus.RECONCILIATION_REQUIRED;
+			attempt.fulfillmentFailureMessage = result.validationResult?.errorMessage ?? 'Acquisition was not created';
+			await this.paymentAttemptRepository.save(attempt);
+			return attempt.status;
+		}
+
+		attempt.status = GamePaymentAttemptStatus.FULFILLED;
+		attempt.fulfillmentFailureMessage = null;
+		attempt.fulfilledAt = new Date();
+		await this.paymentAttemptRepository.save(attempt);
+		await this.acquisitionEventRepository.save(GameAcquisitionEvent.create({
+			acquisition: result.acquisition,
+			actorType: GameAcquisitionEventActorType.STRIPE,
+			correlationId,
+			eventType: GameAcquisitionEventType.PAYMENT_FULFILLED,
+			metadata: {
+				paymentAttemptId: attempt.id,
+				source,
+				stripeCheckoutSessionId: session.id,
+				stripePaymentIntentId: paymentIntentId,
+			},
+			providerReference: session.id,
+		}));
+		return attempt.status;
 	}
 
 }

@@ -578,7 +578,7 @@ export function SectionGameListingForm({
 							<option value="student">Student</option>
 							<option value="institution">Institution</option>
 						</select></label>
-						{!isInstitutionPaid && <label><FormFieldLabel>Price per student</FormFieldLabel><input min="0" onChange={(event) => setPriceAmount(event.target.value)} required step="0.01" type="number" value={priceAmount}/></label>}
+						{!isInstitutionPaid && <label><FormFieldLabel>Price per student</FormFieldLabel><input min="0.01" onChange={(event) => setPriceAmount(event.target.value)} required step="0.01" type="number" value={priceAmount}/></label>}
 					</div>
 					{isInstitutionPaid && <div className="institution-form-fields section-game-pricing-fields">
 						<label><FormFieldLabel>Included licenses</FormFieldLabel><input min="0" onChange={(event) => setIncludedLicenseQuantity(event.target.value)} required step="1" type="number" value={includedLicenseQuantity}/></label>

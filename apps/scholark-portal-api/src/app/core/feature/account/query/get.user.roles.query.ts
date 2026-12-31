@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 
-import { GetInstructorProfileQuery } from '../../core/feature/education/query/get.instructor.portal.query';
-import { GameLicenseRepository } from '../../core/feature/game/repository/game.license.repository';
-import { GetPublisherRevenueReportQuery } from '../../core/feature/publisher/query/get.publisher.revenue.report.query';
+import { GetInstructorProfileQuery } from '../../education/query/get.instructor.portal.query';
+import { GameLicenseRepository } from '../../game/repository/game.license.repository';
+import { GetPublisherAccessQuery } from '../../publisher/query/get.publisher.access.query';
 
 export type UserRole = 'student' | 'instructor' | 'publisher_member' | 'institution_member';
 
@@ -12,14 +12,14 @@ export class GetUserRolesQuery {
 	constructor(
 		private readonly gameLicenseRepository: GameLicenseRepository,
 		private readonly getInstructorProfileQuery: GetInstructorProfileQuery,
-		private readonly getPublisherRevenueReportQuery: GetPublisherRevenueReportQuery,
+		private readonly getPublisherAccessQuery: GetPublisherAccessQuery,
 	) {}
 
 	async execute(userId: string): Promise<UserRole[]> {
 		const [hasSectionLicense, instructor, hasPublisherAccess] = await Promise.all([
 			this.gameLicenseRepository.hasSectionLicense(userId),
 			this.getInstructorProfileQuery.execute(userId),
-			this.getPublisherRevenueReportQuery.hasAccess(userId),
+			this.getPublisherAccessQuery.execute(userId),
 		]);
 		const roles: UserRole[] = [];
 		if (hasSectionLicense) roles.push('student');

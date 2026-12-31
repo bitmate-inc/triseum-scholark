@@ -11,6 +11,7 @@ import { GetListFilterByDto, GetOneFilterByDto } from '../../../../../lib/entity
 import { StaticFactory } from '../../../../../lib/factory/static.factory';
 import { EducationCatalogStatus } from '../../education/model/education.catalog.status';
 import { Section } from '../../education/model/section.entity';
+import { sectionListingAvailabilityFilter } from '../../education/model/section.game.availability';
 import {
 	ASCII_CHARACTER_LIST,
 	DIACRITIC_CHARACTER_LIST,
@@ -157,17 +158,14 @@ export class GetCatalogSectionFinderListQuery {
 			queryBuilder.andWhere(`(${condition})`, fieldList.map(() => searchPattern));
 		}
 
+		const { sql, parameters: dateList } = sectionListingAvailabilityFilter('listing', new Date());
 		const availableListingSql = `
 			FROM section_game_listing AS listing
-			JOIN game_version AS version ON version.id = listing.game_version_id
-			JOIN game ON game.id = version.game_id
-			WHERE listing.revision_of IS NULL AND listing.published_at <= ?
-				AND version.published_at <= ? AND game.published_at <= ?
-				AND listing.start_at <= ? AND listing.end_at > ?
-				AND (listing.license_end_at IS NULL OR listing.license_end_at > ?)
+			JOIN game_version AS "gameVersion" ON "gameVersion".id = listing.game_version_id
+			JOIN game ON game.id = "gameVersion".game_id
+			LEFT JOIN game_customization AS customization ON customization.id = listing.customization_id
+			WHERE ${sql}
 		`;
-		const now = new Date();
-		const dateList = [now, now, now, now, now, now];
 		if (availability) {
 			queryBuilder.andWhere(`${availability === 'closed' ? 'NOT ' : ''}EXISTS (
 				SELECT 1 ${availableListingSql} AND listing.section_id = section.id

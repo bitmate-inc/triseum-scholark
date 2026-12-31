@@ -133,6 +133,7 @@ For completion-threshold grading, the `config` instead uses `method: "completion
   "id": "grade-890",
   "gameLicenseId": "license-456",
   "gradingRuleId": "rule-789",
+  "ruleRevision": 2,
   "progressSnapshotId": "snapshot-123",
   "sourceProgressUpdatedAt": "2026-11-05T12:30:00.000Z",
   "sourceProgressHash": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
@@ -165,10 +166,10 @@ The main relationships are:
 ```text
 GameVersion 1 ── 0..1 progressStructure
 GameLicense 1 ── 0..1 GameProgressSnapshot
-SectionGameListing 1 ── many SectionGameGradingRule revisions
-GameLicense 1 ── many GameGradeResult snapshots
+SectionGameListing 1 ── 0..1 SectionGameGradingRule
+GameLicense + SectionGameGradingRule ── 0..1 GameGradeResult
 GameGradeResult ── one SectionGameGradingRule
-GameGradeResult ── one GameProgressSnapshot
+GameGradeResult ── 0..1 GameProgressSnapshot
 ```
 
 `GameProgressStructure` defines a positive schema version and a list of sections. Section indexes must be unique and hierarchical parents must exist. Each section defines unique metrics; metrics with `pointsPossible` participate in points grading. The API validates submitted schema versions, section indexes, and metric keys against the structure configured on the license's game version.
@@ -177,8 +178,16 @@ GameGradeResult ── one GameProgressSnapshot
 
 1. A game version's progress structure is returned with the authenticated game-session configuration.
 2. The game reports a progress snapshot for its license. The API validates it and upserts the latest snapshot for that license.
-3. After saving progress, the API attempts to calculate a grade for section licenses. Non-section licenses do not have a section grading rule and are not graded.
+3. Before the cutoff, student and instructor queries calculate live grades from the same rule and progress data. Non-section licenses do not have a section grading rule and are not graded.
 4. Student library responses expose progress, the version's progress structure, and the applicable grade result. Instructor responses include student progress and grades.
+
+## Publication and recalculation
+
+Each listing has one current rule with a stable ID. A changed configuration increments its revision, records the latest editor and edit time, pins the selected progress structure and clears the freeze cursor. Resubmitting an unchanged rule is idempotent. New rules use `completion_points` with up to six decimal places. The older examples above describe supported stored rules.
+
+At cutoff the worker locks a due listing, processes up to 100 licenses, then commits the batch and cursor together. A final empty batch marks the revision complete. Failure rolls back the batch and defers that listing for five seconds, doubling the delay on repeated failure up to five minutes. Other listings can proceed. Monitor the oldest due listing, its retry time and failure count.
+
+Both library and instructor responses expose `gradeCalculationState`. The states are `unassigned`, `live`, `pending`, `final` and `needs_review`. A regrade hides prior and partial results until publication. A frozen score must match the current revision. If no compatible source can be recovered, the learner needs review. The stored previous result can be retained without presenting it as current. Successful recalculation replaces the existing result for that license and rule. This is not a full revision archive.
 
 ## Grade calculation
 
@@ -233,7 +242,7 @@ In Admin, use the game version’s event-to-progress mappings to select an event
 ]
 ```
 
-The target metric must exist in the progress structure. Use `latest` to replace a value on each accepted event. Event retries reuse the same event ID. The existing Mecenas snapshot behavior remains available for versions without mappings.
+The target metric must exist in the progress structure. Use `latest` to replace a value on each accepted event. Event retries reuse the same event ID. Mapped fields belong to events. Other levels retain earned wins and best power scores when later partial snapshots omit them. An older client cannot overwrite a newer saved schema. The API returns 409 for this conflict.
 
 ### Publishing a grading rule
 

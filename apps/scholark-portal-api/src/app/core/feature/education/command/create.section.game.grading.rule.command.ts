@@ -17,6 +17,8 @@ import {
 import { InstructorUserRepository } from '../repository/instructor.user.repository';
 import { SectionGameGradingRuleRepository } from '../repository/section.game.grading.rule.repository';
 import { SectionGameListingRepository } from '../repository/section.game.listing.repository';
+import { resolveGradingStructure } from '../service/resolve.grade.progress';
+import { gradePointUnits } from '../service/section.game.grading.calculator';
 
 export type CreateSectionGameGradingRuleCommandData = {
 	sectionGameListingId: string;
@@ -52,7 +54,9 @@ export class CreateSectionGameGradingRuleCommand {
 				return existingRule;
 			}
 			const createdAt = new Date();
-			const progressStructure = sectionGameListing.gameVersion.progressStructure;
+			const progressStructure = existingRule?.config.progressSchemaVersion === config.progressSchemaVersion
+				? resolveGradingStructure(existingRule, sectionGameListing.gameVersion)
+				: sectionGameListing.gameVersion.progressStructure;
 			if (!progressStructure || progressStructure.schemaVersion !== config.progressSchemaVersion) {
 				throw new BadRequestException('Grading rule must match the configured GameVersion progress structure.');
 			}
@@ -74,11 +78,15 @@ export class CreateSectionGameGradingRuleCommand {
 				createdBy: data.userId,
 				createdAt,
 			});
-			rule.config = config;
-			await this.ruleRepository.save(rule);
-			if (sectionGameListing.isExpired(createdAt)) {
-				await this.listingRepository.queueGradeRecalculation(sectionGameListing.id!);
+			if (existingRule) {
+				rule.revision++;
+				rule.updatedBy = this.ruleRepository.getEditor(data.userId);
+				rule.updatedAt = createdAt;
 			}
+			rule.config = config;
+			rule.progressStructure = structuredClone(progressStructure);
+			sectionGameListing.resetGradeFreeze();
+			await this.ruleRepository.save(rule);
 			return rule;
 		});
 	}
@@ -89,7 +97,7 @@ function validateGradingRuleConfig(config: SectionGameGradingRuleConfig): void {
 	if (config.schemaVersion !== 1 || !Number.isInteger(config.progressSchemaVersion) || config.progressSchemaVersion < 1) {
 		throw new BadRequestException('Unsupported grading or progress schema version.');
 	}
-	if (!Number.isFinite(config.scoreMaximum) || config.scoreMaximum <= 0) {
+	if (!Number.isSafeInteger(gradePointUnits(config.scoreMaximum)) || config.scoreMaximum <= 0) {
 		throw new BadRequestException('Grading score maximum must be greater than zero.');
 	}
 	if (new Set(config.sectionIndexList).size !== config.sectionIndexList.length) {
@@ -103,9 +111,9 @@ function validateGradingRuleConfig(config: SectionGameGradingRuleConfig): void {
 	}
 	const entries = Object.entries(config.levelPoints ?? {});
 	if (entries.length === 0 || entries.length !== config.sectionIndexList.length
-		|| entries.some(([index, points]) => !config.sectionIndexList.includes(index) || !Number.isFinite(points) || points <= 0)
-		|| Math.abs(entries.reduce((sum, [, points]) => sum + points, 0) - config.scoreMaximum) > 1e-8) {
-		throw new BadRequestException('Enter positive points for each selected level. The total must equal the score maximum.');
+		|| entries.some(([index, points]) => !config.sectionIndexList.includes(index) || !Number.isSafeInteger(gradePointUnits(points)) || points <= 0)
+		|| entries.reduce((sum, [, points]) => sum + gradePointUnits(points), 0) !== gradePointUnits(config.scoreMaximum)) {
+		throw new BadRequestException('Enter positive points with up to six decimal places for each selected level. The total must equal the score maximum.');
 	}
 	if (Boolean(config.letterGradeRanges?.length) === Boolean(config.passFailRanges?.length)) {
 		throw new BadRequestException('Configure either letter-grade ranges or pass/fail ranges.');
@@ -116,7 +124,7 @@ function validateGradingRuleConfig(config: SectionGameGradingRuleConfig): void {
 			throw new BadRequestException('Enter a valid minimum, maximum, and value for each range.');
 		}
 		const sorted = [...ranges].sort((a, b) => a.minimum - b.minimum);
-		if (sorted.some((range, index) => !range || !Number.isFinite(range.minimum) || !Number.isFinite(range.maximum)
+		if (sorted.some((range, index) => !range || !Number.isSafeInteger(gradePointUnits(range.minimum)) || !Number.isSafeInteger(gradePointUnits(range.maximum))
 			|| range.minimum < 0 || range.maximum > config.scoreMaximum || range.minimum > range.maximum
 			|| (index > 0 && sorted[index - 1]!.maximum >= range.minimum))) {
 			throw new BadRequestException('Grade point ranges must be within the score maximum and cannot overlap.');

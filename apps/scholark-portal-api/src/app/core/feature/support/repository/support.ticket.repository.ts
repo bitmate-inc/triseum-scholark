@@ -51,7 +51,7 @@ export class SupportTicketRepository extends MikroOrmEntityRepository<SupportTic
 			{
 				limit,
 				offset,
-				orderBy: { lastActivityAt: 'desc' },
+				orderBy: { lastActivityAt: 'desc', id: 'asc' },
 				populate: ['institution', 'course', 'gameVersion.game'],
 			},
 		);

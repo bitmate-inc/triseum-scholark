@@ -1,6 +1,8 @@
 import { MikroOrmModule } from '@mikro-orm/nestjs';
 import { Module } from '@nestjs/common';
 
+import { EducationModule } from '../education/education.module';
+import { GameModule } from '../game/game.module';
 import { AddSupportTicketMessageCommand } from './command/add.support.ticket.message.command';
 import { ChangeSupportTicketStatusCommand } from './command/change.support.ticket.status.command';
 import { ChangeSupportTicketUrgencyCommand } from './command/change.support.ticket.urgency.command';
@@ -27,7 +29,7 @@ import { SupportTicketRepository } from './repository/support.ticket.repository'
 		SupportTicketRepository,
 		MikroOrmModule,
 	],
-	imports: [MikroOrmModule.forFeature([SupportTicket, SupportMessage, SupportTicketEvent])],
+	imports: [EducationModule, GameModule, MikroOrmModule.forFeature([SupportTicket, SupportMessage, SupportTicketEvent])],
 	providers: [
 		AddSupportTicketMessageCommand,
 		ChangeSupportTicketStatusCommand,

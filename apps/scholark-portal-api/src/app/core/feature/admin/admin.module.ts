@@ -1,5 +1,5 @@
 import { MikroOrmModule } from '@mikro-orm/nestjs';
-import { Global, Module } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 
 import { EducationModule } from '../education/education.module';
 import { AcquisitionCode } from '../education/model/acquisition.code.entity';
@@ -67,7 +67,6 @@ import { GetAdminTaxonomyTermListQuery } from './query/get.admin.taxonomy.term.q
 import { GetAdminUserListQuery } from './query/get.admin.user.list.query';
 import { AdminUserRepository } from './repository/admin.user.repository';
 
-@Global()
 @Module({
 	exports: [ExtendAdminSectionGameLicensesCommand, AdminUserRepository, CreateAdminAcquisitionCodesCommand, RevokeAdminAcquisitionCodeCommand, CreateAdminSectionCommand, CreateAdminSectionGameListingCommand, CreateAdminCourseCommand, CreateAdminGameCommand, CreateAdminGameListingCommand, CreateAdminGameVersionCommand, CreateAdminInstitutionCommand, CreateAdminInstructorCommand, LinkAdminInstructorAccountCommand, LinkAdminPublisherMemberCommand, CreateAdminPublisherCommand, CreateAdminTaxonomyTermCommand, GetAdminAcquisitionCodeListQuery, GetAdminAcquisitionListQuery, GetAdminAcquisitionReportQuery, GetAdminSectionGameListingListQuery, GetAdminSectionGameListingQuery, GetAdminSectionListQuery, GetAdminGameListQuery, GetAdminGameVersionOptionsQuery, GetAdminGameListingListQuery, GetAdminGameQuery, GetAdminInstructorListQuery, GetAdminInstructorQuery, GetAdminLicenseListQuery, GetAdminPaymentAttemptListQuery, GetAdminPublisherListQuery, GetAdminPublisherQuery, GetAdminTaxonomyTermListQuery, GetAdminUserListQuery, MikroOrmModule, UpdateAdminSectionCommand, UpdateAdminSectionGameListingCommand, UpdateAdminCourseCommand, UpdateAdminGameCommand, UpdateAdminGameVersionCommand, UpdateAdminInstitutionCommand, UpdateAdminInstructorCommand, UpdateAdminPublisherCommand, UpdateAdminPublicGameListingCommand, UpdateAdminTaxonomyTermCommand],
 	imports: [EducationModule, GameModule, PublisherFeatureModule, MikroOrmModule.forFeature([AcquisitionCode, AcquisitionCodeRedemption, AdminUser, Section, SectionGameListing, Course, Game, GameAcquisition, GameLicense, GamePaymentAttempt, GameVersion, Institution, Instructor, PublicGameListing, PublicGameListingPriceGroup, PublicGameListingPriceGroupLanguage, Publisher, TaxonomyTerm, User]), TaxonomyModule],

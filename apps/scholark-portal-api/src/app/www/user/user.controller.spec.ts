@@ -28,6 +28,7 @@ describe(UserController.name, () => {
 			{} as never,
 			{} as never,
 			{} as never,
+			{} as never,
 			launchCommand as unknown as CreateGameLaunchTicketCommand,
 			{} as never,
 		);
@@ -43,12 +44,13 @@ describe(UserController.name, () => {
 	});
 
 	it('lists payment attempts for only the authenticated user', async () => {
-		const paymentAttemptRepository = { findAllByUserId: jest.fn().mockResolvedValue([]) };
+		const paymentAttemptQuery = { execute: jest.fn().mockResolvedValue([]) };
 		const controller = new UserController(
 			{} as never,
 			{} as never,
 			{} as never,
-			paymentAttemptRepository as never,
+			{} as never,
+			paymentAttemptQuery as never,
 			{} as never,
 			{} as never,
 			{} as never,
@@ -56,15 +58,16 @@ describe(UserController.name, () => {
 
 		await expect(controller.getPaymentAttempts({ user: { id: 'user-id' } } as never))
 			.resolves.toEqual({ itemList: [] });
-		expect(paymentAttemptRepository.findAllByUserId).toHaveBeenCalledWith('user-id', false);
+		expect(paymentAttemptQuery.execute).toHaveBeenCalledWith('user-id', false);
 		await controller.getPaymentAttempts({ user: { id: 'user-id' } } as never, 'section');
-		expect(paymentAttemptRepository.findAllByUserId).toHaveBeenLastCalledWith('user-id', true);
+		expect(paymentAttemptQuery.execute).toHaveBeenLastCalledWith('user-id', true);
 	});
 
 	it('revalidates using the authenticated user identity', async () => {
 		const result = { checkoutUrl: 'https://checkout.stripe.test/session', status: 'pending' };
 		const revalidateCommand = { execute: jest.fn().mockResolvedValue(result) };
 		const controller = new UserController(
+			{} as never,
 			{} as never,
 			{} as never,
 			{} as never,

@@ -7,11 +7,9 @@ import {
 	type GameGradeResultContent,
 	type GameGradeSectionResult,
 } from '../../core/feature/education/model/game.grade.result.entity';
-import type {
-	GameProgressSection,
-	GameProgressSnapshot,
-	GameProgressSummary
-} from '../../core/feature/game/model/game.progress.snapshot.entity';
+import { type GradeCalculationState,gradeCalculationState } from '../../core/feature/education/query/find.effective.grade.results';
+import { resolveGradingStructure } from '../../core/feature/education/service/resolve.grade.progress';
+import type { GameProgressSection, GameProgressSummary } from '../../core/feature/game/model/game.progress.snapshot.entity';
 import {
 	type GameProgressMetricDefinition,
 	type GameProgressSectionDefinition,
@@ -59,6 +57,9 @@ class UserLibraryProgressResponseDto {
 
 	@ApiProperty({ minimum: 1 })
 	schemaVersion!: number;
+
+	@ApiPropertyOptional({ enum: ['complete', 'incomplete', 'unknown', 'incompatible'] })
+	state?: string;
 
 	@ApiProperty({ type: String, format: 'date-time' })
 	updatedAt!: Date;
@@ -159,6 +160,8 @@ class UserLibraryGradeResultResponseDto {
 	@ApiProperty()
 	isFinal!: boolean;
 
+	@ApiProperty()
+	ruleRevision!: number;
 
 	@ApiProperty({ type: UserLibraryGradeResultContentResponseDto })
 	content!: UserLibraryGradeResultContentResponseDto;
@@ -285,6 +288,9 @@ class UserLibraryItemResponseDto {
 	@ApiPropertyOptional({ type: UserLibraryGradeResultResponseDto })
 	gradeResult?: UserLibraryGradeResultResponseDto;
 
+	@ApiProperty({ enum: ['unassigned', 'live', 'pending', 'final', 'needs_review'] })
+	gradeCalculationState!: GradeCalculationState;
+
 }
 
 export class UserLibraryResponseDto {
@@ -293,11 +299,12 @@ export class UserLibraryResponseDto {
 	itemList!: UserLibraryItemResponseDto[];
 
 	static fromQueryResult(result: UserLibraryItem[], summaryOnly = false): UserLibraryResponseDto {
-		const now = new Date();
+		const now = result[0]?.referenceDate ?? new Date();
 
 		return {
 			itemList: result.map(({ license, acquisition, progressSnapshot, gradeResult, gradingRule }) => {
 				const sectionGameListing = license.sectionGameListing;
+				const calculationState = gradeCalculationState(license, gradingRule, gradeResult, now);
 
 				return {
 					section: sectionGameListing ? {
@@ -312,7 +319,7 @@ export class UserLibraryResponseDto {
 					} : undefined,
 					sectionGameListingId: sectionGameListing?.id,
 					gradingEndAt: sectionGameListing?.endAt,
-					requirements: AssignmentRequirementsResponseDto.fromRule(gradingRule, license.gameVersion.progressStructure),
+					requirements: AssignmentRequirementsResponseDto.fromRule(gradingRule, gradingRule ? resolveGradingStructure(gradingRule, license.gameVersion) : undefined),
 					customizationId: license.customization?.id,
 					endAt: license.endAt,
 					createdAt: license.createdAt!,
@@ -335,14 +342,14 @@ export class UserLibraryResponseDto {
 						runUrl: license.gameVersion.runUrl,
 					},
 					id: license.id!,
-					isActive: license.isActive(),
+					isActive: license.isActive(now),
 					language: license.language,
 					courseType: license.courseType,
 					startAt: license.startAt,
 					status: license.isActive(now) ? 'active' : license.startAt > now ? 'scheduled' : 'expired',
 					acquisitionMechanism: acquisition?.mechanism ?? 'unknown',
 					progress: progressSnapshot ? {
-						...(summaryOnly ? { summary: { completed: progressSnapshot.content.summary?.completed, completionPercent: getCompletionPercent(progressSnapshot, license.gameVersion.progressStructure) } } : {
+						...(summaryOnly ? { summary: { completed: progressSnapshot.content.summary?.completed, completionPercent: progressSnapshot.displayCompletion } } : {
 							...progressSnapshot.content,
 							sectionList: progressSnapshot.content.sectionList?.map((section) => ({
 								...section,
@@ -351,12 +358,15 @@ export class UserLibraryResponseDto {
 								),
 							})),
 						}),
+						state: progressSnapshot.progressState,
 						schemaVersion: progressSnapshot.schemaVersion,
 						updatedAt: progressSnapshot.updatedAt!,
 					} : undefined,
+					gradeCalculationState: calculationState,
 					gradeResult: gradeResult ? {
-						content: gradeResult.content,
-						isFinal: Boolean(gradeResult.id),
+						content: summaryOnly ? { ...gradeResult.content, sectionResultList: [] } : gradeResult.content,
+						isFinal: calculationState === 'final',
+						ruleRevision: gradeResult.ruleRevision,
 						createdAt: gradeResult.createdAt!,
 					} : undefined,
 				};
@@ -364,14 +374,4 @@ export class UserLibraryResponseDto {
 		};
 	}
 
-}
-
-
-function getCompletionPercent(snapshot: GameProgressSnapshot, structure: GameProgressStructure | undefined): number | undefined | null {
-	const completion = snapshot.content.summary?.completionPercent ?? (snapshot.content.summary?.completed === true ? 100 : undefined);
-	if (completion != null || snapshot.schemaVersion !== structure?.schemaVersion) return completion;
-	const topLevel = structure.sectionList.filter(({ sectionIndex }) => !sectionIndex.includes('.'));
-	if (!topLevel.length || !snapshot.content.sectionList?.length) return completion;
-	const completed = new Set(snapshot.content.sectionList.filter((section) => section.completed).map(({ sectionIndex }) => sectionIndex));
-	return topLevel.filter(({ sectionIndex }) => completed.has(sectionIndex)).length / topLevel.length * 100;
 }

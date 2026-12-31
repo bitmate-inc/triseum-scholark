@@ -12,6 +12,18 @@ const progressStructure: GameProgressStructure = {
 };
 
 describe(calculateSectionGameGrade.name, () => {
+	it('awards the inclusive maximum when fractional level points add up to it', () => {
+		const result = calculateSectionGameGrade(1, progressStructure, {
+			sectionList: [{ sectionIndex: '0', completed: true }, { sectionIndex: '1', completed: true }],
+		}, {
+			method: SectionGameGradingMethod.COMPLETION_POINTS,
+			schemaVersion: 1, progressSchemaVersion: 1, scoreMaximum: 0.3,
+			levelPoints: { '0': 0.1, '1': 0.2 }, sectionIndexList: ['0', '1'],
+			passFailRanges: [{ minimum: 0.3, maximum: 0.3, value: 'pass' }],
+		});
+		expect(result).toMatchObject({ scoreGiven: 0.3, percentage: 100, passFail: 'pass' });
+	});
+
 	it('maps selected section points to the configured LMS maximum', () => {
 		const result = calculateSectionGameGrade(1, progressStructure, {
 			sectionList: [

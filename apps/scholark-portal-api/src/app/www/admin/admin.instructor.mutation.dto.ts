@@ -7,7 +7,8 @@ import {
 	IsUUID,
 	Matches,
 	MaxLength,
-	MinLength
+	MinLength,
+	ValidateIf,
 } from 'class-validator';
 
 export class CreateAdminInstructorRequestDto {
@@ -44,21 +45,21 @@ export class CreateAdminInstructorRequestDto {
 export class UpdateAdminInstructorRequestDto {
 
 	@ApiPropertyOptional({ type: [String], format: 'uuid' })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsArray()
 	@ArrayUnique()
 	@IsUUID('4', { each: true })
 	sectionIdList?: string[];
 
 	@ApiPropertyOptional({ type: [String], format: 'uuid' })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsArray()
 	@ArrayUnique()
 	@IsUUID('4', { each: true })
 	institutionIdList?: string[];
 
 	@ApiPropertyOptional({ maxLength: 160, minLength: 1 })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsString()
 	@MinLength(1)
 	@MaxLength(160)
@@ -66,7 +67,7 @@ export class UpdateAdminInstructorRequestDto {
 	name?: string;
 
 	@ApiPropertyOptional({ maxLength: 160, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsString()
 	@MaxLength(160)
 	@Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)

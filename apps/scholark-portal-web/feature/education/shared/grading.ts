@@ -21,15 +21,19 @@ export function creditLabel(value: "pass" | "fail", isFinal: boolean) {
 	return value === "pass" ? "creditEarned" : isFinal ? "creditMissing" : "creditPending";
 }
 
+export function gradePointUnits(points: number): number {
+	return Math.round(points * 1_000_000);
+}
+
 export function hasUncoveredScores(pointList: number[], rangeList: { minimum: number; maximum: number }[]): boolean {
 	if (!rangeList.length || !pointList.length || pointList.some((points) => !Number.isFinite(points) || points <= 0)) return false;
 	const scores = new Set([0]);
 	for (const points of pointList) {
 		for (const score of [...scores]) {
-			scores.add(score + points);
+			scores.add(score + gradePointUnits(points));
 			// Limit work for large rules with many different point values.
 			if (scores.size > 32768) return false;
 		}
 	}
-	return [...scores].some((score) => !rangeList.some(({ minimum, maximum }) => minimum <= score && score <= maximum));
+	return [...scores].some((score) => !rangeList.some(({ minimum, maximum }) => gradePointUnits(minimum) <= score && score <= gradePointUnits(maximum)));
 }

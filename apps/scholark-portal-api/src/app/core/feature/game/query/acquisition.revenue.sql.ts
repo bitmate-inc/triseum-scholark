@@ -13,6 +13,10 @@ export function createAcquisitionRevenueCte(publisherScopeCte?: string): string 
 		INNER JOIN section_game_listing AS terms ON terms.id = acquisition.section_game_listing_id
 		INNER JOIN section ON section.id = terms.section_id
 		WHERE acquisition.mechanism = 'institution_funded'
+		${listingScope ? `AND COALESCE(terms.revision_of, terms.id) IN (
+			SELECT COALESCE(family.revision_of, family.id)
+			FROM section_game_listing AS family WHERE family.id IN ${listingScope}
+		)` : ''}
 	), acquisition_revenue AS (
 		SELECT license.game_version_id, acquisition.section_game_listing_id, acquisition.created_at,
 			acquisition.price_currency AS currency, acquisition.price_minor_unit_amount::bigint AS student_amount,

@@ -1,11 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
 	IsEnum,
-	IsOptional,
 	IsString,
 	Matches,
 	MaxLength,
-	MinLength
+	MinLength,
+	ValidateIf,
 } from 'class-validator';
 
 import { TaxonomyType } from '../../core/feature/taxonomy/model/taxonomy.term.entity';
@@ -34,7 +34,7 @@ export class CreateAdminTaxonomyTermRequestDto {
 export class UpdateAdminTaxonomyTermRequestDto {
 
 	@ApiPropertyOptional({ maxLength: 160, minLength: 1 })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsString()
 	@MinLength(1)
 	@MaxLength(160)
@@ -42,14 +42,14 @@ export class UpdateAdminTaxonomyTermRequestDto {
 	label?: string;
 
 	@ApiPropertyOptional({ maxLength: 160, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsString()
 	@MaxLength(160)
 	@Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
 	slug?: string;
 
 	@ApiPropertyOptional({ enum: TaxonomyType, enumName: 'TaxonomyType' })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsEnum(TaxonomyType)
 	type?: TaxonomyType;
 

@@ -177,6 +177,8 @@ export function InstructorSectionView({ sectionId, gameListingId, suffix }: { se
 								<label>{t("filterProgress")}
 									<select onChange={(event) => { setProgressFilter(event.target.value); setPage({ offset: 0, search }); }} value={progressFilter}>
 										<option value="all">{t("allProgress")}</option>
+										<option value="unknown">{t("progressUnknown")}</option>
+										<option value="incompatible">{t("progressIncompatible")}</option>
 										<option value="unreported">{t("noReport")}</option>
 										<option value="incomplete">{t("progressBelowFull")}</option>
 										<option value="complete">{t("progressFull")}</option>
@@ -257,7 +259,9 @@ export function InstructorSectionView({ sectionId, gameListingId, suffix }: { se
 																</span>}
 																<span className={styles.gradeProgressStatus}>{t(`gradingStatus.${gradeResult.gradingProgress}`)}</span>
 															</div>
-														) : <span className={styles.progressUnavailable}>{listing.gradingRule ? t("gradePending") : t("gradingRuleMissing")}</span>}
+														) : <span className={styles.progressUnavailable}>{student.gradeCalculationState === "pending" ? t("gradingCalculating")
+															: student.gradeCalculationState === "needs_review" ? t("reviewGrade")
+																: listing.gradingRule ? t("gradePending") : t("gradingRuleMissing")}</span>}
 													</td>
 													<td data-label={t("details")}><StudentDetailsDialog sectionId={section.id} listing={listing} student={student} studentName={studentName}/></td>
 												</tr>

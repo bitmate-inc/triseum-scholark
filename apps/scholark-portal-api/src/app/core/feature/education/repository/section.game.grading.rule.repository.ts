@@ -4,6 +4,7 @@ import { Injectable } from '@nestjs/common';
 
 import { MikroOrmEntityRepository } from '../../../../../lib/database/mikro.orm.entity.repository';
 import { MikroOrmTransactionContext } from '../../../../../lib/database/mikro.orm.transaction.context';
+import { User } from '../../user/model/user.entity';
 import { SectionGameGradingRule } from '../model/section.game.grading.rule.entity';
 
 @Injectable()
@@ -14,6 +15,10 @@ export class SectionGameGradingRuleRepository extends MikroOrmEntityRepository<S
 		transactionContext: MikroOrmTransactionContext,
 	) {
 		super(SectionGameGradingRule, repository, transactionContext);
+	}
+
+	getEditor(userId: string): User {
+		return this.repository.getEntityManager().getReference(User, userId);
 	}
 
 	async findForListing(sectionGameListing: string): Promise<SectionGameGradingRule | undefined> {

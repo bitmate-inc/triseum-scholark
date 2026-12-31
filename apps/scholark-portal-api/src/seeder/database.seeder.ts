@@ -36,6 +36,7 @@ import { User } from '../app/core/feature/user/model/user.entity';
 import {
 	acquisitionCodeSeedList,
 	courseSeedList,
+	demoTermDate,
 	gameCustomizationSeedList,
 	gameProgressSnapshotSeedList,
 	gameSeedList,
@@ -496,7 +497,7 @@ export class DatabaseSeeder extends Seeder {
 					courseType: course.courseType,
 					customization,
 					designatedPayor: sectionGameListingSeed.designatedPayor,
-					endAt: new Date('2026-12-31T23:59:59.999Z'),
+					endAt: demoTermDate(90),
 					gameVersion,
 					language: section.language,
 					licenseDurationDays: 120,
@@ -507,7 +508,7 @@ export class DatabaseSeeder extends Seeder {
 						}
 						: undefined,
 					publishedAt: new Date(),
-					startAt: new Date('2026-01-01T00:00:00.000Z'),
+					startAt: demoTermDate(-90),
 				};
 
 				if (!sectionGameListing) {
@@ -518,6 +519,7 @@ export class DatabaseSeeder extends Seeder {
 					sectionGameListingSeedMap.set(sectionGameListingSeed.id, createdSectionGameListing);
 				} else {
 					transactionalEm.assign(sectionGameListing, sectionGameListingData);
+					sectionGameListing.resetGradeFreeze();
 					sectionGameListingSeedMap.set(sectionGameListingSeed.id, sectionGameListing);
 				}
 			}
@@ -687,6 +689,7 @@ export class DatabaseSeeder extends Seeder {
 						sectionGameListing,
 						createdBy,
 						config: gradingRuleSeed.config,
+						progressStructure: structuredClone(sectionGameListing.gameVersion.progressStructure),
 						id: gradingRuleSeed.id,
 					});
 				} else {

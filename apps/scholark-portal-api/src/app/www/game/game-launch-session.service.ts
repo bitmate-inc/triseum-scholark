@@ -12,8 +12,8 @@ import authConfig from '../../../config/auth';
 import gameProxyConfig from '../../../config/game-proxy';
 import { GameLicense } from '../../core/feature/game/model/game.license.entity';
 import { isGameVersionSupported } from '../../core/feature/game/model/game.version.entity';
+import { GetGameAgreementQuery } from '../../core/feature/game/query/get.game.agreement.query';
 import { GameLicenseRepository } from '../../core/feature/game/repository/game.license.repository';
-import { GameDocumentsService } from '../../core/feature/game/service/game.documents.service';
 import { RedisClient } from '../../core/infrastructure/redis/redis.module';
 
 const launchAudience = 'scholark-game-launch';
@@ -52,7 +52,7 @@ export class GameLaunchSessionService {
 		@Inject(gameProxyConfig.KEY) private readonly gameProxy: ConfigType<typeof gameProxyConfig>,
 		@Inject(authConfig.KEY) private readonly auth: ConfigType<typeof authConfig>,
 		@Inject(RedisClient()) private readonly redisClient: RedisClientType,
-		private readonly documents: GameDocumentsService,
+		private readonly documents: GetGameAgreementQuery,
 	) {}
 
 	async exchangeLaunchTicket(launchTicket: string): Promise<{ license: GameLicense; sessionToken: string; sessionTtlSeconds: number }> {

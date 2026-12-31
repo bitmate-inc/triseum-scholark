@@ -56,6 +56,14 @@ export function SectionGameListingAcquisitionSuccess({ sectionGameListing }: { s
 	if (!status.isError && (checkoutStatus === "pending" || !checkoutStatus)) {
 		return <main className={styles.page}><p className={styles.kicker}>{t("paymentProcessing")}</p><h1>{t("confirmingPayment")}</h1><p className={styles.detail}>{t("sectionPaymentPending")}</p><Link className={buttonVariants({ variant: "outline" })} href="/billing">{t("goToBilling")}</Link></main>;
 	}
+	if (!status.isError && checkoutStatus === "reconciliation_required") {
+		return <main className={styles.page}>
+			<p className={styles.kicker}>{t("acquisitionIncomplete")}</p>
+			<h1>{t("paymentReview")}</h1>
+			<p className={styles.detail}>{t("checkBillingBeforeRetry")}</p>
+			<Link className={buttonVariants({ variant: "outline" })} href="/billing">{t("goToBilling")}</Link>
+		</main>;
+	}
 	if (status.data?.status === "failed" || status.isError) {
 		return <main className={styles.page}><p className={styles.kicker}>{t("acquisitionIncomplete")}</p><h1>{t(status.isError ? "statusLookupFailed" : "paymentFailed")}</h1><p className={styles.detail}>{t("checkBillingBeforeRetry")}</p><div className={styles.actions}><Button type="button" disabled={status.isFetching} onClick={() => void refetch()}>{t("checkPayment")}</Button><Link className={buttonVariants({ variant: "outline" })} href="/billing">{t("goToBilling")}</Link><Link className={buttonVariants({ variant: "outline" })} href={`/section/${sectionGameListing.section.slug}`}>{t("returnToSection")}</Link></div></main>;
 	}

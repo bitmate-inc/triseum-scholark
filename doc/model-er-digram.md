@@ -219,6 +219,9 @@ erDiagram
         uuid sectionGameListingId FK
         uuid createdById FK
         int revision
+        uuid updatedById FK
+        datetime updatedAt
+        json progressStructure
         json config
         datetime createdAt
     }
@@ -232,7 +235,7 @@ erDiagram
     SECTION ||--o{ SECTION_GAME_LISTING : lists
     GAME_VERSION ||--o{ SECTION_GAME_LISTING : selected_for
     GAME_CUSTOMIZATION o|--o{ SECTION_GAME_LISTING : optionally_customizes
-    SECTION_GAME_LISTING ||--o{ SECTION_GAME_GRADING_RULE : defines_grading
+    SECTION_GAME_LISTING ||--o| SECTION_GAME_GRADING_RULE : defines_grading
     USER ||--o{ SECTION_GAME_GRADING_RULE : authors
 
     %% Licenses, purchases, redemptions, and payment processing
@@ -258,6 +261,7 @@ erDiagram
         uuid customizationId FK
         string stripeCheckoutSessionId UK
         string stripePaymentIntentId
+        string fulfillmentFailureMessage
         string status
         int price_minorUnitAmount
         string price_currency
@@ -369,6 +373,7 @@ erDiagram
         uuid id PK
         uuid gameLicenseId FK
         uuid gradingRuleId FK
+        int ruleRevision
         uuid progressSnapshotId FK
         string sourceProgressHash
         datetime sourceProgressUpdatedAt
@@ -394,7 +399,7 @@ erDiagram
     GAME_LICENSE ||--o| GAME_PROGRESS_SNAPSHOT : stores_progress
     GAME_LICENSE ||--o{ GAME_GRADE_RESULT : receives_grade
     SECTION_GAME_GRADING_RULE ||--o{ GAME_GRADE_RESULT : calculates
-    GAME_PROGRESS_SNAPSHOT ||--o{ GAME_GRADE_RESULT : grades_snapshot
+    GAME_PROGRESS_SNAPSHOT o|--o{ GAME_GRADE_RESULT : grades_snapshot
     GAME_LICENSE ||--o{ GAME_PLAY_EVENT : emits
     GAME_VERSION ||--o{ GAME_PLAY_EVENT : versions_events
 ```
@@ -414,8 +419,8 @@ erDiagram
 - `GameAcquisition.codeRedemption` and `GameAcquisition.paymentAttempt` are each unique when present.
 - `GameState.gameLicense` is unique.
 - `GameProgressSnapshot.gameLicense` is unique.
-- `SectionGameGradingRule(sectionGameListing, revision)` is unique.
-- `GameGradeResult(gameLicense, gradingRule, sourceProgressHash)` is unique.
+- `SectionGameGradingRule(sectionGameListing)` is unique.
+- `GameGradeResult(gameLicense, gradingRule)` is unique.
 - `GamePlayEvent(gameLicense, eventId)` is unique.
 - `StripeWebhookEvent.stripeEventId` is unique.
 
@@ -434,4 +439,4 @@ Optional entity references in the diagram correspond to nullable MikroORM relati
 
 `GameState` is the latest game-owned resume snapshot. `GameProgressSnapshot` is a separate, replaceable, versioned summary for one license; its JSON `content` contains optional summary metrics and a flexible `sectionList` with optional parent keys, awarded/possible points, completion percentage/status, and named metrics. Completion percentages are stored as supplied; the API does not infer `completed` using a platform-wide threshold. `GamePlayEvent` remains the append-only source event history.
 
-`SectionGameGradingRule` is an immutable revision scoped to one `SectionGameListing`, so it applies to that section's exact GameVersion. Its `config` selects progress sections and the scoring method. `GameGradeResult` stores the calculated score, status, rule revision reference, source snapshot content/update time, and a canonical source-content hash for idempotent recalculation; changing a rule or progress snapshot creates a distinct result rather than rewriting progress or prior grades. The initial calculation supports selected-points normalization and an explicit completion threshold. LMS line-item export format and student identifier mapping are not represented in this domain model.
+`SectionGameGradingRule` stores the current configuration and revision for one listing. A changed rule preserves its original author and records its latest editor. `GameGradeResult` stores the rule revision, source progress and hash used at cutoff. Recalculation replaces the result for that license and rule. See [grade publication](game-progress-and-grading.md#publication-and-recalculation).

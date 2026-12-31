@@ -2,11 +2,11 @@ import { NotFoundException } from '@nestjs/common';
 import type { Request } from 'express';
 
 import type { ConfirmEmailAddressCommand } from '../../core/feature/account/command/auth/confirm.email.address.command';
+import type { GetUserRolesQuery } from '../../core/feature/account/query/get.user.roles.query';
 import type { User } from '../../core/feature/user/model/user.entity';
 import type { GetUserQuery } from '../../core/feature/user/query/get.user.query';
 import type { AuthSessionData } from '../../core/infrastructure/auth/model/auth.session.model';
 import { AuthController } from './auth.controller';
-import type { GetUserRolesQuery } from './get.user.roles.query';
 
 describe('AuthController session responses', () => {
 	const user = { email: 'user@example.com', firstName: 'Test', id: 'user-1', lastName: 'User' } as User;

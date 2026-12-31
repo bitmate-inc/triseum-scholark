@@ -10,8 +10,8 @@ import {
 } from 'class-validator';
 
 import { SECTION_RETURN_PATH_PATTERN } from '../../core/feature/account/command/send-email/section.return.path';
+import type { UserRole } from '../../core/feature/account/query/get.user.roles.query';
 import { User } from '../../core/feature/user/model/user.entity';
-import type { UserRole } from './get.user.roles.query';
 
 export class EmailRequestDto {
 

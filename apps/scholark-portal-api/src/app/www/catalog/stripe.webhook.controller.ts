@@ -9,8 +9,6 @@ import type { Request } from 'express';
 
 import { ProcessGamePaymentWebhookCommand } from '../../core/feature/game/command/process.game.payment.webhook.command';
 
-type RawBodyRequest = Request & { rawBody?: Buffer };
-
 @Controller('api/v1/stripe')
 export class StripeWebhookController {
 
@@ -19,10 +17,10 @@ export class StripeWebhookController {
 	@Post('webhook')
 	@HttpCode(200)
 	async processWebhook(
-		@Req() request: RawBodyRequest,
+		@Req() request: Request,
 		@Headers('stripe-signature') signature?: string,
 	): Promise<void> {
-		await this.processGamePaymentWebhookCommand.execute(request.rawBody ?? Buffer.from(''), signature ?? '');
+		await this.processGamePaymentWebhookCommand.execute(Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0), signature ?? '');
 	}
 
 }

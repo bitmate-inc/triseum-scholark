@@ -20,14 +20,14 @@ export class GamePaymentAttemptRepository extends MikroOrmEntityRepository<GameP
 	async findByCheckoutSessionId(stripeCheckoutSessionId: string): Promise<GamePaymentAttempt | undefined> {
 		return (await this.repository.findOne(
 			{ stripeCheckoutSessionId },
-			{ populate: ['sectionGameListing', 'publicListing'] },
+			{ populate: ['sectionGameListing', 'customization', 'publicListing'], refresh: true },
 		)) ?? undefined;
 	}
 
 	async findById(id: string): Promise<GamePaymentAttempt | undefined> {
 		return (await this.repository.findOne(
 			{ id },
-			{ populate: ['sectionGameListing', 'customization', 'publicListing'] },
+			{ populate: ['sectionGameListing', 'customization', 'publicListing'], refresh: true },
 		)) ?? undefined;
 	}
 
@@ -86,36 +86,57 @@ export class GamePaymentAttemptRepository extends MikroOrmEntityRepository<GameP
 	async findByCheckoutSessionIdAndUser(
 		stripeCheckoutSessionId: string,
 		userId: string,
-	): Promise<GamePaymentAttempt | undefined> {
+	): Promise<Pick<GamePaymentAttempt, 'status'> | undefined> {
 		return (await this.repository.findOne(
 			{ stripeCheckoutSessionId, user: userId },
-			{ populate: ['sectionGameListing', 'customization', 'publicListing'] },
+			{ fields: ['status'] },
 		)) ?? undefined;
 	}
 
-	async findPendingByUserAndPublicListing(userId: string, publicListingId: string, language: string): Promise<GamePaymentAttempt | undefined> {
+	async findUnresolvedByUserAndPublicListing(userId: string, publicListingId: string, language: string): Promise<GamePaymentAttempt | undefined> {
 		return (await this.repository.findOne(
-			{ language, publicListing: publicListingId, status: GamePaymentAttemptStatus.PENDING, user: userId },
-			{ orderBy: { createdAt: 'DESC' }, populate: ['user', 'publicListing'] },
+			{
+				language,
+				user: userId,
+				status: { $in: [GamePaymentAttemptStatus.PENDING, GamePaymentAttemptStatus.RECONCILIATION_REQUIRED] },
+				$or: [{ publicListing: publicListingId }, { publicListing: { revisionOf: publicListingId } }],
+			},
+			{ orderBy: { status: 'DESC', createdAt: 'DESC' }, populate: ['user', 'publicListing'], refresh: true },
 		)) ?? undefined;
 	}
 
-	async findPendingByUserAndSectionGameListing(userId: string, sectionGameListingId: string): Promise<GamePaymentAttempt | undefined> {
+	async findUnresolvedByUserAndSectionGameListing(userId: string, sectionGameListingId: string): Promise<GamePaymentAttempt | undefined> {
 		return (await this.repository.findOne(
-			{ sectionGameListing: sectionGameListingId, status: GamePaymentAttemptStatus.PENDING, user: userId },
-			{ orderBy: { createdAt: 'DESC' }, populate: ['user', 'sectionGameListing'] },
+			{
+				user: userId,
+				status: { $in: [GamePaymentAttemptStatus.PENDING, GamePaymentAttemptStatus.RECONCILIATION_REQUIRED] },
+				$or: [{ sectionGameListing: sectionGameListingId }, { sectionGameListing: { revisionOf: sectionGameListingId } }],
+			},
+			{ orderBy: { status: 'DESC', createdAt: 'DESC' }, populate: ['user', 'sectionGameListing'], refresh: true },
 		)) ?? undefined;
 	}
 
-	async markPendingAsFailed(id: string, stripeCheckoutSessionId?: string): Promise<boolean> {
-		const condition: { id: string; status: GamePaymentAttemptStatus; stripeCheckoutSessionId?: string } = {
-			id,
-			status: GamePaymentAttemptStatus.PENDING,
-		};
-		if (stripeCheckoutSessionId) {
-			condition.stripeCheckoutSessionId = stripeCheckoutSessionId;
-		}
-		return await this.repository.nativeUpdate(condition, { status: GamePaymentAttemptStatus.FAILED }) === 1;
+	async markUnlinkedAttemptAsFailed(id: string): Promise<void> {
+		await this.repository.nativeUpdate(
+			{ id, status: GamePaymentAttemptStatus.PENDING, stripeCheckoutSessionId: null },
+			{ status: GamePaymentAttemptStatus.FAILED },
+		);
+	}
+
+	async recordFulfillmentFailure(id: string, stripeCheckoutSessionId: string, stripePaymentIntentId?: string): Promise<void> {
+		await this.repository.nativeUpdate(
+			{
+				id,
+				status: { $ne: GamePaymentAttemptStatus.FULFILLED },
+				$or: [{ stripeCheckoutSessionId: null }, { stripeCheckoutSessionId }],
+			},
+			{
+				fulfillmentFailureMessage: 'License issuance failed. Check the payment and retry fulfillment.',
+				status: GamePaymentAttemptStatus.RECONCILIATION_REQUIRED,
+				stripeCheckoutSessionId,
+				stripePaymentIntentId,
+			},
+		);
 	}
 
 }

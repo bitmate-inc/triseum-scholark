@@ -5,6 +5,7 @@ import {
 	IsArray,
 	IsBoolean,
 	IsDateString,
+	IsDefined,
 	IsEnum,
 	IsInt,
 	IsNotEmpty,
@@ -12,6 +13,7 @@ import {
 	IsString,
 	IsUUID,
 	Min,
+	ValidateIf,
 	ValidateNested,
 } from 'class-validator';
 
@@ -30,6 +32,15 @@ export class AdminGameListingPriceRequestDto {
 
 }
 
+export class AdminStudentGameListingPriceRequestDto extends AdminGameListingPriceRequestDto {
+
+	@ApiProperty({ minimum: 1 })
+	@IsInt()
+	@Min(1)
+	declare minorUnitAmount: number;
+
+}
+
 export class AdminGameListingPriceGroupRequestDto {
 
 	@ApiProperty({ type: [String], minItems: 1 })
@@ -39,10 +50,11 @@ export class AdminGameListingPriceGroupRequestDto {
 	@IsNotEmpty({ each: true })
 	languageList!: string[];
 
-	@ApiProperty({ type: AdminGameListingPriceRequestDto })
+	@ApiProperty({ type: AdminStudentGameListingPriceRequestDto })
+	@IsDefined()
 	@ValidateNested()
-	@Type(() => AdminGameListingPriceRequestDto)
-	price!: AdminGameListingPriceRequestDto;
+	@Type(() => AdminStudentGameListingPriceRequestDto)
+	price!: AdminStudentGameListingPriceRequestDto;
 
 }
 
@@ -83,18 +95,18 @@ export class CreateAdminPublicGameListingRequestDto {
 export class UpdateAdminPublicGameListingRequestDto {
 
 	@ApiPropertyOptional({ minimum: 0 })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsInt()
 	@Min(0)
 	expectedRevision?: number;
 
 	@ApiPropertyOptional()
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsUUID()
 	gameVersionId?: string;
 
 	@ApiPropertyOptional({ type: [AdminGameListingPriceGroupRequestDto], minItems: 1 })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsArray()
 	@ArrayMinSize(1)
 	@ValidateNested({ each: true })
@@ -102,12 +114,12 @@ export class UpdateAdminPublicGameListingRequestDto {
 	priceGroupList?: AdminGameListingPriceGroupRequestDto[];
 
 	@ApiPropertyOptional()
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsBoolean()
 	available?: boolean;
 
 	@ApiPropertyOptional({ format: 'date-time' })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsDateString()
 	startAt?: string;
 

@@ -51,14 +51,16 @@ function StudentGameRow({ item }: { item: UserLibraryItem }) {
 				{item.progress && <p className={styles.accessDate}>{t("lastReport")} · {date(item.progress.updatedAt)}</p>}
 			</div>
 			<div className={styles.gradeSummary} data-final={grade?.isFinal}>
-				{grade ? <>
-					<span>{t(grade.isFinal ? "finalGrade" : "liveGrade")}</span>
-					<strong>{grade.content.scoreGiven == null ? t("gradeUnavailable") : t("gradePoints", {
-						earned: format.number(grade.content.scoreGiven), total: format.number(grade.content.scoreMaximum),
-					})}</strong>
-					{grade.content.passFail && <strong>{t(isCompletionCredit(item.requirements) ? creditLabel(grade.content.passFail, grade.isFinal) : grade.content.passFail)}</strong>}
-					{grade.content.letterGrade && <strong>{grade.content.letterGrade}</strong>}
-				</> : item.requirements && <p>{t(item.progress ? "gradeUnavailable" : "gradeNoReport")}</p>}
+				{item.gradeCalculationState === "pending" ? <p>{t("gradeCalculating")}</p>
+					: item.gradeCalculationState === "needs_review" ? <p>{t("gradeNeedsReview")}</p>
+						: grade ? <>
+							<span>{t(grade.isFinal ? "finalGrade" : "liveGrade")}</span>
+							<strong>{grade.content.scoreGiven == null ? t("gradeUnavailable") : t("gradePoints", {
+								earned: format.number(grade.content.scoreGiven), total: format.number(grade.content.scoreMaximum),
+							})}</strong>
+							{grade.content.passFail && <strong>{t(isCompletionCredit(item.requirements) ? creditLabel(grade.content.passFail, grade.isFinal) : grade.content.passFail)}</strong>}
+							{grade.content.letterGrade && <strong>{grade.content.letterGrade}</strong>}
+						</> : item.requirements && <p>{t(item.progress ? "gradeUnavailable" : "gradeNoReport")}</p>}
 			</div>
 			{canPlay && <Link className={buttonVariants({ size: "sm", className: styles.studentGameButton })} href={`/library/${item.id}/run`}><Play aria-hidden="true"/>{t(item.progress ? "resumeGame" : "start")}</Link>}
 			<StudentProgressDialog item={item} primary={!canPlay}/>

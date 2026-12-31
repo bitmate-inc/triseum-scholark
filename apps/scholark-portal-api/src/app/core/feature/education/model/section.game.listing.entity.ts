@@ -96,6 +96,19 @@ export class SectionGameListing {
 	@Property({ nullable: true })
 	publishedAt?: Date;
 
+	@Property({ type: 'integer', default: 0 })
+	gradeFreezeFailureCount: number & Opt = 0;
+
+	@Property({ type: 'datetime', nullable: true })
+	gradeFreezeRetryAt?: Date;
+
+	resetGradeFreeze(): void {
+		this.gradesFrozenAt = undefined;
+		this.gradeFreezeCursor = undefined;
+		this.gradeFreezeFailureCount = 0;
+		this.gradeFreezeRetryAt = undefined;
+	}
+
 	isPublished(referenceDate: Date = new Date()): boolean {
 		return this.publishedAt != null && this.publishedAt <= referenceDate;
 	}

@@ -1,7 +1,9 @@
 import { api } from "../../../api/client/api/api-base";
+import type { UserLibraryItemResponseDto } from "../../../api/client/api/generated-api";
 import type { AssignmentRequirements } from "../../../catalog/shared/model/education";
 
 export type UserLibraryItem = {
+	gradeCalculationState: UserLibraryItemResponseDto["gradeCalculationState"];
 	gradingEndAt?: string;
 	requirements?: AssignmentRequirements;
 	id: string;

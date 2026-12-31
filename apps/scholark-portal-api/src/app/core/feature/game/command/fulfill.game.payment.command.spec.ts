@@ -37,6 +37,7 @@ function createCommand(purchaseType: 'public' | 'section') {
 	} as unknown as Stripe.Checkout.Session;
 	const paymentAttemptRepository = {
 		lockListingForFulfillment: jest.fn(),
+		recordFulfillmentFailure: jest.fn(),
 		findByIdForUpdate: jest.fn().mockResolvedValue(attempt),
 		findByCheckoutSessionIdForUpdate: jest.fn().mockResolvedValue(attempt),
 		save: jest.fn().mockImplementation(async (value) => value),
@@ -82,6 +83,28 @@ describe(FulfillGamePaymentCommand.name, () => {
 			metadata: expect.objectContaining({ source: 'webhook' }),
 			providerReference: 'cs_test_123',
 		}));
+	});
+
+	it('records paid attempts that cannot issue access and allows a later successful retry', async () => {
+		const context = createCommand('section');
+		context.acquireSectionGameListingCommand.execute.mockResolvedValueOnce({ validationResult: { errorMessage: 'License conflict' } });
+		await expect(context.command.execute(context.session, 'webhook', 'webhook'))
+			.resolves.toBe(GamePaymentAttemptStatus.RECONCILIATION_REQUIRED);
+		expect(context.paymentAttemptRepository.save).toHaveBeenCalledWith(expect.objectContaining({
+			fulfillmentFailureMessage: 'License conflict', stripePaymentIntentId: context.session.payment_intent,
+		}));
+		expect(context.acquisitionEventRepository.save).not.toHaveBeenCalled();
+		await expect(context.command.execute(context.session, 'retry', 'revalidation')).resolves.toBe(GamePaymentAttemptStatus.FULFILLED);
+		expect(context.acquisitionEventRepository.save).toHaveBeenCalledTimes(1);
+	});
+
+	it('preserves verified payment references after a failed transaction', async () => {
+		const context = createCommand('public');
+		context.acquirePublicGameListingCommand.execute.mockRejectedValueOnce(new Error('interrupted'));
+		await expect(context.command.execute(context.session, 'webhook', 'webhook')).rejects.toThrow('interrupted');
+		expect(context.paymentAttemptRepository.recordFulfillmentFailure).toHaveBeenCalledWith(
+			context.attempt.id, context.session.id, context.session.payment_intent,
+		);
 	});
 
 	it('does not fulfill a session whose amount differs from the stored attempt', async () => {

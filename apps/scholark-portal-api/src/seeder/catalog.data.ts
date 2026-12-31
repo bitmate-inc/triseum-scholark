@@ -809,50 +809,56 @@ function createAdditionalSectionGameListingSeedList(): SectionGameListingSeed[] 
 	});
 }
 
+// Anchor active and expired licenses to one demo term.
+const demoNow = Date.now();
+export function demoTermDate(dayOffset: number): Date {
+	return new Date(demoNow + dayOffset * 86_400_000);
+}
+
 export const userGameLicenseSeedList: UserGameLicenseSeed[] = [
 	{
 		sectionGameListingSeedId: '00000000-0000-4000-8000-000000000231',
 		customizationSeedId: '00000000-0000-4000-8000-000000000322',
 		email: 'user1@scholark.com',
-		endAt: new Date('2026-10-30T23:59:59.999Z'),
+		endAt: demoTermDate(45),
 		language: 'en',
 		publicListingSeedId: publicListingSeedList.find((seed) => seed.gameVersionSeedId === '00000000-0000-4000-8000-000000000312')!.id,
 		id: '00000000-0000-4000-8000-000000000341',
-		startAt: new Date('2026-06-01T00:00:00.000Z'),
+		startAt: demoTermDate(-75),
 	},
 	{
 		sectionGameListingSeedId: '00000000-0000-4000-8000-000000000232',
 		email: 'user1@scholark.com',
-		endAt: new Date('2026-12-15T23:59:59.999Z'),
+		endAt: demoTermDate(60),
 		language: 'en',
 		publicListingSeedId: publicListingSeedList.find((seed) => seed.gameVersionSeedId === gameVersionSeedList.find((version) => version.gameSlug === 'shadow-of-the-plague')!.id)!.id,
 		id: '00000000-0000-4000-8000-000000000342',
-		startAt: new Date('2026-08-20T00:00:00.000Z'),
+		startAt: demoTermDate(-60),
 	},
 	{
 		email: 'user1@scholark.com',
-		endAt: new Date('2026-05-01T23:59:59.999Z'),
+		endAt: demoTermDate(-30),
 		language: 'en',
 		publicListingSeedId: publicListingSeedList.find((seed) => seed.gameVersionSeedId === gameVersionSeedList.find((version) => version.gameSlug === 'variant-limits')!.id)!.id,
 		id: '00000000-0000-4000-8000-000000000343',
-		startAt: new Date('2026-01-20T00:00:00.000Z'),
+		startAt: demoTermDate(-150),
 	},
 	{
 		email: 'student2@scholark.com',
-		endAt: new Date('2027-01-31T23:59:59.999Z'),
+		endAt: demoTermDate(90),
 		language: 'en',
 		publicListingSeedId: publicListingSeedList.find((seed) => seed.gameVersionSeedId === gameVersionSeedList.find((version) => version.gameSlug === 'econland')!.id)!.id,
 		id: '00000000-0000-4000-8000-000000000344',
-		startAt: new Date('2026-09-01T00:00:00.000Z'),
+		startAt: demoTermDate(-30),
 	},
 	{
 		sectionGameListingSeedId: '00000000-0000-4000-8000-000000000233',
 		email: 'student2@scholark.com',
-		endAt: new Date('2026-12-20T23:59:59.999Z'),
+		endAt: demoTermDate(65),
 		language: 'en',
 		publicListingSeedId: publicListingSeedList.find((seed) => seed.gameVersionSeedId === '00000000-0000-4000-8000-000000000313')!.id,
 		id: '00000000-0000-4000-8000-000000000345',
-		startAt: new Date('2026-09-01T00:00:00.000Z'),
+		startAt: demoTermDate(-30),
 	},
 ];
 
@@ -905,6 +911,6 @@ export const acquisitionCodeSeedList: AcquisitionCodeSeed[] = [
 				&& section.institutionSlug === 'pinecrest-community-college',
 			),
 		)!.id,
-		expiresAt: new Date('2027-12-31T23:59:59.999Z'),
+		expiresAt: demoTermDate(90),
 	},
 ];

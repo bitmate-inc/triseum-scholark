@@ -17,7 +17,11 @@ import {
 
 import styles from "../../../../asset/style/instructor.module.css";
 import { getApiErrorMessage } from "../../../auth/client/lib/api-error";
-import { hasUncoveredScores, isCompletionCredit } from "../../../education/shared/grading";
+import {
+	gradePointUnits,
+	hasUncoveredScores,
+	isCompletionCredit
+} from "../../../education/shared/grading";
 import { type InstructorRosterListing, useSaveInstructorGradingRuleMutation } from "../api/instructor-roster-api";
 
 type RangeDraft<T extends string> = { id: string; minimum: string; maximum: string; value: T };
@@ -68,12 +72,12 @@ function RangeEditor<T extends string>({ title, rows, maximum, onChange, default
 	return <fieldset className={styles.rangeEditor}>
 		<legend>{title}</legend>
 		{rows.map((row, index) => <div className={styles.rangeRow} key={row.id} role="group" aria-label={t("gradingRangeNumber", { number: index + 1 })}>
-			<label>{t("gradingFrom")}<input type="number" step="any" value={row.minimum} onChange={(event) => update(row.id, { minimum: event.target.value })}/></label>
-			<label>{t("gradingTo")}<input type="number" step="any" value={row.maximum} onChange={(event) => update(row.id, { maximum: event.target.value })}/></label>
+			<label>{t("gradingFrom")}<input type="number" step="0.000001" value={row.minimum} onChange={(event) => update(row.id, { minimum: event.target.value })}/></label>
+			<label>{t("gradingTo")}<input type="number" step="0.000001" value={row.maximum} onChange={(event) => update(row.id, { maximum: event.target.value })}/></label>
 			{renderValue(row.value, (value) => update(row.id, { value }))}
 			<button className={styles.gradingSecondary} type="button" aria-label={t("gradingRemoveRange", { number: index + 1 })} onClick={() => onChange(rows.filter(({ id }) => id !== row.id))}><Trash2 aria-hidden="true"/></button>
 		</div>)}
-		{error && <p className={styles.gradingError}>{t(error, { maximum: format.number(maximum) })}</p>}
+		{error && <p className={styles.gradingError}>{t(error, { maximum: format.number(maximum, { maximumFractionDigits: 6 }) })}</p>}
 		<button className={styles.gradingSecondary} type="button" disabled={rows.length >= 50} onClick={() => onChange([
 			...rows, { id: crypto.randomUUID(), minimum: rows.length ? "" : "0", maximum: rows.length ? "" : String(maximum), value: defaultValue },
 		])}><Plus aria-hidden="true"/>{t("gradingAddRange")}</button>
@@ -113,7 +117,7 @@ export function GradingRuleEditor({ sectionId, listing, onSaved, onEdited, onSav
 	const [save, { isLoading }] = useSaveInstructorGradingRuleMutation();
 	const selected = selection.filter((index) => sectionList.some((section) => section.sectionIndex === index));
 	const points = Object.fromEntries(selected.map((index) => [index, credit ? 1 : Number(levelPoints[index] ?? 1)]));
-	const maximum = Object.values(points).reduce((sum, value) => sum + value, 0);
+	const maximum = Object.values(points).reduce((sum, value) => sum + gradePointUnits(value), 0) / 1_000_000;
 	const letterRanges = toRanges(letters).map((range) => ({ ...range, value: range.value.trim() }));
 	const outcomeRanges = credit ? [
 		{ minimum: 0, maximum: maximum - 1, value: "fail" as const },
@@ -147,7 +151,7 @@ export function GradingRuleEditor({ sectionId, listing, onSaved, onEdited, onSav
 		}
 		const issue = rangeError(ranges, maximum);
 		if (issue) {
-			setError(t(issue, { maximum: format.number(maximum) }));
+			setError(t(issue, { maximum: format.number(maximum, { maximumFractionDigits: 6 }) }));
 			return;
 		}
 		onSavingChange(true);
@@ -193,7 +197,7 @@ export function GradingRuleEditor({ sectionId, listing, onSaved, onEdited, onSav
 						<p className={styles.gradingHelp}>{credit ? t("creditHelp") : t("gradingCompletedLevelsHelp")}</p>
 					</div>
 					<div className={styles.gradingTotal}>
-						<span>{t("scoreMaximum")}</span><strong aria-live="polite">{format.number(maximum)}</strong>
+						<span>{t("scoreMaximum")}</span><strong aria-live="polite">{format.number(maximum, { maximumFractionDigits: 6 })}</strong>
 					</div>
 				</div>
 				<div className={styles.gradingLevels}>
@@ -205,7 +209,7 @@ export function GradingRuleEditor({ sectionId, listing, onSaved, onEdited, onSav
 								setSelection(event.target.checked ? [...selected, sectionIndex] : selected.filter((index) => index !== sectionIndex));
 								markEdited();
 							}}/><span>{label}</span></label>
-							{checked && !credit && <label className={styles.gradingLevelPoints}>{t("levelPoints")}<input type="number" min="0.01" step="any" required value={levelPoints[sectionIndex] ?? "1"} onChange={(event) => {
+							{checked && !credit && <label className={styles.gradingLevelPoints}>{t("levelPoints")}<input type="number" min="0.000001" step="0.000001" required value={levelPoints[sectionIndex] ?? "1"} onChange={(event) => {
 								setLevelPoints({ ...levelPoints, [sectionIndex]: event.target.value });
 								markEdited();
 							}}/></label>}
@@ -235,7 +239,7 @@ export function GradingRuleEditor({ sectionId, listing, onSaved, onEdited, onSav
 			{hasGaps && <p className={styles.gradingError}>{t("uncovered")}</p>}
 			{selected.length > 0 && <div className={styles.gradingExample}>
 				{credit && <p>{t("creditScale", { total: maximum })}</p>}
-				<p>{t("example", { level: sectionList.find(({ sectionIndex }) => sectionIndex === exampleIndex)?.label ?? "", points: format.number(exampleScore), total: format.number(maximum) })} {exampleGrade && (credit ? library(exampleGrade === "pass" ? "creditEarned" : "creditPending") : exampleGrade === "pass" || exampleGrade === "fail" ? library(exampleGrade) : exampleGrade)}</p>
+				<p>{t("example", { level: sectionList.find(({ sectionIndex }) => sectionIndex === exampleIndex)?.label ?? "", points: format.number(exampleScore), total: format.number(maximum, { maximumFractionDigits: 6 }) })} {exampleGrade && (credit ? library(exampleGrade === "pass" ? "creditEarned" : "creditPending") : exampleGrade === "pass" || exampleGrade === "fail" ? library(exampleGrade) : exampleGrade)}</p>
 				{previousScore != null && current && <p>{t("previousExample", { points: format.number(previousScore), total: format.number(current.scoreMaximum) })}</p>}
 			</div>}
 			{replacingLegacy && <label><input type="checkbox" checked={confirmed} onChange={(event) => { setConfirmed(event.target.checked); markEdited(); }}/> {t("replaceLegacy")}</label>}

@@ -127,6 +127,10 @@ const injectedRtkApi = api.injectEndpoints({
 		>({
 			query: (queryArg) => ({
 				url: `/api/v1/admin/acquisition-codes/${queryArg.id}`,
+				params: {
+					redemptionOffset: queryArg.redemptionOffset,
+					eventOffset: queryArg.eventOffset,
+				},
 			}),
 		}),
 		adminCreateAcquisitionCodes: build.mutation<
@@ -1475,7 +1479,7 @@ export type AdminGetAcquisitionCodeListApiArg = {
     | "redeemed-asc"
     | "redeemed-desc";
 	institutionId?: string;
-	status?: "active" | "expired" | "revoked";
+	status?: "active" | "expired" | "revoked" | "used";
 	limit?: number;
 	offset?: number;
 	q?: string;
@@ -1485,6 +1489,8 @@ export type AdminGetAcquisitionCodeApiResponse =
 /** status 200  */ AdminAcquisitionCodeListItemResponseDto;
 export type AdminGetAcquisitionCodeApiArg = {
 	id: string;
+	redemptionOffset?: Object;
+	eventOffset?: Object;
 };
 export type AdminCreateAcquisitionCodesApiResponse =
 /** status 201  */ CreateAdminAcquisitionCodesResponseDto;
@@ -2136,7 +2142,13 @@ export type InstructorGetSectionApiArg = {
 	studentId?: string;
 	offset?: number;
 	search?: string;
-	progress?: "all" | "unreported" | "incomplete" | "complete";
+	progress?:
+    | "all"
+    | "unreported"
+    | "incomplete"
+    | "complete"
+    | "unknown"
+    | "incompatible";
 };
 export type InstructorGetProgressStatisticsApiResponse = unknown;
 export type InstructorGetProgressStatisticsApiArg = {
@@ -2396,7 +2408,8 @@ export type GetAdminAcquisitionDetailResponseDto = {
 	createdAt?: string;
 	eventList: AdminAcquisitionEventResponseDto[];
 };
-export type GamePaymentAttemptStatus = "pending" | "fulfilled" | "failed";
+export type GamePaymentAttemptStatus =
+  "pending" | "fulfilled" | "failed" | "reconciliation_required";
 export type AdminPaymentAttemptListItemResponseDto = {
 	id: string;
 	userEmail: string;
@@ -2426,6 +2439,7 @@ export type AdminPaymentAttemptDetailResponseDto = {
 	licenseEndAt?: string;
 	createdAt?: string;
 	fulfilledAt?: string;
+	fulfillmentFailureMessage?: string;
 	userId: string;
 	sectionGameListingId?: string;
 	publicListingId?: string;
@@ -2461,7 +2475,7 @@ export type AdminAcquisitionCodeListItemResponseDto = {
 	codeSuffix: string;
 	fullCodeAvailable: boolean;
 	isEmailInvitation: boolean;
-	status: "active" | "expired" | "revoked";
+	status: "active" | "expired" | "revoked" | "used";
 	expiresAt: string;
 	createdAt?: string;
 	revokedAt?: string;
@@ -2478,6 +2492,8 @@ export type AdminAcquisitionCodeListItemResponseDto = {
 	licenseDurationDays?: number;
 	licenseEndAt?: string;
 	price?: object;
+	redemptionCount: number;
+	eventCount: number;
 	redemptionList: AdminAcquisitionCodeRedemptionResponseDto[];
 	eventList: AdminAcquisitionEventResponseDto[];
 };
@@ -2485,6 +2501,7 @@ export type GetAdminAcquisitionCodeListResponseDto = {
 	acquisitionCodeList: AdminAcquisitionCodeListItemResponseDto[];
 	totalItemCount: number;
 };
+export type Object = {};
 export type CreateAdminAcquisitionCodesResponseDto = {
 	codeList: string[];
 };
@@ -2691,13 +2708,13 @@ export type UpdateAdminGameVersionRequestDto = {
 	publishedAt?: string | null;
 	supportedUntil?: string | null;
 };
-export type AdminGameListingPriceRequestDto = {
+export type AdminStudentGameListingPriceRequestDto = {
 	minorUnitAmount: number;
 	currency: "USD";
 };
 export type AdminGameListingPriceGroupRequestDto = {
 	languageList: string[];
-	price: AdminGameListingPriceRequestDto;
+	price: AdminStudentGameListingPriceRequestDto;
 };
 export type CreateAdminPublicGameListingRequestDto = {
 	gameVersionId: string;
@@ -2955,12 +2972,16 @@ export type AdminSectionGameListingResponseDto = {
 export type GetAdminSectionGameListingResponseDto = {
 	sectionGameListing: AdminSectionGameListingResponseDto;
 };
+export type AdminGameListingPriceRequestDto = {
+	minorUnitAmount: number;
+	currency: "USD";
+};
 export type CreateAdminSectionGameListingRequestDto = {
 	sectionId: string;
 	courseId?: string;
 	gameVersionId: string;
 	designatedPayor: "student" | "institution";
-	price?: AdminGameListingPriceRequestDto;
+	price?: AdminStudentGameListingPriceRequestDto;
 	includedLicensePrice?: AdminGameListingPriceRequestDto;
 	additionalLicensePrice?: AdminGameListingPriceRequestDto;
 	includedLicenseQuantity?: number;
@@ -3004,7 +3025,7 @@ export type UpdateAdminSectionGameListingRequestDto = {
 	courseId?: string;
 	gameVersionId?: string;
 	designatedPayor?: "student" | "institution";
-	price?: AdminGameListingPriceRequestDto | null;
+	price?: AdminStudentGameListingPriceRequestDto | null;
 	includedLicensePrice?: AdminGameListingPriceRequestDto | null;
 	additionalLicensePrice?: AdminGameListingPriceRequestDto | null;
 	includedLicenseQuantity?: number | null;
@@ -3449,6 +3470,7 @@ export type InstructorProgressSectionResponseDto = {
 };
 export type InstructorProgressResponseDto = {
 	schemaVersion: number;
+	state?: "complete" | "incomplete" | "unknown" | "incompatible";
 	updatedAt: string;
 	summary?: InstructorProgressSummaryResponseDto | null;
 	sectionList?: InstructorProgressSectionResponseDto[];
@@ -3472,6 +3494,7 @@ export type InstructorGradeResultContentResponseDto = {
 };
 export type InstructorGradeResultResponseDto = {
 	isFinal: boolean;
+	ruleRevision: number;
 	content: InstructorGradeResultContentResponseDto;
 	createdAt: string;
 };
@@ -3485,6 +3508,8 @@ export type InstructorStudentResponseDto = {
 	endAt: string;
 	progress?: InstructorProgressResponseDto;
 	gradeResult?: InstructorGradeResultResponseDto;
+	gradeCalculationState:
+    "unassigned" | "live" | "pending" | "final" | "needs_review";
 };
 export type GradePointRangeDto = {
 	minimum: number;
@@ -3511,6 +3536,8 @@ export type CreateInstructorSectionGameGradingRuleRequestDto = {
 };
 export type InstructorSectionGameGradingRuleResponseDto = {
 	id: string;
+	revision: number;
+	updatedAt?: string;
 	config: CreateInstructorSectionGameGradingRuleRequestDto;
 	createdAt: string;
 };
@@ -3704,6 +3731,7 @@ export type UserLibraryProgressSectionResponseDto = {
 };
 export type UserLibraryProgressResponseDto = {
 	schemaVersion: number;
+	state?: "complete" | "incomplete" | "unknown" | "incompatible";
 	updatedAt: string;
 	summary?: UserLibraryProgressSummaryResponseDto | null;
 	sectionList?: UserLibraryProgressSectionResponseDto[];
@@ -3727,6 +3755,7 @@ export type UserLibraryGradeResultContentResponseDto = {
 };
 export type UserLibraryGradeResultResponseDto = {
 	isFinal: boolean;
+	ruleRevision: number;
 	content: UserLibraryGradeResultContentResponseDto;
 	createdAt: string;
 };
@@ -3749,6 +3778,8 @@ export type UserLibraryItemResponseDto = {
 	acquisitionMechanism: string;
 	progress?: UserLibraryProgressResponseDto;
 	gradeResult?: UserLibraryGradeResultResponseDto;
+	gradeCalculationState:
+    "unassigned" | "live" | "pending" | "final" | "needs_review";
 };
 export type UserLibraryResponseDto = {
 	itemList: UserLibraryItemResponseDto[];
@@ -3766,10 +3797,11 @@ export type UpdateProfileRequestDto = {
 	lastName: string;
 };
 export type GameCheckoutStatusResponseDto = {
-	status: "pending" | "fulfilled" | "failed";
+	status: GamePaymentAttemptStatus;
 	checkoutUrl?: string;
 };
 export type UserPaymentAttemptResponseDto = {
+	publicListing?: boolean;
 	id: string;
 	gameTitle: string;
 	price: object;

@@ -6,7 +6,8 @@ import {
 	IsUrl,
 	Matches,
 	MaxLength,
-	MinLength
+	MinLength,
+	ValidateIf,
 } from 'class-validator';
 
 import { EducationCatalogStatus } from '../../core/feature/education/model/education.catalog.status';
@@ -49,13 +50,13 @@ export class CreateAdminInstitutionRequestDto {
 export class UpdateAdminInstitutionRequestDto {
 
 	@ApiPropertyOptional({ maxLength: 10000 })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsString()
 	@MaxLength(10000)
 	description?: string;
 
 	@ApiPropertyOptional({ maxLength: 160, minLength: 1 })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsString()
 	@MinLength(1)
 	@MaxLength(160)
@@ -63,25 +64,25 @@ export class UpdateAdminInstitutionRequestDto {
 	name?: string;
 
 	@ApiPropertyOptional({ maxLength: 160, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsString()
 	@MaxLength(160)
 	@Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
 	slug?: string;
 
 	@ApiPropertyOptional({ enum: EducationCatalogStatus, enumName: 'EducationCatalogStatus' })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsEnum(EducationCatalogStatus)
 	status?: EducationCatalogStatus;
 
 	@ApiPropertyOptional({ maxLength: 500 })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsString()
 	@MaxLength(500)
 	summary?: string;
 
 	@ApiPropertyOptional({ maxLength: 2048, format: 'uri' })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsUrl({ require_protocol: true })
 	@MaxLength(2048)
 	websiteUrl?: string;

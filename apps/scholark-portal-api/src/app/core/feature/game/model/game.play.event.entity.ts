@@ -1,5 +1,6 @@
 import {
 	Entity,
+	Index,
 	ManyToOne,
 	PrimaryKey,
 	Property,
@@ -10,6 +11,7 @@ import { GameLicense } from './game.license.entity';
 import { GameVersion } from './game.version.entity';
 
 @Entity({ tableName: 'game_play_event' })
+@Index({ name: 'game_play_event_version_time_idx', properties: ['gameVersion', 'occurredAt'] })
 @Unique({ properties: ['gameLicense', 'eventId'] })
 export class GamePlayEvent {
 

@@ -74,10 +74,10 @@ flowchart TB
 - Expose Admin-owned data to portals through a documented platform API/data contract.
 - Manage or expose portal acquisition, launch, progress, grading, and configuration workflows according to the source-of-truth matrix established during discovery.
 - Implement game-data mapping to ScholArk's generic record model and validate it with one representative Triseum-produced web game.
-- Allow an authorized Instructor to initiate and download a section-scoped grade file in each LMS-oriented export format included in the finite target-MVP list baselined during discovery; later additions require explicit scope and forecast revision.
-- Activate fixed-term licenses for exact immutable Game Versions through the approved acquisition paths; after expiry, a new acquisition creates a separate license. Enforce expiry and retain historical acquisition, license, game-play, and game-state records.
+- Instructors review section results in the portal. LMS export remains unconfirmed and outside the current implementation.
+- Activate fixed-term licenses for specific Game Versions through the approved acquisition paths; after expiry, a new acquisition creates a separate license. Enforce expiry and retain historical acquisition, license, game-play, and game-state records.
 - Represent standalone sales with `PublicGameListing` records directly linked to a `GameVersion`; each listing's price groups explicitly cover languages, with no fallback. Represent section access with `SectionGameListing` records directly linked to a `Section` and `GameVersion`. Each section listing snapshots the section's `language` and `courseType`, and stores designated payor, optional student price, informational included quantity, license duration, optional customization, availability dates, and publication state; there is no separate institution-specific assignment entity. GameVersion has no language or course-type capability metadata. Institutional billing is outside the MVP.
-- Use half-open `[startAt, endAt)` listing windows and prevent overlap for the same owner and configuration. Published section listing terms are immutable. Published public listing terms are immutable except that `endAt` may be moved earlier to close the listing. Changes otherwise create replacement listings; published GameCustomizations are immutable.
+- Use half-open `[startAt, endAt)` listing windows and prevent overlap for the same owner and configuration. Editing a listing can preserve its previous terms on an archived row linked by `revisionOf`. Existing licenses, payment attempts, codes and grading rules remain tied to the terms under which they were issued. The current row retains the public listing ID. Publishing a resource or agreement does not itself assign it to every version.
 
 ## Initial Pilot Boundary
 
@@ -123,7 +123,7 @@ Milestone 2 must validate this direction against the new product requirements, i
 - Define the minimum usable pilot acceptance set and its deployment environment.
 - Define the Store catalog/discovery boundary and the Stripe checkout, webhook, idempotency, failure-handling, and fixed-term license activation flow.
 - Define license duration, activation, expiry, fresh acquisition after expiry, status, and historical-retention rules, including in-progress session behavior at expiry. Licenses are not renewed.
-- Define Game Version identity and release lifecycle. Publishers provide an unconstrained `publisherVersion` label; licenses and both public and section listings reference exact immutable GameVersions. Discovery must define upgrade/replacement behavior and launch behavior for permitted versions.
+- Define Game Version identity and release lifecycle. Publishers provide an unconstrained `publisherVersion` label; licenses and both public and section listings reference specific GameVersions with runtime edit history. Discovery must define upgrade/replacement behavior and launch behavior for permitted versions.
 - Define publisher ownership and publication of standalone `PublicGameListings` with explicit language price groups, and authorized creation/publication of section listings directly linked to Sections and GameVersions with section language/course-type snapshots.
 - Define the future Game Forge publication flow for data-only GameCustomizations, including content snapshots, draft/publication behavior, and compatibility with the selected Game Version. No GameVersion capability lists are modeled for the MVP.
 - Define institution acquisition-code generation, ownership, validation, and license activation behavior.

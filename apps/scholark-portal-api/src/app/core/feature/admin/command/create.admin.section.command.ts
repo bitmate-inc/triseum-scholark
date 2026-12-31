@@ -1,3 +1,4 @@
+import { LockMode } from '@mikro-orm/core';
 import {
 	BadRequestException,
 	ConflictException,
@@ -5,6 +6,7 @@ import {
 	NotFoundException
 } from '@nestjs/common';
 
+import { MikroOrmUnitOfWork } from '../../../../../lib/database/mikro.orm.unit.of.work';
 import { Course } from '../../education/model/course.entity';
 import { EducationCatalogStatus } from '../../education/model/education.catalog.status';
 import { Instructor } from '../../education/model/instructor.entity';
@@ -38,14 +40,19 @@ export class CreateAdminSectionCommand {
 		private readonly institutionRepository: InstitutionRepository,
 		private readonly instructorRepository: InstructorRepository,
 		private readonly taxonomyTermRepository: TaxonomyTermRepository,
+		private readonly unitOfWork: MikroOrmUnitOfWork,
 	) {}
 
-	async execute(data: CreateAdminSectionCommandData): Promise<Section> {
+	execute(data: CreateAdminSectionCommandData): Promise<Section> {
+		return this.unitOfWork.transactional(() => this.executeTransactional(data));
+	}
+
+	private async executeTransactional(data: CreateAdminSectionCommandData): Promise<Section> {
 		if (!data.courseIdList?.length) {
 			throw new BadRequestException('Select at least one course for the section.');
 		}
 
-		const institution = await this.institutionRepository.findOneBy({ id: data.institutionId });
+		const institution = await this.institutionRepository.findOneBy({ id: data.institutionId }, { lockMode: LockMode.PESSIMISTIC_READ, refresh: true });
 		if (!institution) {
 			throw new NotFoundException('Institution not found.');
 		}
@@ -96,7 +103,7 @@ export class CreateAdminSectionCommand {
 		status: EducationCatalogStatus,
 	): Promise<{ courseList: Course[]; instructorList: Instructor[]; taxonomyTermList: TaxonomyTerm[] }> {
 		const [courseList, instructorList, taxonomyTermList] = await Promise.all([
-			this.courseRepository.findBy({ id: [...new Set(courseIdList)] }),
+			this.courseRepository.findForSectionAssignment([...new Set(courseIdList)]),
 			this.instructorRepository.findBy({ id: [...new Set(instructorIdList)] }),
 			this.taxonomyTermRepository.findBy({ id: [...new Set(taxonomyTermIdList)] }),
 		]);

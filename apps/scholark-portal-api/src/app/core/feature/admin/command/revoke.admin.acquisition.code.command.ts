@@ -36,6 +36,9 @@ export class RevokeAdminAcquisitionCodeCommand {
 			if (!acquisitionCode) {
 				throw new NotFoundException('Acquisition code not found.');
 			}
+			if (acquisitionCode.recipientEmailDigest && await this.acquisitionCodeRepository.hasRedemption(acquisitionCode)) {
+				throw new ConflictException('This email invitation has already been used.');
+			}
 			if (acquisitionCode.revokedAt) {
 				throw new ConflictException('Acquisition code has already been revoked.');
 			}

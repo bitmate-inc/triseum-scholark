@@ -592,7 +592,7 @@ export interface AdminBillingAcquisitionDetail extends AdminBillingAcquisition {
 	paymentAttempt?: {
 		fulfilledAt?: string;
 		id: string;
-		status: 'pending' | 'fulfilled' | 'failed';
+		status: AdminBillingPaymentAttempt['status'];
 		stripeCheckoutSessionId?: string;
 		stripePaymentIntentId?: string;
 	};
@@ -610,12 +610,13 @@ export interface AdminBillingPaymentAttempt {
 	licenseDurationDays?: number;
 	licenseEndAt?: string;
 	price: { currency: string; minorUnitAmount: number };
-	status: 'pending' | 'fulfilled' | 'failed';
+	status: 'pending' | 'fulfilled' | 'failed' | 'reconciliation_required';
 	userEmail: string;
 	userName: string;
 }
 
 export interface AdminBillingPaymentDetail extends AdminBillingPaymentAttempt {
+	fulfillmentFailureMessage?: string;
 	userId: string;
 	sectionGameListingId?: string;
 	publicListingId?: string;
@@ -674,7 +675,9 @@ export interface AdminAcquisitionCode {
 	supportedUntil?: string;
 	redemptionList: AdminAcquisitionCodeRedemption[];
 	revokedAt?: string;
-	status: 'active' | 'expired' | 'revoked';
+	status: 'active' | 'expired' | 'revoked' | 'used';
+	redemptionCount: number;
+	eventCount: number;
 }
 
 export interface AdminAcquisitionCodeListResponse {
@@ -1522,8 +1525,8 @@ export async function getAdminAcquisition(id: string, signal?: AbortSignal): Pro
 	return await response.json() as AdminBillingAcquisitionDetail;
 }
 
-export async function getAdminAcquisitionCode(id: string, signal?: AbortSignal): Promise<AdminAcquisitionCode> {
-	const response = await adminFetch(`${apiBase}/admin/acquisition-codes/${encodeURIComponent(id)}`, {
+export async function getAdminAcquisitionCode(id: string, signal?: AbortSignal, redemptionOffset = 0, eventOffset = 0): Promise<AdminAcquisitionCode> {
+	const response = await adminFetch(`${apiBase}/admin/acquisition-codes/${encodeURIComponent(id)}?redemptionOffset=${redemptionOffset}&eventOffset=${eventOffset}`, {
 		credentials: 'include',
 		signal,
 	});

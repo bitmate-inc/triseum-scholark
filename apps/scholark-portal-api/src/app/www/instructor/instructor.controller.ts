@@ -24,11 +24,13 @@ import {
 import { CreateSectionGameGradingRuleCommand } from '../../core/feature/education/command/create.section.game.grading.rule.command';
 import { CreateSectionInviteCommand } from '../../core/feature/education/command/create.section.invite.command';
 import { EmailSectionAcquisitionLinkCommand } from '../../core/feature/education/command/email.section.acquisition.link.command';
+import { GetInstructorAcquisitionLinksQuery } from '../../core/feature/education/query/get.instructor.acquisition.links.query';
 import {
 	GetInstructorProfileQuery,
 	GetInstructorSectionListQuery,
 	GetInstructorSectionQuery,
 } from '../../core/feature/education/query/get.instructor.portal.query';
+import { GetInstructorProgressStatisticsQuery } from '../../core/feature/education/query/get.instructor.progress.statistics.query';
 import { AuthSession } from '../../core/infrastructure/auth/auth.decorator';
 import type { AuthSessionData } from '../../core/infrastructure/auth/model/auth.session.model';
 import { SessionAuthGuard } from '../auth/session.auth.guard';
@@ -53,6 +55,8 @@ export class InstructorController {
 	constructor(
 		private readonly getInstructorProfileQuery: GetInstructorProfileQuery,
 		private readonly getInstructorSectionListQuery: GetInstructorSectionListQuery,
+		private readonly getInstructorProgressStatisticsQuery: GetInstructorProgressStatisticsQuery,
+		private readonly getInstructorAcquisitionLinksQuery: GetInstructorAcquisitionLinksQuery,
 		private readonly getInstructorSectionQuery: GetInstructorSectionQuery,
 		private readonly createSectionGameGradingRuleCommand: CreateSectionGameGradingRuleCommand,
 		private readonly createSectionInviteCommand: CreateSectionInviteCommand,
@@ -102,7 +106,7 @@ export class InstructorController {
 		@Param('sectionId', ParseUUIDPipe) sectionId: string,
 		@Param('listingId', ParseUUIDPipe) listingId: string,
 	) {
-		const result = await this.getInstructorSectionQuery.getProgressStatistics(session.user.id, sectionId, listingId);
+		const result = await this.getInstructorProgressStatisticsQuery.execute(session.user.id, sectionId, listingId);
 		if (!result) throw new NotFoundException();
 		return result;
 	}
@@ -114,7 +118,7 @@ export class InstructorController {
 		@Param('sectionId', ParseUUIDPipe) sectionId: string,
 		@Param('listingId', ParseUUIDPipe) listingId: string,
 	) {
-		const result = await this.getInstructorSectionQuery.getAcquisitionLinks(session.user.id, sectionId, listingId);
+		const result = await this.getInstructorAcquisitionLinksQuery.execute(session.user.id, sectionId, listingId);
 		if (!result) throw new NotFoundException();
 		return result;
 	}

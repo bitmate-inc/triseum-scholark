@@ -21,8 +21,12 @@ import {
 	ValidateIf
 } from 'class-validator';
 
+import { AssignGameAgreementCommand } from '../../core/feature/game/command/assign.game.agreement.command';
+import { SaveGameAgreementCommand } from '../../core/feature/game/command/save.game.agreement.command';
+import { SaveGameResourceCommand } from '../../core/feature/game/command/save.game.resource.command';
 import { gameResourceAudiences, gameResourceTypes } from '../../core/feature/game/model/game.resource.entity';
-import { GameDocumentsService, type ResourceInput } from '../../core/feature/game/service/game.documents.service';
+import { GetGameAgreementQuery } from '../../core/feature/game/query/get.game.agreement.query';
+import { GetGameResourceListQuery, type ResourceInput } from '../../core/feature/game/query/get.game.resource.list.query';
 import { SessionAuthGuard } from '../auth/session.auth.guard';
 import { AdminAuthGuard } from './admin.auth.guard';
 
@@ -97,46 +101,52 @@ class AgreementAssignmentDto {
 @Controller('api/v1/admin')
 export class AdminGameDocumentsController {
 
-	constructor(private readonly documents: GameDocumentsService) {}
+	constructor(
+		private readonly saveResourceCommand: SaveGameResourceCommand,
+		private readonly saveAgreementCommand: SaveGameAgreementCommand,
+		private readonly assignAgreementCommand: AssignGameAgreementCommand,
+		private readonly getGameResourceListQuery: GetGameResourceListQuery,
+		private readonly getGameAgreementQuery: GetGameAgreementQuery,
+	) {}
 
 	@Get('games/:gameId/resources')
 	resources(@Param('gameId', ParseUUIDPipe) gameId: string) {
-		return this.documents.adminResources(gameId);
+		return this.getGameResourceListQuery.adminResources(gameId);
 	}
 
 	@Post('games/:gameId/resources')
 	createResource(@Param('gameId', ParseUUIDPipe) gameId: string, @Body() input: ResourceRequestDto) {
-		return this.documents.saveResource(gameId, input);
+		return this.saveResourceCommand.execute(gameId, input);
 	}
 
 	@Put('games/:gameId/resources/:id')
 	updateResource(@Param('gameId', ParseUUIDPipe) gameId: string, @Param('id', ParseUUIDPipe) id: string, @Body() input: ResourceRequestDto) {
-		return this.documents.saveResource(gameId, input, id);
+		return this.saveResourceCommand.execute(gameId, input, id);
 	}
 
 	@Get('publishers/:publisherId/agreements')
 	agreements(@Param('publisherId', ParseUUIDPipe) publisherId: string) {
-		return this.documents.adminAgreements(publisherId);
+		return this.getGameAgreementQuery.adminAgreements(publisherId);
 	}
 
 	@Post('publishers/:publisherId/agreements')
 	createAgreement(@Param('publisherId', ParseUUIDPipe) publisherId: string, @Body() input: AgreementRequestDto) {
-		return this.documents.saveAgreement(publisherId, input);
+		return this.saveAgreementCommand.execute(publisherId, input);
 	}
 
 	@Put('publishers/:publisherId/agreements/:id')
 	updateAgreement(@Param('publisherId', ParseUUIDPipe) publisherId: string, @Param('id', ParseUUIDPipe) id: string, @Body() input: AgreementRequestDto) {
-		return this.documents.saveAgreement(publisherId, input, id);
+		return this.saveAgreementCommand.execute(publisherId, input, id);
 	}
 
 	@Get('games/:gameId/versions/:versionId/agreement')
 	agreement(@Param('gameId', ParseUUIDPipe) gameId: string, @Param('versionId', ParseUUIDPipe) versionId: string) {
-		return this.documents.versionAgreement(gameId, versionId);
+		return this.getGameAgreementQuery.versionAgreement(gameId, versionId);
 	}
 
 	@Put('games/:gameId/versions/:versionId/agreement')
 	assignAgreement(@Param('gameId', ParseUUIDPipe) gameId: string, @Param('versionId', ParseUUIDPipe) versionId: string, @Body() input: AgreementAssignmentDto) {
-		return this.documents.assignAgreement(gameId, versionId, input.revisionId);
+		return this.assignAgreementCommand.execute(gameId, versionId, input.revisionId);
 	}
 
 }

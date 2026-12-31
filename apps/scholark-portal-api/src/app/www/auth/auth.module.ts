@@ -1,10 +1,10 @@
 import { Module } from '@nestjs/common';
 
+import { AccountAccessModule } from '../../core/feature/account/account.access.module';
 import { AuthController } from './auth.controller';
-import { GetUserRolesQuery } from './get.user.roles.query';
 
 @Module({
+	imports: [AccountAccessModule],
 	controllers: [AuthController],
-	providers: [GetUserRolesQuery],
 })
 export class AuthModule {}

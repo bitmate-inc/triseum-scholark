@@ -37,8 +37,8 @@ export class ChangePasswordRequestDto {
 
 export class GameCheckoutStatusResponseDto {
 
-	@ApiProperty({ enum: ['pending', 'fulfilled', 'failed'] })
-	status!: 'pending' | 'fulfilled' | 'failed';
+	@ApiProperty({ enum: GamePaymentAttemptStatus, enumName: 'GamePaymentAttemptStatus' })
+	status!: GamePaymentAttemptStatus;
 
 	@ApiPropertyOptional({ type: String, format: 'uri' })
 	checkoutUrl?: string;
@@ -46,6 +46,9 @@ export class GameCheckoutStatusResponseDto {
 }
 
 export class UserPaymentAttemptResponseDto {
+
+	@ApiPropertyOptional()
+	publicListing?: boolean;
 
 	@ApiProperty({ format: 'uuid' })
 	id!: string;
@@ -70,7 +73,8 @@ export class UserPaymentAttemptResponseDto {
 
 	static fromEntity(attempt: GamePaymentAttempt): UserPaymentAttemptResponseDto {
 		return {
-			canRevalidate: attempt.status === GamePaymentAttemptStatus.PENDING && Boolean(attempt.stripeCheckoutSessionId),
+			canRevalidate: (attempt.status === GamePaymentAttemptStatus.PENDING
+				|| attempt.status === GamePaymentAttemptStatus.RECONCILIATION_REQUIRED) && Boolean(attempt.stripeCheckoutSessionId),
 			createdAt: attempt.createdAt!,
 			fulfilledAt: attempt.fulfilledAt,
 			gameTitle: attempt.publicListing?.gameVersion.game.title
@@ -78,6 +82,7 @@ export class UserPaymentAttemptResponseDto {
 				?? 'Unknown game',
 			id: attempt.id!,
 			price: attempt.price,
+			publicListing: Boolean(attempt.publicListing),
 			status: attempt.status,
 		};
 	}

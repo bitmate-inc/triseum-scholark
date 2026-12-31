@@ -35,6 +35,10 @@ export type GameProgressSnapshotContent = {
 @Unique({ properties: ['gameLicense'] })
 export class GameProgressSnapshot {
 
+	// Populated only by summary projections.
+	progressState?: 'complete' | 'incomplete' | 'unknown' | 'incompatible';
+	displayCompletion?: number;
+
 	@PrimaryKey({ defaultRaw: 'gen_random_uuid()', type: 'uuid' })
 	id?: string;
 
@@ -48,7 +52,7 @@ export class GameProgressSnapshot {
 	content!: GameProgressSnapshotContent;
 
 	@Property({ type: 'json', nullable: true, hidden: true, lazy: true })
-	schemaHistory?: Record<string, { content: GameProgressSnapshotContent; updatedAt: string }>;
+	schemaHistory?: Record<string, { content: GameProgressSnapshotContent; updatedAt: string; revisionId?: string; revisionNumber?: number }>;
 
 	@Property({ type: 'uuid', nullable: true })
 	revisionId?: string;

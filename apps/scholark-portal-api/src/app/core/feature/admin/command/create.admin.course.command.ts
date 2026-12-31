@@ -1,9 +1,11 @@
+import { LockMode } from '@mikro-orm/core';
 import {
 	ConflictException,
 	Injectable,
 	NotFoundException
 } from '@nestjs/common';
 
+import { MikroOrmUnitOfWork } from '../../../../../lib/database/mikro.orm.unit.of.work';
 import { Course, type CourseType } from '../../education/model/course.entity';
 import { EducationCatalogStatus } from '../../education/model/education.catalog.status';
 import { CourseRepository } from '../../education/repository/course.repository';
@@ -25,10 +27,15 @@ export class CreateAdminCourseCommand {
 	constructor(
 		private readonly courseRepository: CourseRepository,
 		private readonly institutionRepository: InstitutionRepository,
+		private readonly unitOfWork: MikroOrmUnitOfWork,
 	) {}
 
-	async execute(data: CreateAdminCourseCommandData): Promise<Course> {
-		const institution = await this.institutionRepository.findOneBy({ id: data.institutionId });
+	execute(data: CreateAdminCourseCommandData): Promise<Course> {
+		return this.unitOfWork.transactional(() => this.executeTransactional(data));
+	}
+
+	private async executeTransactional(data: CreateAdminCourseCommandData): Promise<Course> {
+		const institution = await this.institutionRepository.findOneBy({ id: data.institutionId }, { lockMode: LockMode.PESSIMISTIC_READ, refresh: true });
 		if (!institution) {
 			throw new NotFoundException('Institution not found.');
 		}

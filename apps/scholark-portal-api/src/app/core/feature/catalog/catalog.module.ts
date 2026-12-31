@@ -1,7 +1,8 @@
-import { Global, Module } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 
 import { EducationModule } from '../education/education.module';
 import { GameModule } from '../game/game.module';
+import { TaxonomyModule } from '../taxonomy/taxonomy.module';
 import { GetCatalogCourseListQuery, GetCatalogCourseQuery } from './query/get.catalog.course.query';
 import { GetCatalogGameListQuery } from './query/get.catalog.game.list.query';
 import { GetCatalogInstitutionListQuery, GetCatalogInstitutionQuery } from './query/get.catalog.institution.query';
@@ -27,7 +28,6 @@ const educationCatalogQueryList = [
 	GetCatalogSectionGameListingQuery,
 ];
 
-@Global()
 @Module({
 	exports: [
 		GetCatalogGameListQuery,
@@ -36,7 +36,7 @@ const educationCatalogQueryList = [
 		GetUserLibraryQuery,
 		...educationCatalogQueryList,
 	],
-	imports: [EducationModule, GameModule],
+	imports: [TaxonomyModule, EducationModule, GameModule],
 	providers: [
 		GetCatalogGameListQuery,
 		GetFeaturedGameListQuery,

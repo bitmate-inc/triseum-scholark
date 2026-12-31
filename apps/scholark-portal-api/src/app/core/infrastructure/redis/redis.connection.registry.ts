@@ -1,4 +1,8 @@
-import { Injectable, OnApplicationShutdown } from '@nestjs/common';
+import {
+	Injectable,
+	Logger,
+	OnApplicationShutdown
+} from '@nestjs/common';
 import { createClient, RedisClientOptions } from '@redis/client';
 
 import {
@@ -13,6 +17,7 @@ export const DEFAULT_CONNECTION = DEFAULT_NAME;
 @Injectable()
 export class RedisConnectionRegistry implements OnApplicationShutdown {
 
+	private readonly logger = new Logger(RedisConnectionRegistry.name);
 	private readonly clientMap: Map<string, ManagedRedisClient>;
 	private readonly configMap: Map<string, RedisClientOptions>;
 
@@ -22,7 +27,18 @@ export class RedisConnectionRegistry implements OnApplicationShutdown {
 			return result;
 		}, new Map<string, RedisClientOptions>());
 		this.clientMap = config.connections.reduce<Map<string, ManagedRedisClient>>((result, connection) => {
-			result.set(connection.name, createClient(this.getConfig(connection.name)));
+			const client = createClient(this.getConfig(connection.name));
+			let unavailable = false;
+			client.on('error', () => {
+				// Avoid logging connection URLs or repeating the same outage on every retry.
+				if (!unavailable) this.logger.warn(`Redis connection "${connection.name}" reported an error`);
+				unavailable = true;
+			});
+			client.on('ready', () => {
+				if (unavailable) this.logger.log(`Redis connection "${connection.name}" recovered`);
+				unavailable = false;
+			});
+			result.set(connection.name, client);
 			return result;
 		}, new Map<string, ManagedRedisClient>());
 	}
@@ -60,7 +76,8 @@ export class RedisConnectionRegistry implements OnApplicationShutdown {
 	async onApplicationShutdown(): Promise<void> {
 		await Promise.all(Array.from(this.clientMap.values()).map(async (client) => {
 			if (client.isOpen) {
-				await client.quit();
+				if (client.isReady) await client.close();
+				else client.destroy();
 			}
 		}));
 	}
@@ -68,7 +85,7 @@ export class RedisConnectionRegistry implements OnApplicationShutdown {
 }
 
 function toRedisClientOptions(connection: RedisConnectionConfig): RedisClientOptions {
-	const redisOptions = { ...connection };
+	const redisOptions = { disableOfflineQueue: true, ...connection };
 	delete (redisOptions as { name?: string }).name;
 	return redisOptions;
 }

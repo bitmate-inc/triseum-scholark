@@ -69,6 +69,23 @@ describe(CreateGameLaunchTicketCommand.name, () => {
 		expect(result.launchUrl).toBeUndefined();
 	});
 
+	it('launches directly after accepting the assigned revision', async () => {
+		const { command, documents, license } = createCommand(90, 3600, false);
+		license.gameVersion.eulaRevision = { id: 'accepted' };
+		const result = await command.execute(CreateGameLaunchTicketCommandData.create({ licenseId, userId }));
+		expect(documents.requiredAgreement).toHaveBeenCalledWith(userId, license.gameVersion.id);
+		expect(result.launchUrl).toBe(license.gameVersion.runUrl);
+	});
+
+	it.each(['expired', 'missing runtime'])('rejects direct launch for %s', async reason => {
+		const { command, license } = createCommand(90, 3600, false);
+		if (reason === 'expired') license.isActive = () => false;
+		else license.gameVersion.runUrl = '';
+		const result = await command.execute(CreateGameLaunchTicketCommandData.create({ licenseId, userId }));
+		expect(result.validationResult).toBeDefined();
+		expect(result.launchUrl).toBeUndefined();
+	});
+
 	it.each(['ftp://games.example.test/', 'http://user:pass@games.example.test/', 'https://user:pass@games.example.test/'])(
 		'rejects an unsafe direct launch URL',
 		async (url) => {

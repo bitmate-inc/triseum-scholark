@@ -10,13 +10,6 @@ import authConfig from '../../config/auth';
 import redisConfig from '../../config/redis';
 import { AccountModule } from './feature/account/account.module';
 import { createUserAuthProviderOptions } from './feature/account/auth/user.auth.providers';
-import { AdminFeatureModule } from './feature/admin/admin.module';
-import { CatalogModule } from './feature/catalog/catalog.module';
-import { EducationModule } from './feature/education/education.module';
-import { GameModule } from './feature/game/game.module';
-import { PublisherFeatureModule } from './feature/publisher/publisher.module';
-import { SupportModule } from './feature/support/support.module';
-import { TaxonomyModule } from './feature/taxonomy/taxonomy.module';
 import { UserModule } from './feature/user/user.module';
 import { AuthModule } from './infrastructure/auth/auth.module';
 import { ConfigModule } from './infrastructure/config/config.module';
@@ -42,19 +35,12 @@ export class CoreModule {
 			DatabaseModule,
 			DebugModule,
 			UserModule.forRoot(),
-			AdminFeatureModule,
 			AccountModule,
 			AuthModule.forRootAsync({
 				...authConfig.asProvider(),
 				...createUserAuthProviderOptions(['local']),
 			}),
 			NodemailerModule,
-			TaxonomyModule,
-			GameModule,
-			PublisherFeatureModule,
-			EducationModule,
-			CatalogModule,
-			SupportModule,
 		];
 
 		return {

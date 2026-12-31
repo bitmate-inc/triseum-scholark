@@ -1427,7 +1427,7 @@ function GameListingForm({
 									<div className="public-listing-price-fields">
 										<label><FormFieldLabel>Languages</FormFieldLabel><input aria-describedby="public-listing-language-help" autoComplete="off" placeholder="en, en-CA, fr"
 											onChange={(event) => updatePriceGroup(priceGroup.key, 'languages', event.target.value)} required value={priceGroup.languages}/></label>
-										<label><FormFieldLabel>Price per learner ({priceGroup.currency})</FormFieldLabel><input min="0" onChange={(event) => updatePriceGroup(priceGroup.key, 'price', event.target.value)}
+										<label><FormFieldLabel>Price per learner ({priceGroup.currency})</FormFieldLabel><input min="0.01" onChange={(event) => updatePriceGroup(priceGroup.key, 'price', event.target.value)}
 											required step="0.01" type="number" value={priceGroup.price}/></label>
 									</div>
 								</div>)}

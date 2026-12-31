@@ -8,6 +8,7 @@ import {
 import { MikroOrmUnitOfWork } from '../../../../../lib/database/mikro.orm.unit.of.work';
 import { GameLicenseRepository } from '../../game/repository/game.license.repository';
 import { GameProgressSnapshotRepository } from '../../game/repository/game.progress.snapshot.repository';
+import type { SectionGameListing } from '../model/section.game.listing.entity';
 import { SectionGameGradingRuleRepository } from '../repository/section.game.grading.rule.repository';
 import { SectionGameListingRepository } from '../repository/section.game.listing.repository';
 import { CalculateGameLicenseGradeCommand } from './calculate.game.license.grade.command';
@@ -55,25 +56,35 @@ export class FreezeDueSectionGradesCommand implements OnApplicationBootstrap, On
 	}
 
 	async execute(now = new Date()): Promise<boolean> {
-		return this.unitOfWork.transactional(async () => {
-			const listing = await this.listingRepository.findDueForGradeFreeze(now);
-			if (!listing) {
-				return false;
-			}
-			const rule = await this.ruleRepository.findForListing(listing.id!);
-			const licenseList = rule
-				? await this.licenseRepository.findForGradingBatch(listing.id!, listing.gradeFreezeCursor)
-				: [];
-			if (!rule || licenseList.length === 0) {
-				listing.gradesFrozenAt = now;
-			} else {
-				const snapshots = await this.progressRepository.findBy({ gameLicense: { $in: licenseList.map(({ id }) => id!) } });
-				await this.calculator.freezeBatch(licenseList, snapshots, rule, listing.endAt);
-				listing.gradeFreezeCursor = licenseList.at(-1)!.id;
-			}
-			await this.listingRepository.save(listing);
+		let claimed: SectionGameListing | undefined;
+		try {
+			return await this.unitOfWork.transactional(async () => {
+				const listing = await this.listingRepository.findDueForGradeFreeze(now);
+				if (!listing) return false;
+				claimed = { ...listing } as SectionGameListing;
+				const rule = await this.ruleRepository.findForListing(listing.id!);
+				const licenseList = rule
+					? await this.licenseRepository.findForGradingBatch(listing.id!, listing.gradeFreezeCursor)
+					: [];
+				if (!rule || licenseList.length === 0) {
+					listing.gradesFrozenAt = now;
+				} else {
+					const snapshotList = await this.progressRepository.findForGrading(licenseList);
+					await this.calculator.freezeBatch(licenseList, snapshotList, rule, listing.endAt);
+					listing.gradeFreezeCursor = licenseList.at(-1)!.id;
+				}
+				listing.gradeFreezeFailureCount = 0;
+				listing.gradeFreezeRetryAt = undefined;
+				await this.listingRepository.save(listing);
+				return true;
+			});
+		} catch (error) {
+			if (!claimed) throw error;
+			this.logger.error(`Grade freeze failed for listing ${claimed.id} at cursor ${claimed.gradeFreezeCursor ?? 'start'}`, error);
+			const failedListing = claimed;
+			await this.unitOfWork.transactional(() => this.listingRepository.deferGradeFreeze(failedListing, now));
 			return true;
-		});
+		}
 	}
 
 }

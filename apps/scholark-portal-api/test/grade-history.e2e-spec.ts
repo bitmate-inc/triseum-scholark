@@ -6,6 +6,7 @@ import { GameGradeResult } from '../src/app/core/feature/education/model/game.gr
 import { SectionGameGradingRule } from '../src/app/core/feature/education/model/section.game.grading.rule.entity';
 import { findEffectiveGradeResults } from '../src/app/core/feature/education/query/find.effective.grade.results';
 import { GetInstructorSectionQuery } from '../src/app/core/feature/education/query/get.instructor.portal.query';
+import { GetInstructorProgressStatisticsQuery } from '../src/app/core/feature/education/query/get.instructor.progress.statistics.query';
 import { getListingAcquisitionCodes } from '../src/app/core/feature/education/query/get.listing.acquisition.codes';
 import { GameGradeResultRepository } from '../src/app/core/feature/education/repository/game.grade.result.repository';
 import { SectionGameGradingRuleRepository } from '../src/app/core/feature/education/repository/section.game.grading.rule.repository';
@@ -92,6 +93,9 @@ describe('Frozen grade history (e2e)', () => {
 				expect(await em.count(GameGradeResult, { gameLicense: license })).toBe(0);
 				const cutoffSnapshot = await em.findOneOrFail(GameProgressSnapshot, { gameLicense: license }, { refresh: true });
 				await gradeCommand.freezeBatch([license], [cutoffSnapshot], rule, listing.endAt);
+				expect(await findEffectiveGradeResults(em, [license], [rule], new Date('2030-01-03T00:00:00Z'))).toEqual([]);
+				listing.gradesFrozenAt = new Date('2030-01-02T00:00:00Z');
+				await em.flush();
 				const [grade] = await findEffectiveGradeResults(em, [license], [rule], new Date('2030-01-03T00:00:00Z'));
 				expect(grade.content.scoreGiven).toBe(0);
 				await em.execute(`
@@ -171,7 +175,7 @@ describe('Frozen grade history (e2e)', () => {
 					gameLicense: license, schemaVersion: 1, updatedAt: new Date('2030-01-03T00:00:00Z'),
 					content: { sectionList: [{ sectionIndex: '1', completed: true, metrics: { powerScore: 37 } }] },
 				});
-				expect(await rosterQuery.getProgressStatistics(license.user.id!, listing.section.id!, listing.id!)).toEqual({
+				expect(await new GetInstructorProgressStatisticsQuery(em).execute(license.user.id!, listing.section.id!, listing.id!)).toEqual({
 					studentCount: 52,
 					reportingCount: 1,
 					levels: [{ sectionIndex: '1', label: 'Level 1', completedCount: 1 }],

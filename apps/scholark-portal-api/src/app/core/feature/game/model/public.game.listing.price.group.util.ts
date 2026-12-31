@@ -16,8 +16,8 @@ export function normalizePublicGameListingPriceGroupInputList(
 
 	const assignedLanguageSet = new Set<string>();
 	return priceGroupList.map((priceGroup) => {
-		if (!Number.isInteger(priceGroup.price.minorUnitAmount) || priceGroup.price.minorUnitAmount < 0) {
-			throw new BadRequestException('Price amounts must be non-negative integers.');
+		if (!Number.isInteger(priceGroup.price.minorUnitAmount) || priceGroup.price.minorUnitAmount <= 0) {
+			throw new BadRequestException('Price amounts must be positive integers.');
 		}
 
 		if (priceGroup.languageList.length === 0) {

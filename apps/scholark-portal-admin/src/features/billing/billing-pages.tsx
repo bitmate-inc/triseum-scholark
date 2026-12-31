@@ -81,7 +81,7 @@ type BillingRecord = {
 const recordFilters = {
 	acquisitions: { label: 'Method', options: [['user_paid', 'User paid'], ['institution_funded', 'Institution funded'], ['complimentary', 'Complimentary']] },
 	orders: undefined,
-	'payment-attempts': { label: 'Status', options: [['pending', 'Pending'], ['fulfilled', 'Fulfilled'], ['failed', 'Failed']] },
+	'payment-attempts': { label: 'Status', options: [['pending', 'Pending'], ['fulfilled', 'Fulfilled'], ['failed', 'Failed'], ['reconciliation_required', 'Reconciliation required']] },
 	licenses: { label: 'Status', options: [['active', 'Active'], ['scheduled', 'Scheduled'], ['expired', 'Expired']] },
 };
 
@@ -634,6 +634,7 @@ export function PaymentAttemptDetailPage() {
 					<div><dt>Amount</dt><dd>{formatPrice(attempt.price.currency, attempt.price.minorUnitAmount)}</dd></div>
 					<div><dt>Recorded</dt><dd><BillingDate value={attempt.createdAt} withTime/></dd></div>
 					{attempt.fulfilledAt && <div><dt>Fulfilled</dt><dd><BillingDate value={attempt.fulfilledAt} withTime/></dd></div>}
+					{attempt.fulfillmentFailureMessage && <div><dt>Fulfillment issue</dt><dd>{attempt.fulfillmentFailureMessage}</dd></div>}
 					<div><dt>License terms</dt><dd>{formatLicenseTerms(attempt)}</dd></div>
 					{attempt.acquisitionId && <div><dt>Acquisition</dt><dd><Link state={fromHere} to={`/billing/acquisitions/${attempt.acquisitionId}`}>View issued license</Link></dd></div>}
 					{attempt.sectionGameListingId && <div><dt>Source</dt><dd><Link state={fromHere} to={`/section-game-listings/${attempt.sectionGameListingId}`}>Section listing</Link></dd></div>}

@@ -15,6 +15,9 @@ src/lib/                        Adapted, app-local reusable primitives
 ```
 
 - `account/` — Account identities and authentication, including registration, email verification, password workflows, and auth tokens.
+- `acquisition/` — Wires paid and code-based acquisition, payment reconciliation and user billing reads to the game and education repositories.
+- `gameplay/` — Owns the game state, progress and event providers used by the game API.
+- `grading/` — Wires grading-rule changes and the background freeze worker to the education and game repositories.
 - `admin/` — Administrative identity plus read/write use cases for managing education records, catalog data, acquisition codes, and billing.
 - `catalog/` — Learner-facing game discovery, featured games, user-library reads, and institution/course/section catalog queries.
 - `education/` — Institutions, courses, sections, instructors, section game listings, acquisition codes, section grading rules, and grade results.
@@ -168,7 +171,24 @@ See the [portal deployment guide](../../doc/deployment.md) for the Vercel, Rende
 See [MikroORM notes](doc/notes/mikro-orm.md) for CLI loader, metadata,
 entity-modeling, and local database troubleshooting details.
 
+### Fresh database setup and testing
+
+The current MikroORM entities define the full schema, including the grading and payment indexes. PostgreSQL 12 needs `pgcrypto` for the UUID defaults.
+
+Use an isolated, freshly seeded database and Redis for end-to-end testing. Demo licenses and listing windows are relative to the seed run. The suite drives the worker explicitly, uses local Stripe signature verification, and rejects remote payment calls. Set `SMTP_JSON_TRANSPORT=true` to capture mail locally.
+
+### Runtime behavior
+
+- Redis errors are logged once per outage. Readiness includes a bounded Redis ping. Liveness stays at `/api/v1/health/alive`.
+- JSON requests are capped at 2 MiB. Only the Stripe webhook reads an unparsed body, capped at 1 MiB. XML remains capped at 5 MiB.
+- New student-paid listings require a positive price. Institution-funded access continues through codes. A verified payment that cannot issue a license enters `reconciliation_required`. Support can inspect the reason in admin billing. Check the existing payment again after resolving the conflict. Do not start a second payment. The API does not automatically refund.
+- A duration day is 24 hours in UTC. An explicit fixed license end takes precedence.
+- Code lists include totals and a latest-redemption preview. Detail accepts independent `redemptionOffset` and `eventOffset` values and returns up to 50 entries of each kind. Redeemed email invitations are `used`. Shared classroom codes remain reusable.
+- Registration returns 409 on duplicate emails and 422 for command validation failures. Launch returns 409 with the agreement to accept when required.
+
 ### Import the legacy Triseum catalog
+
+The CLI reads a consistent MySQL snapshot before opening the PostgreSQL merge transaction. Apply runs serialize the merge with an advisory lock. Reports include `sourceReadMs` and `totalMs`. Avoid overlapping source reads for concurrent apply runs because an older snapshot could arrive last.
 
 Set `TRISEUM_READONLY_DATABASE_URL` to a MySQL login with SELECT access to the copy's `userdb` and `mis` schemas. Set `MIKRO_ORM_DATABASE_URL` to the intended Scholark database. Use the existing safe schema update workflow to add the import, resource and agreement tables before the first preview.
 

@@ -1,3 +1,4 @@
+import { LockMode } from '@mikro-orm/core';
 import {
 	BadRequestException,
 	ConflictException,
@@ -5,6 +6,7 @@ import {
 	NotFoundException
 } from '@nestjs/common';
 
+import { MikroOrmUnitOfWork } from '../../../../../lib/database/mikro.orm.unit.of.work';
 import { EducationCatalogStatus } from '../../education/model/education.catalog.status';
 import { Institution } from '../../education/model/institution.entity';
 import { CourseRepository } from '../../education/repository/course.repository';
@@ -27,14 +29,19 @@ export class UpdateAdminInstitutionCommand {
 		private readonly institutionRepository: InstitutionRepository,
 		private readonly courseRepository: CourseRepository,
 		private readonly sectionRepository: SectionRepository,
+		private readonly unitOfWork: MikroOrmUnitOfWork,
 	) {}
 
-	async execute(id: string, data: UpdateAdminInstitutionCommandData): Promise<Institution> {
+	execute(id: string, data: UpdateAdminInstitutionCommandData): Promise<Institution> {
+		return this.unitOfWork.transactional(() => this.executeTransactional(id, data));
+	}
+
+	private async executeTransactional(id: string, data: UpdateAdminInstitutionCommandData): Promise<Institution> {
 		if (Object.keys(data).length === 0) {
 			throw new BadRequestException('At least one institution field must be provided.');
 		}
 
-		const institution = await this.institutionRepository.findOneBy({ id });
+		const institution = await this.institutionRepository.findOneBy({ id }, { lockMode: LockMode.PESSIMISTIC_WRITE });
 		if (!institution) {
 			throw new NotFoundException('Institution not found.');
 		}

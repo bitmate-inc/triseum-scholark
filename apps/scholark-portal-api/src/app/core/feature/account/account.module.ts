@@ -1,5 +1,5 @@
 import { MikroOrmModule } from '@mikro-orm/nestjs';
-import { Global, Module } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 
 import { BCryptPasswordEncoder } from '../../../../lib/security/encoder/bcrypt.password-encoder';
 import { User } from '../user/model/user.entity';
@@ -46,7 +46,6 @@ const providerList = [
 	BCryptPasswordEncoder,
 ];
 
-@Global()
 @Module({
 	exports: providerList,
 	imports: [

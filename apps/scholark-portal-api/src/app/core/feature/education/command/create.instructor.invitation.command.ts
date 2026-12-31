@@ -4,6 +4,7 @@ import {
 	Inject,
 	Injectable,
 	NotFoundException,
+	ServiceUnavailableException,
 } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import type { Transporter } from 'nodemailer';
@@ -95,15 +96,23 @@ export class CreateInstructorInvitationCommand {
 			});
 			await this.invitationRepository.saveBatch([...existingInvitationList, invitation]);
 
-			return { instructorName: instructor.name, invitation };
+			return { instructorName: instructor.name, invitation, existingInvitationList };
 		});
 
-		await this.mailer.sendMail({
-			from: this.accountConfiguration.confirmEmailFrom,
-			subject: 'ScholArk instructor invitation',
-			text: `You have been invited to join ScholArk as an instructor for ${result.instructorName}. Accept the invitation: ${invitationUrl}\n\nThis link expires on ${expiresAt.toISOString()}.`,
-			to: email,
-		});
+		try {
+			const info = await this.mailer.sendMail({
+				from: this.accountConfiguration.confirmEmailFrom,
+				subject: 'ScholArk instructor invitation',
+				text: `You have been invited to join ScholArk as an instructor for ${result.instructorName}. Accept the invitation: ${invitationUrl}\n\nThis link expires on ${expiresAt.toISOString()}.`,
+				to: email,
+			});
+			if (info?.rejected?.length) throw new Error('Mail rejected');
+		} catch {
+			const accepted = await this.compensateFailedDelivery(data.instructorId, result.invitation, result.existingInvitationList);
+			if (!accepted) {
+				throw new ServiceUnavailableException('The invitation email could not be sent. Please resend the invitation.');
+			}
+		}
 
 		return {
 			email,
@@ -111,6 +120,33 @@ export class CreateInstructorInvitationCommand {
 			...(this.mailerConfiguration.jsonTransport ? { invitationUrl } : {}),
 			instructorName: result.instructorName,
 		};
+	}
+
+	private compensateFailedDelivery(
+		instructorId: string,
+		invitation: InstructorInvitation,
+		previousInvitationList: InstructorInvitation[],
+	): Promise<boolean> {
+		return this.unitOfWork.transactional(async () => {
+			// Acceptance and replacement both lock the instructor before the invitation.
+			const instructor = await this.instructorRepository.findOneBy({ id: instructorId }, { lockMode: LockMode.PESSIMISTIC_WRITE });
+			if (!instructor) return false;
+			const current = await this.invitationRepository.findByTokenForUpdate(invitation.tokenHash);
+			if (!current || current.isRevoked()) return false;
+			if (current.isAccepted()) return true;
+
+			current.revoke();
+			const restoreList: InstructorInvitation[] = [];
+			for (const previous of previousInvitationList) {
+				const locked = await this.invitationRepository.findByTokenForUpdate(previous.tokenHash);
+				if (locked && !locked.isAccepted() && !locked.isExpired() && locked.revokedAt?.getTime() === previous.revokedAt?.getTime()) {
+					locked.revokedAt = undefined;
+					restoreList.push(locked);
+				}
+			}
+			await this.invitationRepository.saveBatch([current, ...restoreList]);
+			return false;
+		});
 	}
 
 	private getInvitationUrl(tokenValue: string): string {

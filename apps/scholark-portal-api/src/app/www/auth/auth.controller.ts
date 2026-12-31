@@ -1,6 +1,7 @@
 import {
 	BadRequestException,
 	Body,
+	ConflictException,
 	Controller,
 	Get,
 	HttpCode,
@@ -35,6 +36,7 @@ import {
 	SendResetPasswordEmailCommand,
 	SendResetPasswordEmailCommandData
 } from '../../core/feature/account/command/send-email/send.reset-password.email.command';
+import { GetUserRolesQuery } from '../../core/feature/account/query/get.user.roles.query';
 import { UserStatus } from '../../core/feature/user/model/user.entity';
 import { GetUserQuery, GetUserQueryData } from '../../core/feature/user/query/get.user.query';
 import { AuthSession } from '../../core/infrastructure/auth/auth.decorator';
@@ -48,7 +50,6 @@ import {
 	SessionUserResponseDto,
 	TokenRequestDto,
 } from './auth.dto';
-import { GetUserRolesQuery } from './get.user.roles.query';
 import { LoginAuthGuard } from './login.auth.guard';
 import { SessionAuthGuard } from './session.auth.guard';
 
@@ -95,7 +96,10 @@ export class AuthController {
 			}),
 		);
 
-		if (!!commandResult.validationResult) {
+		if (commandResult.duplicateEmail) {
+			throw new ConflictException(commandResult.validationResult);
+		}
+		if (commandResult.validationResult) {
 			throw new UnprocessableEntityException(commandResult.validationResult);
 		}
 

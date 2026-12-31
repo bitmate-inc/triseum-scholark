@@ -13,7 +13,8 @@ import {
 import { ApiCookieAuth, ApiTags } from '@nestjs/swagger';
 import { IsUUID } from 'class-validator';
 
-import { GameDocumentsService } from '../../core/feature/game/service/game.documents.service';
+import { AcceptGameAgreementCommand } from '../../core/feature/game/command/accept.game.agreement.command';
+import { GetGameResourceListQuery } from '../../core/feature/game/query/get.game.resource.list.query';
 import { AuthSession } from '../../core/infrastructure/auth/auth.decorator';
 import type { AuthSessionData } from '../../core/infrastructure/auth/model/auth.session.model';
 import { SessionAuthGuard } from '../auth/session.auth.guard';
@@ -29,14 +30,17 @@ class AcceptAgreementDto {
 @Controller('api/v1')
 export class GameDocumentsController {
 
-	constructor(private readonly documents: GameDocumentsService) {}
+	constructor(
+		private readonly acceptCommand: AcceptGameAgreementCommand,
+		private readonly getGameResourceListQuery: GetGameResourceListQuery,
+	) {}
 
 	@Get('catalog/game/:slug/resources')
 	publicResources(
 		@Param('slug') slug: string,
 		@Query('versionId', new ParseUUIDPipe({ optional: true })) versionId?: string,
 	) {
-		return this.documents.publicResources(slug, versionId);
+		return this.getGameResourceListQuery.publicResources(slug, versionId);
 	}
 
 	@ApiCookieAuth()
@@ -44,7 +48,7 @@ export class GameDocumentsController {
 	@Header('Cache-Control', 'no-store')
 	@Get('user/me/library/:licenseId/documents')
 	licenseDocuments(@AuthSession() session: AuthSessionData, @Param('licenseId', ParseUUIDPipe) licenseId: string) {
-		return this.documents.licenseDocuments(session.user.id, licenseId);
+		return this.getGameResourceListQuery.licenseDocuments(session.user.id, licenseId);
 	}
 
 	@ApiCookieAuth()
@@ -57,7 +61,7 @@ export class GameDocumentsController {
 		@Param('licenseId', ParseUUIDPipe) licenseId: string,
 		@Body() input: AcceptAgreementDto,
 	) {
-		return this.documents.accept(session.user.id, licenseId, input.revisionId);
+		return this.acceptCommand.execute(session.user.id, licenseId, input.revisionId);
 	}
 
 	@ApiCookieAuth()
@@ -65,7 +69,7 @@ export class GameDocumentsController {
 	@Header('Cache-Control', 'no-store')
 	@Get('instructor/listings/:listingId/resources')
 	instructorResources(@AuthSession() session: AuthSessionData, @Param('listingId', ParseUUIDPipe) listingId: string) {
-		return this.documents.instructorResources(session.user.id, listingId);
+		return this.getGameResourceListQuery.instructorResources(session.user.id, listingId);
 	}
 
 }

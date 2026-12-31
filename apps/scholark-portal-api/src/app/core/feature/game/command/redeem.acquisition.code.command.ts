@@ -14,6 +14,7 @@ import { Currency } from '../../../shared/commerce/model/currency';
 import { Money } from '../../../shared/commerce/model/money.entity';
 import { AcquisitionCode } from '../../education/model/acquisition.code.entity';
 import { digestAcquisitionCode, digestAcquisitionRecipient } from '../../education/model/acquisition.code.util';
+import { getSectionListingAvailability } from '../../education/model/section.game.availability';
 import { SectionGameListing , SectionGameListingDesignatedPayor } from '../../education/model/section.game.listing.entity';
 import { AcquisitionCodeRepository } from '../../education/repository/acquisition.code.repository';
 import { SectionGameListingRepository } from '../../education/repository/section.game.listing.repository';
@@ -119,9 +120,10 @@ export class RedeemAcquisitionCodeCommand {
 			: requestedListing;
 
 		const now = new Date();
-		if (!sectionGameListing || !user || (sectionGameListing.revisionOf ? !sectionGameListing.isAvailable(now) : !sectionGameListing.canBeAcquired(now))
-			|| !isGameVersionSupported(sectionGameListing.gameVersion)
-			|| (sectionGameListing.customization && !sectionGameListing.customization.isPublished())) {
+		if (!sectionGameListing || !user || (sectionGameListing.revisionOf
+			? !sectionGameListing.isAvailable(now) || !isGameVersionSupported(sectionGameListing.gameVersion, now)
+				|| (sectionGameListing.customization && !sectionGameListing.customization.isPublished(now))
+			: getSectionListingAvailability(sectionGameListing, now).state !== 'live')) {
 			return RedeemAcquisitionCodeCommandResult.unavailableFail();
 		}
 

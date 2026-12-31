@@ -10,8 +10,9 @@ const input = {
 function setup(payor: 'institution' | 'student', limit = 1) {
 	const instructor = { id: 'teacher' };
 	const listing = {
-		designatedPayor: payor, canBeAcquired: jest.fn().mockReturnValue(true),
-		gameVersion: { game: { title: 'Example game' } }, section: { name: 'Example section' },
+		designatedPayor: payor, startAt: new Date(0), publishedAt: new Date(0),
+		gameVersion: { runUrl: 'https://example.test', publishedAt: new Date(0), game: { title: 'Example game', publishedAt: new Date(0) } },
+		section: { name: 'Example section' },
 		endAt: new Date('2099-12-31'), licenseEndAt: new Date('2099-12-30'),
 	};
 	const find = jest.fn().mockResolvedValue(listing);
@@ -21,18 +22,19 @@ function setup(payor: 'institution' | 'student', limit = 1) {
 	const evalScript = jest.fn().mockResolvedValue(limit);
 	const locked = { revokedAt: undefined as Date | undefined };
 	const save = jest.fn();
+	const hasRedemption = jest.fn().mockResolvedValue(false);
 	const command = new EmailSectionAcquisitionLinkCommand(
 		{ findByUserId: jest.fn().mockResolvedValue({ instructor, user: input.userId }) } as never,
 		{ findForInstructor: find } as never,
 		{ issue } as never,
-		{ findForRedemption: jest.fn().mockResolvedValue({ id: 'issued-id' }), findForRevocation: jest.fn().mockResolvedValue(locked), save } as never,
+		{ findForRedemption: jest.fn().mockResolvedValue({ id: 'issued-id' }), findForRevocation: jest.fn().mockResolvedValue(locked), hasRedemption, save } as never,
 		{ transactional: async (work: () => Promise<void>) => work() } as never,
 		{ portalUrl: input.origin } as never,
 		{ confirmEmailFrom: 'portal@example.test' } as never,
 		{ eval: evalScript } as never,
 		{ sendMail } as never,
 	);
-	return { command, find, issue, evalScript, sendMail, save, locked };
+	return { command, find, issue, evalScript, sendMail, save, locked, hasRedemption };
 }
 
 describe(EmailSectionAcquisitionLinkCommand.name, () => {
@@ -76,6 +78,15 @@ describe(EmailSectionAcquisitionLinkCommand.name, () => {
 		await expect(command.execute(input)).rejects.toMatchObject({ status: 429 });
 		expect(issue).not.toHaveBeenCalled();
 		expect(sendMail).not.toHaveBeenCalled();
+	});
+
+	it('preserves a redeemed invitation if the transport reports a late failure', async () => {
+		const { command, sendMail, save, locked, hasRedemption } = setup('institution');
+		hasRedemption.mockResolvedValue(true);
+		sendMail.mockRejectedValueOnce(new Error('Mail unavailable'));
+		await expect(command.execute(input)).rejects.toMatchObject({ status: 503 });
+		expect(save).not.toHaveBeenCalled();
+		expect(locked.revokedAt).toBeUndefined();
 	});
 
 	it('revokes an issued invitation after a mail failure', async () => {

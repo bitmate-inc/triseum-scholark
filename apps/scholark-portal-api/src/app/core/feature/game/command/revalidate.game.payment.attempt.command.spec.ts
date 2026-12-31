@@ -1,6 +1,8 @@
 import type Stripe from 'stripe';
 
+import { StripeCheckoutGateway } from '../../../infrastructure/stripe/stripe.checkout.gateway';
 import { GamePaymentAttemptStatus } from '../model/game.payment.attempt.entity';
+import { ReconcileGamePaymentCommand } from './reconcile.game.payment.command';
 import { RevalidateGamePaymentAttemptCommand } from './revalidate.game.payment.attempt.command';
 
 function createCommand(sessionOverrides: Partial<Stripe.Checkout.Session> = {}) {
@@ -42,16 +44,18 @@ function createCommand(sessionOverrides: Partial<Stripe.Checkout.Session> = {}) 
 	const fulfillGamePaymentCommand = {
 		execute: jest.fn().mockImplementation(async () => {
 			attempt.status = GamePaymentAttemptStatus.FULFILLED;
+			return attempt.status;
 		}),
 	};
 	const unitOfWork = { transactional: jest.fn((work: () => Promise<unknown>) => work()) };
-	const command = new RevalidateGamePaymentAttemptCommand(
-		stripe as unknown as Stripe,
-		redisClient as never,
+	const reconcile = new ReconcileGamePaymentCommand(
+		new StripeCheckoutGateway(stripe as unknown as Stripe),
 		paymentAttemptRepository as never,
 		fulfillGamePaymentCommand as never,
 		unitOfWork as never,
 	);
+
+	const command = new RevalidateGamePaymentAttemptCommand(redisClient as never, paymentAttemptRepository as never, reconcile);
 
 	return { attempt, command, fulfillGamePaymentCommand, paymentAttemptRepository, redisClient, stripe, unitOfWork };
 }

@@ -17,8 +17,8 @@ export function validateSectionGameListingPricing({
 	additionalLicensePrice?: Money | null;
 }): void {
 	if (designatedPayor === SectionGameListingDesignatedPayor.STUDENT) {
-		if (!price) {
-			throw new BadRequestException('Student-paid section game listings require a student price.');
+		if (!price || !Number.isInteger(price.minorUnitAmount) || price.minorUnitAmount <= 0) {
+			throw new BadRequestException('Student-paid section game listings require a positive student price.');
 		}
 		if (includedLicensePrice || additionalLicensePrice) {
 			throw new BadRequestException('Institution prices require an institution-paid listing.');

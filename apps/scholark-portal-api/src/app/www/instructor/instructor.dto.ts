@@ -34,14 +34,20 @@ import {
 } from '../../core/feature/education/model/game.grade.result.entity';
 import { Instructor } from '../../core/feature/education/model/instructor.entity';
 import { Section } from '../../core/feature/education/model/section.entity';
+import { getSectionListingAvailability } from '../../core/feature/education/model/section.game.availability';
 import { SectionGameGradingMethod, SectionGameGradingRule } from '../../core/feature/education/model/section.game.grading.rule.entity';
 import { SectionGameListing,SectionGameListingDesignatedPayor  } from '../../core/feature/education/model/section.game.listing.entity';
-import type { EffectiveGradeResult } from '../../core/feature/education/query/find.effective.grade.results';
+import {
+	type EffectiveGradeResult,
+	type GradeCalculationState,
+	gradeCalculationState
+} from '../../core/feature/education/query/find.effective.grade.results';
 import type {
 	GetInstructorSectionListResult,
 	GetInstructorSectionResult,
 	InstructorListingCounts
 } from '../../core/feature/education/query/get.instructor.portal.query';
+import { resolveGradingStructure } from '../../core/feature/education/service/resolve.grade.progress';
 import { GameLicense } from '../../core/feature/game/model/game.license.entity';
 import {
 	type GameProgressSection,
@@ -53,7 +59,6 @@ import type {
 	GameProgressSectionDefinition,
 	GameProgressStructure,
 } from '../../core/feature/game/model/game.progress.structure';
-import { isGameVersionSupported } from '../../core/feature/game/model/game.version.entity';
 import { MoneyDto } from '../catalog/game.dto';
 
 class GradePointRangeDto {
@@ -173,6 +178,11 @@ export class InstructorSectionGameGradingRuleResponseDto {
 	@ApiProperty({ format: 'uuid' })
 	id!: string;
 
+	@ApiProperty()
+	revision!: number;
+
+	@ApiPropertyOptional({ type: String, format: 'date-time' })
+	updatedAt?: Date;
 
 	@ApiProperty({ type: CreateInstructorSectionGameGradingRuleRequestDto })
 	config!: CreateInstructorSectionGameGradingRuleRequestDto;
@@ -183,6 +193,8 @@ export class InstructorSectionGameGradingRuleResponseDto {
 	static fromEntity(gradingRule: SectionGameGradingRule): InstructorSectionGameGradingRuleResponseDto {
 		return {
 			config: gradingRule.config,
+			revision: gradingRule.revision,
+			updatedAt: gradingRule.updatedAt,
 			createdAt: gradingRule.createdAt!,
 			id: gradingRule.id!,
 		};
@@ -266,6 +278,9 @@ class InstructorProgressResponseDto {
 	@ApiProperty({ minimum: 1 })
 	schemaVersion!: number;
 
+	@ApiPropertyOptional({ enum: ['complete', 'incomplete', 'unknown', 'incompatible'] })
+	state?: string;
+
 	@ApiProperty({ type: String, format: 'date-time' })
 	updatedAt!: Date;
 
@@ -329,6 +344,8 @@ class InstructorGradeResultResponseDto {
 	@ApiProperty()
 	isFinal!: boolean;
 
+	@ApiProperty()
+	ruleRevision!: number;
 
 	@ApiProperty({ type: InstructorGradeResultContentResponseDto })
 	content!: InstructorGradeResultContentResponseDto;
@@ -436,7 +453,7 @@ class InstructorSectionGameListingSummaryResponseDto {
 			endAt: sectionGameListing.endAt,
 			designatedPayor: sectionGameListing.designatedPayor,
 			price: sectionGameListing.price ?? undefined,
-			isAvailable: !sectionGameListing.revisionOf && sectionGameListing.canBeAcquired() && isGameVersionSupported(sectionGameListing.gameVersion),
+			isAvailable: getSectionListingAvailability(sectionGameListing).state === 'live',
 			hasGradingRule: counts?.hasGradingRule ?? false,
 			isGradingFinalized: !!sectionGameListing.gradesFrozenAt,
 			studentCount: counts?.studentCount ?? 0,
@@ -542,12 +559,17 @@ class InstructorStudentResponseDto {
 	@ApiPropertyOptional({ type: InstructorGradeResultResponseDto })
 	gradeResult?: InstructorGradeResultResponseDto;
 
+	@ApiProperty({ enum: ['unassigned', 'live', 'pending', 'final', 'needs_review'] })
+	gradeCalculationState!: GradeCalculationState;
+
 	static fromEntity(
 		license: GameLicense,
 		referenceDate: Date,
 		progressSnapshot?: GameProgressSnapshot,
 		gradeResult?: EffectiveGradeResult,
+		gradingRule?: SectionGameGradingRule,
 	): InstructorStudentResponseDto {
+		const calculationState = gradeCalculationState(license, gradingRule, gradeResult, referenceDate);
 		const licenseStatus = license.isActive(referenceDate)
 			? 'active'
 			: license.startAt > referenceDate ? 'upcoming' : 'expired';
@@ -564,9 +586,11 @@ class InstructorStudentResponseDto {
 				schemaVersion: progressSnapshot.schemaVersion,
 				updatedAt: progressSnapshot.updatedAt!,
 			} : undefined,
+			gradeCalculationState: calculationState,
 			gradeResult: gradeResult ? {
 				content: gradeResult.content,
-				isFinal: Boolean(gradeResult.id),
+				isFinal: calculationState === 'final',
+				ruleRevision: gradeResult.ruleRevision,
 				createdAt: gradeResult.createdAt!,
 			} : undefined,
 			startAt: license.startAt,
@@ -597,49 +621,41 @@ class InstructorSectionGameListingResponseDto extends InstructorSectionGameListi
 
 	static fromQueryResult(
 		sectionGameListing: SectionGameListing,
-		gameLicenseList: GameLicense[],
-		progressSnapshotList: GameProgressSnapshot[],
+		licenseList: GameLicense[],
+		progressSnapshotByLicenseId: Map<string, GameProgressSnapshot>,
 		gradingRule: SectionGameGradingRule | undefined,
-		gradeResultList: EffectiveGradeResult[],
+		gradeResultByLicenseId: Map<string, EffectiveGradeResult>,
 		referenceDate: Date,
 		totalStudentCount: number,
 		includeProgressDetails: boolean,
 		counts?: InstructorListingCounts,
 	): InstructorSectionGameListingResponseDto {
-		const licenseList = gameLicenseList.filter((license) => license.sectionGameListing?.id === sectionGameListing.id);
-		const progressSnapshotByLicenseId = new Map(
-			progressSnapshotList.map((progressSnapshot) => [progressSnapshot.gameLicense.id!, progressSnapshot]),
-		);
-		const gradeResultByLicenseId = new Map<string, EffectiveGradeResult>();
-		for (const gradeResult of gradeResultList) {
-			if (gradeResult.gradingRule.id === gradingRule?.id && !gradeResultByLicenseId.has(gradeResult.gameLicense.id!)) {
-				gradeResultByLicenseId.set(gradeResult.gameLicense.id!, gradeResult);
-			}
-		}
-
 		return {
 			...InstructorSectionGameListingSummaryResponseDto.fromEntity(sectionGameListing, counts),
 			hasGradingRule: !!gradingRule,
-			canCreateInvite: !sectionGameListing.revisionOf && sectionGameListing.designatedPayor === SectionGameListingDesignatedPayor.INSTITUTION
-				&& sectionGameListing.canBeAcquired(referenceDate),
+			canCreateInvite: sectionGameListing.designatedPayor === SectionGameListingDesignatedPayor.INSTITUTION
+				&& getSectionListingAvailability(sectionGameListing, referenceDate).state === 'live',
 			isGradingFinalized: !!sectionGameListing.gradesFrozenAt,
 			isGradeCalculationPending: !!gradingRule && sectionGameListing.isExpired(referenceDate) && !sectionGameListing.gradesFrozenAt,
 			gradingRule: gradingRule ? InstructorSectionGameGradingRuleResponseDto.fromEntity(gradingRule) : undefined,
 			id: sectionGameListing.id!,
-			progressStructure: sectionGameListing.gameVersion.progressStructure,
+			progressStructure: gradingRule
+				? resolveGradingStructure(gradingRule, sectionGameListing.gameVersion) ?? sectionGameListing.gameVersion.progressStructure
+				: sectionGameListing.gameVersion.progressStructure,
 			publisherVersion: sectionGameListing.gameVersion.publisherVersion,
 			supportedUntil: sectionGameListing.gameVersion.supportedUntil ?? undefined,
 			totalStudentCount,
 			studentList: licenseList.map((license) => {
 				const student = InstructorStudentResponseDto.fromEntity(
-					license, referenceDate, progressSnapshotByLicenseId.get(license.id!), gradeResultByLicenseId.get(license.id!),
+					license, referenceDate, progressSnapshotByLicenseId.get(license.id!), gradeResultByLicenseId.get(license.id!), gradingRule,
 				);
 				if (!includeProgressDetails && student.progress) {
 					student.progress = {
 						schemaVersion: student.progress.schemaVersion,
+						state: progressSnapshotByLicenseId.get(license.id!)?.progressState,
 						updatedAt: student.progress.updatedAt,
 						summary: {
-							completionPercent: student.progress.summary?.completionPercent,
+							completionPercent: progressSnapshotByLicenseId.get(license.id!)?.displayCompletion ?? student.progress.summary?.completionPercent,
 							completed: student.progress.summary?.completed,
 						},
 					};
@@ -687,7 +703,7 @@ export class InstructorSectionRosterQueryDto {
 	search?: string;
 
 	@IsOptional()
-	@IsIn(['all', 'unreported', 'incomplete', 'complete'])
+	@IsIn(['all', 'unreported', 'incomplete', 'complete', 'unknown', 'incompatible'])
 	progress?: string;
 
 }
@@ -701,17 +717,28 @@ export class InstructorSectionResponseDto {
 	sectionGameListingList!: InstructorSectionGameListingResponseDto[];
 
 	static fromQueryResult(result: GetInstructorSectionResult): InstructorSectionResponseDto {
-		const referenceDate = new Date();
+		const referenceDate = result.referenceDate ?? new Date();
+		const licenseListByListingId = new Map<string, GameLicense[]>();
+		for (const license of result.gameLicenseList) {
+			const listingId = license.sectionGameListing?.id;
+			if (!listingId) continue;
+			const licenseList = licenseListByListingId.get(listingId) ?? [];
+			licenseList.push(license);
+			licenseListByListingId.set(listingId, licenseList);
+		}
+		const progressSnapshotByLicenseId = new Map(result.progressSnapshotList.map(item => [item.gameLicense.id!, item]));
+		const ruleByListingId = new Map(result.gradingRuleList.map(rule => [rule.sectionGameListing.id!, rule]));
+		const gradeResultByLicenseId = new Map(result.gradeResultList.map(grade => [grade.gameLicense.id!, grade]));
 
 		return {
 			section: InstructorSectionListItemResponseDto.fromEntity(result.section),
 			sectionGameListingList: result.sectionGameListingList.map((listing) =>
 				InstructorSectionGameListingResponseDto.fromQueryResult(
 					listing,
-					result.gameLicenseList,
-					result.progressSnapshotList,
-					result.gradingRuleList.find((gradingRule) => gradingRule.sectionGameListing.id === listing.id),
-					result.gradeResultList,
+					licenseListByListingId.get(listing.id!) ?? [],
+					progressSnapshotByLicenseId,
+					ruleByListingId.get(listing.id!),
+					gradeResultByLicenseId,
 					referenceDate,
 					result.rosterCountByListingId.get(listing.id!) ?? 0,
 					result.includeProgressDetails,

@@ -72,7 +72,7 @@ export class GameLicense extends StaticFactory {
 
 	static createForDuration(durationDays: number, data: Partial<GameLicense> = {}, startAt = new Date()): GameLicense {
 		const endAt = new Date(startAt);
-		endAt.setDate(endAt.getDate() + durationDays);
+		endAt.setUTCDate(endAt.getUTCDate() + durationDays);
 
 		const license = GameLicense.create(data);
 		license.startAt = startAt;

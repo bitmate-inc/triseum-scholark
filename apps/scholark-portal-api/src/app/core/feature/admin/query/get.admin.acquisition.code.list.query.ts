@@ -9,10 +9,11 @@ import { AcquisitionCodeRedemption } from '../../education/model/acquisition.cod
 import { GameAcquisitionEvent } from '../../game/model/game.acquisition.event.entity';
 import { adminOrderBy, type AdminSort } from './admin.directory.sort';
 
-export const adminAcquisitionCodeStatuses = ['active', 'expired', 'revoked'] as const;
+export const adminAcquisitionCodeStatuses = ['active', 'expired', 'revoked', 'used'] as const;
 
 export interface GetAdminAcquisitionCodeListQueryData {
 	filterBy?: { id?: string | string[]; institutionId?: string; q?: string; status?: typeof adminAcquisitionCodeStatuses[number] };
+	history?: { redemptionOffset: number; eventOffset: number };
 	pagination?: PaginationDto;
 	sort?: AdminSort<'acquisitionCode'>;
 }
@@ -20,6 +21,8 @@ export interface GetAdminAcquisitionCodeListQueryData {
 export class GetAdminAcquisitionCodeListQueryResult {
 
 	acquisitionCodeList!: AcquisitionCode[];
+	redemptionCountByCodeId!: Map<string, number>;
+	eventCountByCodeId!: Map<string, number>;
 	redemptionListByCodeId!: Map<string, AcquisitionCodeRedemption[]>;
 	eventListByCodeId!: Map<string, GameAcquisitionEvent[]>;
 	totalItemCount!: number;
@@ -53,9 +56,16 @@ export class GetAdminAcquisitionCodeListQuery {
 		}
 
 		const now = new Date();
-		if (data.filterBy?.status === 'revoked') queryBuilder.andWhere({ revokedAt: { $ne: null } });
-		if (data.filterBy?.status === 'active') queryBuilder.andWhere({ revokedAt: null, expiresAt: { $gt: now } });
-		if (data.filterBy?.status === 'expired') queryBuilder.andWhere({ revokedAt: null, expiresAt: { $lte: now } });
+		const status = data.filterBy?.status;
+		if (status) {
+			const used = `"acquisitionCode".recipient_email_digest IS NOT NULL AND EXISTS (
+				SELECT 1 FROM acquisition_code_redemption AS redemption WHERE redemption.acquisition_code_id = "acquisitionCode".id
+			)`;
+			queryBuilder.andWhere(status === 'used' ? used : `NOT (${used})`);
+			if (status === 'revoked') queryBuilder.andWhere({ revokedAt: { $ne: null } });
+			if (status === 'active') queryBuilder.andWhere({ revokedAt: null, expiresAt: { $gt: now } });
+			if (status === 'expired') queryBuilder.andWhere({ revokedAt: null, expiresAt: { $lte: now } });
+		}
 
 		const searchQuery = data.filterBy?.q?.trim();
 		if (searchQuery) {
@@ -72,35 +82,55 @@ export class GetAdminAcquisitionCodeListQuery {
 		addOrderBy(queryBuilder, adminOrderBy('acquisitionCode', data.sort), 'acquisitionCode.createdAt', 'DESC');
 		const [acquisitionCodeList, totalItemCount] = await queryBuilder.getResultAndCount();
 		const codeIdList = acquisitionCodeList.map(({ id }) => id!);
-		const redemptionList = codeIdList.length === 0
-			? []
-			: await this.redemptionRepository.find(
-				{ acquisitionCode: { $in: codeIdList } },
-				{ orderBy: { redeemedAt: 'DESC' }, populate: ['redeemedBy'] },
-			);
+		const redemptionCountByCodeId = new Map<string, number>();
+		const eventCountByCodeId = new Map<string, number>();
 		const redemptionListByCodeId = new Map<string, AcquisitionCodeRedemption[]>();
-		for (const redemption of redemptionList) {
-			const codeId = redemption.acquisitionCode.id!;
-			const codeRedemptionList = redemptionListByCodeId.get(codeId) ?? [];
-			codeRedemptionList.push(redemption);
-			redemptionListByCodeId.set(codeId, codeRedemptionList);
-		}
-		const eventList = codeIdList.length === 0
-			? []
-			: await this.acquisitionCodeRepository.getEntityManager().find(
-				GameAcquisitionEvent,
-				{ acquisitionCode: { $in: codeIdList } },
-				{ orderBy: { createdAt: 'ASC', id: 'ASC' }, populate: ['actorUser'] },
-			);
 		const eventListByCodeId = new Map<string, GameAcquisitionEvent[]>();
-		for (const event of eventList) {
-			const codeId = event.acquisitionCode!.id!;
-			const codeEventList = eventListByCodeId.get(codeId) ?? [];
-			codeEventList.push(event);
-			eventListByCodeId.set(codeId, codeEventList);
+		const result = { acquisitionCodeList, redemptionCountByCodeId, eventCountByCodeId, redemptionListByCodeId, eventListByCodeId, totalItemCount };
+		if (!codeIdList.length) return result;
+
+		const em = this.acquisitionCodeRepository.getEntityManager();
+		const rowList = await em.execute<{
+			id: string; redemption_count: number; event_count: number; latest_redemption_id: string | null;
+		}[]>(`
+			SELECT code.id,
+				(SELECT count(*)::int FROM acquisition_code_redemption WHERE acquisition_code_id = code.id) AS redemption_count,
+				(SELECT count(*)::int FROM game_acquisition_event WHERE acquisition_code_id = code.id) AS event_count,
+				(SELECT id FROM acquisition_code_redemption WHERE acquisition_code_id = code.id
+					ORDER BY redeemed_at DESC, id DESC LIMIT 1) AS latest_redemption_id
+			FROM acquisition_code AS code WHERE code.id IN (?)
+		`, [codeIdList]);
+		for (const row of rowList) {
+			redemptionCountByCodeId.set(row.id, row.redemption_count);
+			eventCountByCodeId.set(row.id, row.event_count);
 		}
 
-		return { acquisitionCodeList, eventListByCodeId, redemptionListByCodeId, totalItemCount };
+		const codeId = codeIdList[0]!;
+		if (data.history && codeIdList.length === 1) {
+			const [redemptionList, eventList] = await Promise.all([
+				this.redemptionRepository.find({ acquisitionCode: codeId }, {
+					orderBy: { redeemedAt: 'DESC', id: 'DESC' }, populate: ['redeemedBy'],
+					limit: 50, offset: data.history.redemptionOffset,
+				}),
+				em.find(GameAcquisitionEvent, { acquisitionCode: codeId }, {
+					orderBy: { createdAt: 'ASC', id: 'ASC' }, populate: ['actorUser'],
+					limit: 50, offset: data.history.eventOffset,
+				}),
+			]);
+			redemptionListByCodeId.set(codeId, redemptionList);
+			eventListByCodeId.set(codeId, eventList);
+		} else {
+			// Keep the most recent redeemer as a bounded preview for existing clients.
+			const idList = rowList.flatMap((row) => row.latest_redemption_id ? [row.latest_redemption_id] : []);
+			const previewList = idList.length
+				? await this.redemptionRepository.find({ id: { $in: idList } }, { populate: ['redeemedBy'] })
+				: [];
+			for (const redemption of previewList) {
+				redemptionListByCodeId.set(redemption.acquisitionCode.id!, [redemption]);
+			}
+		}
+
+		return result;
 	}
 
 }

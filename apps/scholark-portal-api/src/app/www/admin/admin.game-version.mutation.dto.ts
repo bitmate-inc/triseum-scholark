@@ -41,7 +41,7 @@ class AdminGameProgressMetricDefinitionDto implements GameProgressMetricDefiniti
 	label!: string;
 
 	@ApiPropertyOptional({ minimum: 0.01, type: Number })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsNumber({ allowNaN: false, allowInfinity: false })
 	@Min(0.01)
 	pointsPossible?: number;
@@ -109,32 +109,32 @@ class AdminProgressEventMappingDto implements GameProgressEventMapping {
 	sectionIndex!: string;
 
 	@ApiPropertyOptional()
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsString()
 	@Matches(/^[\w-]+(?:\.[\w-]+)*$/)
 	@MaxLength(200)
 	matchPath?: string;
 
 	@ApiPropertyOptional()
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsString()
 	@Matches(/^[\w-]+(?:\.[\w-]+)*$/)
 	@MaxLength(200)
 	sectionPath?: string;
 
 	@ApiPropertyOptional()
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsString()
 	@MaxLength(200)
 	matchValue?: string;
 
 	@ApiPropertyOptional()
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsBoolean()
 	complete?: boolean;
 
 	@ApiPropertyOptional({ type: [AdminProgressEventMetricDto] })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsArray()
 	@ArrayMaxSize(100)
 	@ValidateNested({ each: true })
@@ -146,7 +146,7 @@ class AdminProgressEventMappingDto implements GameProgressEventMapping {
 export class AdminGameProgressStructureDto implements GameProgressStructure {
 
 	@ApiPropertyOptional({ type: [AdminProgressEventMappingDto] })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsArray()
 	@ArrayMaxSize(1000)
 	@ValidateNested({ each: true })
@@ -176,7 +176,7 @@ export class CreateAdminGameVersionRequestDto {
 	publisherVersion!: string;
 
 	@ApiPropertyOptional({ maxLength: 10000 })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsString()
 	@MaxLength(10000)
 	description?: string;
@@ -208,13 +208,13 @@ export class CreateAdminGameVersionRequestDto {
 export class UpdateAdminGameVersionRequestDto {
 
 	@ApiPropertyOptional({ minimum: 0 })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsInt()
 	@Min(0)
 	expectedRevision?: number;
 
 	@ApiPropertyOptional({ type: [AdminProgressEventMappingDto] })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsArray()
 	@ArrayMaxSize(1000)
 	@ValidateNested({ each: true })
@@ -222,14 +222,14 @@ export class UpdateAdminGameVersionRequestDto {
 	eventMappings?: AdminProgressEventMappingDto[];
 
 	@ApiPropertyOptional({ maxLength: 120 })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsString()
 	@IsNotEmpty()
 	@MaxLength(120)
 	publisherVersion?: string;
 
 	@ApiPropertyOptional({ maxLength: 10000 })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsString()
 	@MaxLength(10000)
 	description?: string;

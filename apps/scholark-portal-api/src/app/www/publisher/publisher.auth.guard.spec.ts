@@ -1,12 +1,12 @@
 import { ExecutionContext, ForbiddenException } from '@nestjs/common';
 
-import { GetPublisherRevenueReportQuery } from '../../core/feature/publisher/query/get.publisher.revenue.report.query';
+import { GetPublisherAccessQuery } from '../../core/feature/publisher/query/get.publisher.access.query';
 import { REQUEST_AUTH_PROPERTY } from '../../core/infrastructure/auth/auth.constant';
 import { PublisherAuthGuard } from './publisher.auth.guard';
 
 describe(PublisherAuthGuard.name, () => {
 	const hasAccess = jest.fn<Promise<boolean>, [string]>();
-	const query = { hasAccess } as unknown as GetPublisherRevenueReportQuery;
+	const query = { execute: hasAccess } as unknown as GetPublisherAccessQuery;
 	const guard = new PublisherAuthGuard(query);
 
 	beforeEach(() => {

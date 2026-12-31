@@ -371,6 +371,9 @@ export class AdminPaymentAttemptListItemResponseDto extends BillingListItemRespo
 
 export class AdminPaymentAttemptDetailResponseDto extends AdminPaymentAttemptListItemResponseDto {
 
+	@ApiPropertyOptional()
+	fulfillmentFailureMessage?: string;
+
 	@ApiProperty()
 	userId!: string;
 
@@ -392,6 +395,7 @@ export class AdminPaymentAttemptDetailResponseDto extends AdminPaymentAttemptLis
 	static fromAttempt(attempt: GamePaymentAttempt, acquisitionId?: string): AdminPaymentAttemptDetailResponseDto {
 		return {
 			...AdminPaymentAttemptListItemResponseDto.fromEntity(attempt, acquisitionId),
+			fulfillmentFailureMessage: attempt.fulfillmentFailureMessage ?? undefined,
 			userId: attempt.user.id!,
 			sectionGameListingId: attempt.sectionGameListing?.id,
 			publicListingId: attempt.publicListing?.id,

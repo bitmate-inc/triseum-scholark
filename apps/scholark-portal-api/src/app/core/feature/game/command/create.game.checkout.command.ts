@@ -22,19 +22,19 @@ import { CommandResult } from '../../../../../lib/entity/command/command.result'
 import { StaticFactory } from '../../../../../lib/factory/static.factory';
 import { ValidationResult } from '../../../../../lib/validator/model/validation.result';
 import { RedisClient } from '../../../infrastructure/redis/redis.module';
-import { StripeClient } from '../../../infrastructure/stripe/stripe.module';
+import { StripeCheckoutGateway } from '../../../infrastructure/stripe/stripe.checkout.gateway';
 import { Validator } from '../../../infrastructure/validation/validator/validator';
-import type { Money } from '../../../shared/commerce/model/money.entity';
+import { getSectionListingAvailability } from '../../education/model/section.game.availability';
 import { SectionGameListingDesignatedPayor } from '../../education/model/section.game.listing.entity';
 import { SectionGameListingRepository } from '../../education/repository/section.game.listing.repository';
 import { UserEntityRepository } from '../../user/repository/user.entity.repository';
 import { GamePaymentAttempt, GamePaymentAttemptStatus } from '../model/game.payment.attempt.entity';
-import { isGameVersionSupported } from '../model/game.version.entity';
+import { getListingAvailability } from '../model/listing.availability';
 import { normalizeLanguageTag } from '../model/public.game.listing.price.group.util';
 import { GameLicenseRepository } from '../repository/game.license.repository';
 import { GamePaymentAttemptRepository } from '../repository/game.payment.attempt.repository';
 import { PublicGameListingRepository } from '../repository/public.game.listing.repository';
-import { FulfillGamePaymentCommand } from './fulfill.game.payment.command';
+import { ReconcileGamePaymentCommand } from './reconcile.game.payment.command';
 
 export class CreateGameCheckoutCommandData extends StaticFactory {
 
@@ -89,10 +89,10 @@ export class CreateGameCheckoutCommand {
 		private readonly userRepository: UserEntityRepository,
 		private readonly paymentAttemptRepository: GamePaymentAttemptRepository,
 		private readonly sectionGameListingRepository: SectionGameListingRepository,
-		@Inject(StripeClient()) private readonly stripe: Stripe,
+		private readonly checkout: StripeCheckoutGateway,
 		@Inject(RedisClient()) private readonly redisClient: RedisClientType,
 		@Inject(stripeConfig.KEY) private readonly config: ConfigType<typeof stripeConfig>,
-		private readonly fulfillGamePaymentCommand: FulfillGamePaymentCommand,
+		private readonly reconcileGamePaymentCommand: ReconcileGamePaymentCommand,
 		private readonly unitOfWork: MikroOrmUnitOfWork,
 	) {}
 
@@ -103,77 +103,61 @@ export class CreateGameCheckoutCommand {
 		}
 
 		return this.withCheckoutCreationLock(`scholark:checkout:${data.userId}:public:${data.publicListingId}:${normalizeLanguageTag(data.language)}`, async () => {
-			const preparedCheckout = await this.unitOfWork.transactional(async () => {
-				const [publicListing, user] = await Promise.all([
-					this.publicListingRepository.findForAcquisition(data.publicListingId, false, LockMode.PESSIMISTIC_WRITE),
-					this.userRepository.findOneBy({ id: data.userId }),
-				]);
+			const [publicListing, user] = await Promise.all([
+				this.publicListingRepository.findForAcquisition(data.publicListingId, false, LockMode.PESSIMISTIC_WRITE),
+				this.userRepository.findOneBy({ id: data.userId }),
+			]);
 
-				if (!publicListing || !publicListing.canBeAcquired()
-					|| !publicListing.gameVersion.isPublished()
-					|| !isGameVersionSupported(publicListing.gameVersion)
-					|| !publicListing.gameVersion.game.isPublished()) {
-					return CreateGameCheckoutCommandResult.unavailableFail();
-				}
+			if (!publicListing || getListingAvailability(publicListing).state !== 'live') {
+				return CreateGameCheckoutCommandResult.unavailableFail();
+			}
 
-				if (!user) {
-					return CreateGameCheckoutCommandResult.userNotFoundFail();
-				}
+			if (!user) {
+				return CreateGameCheckoutCommandResult.userNotFoundFail();
+			}
 
-				const language = normalizeLanguageTag(data.language);
-				const matchedPriceGroupList = publicListing.priceGroupList.getItems().filter((priceGroup) =>
-					priceGroup.languageList.getItems().some((languageItem) => languageItem.language === language),
-				);
-				if (matchedPriceGroupList.length !== 1) {
-					return CreateGameCheckoutCommandResult.unavailableFail();
-				}
-				const priceGroup = matchedPriceGroupList[0];
-				const courseType = 'standard';
-				const activeLicense = await this.gameLicenseRepository.findActiveByUserAndConfiguration(
-					data.userId,
-					publicListing.gameVersion,
-					language,
-					courseType,
-				);
+			const language = normalizeLanguageTag(data.language);
+			const matchedPriceGroupList = publicListing.priceGroupList.getItems().filter((priceGroup) =>
+				priceGroup.languageList.getItems().some((languageItem) => languageItem.language === language),
+			);
+			if (matchedPriceGroupList.length !== 1 || matchedPriceGroupList[0].price.minorUnitAmount <= 0) {
+				return CreateGameCheckoutCommandResult.unavailableFail();
+			}
+			const priceGroup = matchedPriceGroupList[0];
+			const courseType = 'standard';
+			const activeLicense = await this.gameLicenseRepository.findActiveByUserAndConfiguration(
+				data.userId,
+				publicListing.gameVersion,
+				language,
+				courseType,
+			);
 
-				if (activeLicense) {
-					return CreateGameCheckoutCommandResult.alreadyAcquiredFail();
-				}
+			if (activeLicense) {
+				return CreateGameCheckoutCommandResult.alreadyAcquiredFail();
+			}
 
-				const game = publicListing.gameVersion.game;
-				const sessionData = {
-					attemptType: 'public' as const,
-					cancelUrl: `${this.config.portalUrl}/game/${game.slug}/acquire?listing=${publicListing.id}&language=${encodeURIComponent(language)}`,
-					publicListing: { gameTitle: game.title, id: publicListing.id, price: priceGroup.price },
-					successUrl: `${this.config.portalUrl}/game/${game.slug}/acquire/success?checkout_session_id={CHECKOUT_SESSION_ID}`,
-					userId: user.id!,
-				};
-				const pendingAttempt = await this.paymentAttemptRepository.findPendingByUserAndPublicListing(user.id!, publicListing.id!, language);
+			const sessionData = { gameTitle: publicListing.gameVersion.game.title };
+			const unresolvedAttempt = await this.paymentAttemptRepository.findUnresolvedByUserAndPublicListing(user.id!, publicListing.id!, language);
 
-				if (pendingAttempt) {
-					const resumed = await this.resumePendingAttempt(pendingAttempt, sessionData);
-					if (resumed) {
-						return resumed;
-					}
-				}
+			if (unresolvedAttempt) {
+				return { attempt: unresolvedAttempt, sessionData };
+			}
 
-				const attempt = GamePaymentAttempt.create({
-					courseType,
-					licenseDurationDays: 6 * 30,
-					language,
-					price: priceGroup.price,
-					publicListingEndAtSnapshot: publicListing.endAt ?? null,
-					publicListingEndAtSnapshotted: true,
-					publicListing,
-					publicListingPriceGroup: priceGroup,
-					status: GamePaymentAttemptStatus.PENDING,
-					user,
-				});
-				await this.paymentAttemptRepository.save(attempt);
-
-				return () => this.createSessionForAttempt(attempt, sessionData);
+			const attempt = GamePaymentAttempt.create({
+				courseType,
+				licenseDurationDays: 6 * 30,
+				language,
+				price: priceGroup.price,
+				publicListingEndAtSnapshot: publicListing.endAt ?? null,
+				publicListingEndAtSnapshotted: true,
+				publicListing,
+				publicListingPriceGroup: priceGroup,
+				status: GamePaymentAttemptStatus.PENDING,
+				user,
 			});
-			return typeof preparedCheckout === 'function' ? preparedCheckout() : preparedCheckout;
+			await this.paymentAttemptRepository.save(attempt);
+
+			return { attempt, sessionData };
 		});
 	}
 
@@ -184,76 +168,66 @@ export class CreateGameCheckoutCommand {
 		}
 
 		return this.withCheckoutCreationLock(`scholark:checkout:${data.userId}:section:${data.sectionGameListingId}`, async () => {
-			const preparedCheckout = await this.unitOfWork.transactional(async () => {
-				const [sectionGameListing, user] = await Promise.all([
-					this.sectionGameListingRepository.findForAcquisition(data.sectionGameListingId, LockMode.PESSIMISTIC_WRITE),
-					this.userRepository.findOneBy({ id: data.userId }),
-				]);
+			const [sectionGameListing, user] = await Promise.all([
+				this.sectionGameListingRepository.findForAcquisition(data.sectionGameListingId, LockMode.PESSIMISTIC_WRITE),
+				this.userRepository.findOneBy({ id: data.userId }),
+			]);
 
-				if (!sectionGameListing || !sectionGameListing.canBeAcquired() || !isGameVersionSupported(sectionGameListing.gameVersion)) {
-					return CreateGameCheckoutCommandResult.unavailableFail();
-				}
+			if (!sectionGameListing || getSectionListingAvailability(sectionGameListing).state !== 'live') {
+				return CreateGameCheckoutCommandResult.unavailableFail();
+			}
 
-				if (!user) {
-					return CreateGameCheckoutCommandResult.userNotFoundFail();
-				}
+			if (!user) {
+				return CreateGameCheckoutCommandResult.userNotFoundFail();
+			}
 
-				const price = sectionGameListing.price;
-				if (sectionGameListing.designatedPayor !== SectionGameListingDesignatedPayor.STUDENT || !price
-					|| (sectionGameListing.customization
-						&& (!sectionGameListing.customization.isPublished()
-							|| sectionGameListing.customization.gameVersion.id !== sectionGameListing.gameVersion.id))) {
-					return CreateGameCheckoutCommandResult.unavailableFail();
-				}
+			const price = sectionGameListing.price;
+			if (sectionGameListing.designatedPayor !== SectionGameListingDesignatedPayor.STUDENT || !price || price.minorUnitAmount <= 0
+				|| (sectionGameListing.customization
+					&& sectionGameListing.customization.gameVersion.id !== sectionGameListing.gameVersion.id)) {
+				return CreateGameCheckoutCommandResult.unavailableFail();
+			}
 
-				const existingLicense = await this.gameLicenseRepository.findByUserAndSectionGameListing(
-					user.id!,
-					sectionGameListing.id!,
-				);
+			const existingLicense = await this.gameLicenseRepository.findByUserAndSectionGameListing(
+				user.id!,
+				sectionGameListing.id!,
+			);
 
-				if (existingLicense) {
-					return CreateGameCheckoutCommandResult.alreadyAcquiredFail();
-				}
+			if (existingLicense) {
+				return CreateGameCheckoutCommandResult.alreadyAcquiredFail();
+			}
 
-				const sessionData = {
-					attemptType: 'section' as const,
-					cancelUrl: `${this.config.portalUrl}/section/listing/${sectionGameListing.id}/acquire`,
-					publicListing: { gameTitle: sectionGameListing.gameVersion.game.title, id: sectionGameListing.id, price },
-					sectionGameListingId: sectionGameListing.id!,
-					successUrl: `${this.config.portalUrl}/section/listing/${sectionGameListing.id}/acquire/success?checkout_session_id={CHECKOUT_SESSION_ID}`,
-					userId: user.id!,
-				};
-				const pendingAttempt = await this.paymentAttemptRepository.findPendingByUserAndSectionGameListing(user.id!, sectionGameListing.id!);
+			const sessionData = {
+				cancelUrl: `${this.config.portalUrl}/section/listing/${sectionGameListing.id}/acquire`,
+				gameTitle: sectionGameListing.gameVersion.game.title,
+				successUrl: `${this.config.portalUrl}/section/listing/${sectionGameListing.id}/acquire/success?checkout_session_id={CHECKOUT_SESSION_ID}`,
+			};
+			const unresolvedAttempt = await this.paymentAttemptRepository.findUnresolvedByUserAndSectionGameListing(user.id!, sectionGameListing.id!);
 
-				if (pendingAttempt) {
-					const resumed = await this.resumePendingAttempt(pendingAttempt, sessionData);
-					if (resumed) {
-						return resumed;
-					}
-				}
+			if (unresolvedAttempt) {
+				return { attempt: unresolvedAttempt, sessionData };
+			}
 
-				const attempt = GamePaymentAttempt.create({
-					sectionGameListing,
-					courseType: sectionGameListing.courseType,
-					language: sectionGameListing.language,
-					licenseDurationDays: sectionGameListing.licenseDurationDays,
-					licenseEndAt: sectionGameListing.licenseEndAt,
-					price,
-					status: GamePaymentAttemptStatus.PENDING,
-					user,
-					customization: sectionGameListing.customization,
-				});
-				await this.paymentAttemptRepository.save(attempt);
-
-				return () => this.createSessionForAttempt(attempt, sessionData);
+			const attempt = GamePaymentAttempt.create({
+				sectionGameListing,
+				courseType: sectionGameListing.courseType,
+				language: sectionGameListing.language,
+				licenseDurationDays: sectionGameListing.licenseDurationDays,
+				licenseEndAt: sectionGameListing.licenseEndAt,
+				price,
+				status: GamePaymentAttemptStatus.PENDING,
+				user,
+				customization: sectionGameListing.customization,
 			});
-			return typeof preparedCheckout === 'function' ? preparedCheckout() : preparedCheckout;
+			await this.paymentAttemptRepository.save(attempt);
+
+			return { attempt, sessionData };
 		});
 	}
 
 	private async withCheckoutCreationLock(
 		key: string,
-		createOrResume: () => Promise<CreateGameCheckoutCommandResult>,
+		prepare: () => Promise<CreateGameCheckoutCommandResult | PreparedCheckout>,
 	): Promise<CreateGameCheckoutCommandResult> {
 		const lockToken = randomUUID();
 		const lock = await this.redisClient.set(key, lockToken, {
@@ -265,7 +239,15 @@ export class CreateGameCheckoutCommand {
 		}
 
 		try {
-			return await createOrResume();
+			// A terminal session may be replaced once, after rechecking availability and ownership.
+			for (let retry = 0; retry < 2; retry++) {
+				const prepared = await this.unitOfWork.transactional(prepare);
+				if (prepared instanceof CreateGameCheckoutCommandResult) return prepared;
+
+				const result = await this.reconcileCheckout(prepared);
+				if (result) return result;
+			}
+			return CreateGameCheckoutCommandResult.unavailableFail();
 		} finally {
 			await this.redisClient.eval(
 				"if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end",
@@ -274,168 +256,84 @@ export class CreateGameCheckoutCommand {
 		}
 	}
 
-	private async resumePendingAttempt(
-		attempt: GamePaymentAttempt,
-		sessionData: Omit<CheckoutSessionData, 'attemptId'>,
-	): Promise<CreateGameCheckoutCommandResult | undefined> {
-		if (!attempt.stripeCheckoutSessionId) {
-			return this.createSessionForAttempt(attempt, sessionData);
-		}
-
-		const sessionId = attempt.stripeCheckoutSessionId;
-		const session = await this.stripe.checkout.sessions.retrieve(sessionId);
-		if (session.id !== sessionId) {
-			throw new Error('Stripe Checkout session does not match the payment attempt');
-		}
-		this.assertSessionMatchesAttempt(session, attempt);
-
-		if (session.payment_status === 'paid') {
-			await this.fulfillGamePaymentCommand.execute(session, `checkout-retry:${attempt.id}`, 'revalidation');
-			return CreateGameCheckoutCommandResult.success({
-				checkoutSessionId: session.id,
-				checkoutUrl: `${this.config.portalUrl}/library`,
+	private async reconcileCheckout({ attempt, sessionData }: PreparedCheckout): Promise<CreateGameCheckoutCommandResult | undefined> {
+		if (attempt.status === GamePaymentAttemptStatus.RECONCILIATION_REQUIRED) {
+			return CreateGameCheckoutCommandResult.fail({
+				validationResult: ValidationResult.createFromErrorMessage('Payment requires review. Check Billing before starting another checkout.'),
 			});
 		}
-
-		if (session.status === 'open' && session.url) {
-			return CreateGameCheckoutCommandResult.success({ checkoutSessionId: session.id, checkoutUrl: session.url });
+		const existingSession = Boolean(attempt.stripeCheckoutSessionId);
+		const session = existingSession ? undefined : await this.createSession(attempt, sessionData);
+		const result = await this.reconcileGamePaymentCommand.execute(attempt, `checkout-retry:${attempt.id}`, session);
+		if (result.status === GamePaymentAttemptStatus.FULFILLED) {
+			return CreateGameCheckoutCommandResult.success({
+				checkoutSessionId: result.checkoutSessionId,
+				checkoutUrl: attempt.publicListing ? this.billingUrl(attempt) : `${this.config.portalUrl}/library`,
+			});
 		}
-
-		if (await this.isTerminalFailure(session)) {
-			const markedFailed = await this.paymentAttemptRepository.markPendingAsFailed(attempt.id!, session.id);
-			if (!markedFailed) {
-				const latestAttempt = await this.paymentAttemptRepository.findById(attempt.id!);
-				if (latestAttempt?.status === GamePaymentAttemptStatus.FULFILLED) {
-					return CreateGameCheckoutCommandResult.success({
-						checkoutSessionId: session.id,
-						checkoutUrl: `${this.config.portalUrl}/library`,
-					});
-				}
-				return CreateGameCheckoutCommandResult.fail({
-					validationResult: ValidationResult.createFromErrorMessage('Checkout status changed. Check Billing before starting another checkout.'),
-				});
-			}
-			return undefined;
+		if (result.status === GamePaymentAttemptStatus.FAILED && existingSession) return undefined;
+		if (result.checkoutUrl) {
+			return CreateGameCheckoutCommandResult.success({
+				checkoutSessionId: result.checkoutSessionId,
+				checkoutUrl: result.checkoutUrl,
+			});
 		}
-
 		return CreateGameCheckoutCommandResult.fail({
-			validationResult: ValidationResult.createFromErrorMessage('Payment is still processing. Check Billing before starting another checkout.'),
+			validationResult: ValidationResult.createFromErrorMessage('Check Billing for the payment status before starting another checkout.'),
 		});
 	}
 
-	private async createSessionForAttempt(
-		attempt: GamePaymentAttempt,
-		sessionData: Omit<CheckoutSessionData, 'attemptId'>,
-	): Promise<CreateGameCheckoutCommandResult> {
-		let session: Stripe.Checkout.Session;
+	private billingUrl(attempt: GamePaymentAttempt): string {
+		return `${this.config.portalUrl}/billing?attemptId=${attempt.id}`;
+	}
+
+	private async createSession(attempt: GamePaymentAttempt, data: CheckoutSessionData): Promise<Stripe.Checkout.Session> {
+		const listing = attempt.sectionGameListing ?? attempt.publicListing;
+		const listingId = listing?.revisionOf ?? listing?.id;
+		if (!listingId || attempt.price.minorUnitAmount <= 0) {
+			throw new Error('Checkout requires a listing with a positive price');
+		}
+
 		try {
-			session = await this.createSession({
-				...sessionData,
-				attemptId: attempt.id!,
-				publicListing: { ...sessionData.publicListing, price: attempt.price },
-			});
+			return await this.checkout.createSession({
+				cancel_url: data.cancelUrl ?? this.billingUrl(attempt),
+				client_reference_id: attempt.user.id!,
+				line_items: [{
+					price_data: {
+						currency: attempt.price.currency.toLowerCase(),
+						product_data: { name: data.gameTitle },
+						unit_amount: attempt.price.minorUnitAmount,
+					},
+					quantity: 1,
+				}],
+				metadata: {
+					attemptId: attempt.id!,
+					sectionGameListingId: attempt.sectionGameListing ? listingId : '',
+					listingId,
+					purchaseType: attempt.sectionGameListing ? 'section' : 'public',
+					userId: attempt.user.id!,
+				},
+				mode: 'payment',
+				success_url: data.successUrl ?? this.billingUrl(attempt),
+			}, attempt.id!);
 		} catch (error) {
 			const statusCode = (error as { statusCode?: unknown }).statusCode;
-			if (typeof statusCode === 'number' && statusCode >= 400 && statusCode < 500 && statusCode !== 429) {
-				await this.paymentAttemptRepository.markPendingAsFailed(attempt.id!);
+			if (typeof statusCode === 'number' && statusCode >= 400 && statusCode < 500 && statusCode !== 429 && statusCode !== 409) {
+				await this.paymentAttemptRepository.markUnlinkedAttemptAsFailed(attempt.id!);
 			}
 			throw error;
 		}
-
-		if (!session.url) {
-			await this.paymentAttemptRepository.markPendingAsFailed(attempt.id!);
-			return CreateGameCheckoutCommandResult.fail({
-				validationResult: ValidationResult.createFromErrorMessage('Stripe did not return a Checkout URL'),
-			});
-		}
-
-		attempt.stripeCheckoutSessionId = session.id;
-		await this.paymentAttemptRepository.save(attempt);
-		return CreateGameCheckoutCommandResult.success({ checkoutSessionId: session.id, checkoutUrl: session.url });
-	}
-
-	private assertSessionMatchesAttempt(session: Stripe.Checkout.Session, attempt: GamePaymentAttempt): void {
-		const purchaseType = attempt.sectionGameListing ? 'section' : 'public';
-		const metadata = session.metadata ?? {};
-		const metadataMatchesAttempt =
-			metadata.attemptId === attempt.id
-			&& metadata.userId === attempt.user.id
-			&& metadata.purchaseType === purchaseType
-			&& metadata.listingId === (attempt.publicListing?.id ?? attempt.sectionGameListing?.id)
-			&& metadata.sectionGameListingId === (attempt.sectionGameListing?.id ?? '')
-			&& session.client_reference_id === attempt.user.id;
-		if (!metadataMatchesAttempt) {
-			throw new Error('Stripe Checkout metadata does not match the payment attempt');
-		}
-		if (session.amount_total !== attempt.price.minorUnitAmount
-			|| session.currency !== attempt.price.currency.toLowerCase()) {
-			throw new Error('Stripe Checkout amount does not match the payment attempt');
-		}
-	}
-
-	private async isTerminalFailure(session: Stripe.Checkout.Session): Promise<boolean> {
-		if (session.status === 'expired') {
-			return true;
-		}
-		if (session.status !== 'complete') {
-			return false;
-		}
-		const paymentIntentId = typeof session.payment_intent === 'string'
-			? session.payment_intent
-			: session.payment_intent?.id;
-		if (!paymentIntentId) {
-			return false;
-		}
-		const paymentIntent = await this.stripe.paymentIntents.retrieve(paymentIntentId);
-		return paymentIntent.status === 'canceled' || paymentIntent.status === 'requires_payment_method';
-	}
-
-	private createSession(data: {
-		attemptType: 'public' | 'section';
-		attemptId: string;
-		cancelUrl: string;
-		sectionGameListingId?: string;
-		publicListing: CheckoutListing;
-		successUrl: string;
-		userId: string;
-	}): Promise<Stripe.Checkout.Session> {
-		return this.stripe.checkout.sessions.create({
-			cancel_url: data.cancelUrl,
-			client_reference_id: data.userId,
-			line_items: [{
-				price_data: {
-					currency: data.publicListing.price.currency.toLowerCase(),
-					product_data: { name: data.publicListing.gameTitle },
-					unit_amount: data.publicListing.price.minorUnitAmount,
-				},
-				quantity: 1,
-			}],
-			metadata: {
-				attemptId: data.attemptId,
-				sectionGameListingId: data.sectionGameListingId ?? '',
-				listingId: data.publicListing.id!,
-				purchaseType: data.attemptType,
-				userId: data.userId,
-			},
-			mode: 'payment',
-			success_url: data.successUrl,
-		}, { idempotencyKey: `scholark-checkout:${data.attemptId}` });
 	}
 
 }
 
-type CheckoutSessionData = {
-	attemptType: 'public' | 'section';
-	attemptId: string;
-	cancelUrl: string;
-	sectionGameListingId?: string;
-	publicListing: CheckoutListing;
-	successUrl: string;
-	userId: string;
+type PreparedCheckout = {
+	attempt: GamePaymentAttempt;
+	sessionData: CheckoutSessionData;
 };
 
-type CheckoutListing = {
-	id?: string;
-	price: Money;
+type CheckoutSessionData = {
+	cancelUrl?: string;
 	gameTitle: string;
+	successUrl?: string;
 };

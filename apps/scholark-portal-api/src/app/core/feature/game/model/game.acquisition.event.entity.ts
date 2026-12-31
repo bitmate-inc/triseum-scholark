@@ -1,6 +1,7 @@
 import {
 	Entity,
 	Enum,
+	Index,
 	ManyToOne,
 	PrimaryKey,
 	Property,
@@ -26,6 +27,7 @@ export enum GameAcquisitionEventActorType {
 }
 
 @Entity({ tableName: 'game_acquisition_event' })
+@Index({ name: 'game_acquisition_event_code_time_idx', properties: ['acquisitionCode', 'createdAt', 'id'] })
 export class GameAcquisitionEvent extends StaticFactory {
 
 	@PrimaryKey({ defaultRaw: 'gen_random_uuid()', type: 'uuid' })

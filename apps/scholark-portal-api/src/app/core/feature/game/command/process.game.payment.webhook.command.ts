@@ -8,6 +8,7 @@ import type Stripe from 'stripe';
 
 import stripeConfig from '../../../../../config/stripe';
 import { StripeClient } from '../../../infrastructure/stripe/stripe.module';
+import { isCheckoutPaid } from '../model/game.checkout.session';
 import { StripeWebhookEvent, StripeWebhookEventStatus } from '../model/stripe.webhook.event.entity';
 import { StripeWebhookEventRepository } from '../repository/stripe.webhook.event.repository';
 import { ExpireGamePaymentAttemptCommand } from './expire.game.payment.attempt.command';
@@ -53,7 +54,7 @@ export class ProcessGamePaymentWebhookCommand {
 		if (event.type === 'checkout.session.expired' && session.status !== 'expired') {
 			return;
 		}
-		if (event.type !== 'checkout.session.expired' && session.payment_status !== 'paid') {
+		if (event.type !== 'checkout.session.expired' && !isCheckoutPaid(session)) {
 			return;
 		}
 

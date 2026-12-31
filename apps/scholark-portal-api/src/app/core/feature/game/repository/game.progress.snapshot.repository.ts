@@ -18,6 +18,13 @@ export class GameProgressSnapshotRepository extends MikroOrmEntityRepository<Gam
 		super(GameProgressSnapshot, repository, transactionContext);
 	}
 
+	findForGrading(licenseList: GameProgressSnapshot['gameLicense'][]): Promise<GameProgressSnapshot[]> {
+		return this.repository.find(
+			{ gameLicense: { $in: licenseList } },
+			{ populate: ['schemaHistory'] },
+		);
+	}
+
 	async replace(data: Pick<GameProgressSnapshot, 'content' | 'gameLicense' | 'schemaVersion' | 'updatedAt'>): Promise<GameProgressSnapshot> {
 		const em = this.repository.getEntityManager();
 		const [row] = await em.getConnection().execute<{ id: string; revision_id: string; revision_number: number }[]>(`
@@ -30,7 +37,8 @@ export class GameProgressSnapshotRepository extends MikroOrmEntityRepository<Gam
 				updated_at = excluded.updated_at,
 				schema_history = CASE WHEN snapshot.schema_version <> excluded.schema_version
 					THEN coalesce(snapshot.schema_history, '{}'::jsonb) || jsonb_build_object(
-						snapshot.schema_version::text, jsonb_build_object('content', snapshot.content, 'updatedAt', snapshot.updated_at))
+						snapshot.schema_version::text, jsonb_build_object('content', snapshot.content, 'updatedAt', snapshot.updated_at,
+							'revisionId', coalesce(snapshot.revision_id, snapshot.id), 'revisionNumber', snapshot.revision_number))
 					ELSE snapshot.schema_history END,
 				cutoff_snapshot = CASE WHEN snapshot.cutoff_snapshot IS NULL
 					AND snapshot.updated_at <= ? AND excluded.updated_at > ?

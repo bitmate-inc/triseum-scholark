@@ -37,7 +37,7 @@ function statusLabel(status: PaymentAttempt["status"], labels: Record<PaymentAtt
 	return labels[status];
 }
 
-export function BillingPageContent() {
+export function BillingPageContent({ attemptId }: { attemptId?: string }) {
 	const locale = useLocale();
 	const t = useTranslations("billing");
 	const router = useRouter();
@@ -63,11 +63,12 @@ export function BillingPageContent() {
 				window.location.assign(result.checkoutUrl);
 				return;
 			}
-			const message = result.status === "fulfilled"
-				? t("paymentConfirmed")
-				: result.status === "failed"
-					? t("paymentNotCompleted")
-					: t("paymentStillPending");
+			const message = statusLabel(result.status, {
+				fulfilled: t("paymentConfirmed"),
+				failed: t("paymentNotCompleted"),
+				pending: t("paymentStillPending"),
+				reconciliation_required: t("reviewRequired"),
+			});
 			setFeedback({ attemptId: attempt.id, message });
 		} catch {
 			setFeedback({ attemptId: attempt.id, message: t("paymentCheckFailed") });
@@ -79,6 +80,10 @@ export function BillingPageContent() {
 	}
 
 	const attemptList = data?.itemList ?? [];
+	const selectedAttempt = attemptList.find((attempt) => attempt.id === attemptId);
+	const visibleAttemptList = selectedAttempt
+		? [selectedAttempt, ...attemptList.filter((attempt) => attempt !== selectedAttempt)]
+		: attemptList;
 
 	return (
 		<main className={styles.page}>
@@ -100,13 +105,18 @@ export function BillingPageContent() {
 				<section className={styles.history} aria-label={t("attemptsLabel")}>
 					<div className={styles.historyHeading}><h2>{t("history")}</h2><span>{t("paymentCount", { count: attemptList.length })}</span></div>
 					<div className={styles.list}>
-						{attemptList.map((attempt) => (
-							<article className={styles.attempt} key={attempt.id}>
+						{visibleAttemptList.map((attempt) => (
+							<article className={attempt === selectedAttempt ? `${styles.attempt} ${styles.selected}` : styles.attempt} key={attempt.id}>
 								<div className={styles.attemptIcon} aria-hidden="true">
-									{attempt.status === "fulfilled" ? <CheckCircle2/> : attempt.status === "failed" ? <XCircle/> : <Clock3/>}
+									{attempt.status === "reconciliation_required" ? <AlertCircle/> : attempt.status === "fulfilled" ? <CheckCircle2/> : attempt.status === "failed" ? <XCircle/> : <Clock3/>}
 								</div>
 								<div className={styles.details}>
-									<div className={styles.titleLine}><h3>{attempt.gameTitle}</h3><span className={`${styles.status} ${styles[attempt.status]}`}>{statusLabel(attempt.status, { fulfilled: t("paid"), failed: t("notCompleted"), pending: t("pending") })}</span></div>
+									<div className={styles.titleLine}><h3>{attempt.gameTitle}</h3><span className={`${styles.status} ${styles[attempt.status]}`}>{statusLabel(attempt.status, {
+										fulfilled: t("paid"),
+										failed: t("notCompleted"),
+										pending: t("pending"),
+										reconciliation_required: t("paymentReview"),
+									})}</span></div>
 									<dl className={styles.facts}>
 										<div><dt>{t("amount")}</dt><dd>{formatPrice(attempt, locale)}</dd></div>
 										<div><dt>{t("started")}</dt><dd>{formatDate(attempt.createdAt, locale)}</dd></div>
@@ -120,7 +130,7 @@ export function BillingPageContent() {
 											<RefreshCw aria-hidden="true"/>{revalidation.isLoading ? t("checking") : t("checkResume")}
 										</button>
 									) : null}
-									{attempt.status === "fulfilled" ? <Link className={styles.textButton} href="/student">{t("myGames")}</Link> : <Link className={styles.textButton} href={`/support?${new URLSearchParams({ gameTitle: attempt.gameTitle, paymentDate: formatDate(attempt.createdAt, locale) })}`}>{t("paymentHelp")}</Link>}
+									{attempt.status === "fulfilled" && !attempt.publicListing ? <Link className={styles.textButton} href="/student">{t("myGames")}</Link> : <Link className={styles.textButton} href={`/support?${new URLSearchParams({ gameTitle: attempt.gameTitle, paymentDate: formatDate(attempt.createdAt, locale) })}`}>{t("paymentHelp")}</Link>}
 								</div>
 							</article>
 						))}

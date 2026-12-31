@@ -1,14 +1,12 @@
 import { MikroOrmModule } from '@mikro-orm/nestjs';
-import { Global, Module } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 
 import { TaxonomyModule } from '../taxonomy/taxonomy.module';
-import { AcquirePublicListingCommand } from './command/acquire.public.game.listing.command';
-import { CreateGameCheckoutCommand } from './command/create.game.checkout.command';
+import { AcceptGameAgreementCommand } from './command/accept.game.agreement.command';
+import { AssignGameAgreementCommand } from './command/assign.game.agreement.command';
 import { CreateGameLaunchTicketCommand } from './command/create.game.launch.ticket.command';
-import { ExpireGamePaymentAttemptCommand } from './command/expire.game.payment.attempt.command';
-import { FulfillGamePaymentCommand } from './command/fulfill.game.payment.command';
-import { ProcessGamePaymentWebhookCommand } from './command/process.game.payment.webhook.command';
-import { RevalidateGamePaymentAttemptCommand } from './command/revalidate.game.payment.attempt.command';
+import { SaveGameAgreementCommand } from './command/save.game.agreement.command';
+import { SaveGameResourceCommand } from './command/save.game.resource.command';
 import { GameAcquisition } from './model/game.acquisition.entity';
 import { GameAcquisitionEvent } from './model/game.acquisition.event.entity';
 import { GameCustomization } from './model/game.customization.entity';
@@ -23,7 +21,9 @@ import { PublicGameListing } from './model/public.game.listing.entity';
 import { PublicGameListingPriceGroup } from './model/public.game.listing.price.group.entity';
 import { PublicGameListingPriceGroupLanguage } from './model/public.game.listing.price.group.language.entity';
 import { StripeWebhookEvent } from './model/stripe.webhook.event.entity';
+import { GetGameAgreementQuery } from './query/get.game.agreement.query';
 import { GetGameListQuery } from './query/get.game.list.query';
+import { GetGameResourceListQuery } from './query/get.game.resource.list.query';
 import { GameAcquisitionEventRepository } from './repository/game.acquisition.event.repository';
 import { GameAcquisitionRepository } from './repository/game.acquisition.repository';
 import { GameCustomizationRepository } from './repository/game.customization.repository';
@@ -36,17 +36,15 @@ import { PublicGameListingPriceGroupLanguageRepository } from './repository/publ
 import { PublicGameListingPriceGroupRepository } from './repository/public.game.listing.price.group.repository';
 import { PublicGameListingRepository } from './repository/public.game.listing.repository';
 import { StripeWebhookEventRepository } from './repository/stripe.webhook.event.repository';
-import { GameDocumentsService } from './service/game.documents.service';
-
-@Global()
 @Module({
 	exports: [
+		AcceptGameAgreementCommand,
+		AssignGameAgreementCommand,
+		SaveGameAgreementCommand,
+		SaveGameResourceCommand,
+		GetGameAgreementQuery,
+		GetGameResourceListQuery,
 		GameProgressSnapshotRepository,
-		AcquirePublicListingCommand,
-		CreateGameCheckoutCommand,
-		FulfillGamePaymentCommand,
-		ProcessGamePaymentWebhookCommand,
-		RevalidateGamePaymentAttemptCommand,
 		GameLicenseRepository,
 		GameCustomizationRepository,
 		GameRepository,
@@ -61,8 +59,6 @@ import { GameDocumentsService } from './service/game.documents.service';
 		MikroOrmModule,
 		GetGameListQuery,
 		CreateGameLaunchTicketCommand,
-		GameDocumentsService,
-		ExpireGamePaymentAttemptCommand,
 	],
 	imports: [
 		MikroOrmModule.forFeature([
@@ -84,12 +80,13 @@ import { GameDocumentsService } from './service/game.documents.service';
 		TaxonomyModule,
 	],
 	providers: [
+		AcceptGameAgreementCommand,
+		AssignGameAgreementCommand,
+		SaveGameAgreementCommand,
+		SaveGameResourceCommand,
+		GetGameAgreementQuery,
+		GetGameResourceListQuery,
 		GameProgressSnapshotRepository,
-		AcquirePublicListingCommand,
-		CreateGameCheckoutCommand,
-		FulfillGamePaymentCommand,
-		ProcessGamePaymentWebhookCommand,
-		RevalidateGamePaymentAttemptCommand,
 		GameLicenseRepository,
 		GameCustomizationRepository,
 		GameRepository,
@@ -103,8 +100,6 @@ import { GameDocumentsService } from './service/game.documents.service';
 		StripeWebhookEventRepository,
 		GetGameListQuery,
 		CreateGameLaunchTicketCommand,
-		GameDocumentsService,
-		ExpireGamePaymentAttemptCommand,
 	],
 })
 export class GameModule {}

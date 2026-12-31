@@ -1,6 +1,7 @@
 import { EntityManager } from '@mikro-orm/postgresql';
 
 import { PublisherMember } from '../model/publisher.member.entity';
+import { GetPublisherAccessQuery } from './get.publisher.access.query';
 import { GetPublisherRevenueReportQuery, PublisherRevenueInterval } from './get.publisher.revenue.report.query';
 
 describe(GetPublisherRevenueReportQuery.name, () => {
@@ -114,9 +115,9 @@ describe(GetPublisherRevenueReportQuery.name, () => {
 	it('checks whether a user belongs to at least one publisher', async () => {
 		const count = jest.fn().mockResolvedValue(1);
 		const entityManager = { count } as unknown as EntityManager;
-		const query = new GetPublisherRevenueReportQuery(entityManager);
+		const query = new GetPublisherAccessQuery(entityManager);
 
-		await expect(query.hasAccess('user-id')).resolves.toBe(true);
+		await expect(query.execute('user-id')).resolves.toBe(true);
 		expect(count).toHaveBeenCalledWith(PublisherMember, { user: 'user-id' });
 	});
 });

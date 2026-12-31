@@ -86,7 +86,7 @@ export class CreateAdminSectionRequestDto {
 export class UpdateAdminSectionRequestDto {
 
 	@ApiPropertyOptional({ maxLength: 100, minLength: 1 })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsString()
 	@MinLength(1)
 	@MaxLength(100)
@@ -102,18 +102,18 @@ export class UpdateAdminSectionRequestDto {
 	courseIdList?: string[];
 
 	@ApiPropertyOptional({ maxLength: 10000 })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsString()
 	@MaxLength(10000)
 	description?: string;
 
 	@ApiPropertyOptional({ format: 'uuid' })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsUUID()
 	institutionId?: string;
 
 	@ApiPropertyOptional({ maxLength: 35, minLength: 1 })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsString()
 	@MinLength(1)
 	@MaxLength(35)
@@ -121,14 +121,14 @@ export class UpdateAdminSectionRequestDto {
 	language?: string;
 
 	@ApiPropertyOptional({ type: [String], format: 'uuid' })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsArray()
 	@ArrayUnique()
 	@IsUUID('4', { each: true })
 	instructorIdList?: string[];
 
 	@ApiPropertyOptional({ maxLength: 160, minLength: 1 })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsString()
 	@MinLength(1)
 	@MaxLength(160)
@@ -136,25 +136,25 @@ export class UpdateAdminSectionRequestDto {
 	name?: string;
 
 	@ApiPropertyOptional({ maxLength: 160, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsString()
 	@MaxLength(160)
 	@Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
 	slug?: string;
 
 	@ApiPropertyOptional({ enum: EducationCatalogStatus, enumName: 'EducationCatalogStatus' })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsEnum(EducationCatalogStatus)
 	status?: EducationCatalogStatus;
 
 	@ApiPropertyOptional({ maxLength: 500 })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsString()
 	@MaxLength(500)
 	summary?: string;
 
 	@ApiPropertyOptional({ type: [String], format: 'uuid' })
-	@IsOptional()
+	@ValidateIf((_object, value) => value !== undefined)
 	@IsArray()
 	@ArrayUnique()
 	@IsUUID('4', { each: true })

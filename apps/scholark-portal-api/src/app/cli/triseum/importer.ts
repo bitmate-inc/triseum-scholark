@@ -103,11 +103,16 @@ export class TriseumImporter {
 
 	constructor(private readonly em: EntityManager, private readonly manifest: ImportManifest, private readonly apply: boolean) {}
 
-	async run(readSource: () => Promise<Source>, only?: Domain) {
+	async run(source: Source, only?: Domain) {
 		this.em.setFlushMode(FlushMode.COMMIT);
 		if (this.apply) await this.em.getConnection().execute('SELECT pg_advisory_xact_lock(183607128, 1)', [], 'all', this.em.getTransactionContext());
-		const source = await readSource();
-		for (const mapping of await this.em.findAll(LegacyImportMapping)) {
+		// Keep every mapping in the selected domains so missing source records and duplicate adoptions are still detected.
+		const prefixList = only === 'listings' ? ['classrooms/listing/', 'classrooms/section/', 'games/version/']
+			: only === 'classrooms' ? ['classrooms/', 'institutions/institution/', 'games/version/']
+				: only ? [`${only}/`] : [];
+		const mappingFilter = prefixList.length
+			? { $or: prefixList.map(prefix => ({ sourceKey: { $like: `${prefix}%` } })) } : {};
+		for (const mapping of await this.em.find(LegacyImportMapping, mappingFilter)) {
 			this.mappings.set(mapping.sourceKey, mapping);
 			this.adoptedTargets.add(`${mapping.targetType}:${mapping.targetId}`);
 		}
@@ -140,6 +145,13 @@ export class TriseumImporter {
 	private report(key: string, status: ReportStatus, detail?: string) {
 		this.seen.add(key);
 		this.records.set(key, { key, status, detail });
+	}
+
+	private mappedIdList(keyList: string[]): string[] {
+		return [...new Set(keyList.flatMap(key => {
+			const id = this.mappings.get(key)?.targetId;
+			return id ? [id] : [];
+		}))];
 	}
 
 	private async lookup<T extends { id?: string }>(key: string, entity: EntityClass<T>): Promise<T | undefined> {
@@ -300,7 +312,12 @@ export class TriseumImporter {
 	}
 
 	private async institutions(source: Source) {
-		const existing = await this.em.findAll(Institution);
+		const existing = await this.em.find(Institution, {
+			$or: [
+				{ name: { $in: source.institutions.map(({ name }) => name.trim()) } },
+				{ slug: { $in: source.institutions.flatMap(({ name }) => [slug(name), `${slug(name)}-${hash(name).slice(0, 10)}`]) } },
+			]
+		});
 		const byName = new Map(existing.map((institution) => [institution.name, institution]));
 		const bySlug = new Map(existing.map((institution) => [institution.slug, institution]));
 		for (const row of source.institutions) {
@@ -316,11 +333,15 @@ export class TriseumImporter {
 
 	private async classrooms(source: Source) {
 		// Prime the identity map for classroom-only runs, where institution mappings already exist.
-		await this.em.findAll(Institution);
-		const courseByInstitutionAndCode = new Map((await this.em.findAll(Course)).map((course) =>
+		const institutionIdList = this.mappedIdList(source.classrooms.map(row =>
+			`institutions/institution/${this.manifest.classrooms?.[row.classID]?.institution ?? row.institution}`));
+		await this.em.find(Institution, { id: { $in: institutionIdList } });
+		const courseByInstitutionAndCode = new Map((await this.em.find(Course, { institution: { $in: institutionIdList } })).map((course) =>
 			[JSON.stringify([course.institution.id, course.code]), course],
 		));
-		const sectionBySlug = new Map((await this.em.findAll(Section, { populate: ['courseList'] })).map((section) =>
+		const sectionBySlug = new Map((await this.em.find(Section, {
+			slug: { $in: source.classrooms.map(row => `triseum-section-${slug(row.classID)}`) },
+		}, { populate: ['courseList'] })).map((section) =>
 			[section.slug, section],
 		));
 		for (const row of source.classrooms) {
@@ -357,12 +378,12 @@ export class TriseumImporter {
 	private async listings(source: Source) {
 		const classes = new Map(source.classrooms.map((row) => [row.classID, row]));
 		// Preload relationships and existing listing windows to avoid one query per assignment.
-		await this.em.findAll(Section, { populate: ['courseList'] });
-		await this.em.findAll(GameVersion);
+		const sectionIdList = this.mappedIdList(source.assignments.map(row => `classrooms/section/${row.classID}`));
+		const versionIdList = this.mappedIdList(source.assignments.map(row => `games/version/${row.productID}`));
+		await this.em.find(Section, { id: { $in: sectionIdList } }, { populate: ['courseList'] });
+		await this.em.find(GameVersion, { id: { $in: versionIdList } });
 		const listingsByAssignment = new Map<string, SectionGameListing[]>();
-		const mappedIds = [...this.mappings.values()]
-			.filter(({ targetType }) => targetType === SectionGameListing.name)
-			.map(({ targetId }) => targetId);
+		const mappedIds = this.mappedIdList(source.assignments.map(row => `classrooms/listing/${row.classID}:${row.productID}`));
 		const locked = new Map<string, SectionGameListing>();
 		if (this.apply && mappedIds.length) {
 			const lockedListings = await this.em.find(SectionGameListing, { id: { $in: mappedIds } }, {
@@ -370,7 +391,9 @@ export class TriseumImporter {
 			});
 			for (const listing of lockedListings) locked.set(listing.id!, listing);
 		}
-		for (const listing of await this.em.find(SectionGameListing, { revisionOf: null })) {
+		for (const listing of await this.em.find(SectionGameListing, {
+			revisionOf: null, section: { $in: sectionIdList }, gameVersion: { $in: versionIdList },
+		})) {
 			const key = `${listing.section.id}:${listing.gameVersion.id}`;
 			const listings = listingsByAssignment.get(key) ?? [];
 			listings.push(listing);

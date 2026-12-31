@@ -6,6 +6,7 @@ import {
 	IsString,
 } from 'class-validator';
 
+import { MikroOrmUnitOfWork } from '../../../../../../lib/database/mikro.orm.unit.of.work';
 import { CommandResult } from '../../../../../../lib/entity/command/command.result';
 import { StaticFactory } from '../../../../../../lib/factory/static.factory';
 import { Validator } from '../../../../infrastructure/validation/validator/validator';
@@ -38,6 +39,7 @@ export class ConfirmEmailAddressCommand {
 
 	constructor(
 		private readonly validator: Validator,
+		private readonly unitOfWork: MikroOrmUnitOfWork,
 		private readonly userRepository: UserEntityRepository,
 		private readonly accountAuthTokenVerifier: AccountAuthTokenVerifier,
 		private readonly accountAuthTokenRepository: AccountAuthTokenRepository,
@@ -51,24 +53,20 @@ export class ConfirmEmailAddressCommand {
 			return ConfirmEmailAddressCommandResult.fail({ validationResult });
 		}
 
-		const token = await this.accountAuthTokenVerifier.findActive({
-			type: AccountAuthTokenType.EMAIL_VERIFICATION,
-			value: data.confirmEmailToken,
+		return this.unitOfWork.transactional(async () => {
+			const token = await this.accountAuthTokenVerifier.findActive({
+				type: AccountAuthTokenType.EMAIL_VERIFICATION,
+				value: data.confirmEmailToken,
+			});
+
+			if (!token || !await this.accountAuthTokenRepository.consumeActiveToken(token.id!)) {
+				return ConfirmEmailAddressCommandResult.fail({ isNotFound: true });
+			}
+
+			token.user.status = data.status ?? UserStatus.ACTIVE;
+			const user = await this.userRepository.save(token.user);
+			return ConfirmEmailAddressCommandResult.success({ user });
 		});
-
-		if (!token) {
-			return ConfirmEmailAddressCommandResult.fail({ isNotFound: true });
-		}
-
-		let { user } = token;
-
-		user.status = data.status ?? UserStatus.ACTIVE;
-		user = await this.userRepository.save(user);
-
-		token.consume();
-		await this.accountAuthTokenRepository.save(token);
-
-		return ConfirmEmailAddressCommandResult.success({ user });
 	}
 
 }

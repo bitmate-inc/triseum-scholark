@@ -14,6 +14,7 @@ import { Section } from '../../education/model/section.entity';
 import { CourseRepository } from '../../education/repository/course.repository';
 import { InstitutionRepository } from '../../education/repository/institution.repository';
 import { InstructorRepository } from '../../education/repository/instructor.repository';
+import { SectionGameListingRepository } from '../../education/repository/section.game.listing.repository';
 import { SectionRepository } from '../../education/repository/section.repository';
 import { TaxonomyTerm } from '../../taxonomy/model/taxonomy.term.entity';
 import { TaxonomyTermRepository } from '../../taxonomy/repository/taxonomy.term.repository';
@@ -41,6 +42,7 @@ export class UpdateAdminSectionCommand {
 		private readonly institutionRepository: InstitutionRepository,
 		private readonly instructorRepository: InstructorRepository,
 		private readonly taxonomyTermRepository: TaxonomyTermRepository,
+		private readonly listingRepository: SectionGameListingRepository,
 		private readonly unitOfWork: MikroOrmUnitOfWork,
 	) {}
 
@@ -61,9 +63,10 @@ export class UpdateAdminSectionCommand {
 			throw new NotFoundException('Section not found.');
 		}
 
-		const institution = data.institutionId
-			? await this.institutionRepository.findOneBy({ id: data.institutionId })
-			: section.institution;
+		const institution = await this.institutionRepository.findOneBy(
+			{ id: data.institutionId ?? section.institution.id },
+			{ lockMode: LockMode.PESSIMISTIC_READ, refresh: true },
+		);
 		if (!institution) {
 			throw new NotFoundException('Institution not found.');
 		}
@@ -104,6 +107,17 @@ export class UpdateAdminSectionCommand {
 			taxonomyTermIdList ? this.resolveTaxonomyTerms(taxonomyTermIdList) : undefined,
 		]);
 
+		if (institution.id !== section.institution.id || data.courseIdList) {
+			const listingList = await this.listingRepository.findBy({ section: id });
+			const affectedListingList = listingList.filter((listing) =>
+				institution.id !== section.institution.id || (listing.course && !courseIdList.includes(listing.course.id!)),
+			);
+			if (affectedListingList.length) {
+				const listingIdList = affectedListingList.map(({ id }) => id);
+				throw new ConflictException(`Section change conflicts with game listings ${listingIdList.join(', ')}.`);
+			}
+		}
+
 		if (typeof data.name !== 'undefined') {
 			section.name = data.name.trim();
 		}
@@ -139,7 +153,7 @@ export class UpdateAdminSectionCommand {
 		status: EducationCatalogStatus,
 	): Promise<Course[]> {
 		const uniqueIdList = [...new Set(idList)];
-		const courseList = await this.courseRepository.findBy({ id: uniqueIdList });
+		const courseList = await this.courseRepository.findForSectionAssignment(uniqueIdList);
 		if (courseList.length !== uniqueIdList.length) {
 			throw new NotFoundException('One or more selected courses were not found.');
 		}

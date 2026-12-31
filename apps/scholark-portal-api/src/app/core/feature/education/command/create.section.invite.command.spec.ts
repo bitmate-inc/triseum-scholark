@@ -32,7 +32,7 @@ describe(CreateSectionInviteCommand.name, () => {
 	it('issues one code that expires at the earlier license cutoff', async () => {
 		const { command, listingRepository, issuer } = createContext();
 		const licenseEndAt = new Date(Date.now() + 86_400_000);
-		const listing = { canBeAcquired: () => true, endAt: new Date(Date.now() + 172_800_000), licenseEndAt };
+		const listing = { publishedAt: new Date(0), gameVersion: { game: { publishedAt: new Date(0) }, publishedAt: new Date(0), runUrl: "https://game.test" }, endAt: new Date(Date.now() + 172_800_000), licenseEndAt };
 		listingRepository.findForInstructor.mockResolvedValue(listing);
 
 		await expect(command.execute('user', 'section', 'listing')).resolves.toEqual({ code: 'test-code', expiresAt: licenseEndAt });

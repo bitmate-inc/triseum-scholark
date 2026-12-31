@@ -15,10 +15,10 @@ const sectionGameListingId = '00000000-0000-4000-8000-000000000002';
 function createDependencies(licenseEndAt?: Date) {
 	const sectionGameListing = {
 		section: { institution: {} },
-		canBeAcquired: jest.fn().mockReturnValue(true),
+		startAt: new Date(0), publishedAt: new Date(0), endAt: new Date('2099-12-31'),
 		courseType: 'standard',
 		designatedPayor: SectionGameListingDesignatedPayor.INSTITUTION,
-		gameVersion: { id: 'version-id' },
+		gameVersion: { id: 'version-id', runUrl: 'https://example.test', publishedAt: new Date(0), game: { publishedAt: new Date(0) } },
 		id: sectionGameListingId,
 		isAvailable: () => true,
 		language: 'en',

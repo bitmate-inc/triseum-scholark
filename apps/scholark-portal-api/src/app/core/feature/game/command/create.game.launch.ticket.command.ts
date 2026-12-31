@@ -13,8 +13,8 @@ import { Validator } from '../../../infrastructure/validation/validator/validato
 import { parseBrowserRuntimeUrl } from '../model/browser.runtime.url';
 import { GameLicense } from '../model/game.license.entity';
 import { isGameVersionSupported } from '../model/game.version.entity';
+import { GetGameAgreementQuery } from '../query/get.game.agreement.query';
 import { GameLicenseRepository } from '../repository/game.license.repository';
-import { GameDocumentsService } from '../service/game.documents.service';
 
 export class CreateGameLaunchTicketCommandData extends StaticFactory {
 
@@ -30,7 +30,7 @@ export class CreateGameLaunchTicketCommandResult extends CommandResult {
 
 	license?: GameLicense;
 
-	requiredAgreement?: Awaited<ReturnType<GameDocumentsService['requiredAgreement']>>;
+	requiredAgreement?: Awaited<ReturnType<GetGameAgreementQuery['requiredAgreement']>>;
 
 	launchUrl?: string;
 
@@ -56,7 +56,7 @@ export class CreateGameLaunchTicketCommand {
 		private readonly jwtService: JwtService,
 		private readonly validator: Validator,
 		@Inject(gameProxyConfig.KEY) private readonly gameProxy: ConfigType<typeof gameProxyConfig>,
-		private readonly documents: GameDocumentsService,
+		private readonly documents: GetGameAgreementQuery,
 	) {}
 
 	async execute(data: CreateGameLaunchTicketCommandData): Promise<CreateGameLaunchTicketCommandResult> {

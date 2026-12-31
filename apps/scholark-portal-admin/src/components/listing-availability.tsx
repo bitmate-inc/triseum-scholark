@@ -18,6 +18,7 @@ const reasons: Record<string, string> = {
 	game_unpublished: 'Game publication pending',
 	version_unpublished: 'Version publication pending',
 	runtime_missing: 'Browser runtime missing',
+	customization_unpublished: 'Customization unpublished',
 	support_ended: 'Version support ended',
 };
 

@@ -1,6 +1,6 @@
 import { api } from "../../../api/client/api/api-base";
 
-export type PaymentAttemptStatus = "pending" | "fulfilled" | "failed";
+export type PaymentAttemptStatus = "pending" | "fulfilled" | "failed" | "reconciliation_required";
 
 export interface PaymentAttempt {
 	canRevalidate: boolean;
@@ -9,6 +9,7 @@ export interface PaymentAttempt {
 	gameTitle: string;
 	id: string;
 	price: { currency: string; minorUnitAmount: number };
+	publicListing?: boolean;
 	status: PaymentAttemptStatus;
 }
 
@@ -20,7 +21,7 @@ const billingApi = api.injectEndpoints({
 	endpoints: (build) => ({
 		getPaymentAttempts: build.query<PaymentAttemptListResponse, void>({
 			providesTags: ["PaymentAttempts"],
-			query: () => ({ url: "/api/v1/user/me/payment-attempts?scope=section" }),
+			query: () => ({ url: "/api/v1/user/me/payment-attempts" }),
 		}),
 		revalidatePaymentAttempt: build.mutation<{ checkoutUrl?: string; status: PaymentAttemptStatus }, string>({
 			invalidatesTags: ["PaymentAttempts"],

@@ -6,13 +6,13 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 
-import { GetPublisherRevenueReportQuery } from '../../core/feature/publisher/query/get.publisher.revenue.report.query';
+import { GetPublisherAccessQuery } from '../../core/feature/publisher/query/get.publisher.access.query';
 import { getRequestAuth } from '../../core/infrastructure/auth/util/request';
 
 @Injectable()
 export class PublisherAuthGuard implements CanActivate {
 
-	constructor(private readonly getPublisherRevenueReportQuery: GetPublisherRevenueReportQuery) {}
+	constructor(private readonly getPublisherAccessQuery: GetPublisherAccessQuery) {}
 
 	async canActivate(context: ExecutionContext): Promise<boolean> {
 		const request = context.switchToHttp().getRequest<Request>();
@@ -21,7 +21,7 @@ export class PublisherAuthGuard implements CanActivate {
 			throw new ForbiddenException();
 		}
 
-		const hasAccess = await this.getPublisherRevenueReportQuery.hasAccess(session.user.id);
+		const hasAccess = await this.getPublisherAccessQuery.execute(session.user.id);
 		if (!hasAccess) {
 			throw new ForbiddenException();
 		}

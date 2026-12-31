@@ -93,8 +93,10 @@ export default async function proxy(request: NextRequest) {
 
 	const retiredRouteDestination = getRetiredRouteDestination(pathname);
 	if (!session) {
-		const acquisitionPath = getSafeSectionReturnPath(`${pathname}${request.nextUrl.search}`);
-		return redirectToPath(request, localePrefix, "/auth/login", retiredRouteDestination ?? acquisitionPath ?? pathname);
+		const returnPath = `${pathname}${request.nextUrl.search}`;
+		const acquisitionPath = getSafeSectionReturnPath(returnPath);
+		const billingPath = /^\/billing\?attemptId=[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(returnPath) ? returnPath : undefined;
+		return redirectToPath(request, localePrefix, "/auth/login", retiredRouteDestination ?? acquisitionPath ?? billingPath ?? pathname);
 	}
 
 	if (retiredRouteDestination) return redirectToPath(request, localePrefix, retiredRouteDestination);

@@ -1,8 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import {
 	IsIn,
+	IsInt,
 	IsOptional,
-	IsUUID
+	IsUUID,
+	Max,
+	Min
 } from 'class-validator';
 
 import { GetListRequestQueryParamsDto } from '../../../lib/http/request-query.dto';
@@ -36,6 +40,24 @@ export class GetAdminAcquisitionCodeListQueryDto extends GetListRequestQueryPara
 	get adminFilterBy(): GetAdminAcquisitionCodeListQueryData['filterBy'] {
 		return { ...this.filterBy, institutionId: this.institutionId, status: this.status };
 	}
+
+}
+
+export class GetAdminAcquisitionCodeQueryDto {
+
+	@ApiPropertyOptional({ minimum: 0, default: 0 })
+	@Type(() => Number)
+	@IsInt()
+	@Min(0)
+	@Max(2147483647)
+	redemptionOffset = 0;
+
+	@ApiPropertyOptional({ minimum: 0, default: 0 })
+	@Type(() => Number)
+	@IsInt()
+	@Min(0)
+	@Max(2147483647)
+	eventOffset = 0;
 
 }
 
@@ -89,8 +111,8 @@ export class AdminAcquisitionCodeListItemResponseDto {
 	@ApiProperty()
 	isEmailInvitation!: boolean;
 
-	@ApiProperty({ enum: ['active', 'expired', 'revoked'] })
-	status!: 'active' | 'expired' | 'revoked';
+	@ApiProperty({ enum: adminAcquisitionCodeStatuses })
+	status!: typeof adminAcquisitionCodeStatuses[number];
 
 	@ApiProperty({ type: String, format: 'date-time' })
 	expiresAt!: Date;
@@ -140,6 +162,12 @@ export class AdminAcquisitionCodeListItemResponseDto {
 	@ApiPropertyOptional({ type: Object })
 	price?: { currency: string; minorUnitAmount: number };
 
+	@ApiProperty({ minimum: 0 })
+	redemptionCount!: number;
+
+	@ApiProperty({ minimum: 0 })
+	eventCount!: number;
+
 	@ApiProperty({ type: [AdminAcquisitionCodeRedemptionResponseDto] })
 	redemptionList!: AdminAcquisitionCodeRedemptionResponseDto[];
 
@@ -150,13 +178,18 @@ export class AdminAcquisitionCodeListItemResponseDto {
 		code: AcquisitionCode,
 		redemptionList: AcquisitionCodeRedemption[],
 		eventList: GameAcquisitionEvent[] = [],
+		redemptionCount = redemptionList.length,
+		eventCount = eventList.length,
 	): AdminAcquisitionCodeListItemResponseDto {
 		const sectionGameListing = code.sectionGameListing;
 		const gameVersion = sectionGameListing?.gameVersion;
 		const fullCode = decryptAcquisitionCode(code.encryptedCode);
 		const isEmailInvitation = Boolean(code.recipientEmailDigest);
 		const now = new Date();
-		const status = code.revokedAt ? 'revoked' : code.expiresAt <= now ? 'expired' : 'active';
+		let status: typeof adminAcquisitionCodeStatuses[number] = 'active';
+		if (isEmailInvitation && redemptionCount > 0) status = 'used';
+		else if (code.revokedAt) status = 'revoked';
+		else if (code.expiresAt <= now) status = 'expired';
 		return {
 			code: fullCode ?? `${isEmailInvitation ? 'Email invitation' : 'Code'} ending in ${code.codeSuffix}`,
 			codeSuffix: code.codeSuffix,
@@ -179,6 +212,8 @@ export class AdminAcquisitionCodeListItemResponseDto {
 			price: sectionGameListing?.price ?? undefined,
 			publisherVersion: gameVersion?.publisherVersion,
 			supportedUntil: gameVersion?.supportedUntil ?? undefined,
+			redemptionCount,
+			eventCount,
 			redemptionList: redemptionList.map(AdminAcquisitionCodeRedemptionResponseDto.fromEntity),
 			eventList: eventList.map(AdminAcquisitionEventResponseDto.fromEntity),
 			revokedAt: code.revokedAt,
@@ -203,6 +238,8 @@ export class GetAdminAcquisitionCodeListResponseDto {
 					code,
 					result.redemptionListByCodeId.get(code.id!) ?? [],
 					result.eventListByCodeId.get(code.id!) ?? [],
+					result.redemptionCountByCodeId.get(code.id!) ?? 0,
+					result.eventCountByCodeId.get(code.id!) ?? 0,
 				),
 			),
 			totalItemCount: result.totalItemCount,

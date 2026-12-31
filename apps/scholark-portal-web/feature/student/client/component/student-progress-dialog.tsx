@@ -60,6 +60,8 @@ export function StudentProgressDialog({ item, primary }: { item: UserLibraryItem
 				<section><h3>{t("requirements")}</h3><Requirements rule={details.requirements} detailed/>
 					{details.gradingEndAt && <p className={styles.progressDetailNote}>{t("gradeCutoff")} · {format.dateTime(new Date(details.gradingEndAt), { dateStyle: "medium", timeStyle: "short" })}</p>}
 				</section>
+				{details?.gradeCalculationState === "pending" && <p role="status">{t("gradeCalculating")}</p>}
+				{!grade && details?.gradeCalculationState === "needs_review" && <p>{t("gradeNeedsReview")}</p>}
 				{grade && <section className={styles.progressGradeCard} data-final={grade.isFinal}>
 					<h3 className={styles.progressGradeLabel}>{t(grade.isFinal ? "finalGrade" : "liveGrade")}</h3>
 					<p className={styles.progressGradeScore}>{grade.content.scoreGiven == null ? t("gradeUnavailable") : t("gradePoints", {
