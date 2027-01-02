@@ -4,58 +4,72 @@ import { Button } from "@repo/ui/button";
 import { Modal } from "@repo/ui/modal";
 import {
 	AlertCircle,
-	ArrowLeft,
-	BookOpen,
+	ChartColumn,
+	ChevronRight,
+	ClipboardCheck,
 	Copy,
-	RefreshCw,
+	Mail,
+	Search,
+	Users,
 } from "lucide-react";
 import {
 	useFormatter,
 	useLocale,
+	useNow,
 	useTranslations
 } from "next-intl";
 import { useEffect, useState } from "react";
 
 import styles from "../../../../asset/style/instructor.module.css";
-import { getPathname,Link } from "../../../../i18n/navigation";
+import portal from "../../../../asset/style/portal.module.css";
+import { getPathname, Link } from "../../../../i18n/navigation";
 import { getApiErrorMessage } from "../../../auth/client/lib/api-error";
 import { GameVersionSupportBadge } from "../../../catalog/client/component/game-version-support-badge";
-import { useDebouncedValue } from "../../../catalog/client/hook/use-debounced-value";
 import { formatListingPrice } from "../../../catalog/shared/model/game";
-import { creditLabel,isCompletionCredit } from "../../../education/shared/grading";
+import { GradeSummary } from "../../../education/shared/grade-summary";
+import { isCompletionCredit } from "../../../education/shared/grading";
 import { Requirements } from "../../../education/shared/requirements";
 import { InstructorGameResources } from "../../../game-documents/client/resource-list";
+import { PortalPagination } from "../../../layout/client/component/portal-pagination";
+import { MobileSort, SortHeader } from "../../../layout/shared/component/table-sort";
+import { InstructorLoading } from "../../shared/instructor-loading";
 import {
 	useEmailSectionAcquisitionLinkMutation,
 	useGetInstructorAcquisitionLinksQuery,
-	useGetInstructorProgressStatisticsQuery,
 	useGetInstructorRosterQuery,
 } from "../api/instructor-roster-api";
+import { ClassProgress } from "./class-progress";
 import { GradingRuleEditor } from "./grading-rule-editor";
 import { SectionInvite } from "./section-invite";
+import { sectionTitle } from "./section-title";
 import { StudentDetailsDialog } from "./student-details-dialog";
 
 export function InstructorSectionView({ sectionId, gameListingId, suffix }: { sectionId: string; gameListingId: string; suffix: string }) {
 	const locale = useLocale();
+	const now = useNow({ updateInterval: 60_000 });
 	const t = useTranslations("instructor");
 	const library = useTranslations("library");
 	const format = useFormatter();
 	const catalog = useTranslations("catalog");
 	const [tab, setTab] = useState<"students" | "classProgress">("students");
 	const [sortBy, setSortBy] = useState<"student" | "progress" | "lastReport">("student");
-	const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
+	const [ascending, setAscending] = useState(true);
 	const [panel, setPanel] = useState<"grading" | "access">();
 	const [gradingDirty, setGradingDirty] = useState(false);
 	const [gradingBusy, setGradingBusy] = useState(false);
 	const [gradingSaved, setGradingSaved] = useState(false);
 	const [studentQuery, setStudentQuery] = useState("");
 	const [progressFilter, setProgressFilter] = useState("all");
-	const search = useDebouncedValue(studentQuery.trim(), 300);
-	const [page, setPage] = useState({ offset: 0, search: "" });
-	const offset = page.search === search ? page.offset : 0;
+	const [{ offset, search }, setPage] = useState({ offset: 0, search: "" });
+	useEffect(() => {
+		const nextSearch = studentQuery.trim();
+		if (search === nextSearch) return;
+		const timeout = window.setTimeout(() => setPage({ offset: 0, search: nextSearch }), 300);
+		return () => window.clearTimeout(timeout);
+	}, [search, studentQuery]);
 	const { data, currentData, error, isLoading, isFetching, refetch, fulfilledTimeStamp } = useGetInstructorRosterQuery({
-		sectionId, listingId: gameListingId, offset, search, progress: progressFilter, sortBy, sortDirection,
-	});
+		sectionId, listingId: gameListingId, offset, search, progress: progressFilter, sortBy, sortDirection: ascending ? "asc" : "desc",
+	}, { refetchOnMountOrArgChange: 10 });
 
 	const gradesPending = data?.sectionGameListingList.some((listing) => listing.isGradeCalculationPending);
 	useEffect(() => {
@@ -67,12 +81,12 @@ export function InstructorSectionView({ sectionId, gameListingId, suffix }: { se
 	}, [gradesPending, refetch]);
 
 	if (isLoading) {
-		return <main className={styles.page}><div className={styles.state}><RefreshCw className={styles.spin} aria-hidden="true"/><p>{t("loadingSection")}</p></div></main>;
+		return <InstructorLoading/>;
 	}
 
 	if (!data) {
 		return (
-			<main className={styles.page}>
+			<main className={portal.page}>
 				<div className={styles.state} role="alert">
 					<AlertCircle aria-hidden="true"/>
 					<h1>{t("sectionUnavailable")}</h1>
@@ -84,10 +98,19 @@ export function InstructorSectionView({ sectionId, gameListingId, suffix }: { se
 	}
 
 	const { section, sectionGameListingList } = data;
-	const listingList = sectionGameListingList;
-	const selectedGameList = listingList.filter((listing) => listing.id === gameListingId);
-	const listing = selectedGameList[0];
-
+	const listing = sectionGameListingList.find((item) => item.id === gameListingId);
+	const studentList = listing?.studentList ?? [];
+	const busy = isFetching || search !== studentQuery.trim();
+	const sort = {
+		field: sortBy,
+		ascending,
+		onSort: (field: typeof sortBy, asc: boolean) => {
+			setSortBy(field);
+			setAscending(asc);
+			setPage({ offset: 0, search });
+		},
+	};
+	const columnList = (["student", "progress", "lastReport"] as const).map((column) => ({ column, label: t(column) }));
 	const config = listing?.gradingRule?.config;
 	const rule = config && {
 		...config,
@@ -101,35 +124,35 @@ export function InstructorSectionView({ sectionId, gameListingId, suffix }: { se
 		&& listing.gradingRule.config.progressSchemaVersion !== listing.progressStructure?.schemaVersion);
 
 	return (
-		<main className={styles.page}>
-			<Link className={styles.backLink} href={`/instructor/sections/${section.id}${suffix}`}><ArrowLeft aria-hidden="true"/>{t("backToSection")}</Link>
-			<header className={styles.assignmentHeader}>
-				<p className={styles.assignmentSection}>
-					<BookOpen aria-hidden="true"/>
-					<span>{t("section")}</span>
-					<strong>{section.name}</strong>
-				</p>
+		<main className={portal.page}>
+			<nav className={styles.crumb} aria-label={t("sections")}>
+				<Link href={`/instructor${suffix}`}>{t("sections")}</Link>
+				<ChevronRight size={14} aria-hidden="true"/>
+				<Link href={`/instructor/sections/${section.id}${suffix}`}>{sectionTitle(section)}</Link>
+			</nav>
+			<header className={portal.heading}>
 				<h1>
-					<span>{listing?.gameTitle ?? t("gameUnavailable")}</span>
-					{listing?.publisherVersion && <span className={styles.assignmentVersion}>{listing.publisherVersion}</span>}
+					{listing?.gameTitle ?? t("gameUnavailable")}
+					{listing?.publisherVersion && <small className={styles.version}>{library("gameVersionLabel", { version: listing.publisherVersion })}</small>}
 					<GameVersionSupportBadge supportedUntil={listing?.supportedUntil}/>
 				</h1>
-				{listing && <p className={styles.description}>{t("cutoff", { date: format.dateTime(new Date(listing.endAt), { dateStyle: "medium", timeStyle: "short" }) })} · {listing.designatedPayor === "institution" ? library("institutionFunded") : listing.price ? formatListingPrice(listing.price, locale) : library("studentPaid")}</p>}
-				{listing && <div className={styles.assignmentStatus}><Requirements rule={rule}/></div>}
-				{listing?.isPreviousRevision && <p className={styles.description}>{t("previousListingTerms")}</p>}
+				{listing && <div className={styles.assignmentActions} role="group" aria-label={t("assignmentActions")}>
+					<Button size="sm" type="button" variant={rule && !gradingNeedsReview ? "outline" : "default"} onClick={(event) => {
+						event.currentTarget.focus();
+						setGradingSaved(false);
+						setPanel("grading");
+					}}><ClipboardCheck aria-hidden="true"/>{t("editGradingRule")}</Button>
+					<Button size="sm" type="button" variant={rule && !gradingNeedsReview ? "default" : "outline"} onClick={(event) => { event.currentTarget.focus(); setPanel("access"); }}>
+						<Mail aria-hidden="true"/>{t("manageAccess")}
+					</Button>
+				</div>}
 			</header>
-
-			{listing && <div className={styles.assignmentActions} role="group" aria-label={t("assignmentActions")}>
-				<Button size="sm" type="button" onClick={(event) => {
-					event.currentTarget.focus();
-					setGradingSaved(false);
-					setGradingDirty(false);
-					setPanel("grading");
-				}}>{t("editGradingRule")}</Button>
-				<Button size="sm" type="button" variant="outline" onClick={(event) => { event.currentTarget.focus(); setPanel("access"); }}>{t("manageAccess")}</Button>
-
-			</div>}
-
+			{listing && <dl className={styles.facts}>
+				<div><dt>{library("requirements")}</dt><dd><Requirements rule={rule}/></dd></div>
+				<div><dt>{library(Date.parse(listing.endAt) <= now.getTime() ? "gradeClosed" : "gradeCutoff")}</dt><dd>{format.dateTime(new Date(listing.endAt), { dateStyle: "medium", timeStyle: "short" })}</dd></div>
+				<div><dt>{t(listing.designatedPayor === "student" && listing.price ? "studentPrice" : "funding")}</dt><dd>{listing.designatedPayor === "institution" ? library("institutionFunded") : listing.price ? formatListingPrice(listing.price, locale) : library("studentPaid")}</dd></div>
+			</dl>}
+			{listing?.isPreviousRevision && <p className={styles.assignmentStatus}>{t("previousListingTerms")}</p>}
 			{listing && listing.reportingCount === 0 && <p className={styles.assignmentStatus}>{t("reportingUnknown")} <Link className={styles.openLink} href={`/support?${new URLSearchParams({ gameTitle: listing.gameTitle, gameVersion: listing.publisherVersion, sectionName: section.name })}`}>{t("setupHelp")}</Link></p>}
 			{gradingNeedsReview && <p className={styles.assignmentStatus}>{t("gradingNeedsReview")}</p>}
 			{listing?.isGradeCalculationPending && !gradingNeedsReview && <p className={styles.assignmentStatus}>{t("gradingCalculating")}</p>}
@@ -144,73 +167,54 @@ export function InstructorSectionView({ sectionId, gameListingId, suffix }: { se
 				}}/>
 			</Modal>}
 			{panel === "access" && listing && <Modal title={t("manageAccess")} description={`${listing.gameTitle} · ${section.name}`} closeLabel={library("closeDetails")} onClose={() => setPanel(undefined)}>
-				<p className={styles.accessHint}>{t("accessWindow", { start: format.dateTime(new Date(listing.startAt), { dateStyle: "medium" }), end: format.dateTime(new Date(listing.endAt), { dateStyle: "medium" }) })} · {listing.price ? formatListingPrice(listing.price, locale) : library("institutionFunded")}</p>
-				<h3>{t("preview")}</h3><p className={styles.accessHint}>{t("studentInstructions")}</p>
-				<Requirements rule={rule} detailed/>
+				<p className={styles.accessHint}>{t("accessWindow", { start: format.dateTime(new Date(listing.startAt), { dateStyle: "medium" }), end: format.dateTime(new Date(listing.endAt), { dateStyle: "medium" }) })} · {listing.designatedPayor === "institution" ? library("institutionFunded") : listing.price ? formatListingPrice(listing.price, locale) : library("studentPaid")}</p>
 				<AcquisitionLinks sectionId={sectionId} listingId={gameListingId} canCreateInvite={listing.canCreateInvite}/>
+				<section className={styles.accessPreview}>
+					<h3>{t("preview")}</h3>
+					<p className={styles.accessHint}>{t("studentInstructions")}</p>
+					<Requirements rule={rule} detailed/>
+				</section>
 			</Modal>}
-			{listing && <InstructorGameResources listingId={gameListingId}/>}
-			{listing && <div className={styles.viewToolbar}>
-				<div className={styles.viewChoices} role="group">
-					{(["students", "classProgress"] as const).map((value) => <button key={value} type="button" aria-pressed={tab === value} onClick={() => setTab(value)}>{t(value)}</button>)}
+			{listing ? <>
+				<div className={portal.tabs} role="group" aria-label={t("views")}>
+					<button type="button" aria-pressed={tab === "students"} onClick={() => setTab("students")}>
+						<Users aria-hidden="true"/>{t("students")} ({format.number(listing.studentCount)})
+					</button>
+					<button type="button" aria-pressed={tab === "classProgress"} onClick={() => setTab("classProgress")}>
+						<ChartColumn aria-hidden="true"/>{t("classProgress")}
+					</button>
 				</div>
-				<p className={styles.count}>{t("studentsWithAccess")} · {listing.studentCount} · {t("reporting", { count: listing.reportingCount })}</p>
-			</div>}
-			{listing && tab === "classProgress" && <ProgressStatistics sectionId={sectionId} listingId={gameListingId}/>}
-			{tab === "students" && <div className={styles.updateState}>
-				{(isFetching || search !== studentQuery.trim()) && <p role="status">{catalog("updatingResults")}</p>}
 				{error && <p role="alert">{fulfilledTimeStamp ? library("refreshFailed", { date: format.dateTime(new Date(fulfilledTimeStamp), { timeStyle: "short" }) }) : t("sectionLoadFailed")} <button type="button" onClick={() => void refetch()}>{t("tryAgain")}</button></p>}
-			</div>}
-			{tab === "students" && (selectedGameList.length ? selectedGameList.map((listing) => {
-				const studentList = listing.studentList;
-				return (
-					<section className={`${styles.gameSection} ${styles.assignmentRoster}`} key={listing.id}>
-						<header className={styles.gameHeader}>
-							<h2>{t("students")}</h2>
-							<p className={styles.count}>{currentData && studentList.length > 0 && t("range", { from: offset + 1, to: offset + studentList.length, total: listing.totalStudentCount })}</p>
-						</header>
-						{listing.studentCount > 0 || studentQuery || progressFilter !== "all" ? (
+				{tab === "classProgress" ? <ClassProgress sectionId={sectionId} listingId={gameListingId}/> :
+					<section className={portal.panel} aria-label={t("students")} aria-busy={busy}>
+						{busy && <span className={styles.srOnly} role="status">{catalog("updatingResults")}</span>}
+						{listing.studentCount > 1 || studentList.length > 1 || listing.totalStudentCount > 1 || studentQuery || search || progressFilter !== "all" ? (
 							<div className={styles.rosterFilters}>
-								<label>{t("searchStudents")}
-									<input maxLength={200} onChange={(event) => setStudentQuery(event.target.value)} placeholder={t("searchStudentsPlaceholder")} type="search" value={studentQuery}/>
+								<label className={styles.search}>
+									<Search size={17} aria-hidden="true"/>
+									<input aria-label={t("searchStudents")} maxLength={200} onChange={(event) => setStudentQuery(event.target.value)} placeholder={t("searchStudentsPlaceholder")} type="search" value={studentQuery}/>
 								</label>
-								<label>{t("filterProgress")}
-									<select onChange={(event) => { setProgressFilter(event.target.value); setPage({ offset: 0, search }); }} value={progressFilter}>
-										<option value="all">{t("allProgress")}</option>
-										<option value="unknown">{t("progressUnknown")}</option>
-										<option value="incompatible">{t("progressIncompatible")}</option>
-										<option value="unreported">{t("noReport")}</option>
-										<option value="incomplete">{t("progressBelowFull")}</option>
-										<option value="complete">{t("progressFull")}</option>
-									</select>
-								</label>
-								<label>{t("sortBy")}<select value={sortBy} onChange={(event) => {
-									const value = event.target.value as typeof sortBy;
-									setSortBy(value);
-									setSortDirection(value === "student" ? "asc" : "desc");
-									setPage({ offset: 0, search });
-								}}>
-									{(["student", "progress", "lastReport"] as const).map((value) => <option value={value} key={value}>{t(value)}</option>)}
-								</select></label>
-								<label>{t("sortDirection")}<select value={sortDirection} onChange={(event) => {
-									setSortDirection(event.target.value as typeof sortDirection);
-									setPage({ offset: 0, search });
-								}}>
-									<option value="asc">{t("asc")}</option><option value="desc">{t("desc")}</option>
-								</select></label>
+								<select aria-label={t("filterProgress")} onChange={(event) => { setProgressFilter(event.target.value); setPage({ offset: 0, search }); }} value={progressFilter}>
+									<option value="all">{t("allProgress")}</option>
+									<option value="unknown">{t("progressUnknown")}</option>
+									<option value="incompatible">{t("progressIncompatible")}</option>
+									<option value="unreported">{t("noReport")}</option>
+									<option value="incomplete">{t("progressBelowFull")}</option>
+									<option value="complete">{t("progressFull")}</option>
+								</select>
+								<MobileSort {...sort} columnList={columnList}/>
+								{currentData && listing.totalStudentCount != null && (progressFilter !== "all" || search) && studentList.length > 0 &&
+									<span className={styles.count}>{t("range", { from: offset + 1, to: offset + studentList.length, total: listing.totalStudentCount })}</span>}
 							</div>
 						) : null}
-
 						{studentList.length ? (
 							<div className={styles.tableWrap}>
-								<table className={`${styles.table} ${styles.studentTable}`}>
+								<table className={`${portal.table} ${styles.studentTable}`}>
 									<thead>
 										<tr>
-											<th scope="col">{t("student")}</th>
-											<th scope="col">{t("progress")}</th>
-											<th scope="col">{t("lastReport")}</th>
-											<th scope="col">{t("grade")}</th>
-											<th scope="col">{t("details")}</th>
+											{columnList.map(({ column, label }) => <SortHeader key={column} {...sort} column={column} label={label} defaultAscending={column === "student"}/>)}
+											<th scope="col">{t("result")}</th>
+											<th scope="col" aria-label={t("details")}/>
 										</tr>
 									</thead>
 									<tbody>
@@ -219,7 +223,6 @@ export function InstructorSectionView({ sectionId, gameListingId, suffix }: { se
 											const studentName = fullName || t("student");
 											const progress = student.progress?.summary?.completionPercent ?? (student.progress?.summary?.completed ? 100 : undefined);
 											const grade = student.gradeResult;
-											const gradeResult = grade?.content;
 											return (
 												<tr key={`${student.id}-${student.startAt}`}>
 													<th scope="row">
@@ -244,26 +247,14 @@ export function InstructorSectionView({ sectionId, gameListingId, suffix }: { se
 																	<span className={styles.progressFill} style={{ width: `${Math.max(0, Math.min(100, progress))}%` }}/>
 																</div>
 															</div>
-														) : <span className={styles.progressUnavailable}>{t("progressUnavailable")}</span>}
+														) : <span className={styles.progressUnavailable}>{t(student.progress ? "progressUnavailable" : "noReport")}</span>}
 													</td>
 													<td data-label={t("lastReport")}>{student.progress ? format.dateTime(new Date(student.progress.updatedAt), { dateStyle: "medium", timeStyle: "short" }) : t("noReport")}</td>
-													<td data-label={t("grade")}>
-														{gradeResult ? (
-															<div className={styles.gradeCell}>
-																<strong>{gradeResult.scoreGiven == null
-																	? t("gradeUnavailable")
-																	: `${formatNumber(gradeResult.scoreGiven, locale)} / ${formatNumber(gradeResult.scoreMaximum, locale)}`}</strong>
-																<span className={styles.gradeStatus} data-final={grade.isFinal === true}>{library(grade.isFinal ? "finalGrade" : "liveGrade")}</span>
-																{(gradeResult.letterGrade || gradeResult.passFail) && <span className={styles.gradeOutcome}>
-																	{isCompletionCredit(listing.gradingRule?.config) && gradeResult.passFail ? library(creditLabel(gradeResult.passFail, grade.isFinal)) : gradeResult.letterGrade ?? (gradeResult.passFail && library(gradeResult.passFail))}
-																</span>}
-																<span className={styles.gradeProgressStatus}>{t(`gradingStatus.${gradeResult.gradingProgress}`)}</span>
-															</div>
-														) : <span className={styles.progressUnavailable}>{student.gradeCalculationState === "pending" ? t("gradingCalculating")
-															: student.gradeCalculationState === "needs_review" ? t("reviewGrade")
-																: listing.gradingRule ? t("gradePending") : t("gradingRuleMissing")}</span>}
+													<td data-label={t("result")}>
+														<GradeSummary grade={grade} state={student.gradeCalculationState} hasReport={!!student.progress}
+															assigned={!!config} credit={isCompletionCredit(config)}/>
 													</td>
-													<td data-label={t("details")}><StudentDetailsDialog sectionId={section.id} listing={listing} student={student} studentName={studentName}/></td>
+													<td><StudentDetailsDialog sectionId={section.id} listing={listing} student={student} studentName={studentName}/></td>
 												</tr>
 											);
 										})}
@@ -271,94 +262,15 @@ export function InstructorSectionView({ sectionId, gameListingId, suffix }: { se
 								</table>
 							</div>
 						) : (
-							currentData && !isFetching && <p className={styles.emptyInline}>{search || progressFilter !== "all" ? t("noMatchingStudents") : t("noStudents")}</p>
+							currentData && !busy && <p className={styles.emptyInline}>{search || progressFilter !== "all" ? t("noMatchingStudents") : t("noStudents")}</p>
 						)}
-						{listing.totalStudentCount > 50 || offset > 0 ? (
-							<div className={styles.rosterFilters}>
-								<Button variant="outline" size="sm" type="button" disabled={!currentData || isFetching || search !== studentQuery.trim() || offset === 0} onClick={() => setPage({ offset: Math.max(0, offset - 50), search })}>{t("previousStudents")}</Button>
-								<Button variant="outline" size="sm" type="button" disabled={!currentData || isFetching || search !== studentQuery.trim() || offset + 50 >= listing.totalStudentCount} onClick={() => setPage({ offset: offset + 50, search })}>{t("nextStudents")}</Button>
-							</div>
-						) : null}
-					</section>
-				);
-			}) : (
-				<div className={styles.emptyState}>
-					<p>{t("gameUnavailableDescription")}</p>
-				</div>
-			))}
+						<PortalPagination pageSize={50} offset={offset} total={listing.totalStudentCount ?? listing.studentCount}
+							onChange={(offset) => setPage({ offset, search })} busy={busy || !currentData}/>
+					</section>}
+				<InstructorGameResources listingId={gameListingId}/>
+			</> : <div className={styles.emptyState}><p>{t("gameUnavailableDescription")}</p></div>}
 		</main>
 	);
-}
-
-function ProgressStatistics({ sectionId, listingId }: { sectionId: string; listingId: string }) {
-	const t = useTranslations("instructor");
-	const { currentData: data, isError, isFetching, refetch } = useGetInstructorProgressStatisticsQuery({ sectionId, listingId }, { pollingInterval: 30000 });
-	return <section className={styles.classProgress} aria-label={t("classProgress")}>
-		<h2>{t("classProgress")}</h2>
-		{isFetching && <p role="status">{t("loadingSection")}</p>}
-		{isError && <p role="alert">{t("sectionLoadFailed")} <button type="button" onClick={() => void refetch()}>{t("tryAgain")}</button></p>}
-		{data && <>
-			<p>{t("studentsReporting", { count: data.reportingCount, total: data.studentCount })}</p>
-			{data.studentCount > 0 && data.levels.length > 0 ? <CompletionChart levels={data.levels} studentCount={data.studentCount}/> : <p>{t("noClassProgress")}</p>}
-		</>}
-	</section>;
-}
-
-function CompletionChart({ levels, studentCount }: {
-	levels: { sectionIndex: string; label: string; completedCount: number }[];
-	studentCount: number;
-}) {
-	const t = useTranslations("instructor");
-	const locale = useLocale();
-	const width = Math.max(720, levels.length * 98 + 60);
-	const height = 190;
-	const left = 44;
-	const right = width - 18;
-	const top = 26;
-	const baseline = height - 33;
-	const slotWidth = (right - left) / levels.length;
-	const barWidth = Math.min(42, slotWidth * 0.6);
-	const yFor = (count: number) => baseline - (baseline - top) * count / studentCount;
-	const middle = Math.floor(studentCount / 2);
-	const ticks = middle > 0 ? [0, middle, studentCount] : [0, studentCount];
-
-	return <div className={styles.completionChart}>
-		<figure>
-			<figcaption>
-				<span>{t("completionByLevel")}</span>
-				<span className={styles.chartLegend}><i aria-hidden="true"/>{t("chartTotalStudents", { count: studentCount })}</span>
-			</figcaption>
-			<div className={styles.chartScroll}>
-				<svg viewBox={`0 0 ${width} ${height}`} width={width} height={height} aria-hidden="true">
-					{ticks.map((tick) => {
-						const y = yFor(tick);
-						return <g key={tick}>
-							{tick !== studentCount && <line x1={left} x2={right} y1={y} y2={y} className={styles.chartGrid}/>}
-							<text x={left - 8} y={y + 4} textAnchor="end">{formatNumber(tick, locale)}</text>
-						</g>;
-					})}
-					{levels.map(({ sectionIndex, label, completedCount }, index) => {
-						const x = left + slotWidth * (index + 0.5);
-						const y = yFor(completedCount);
-						return <g key={sectionIndex}>
-							<title>{label} · {t("studentsCompleted", { count: completedCount, total: studentCount })}</title>
-							{completedCount > 0 && <rect x={x - barWidth / 2} y={y} width={barWidth} height={baseline - y} rx="2" className={styles.chartBar}/>}
-							<text x={x} y={y - 7} textAnchor="middle" className={styles.chartCount}>{formatNumber(completedCount, locale)}</text>
-							<text x={x} y={height - 13} textAnchor="middle">{label.length > 12 ? `${label.slice(0, 11)}…` : label}</text>
-						</g>;
-					})}
-					<line x1={left} x2={right} y1={top} y2={top} className={styles.chartTotalLine}/>
-				</svg>
-			</div>
-		</figure>
-		<ul className={`${styles.levelCounts} min-[850px]:sr-only`}>
-			{levels.map(({ sectionIndex, label, completedCount }) => <li key={sectionIndex}>
-				<strong>{label}</strong>
-				<span>{t("studentsCompleted", { count: completedCount, total: studentCount })}</span>
-				<div aria-hidden="true"><div style={{ width: `${100 * completedCount / studentCount}%` }}/></div>
-			</li>)}
-		</ul>
-	</div>;
 }
 
 function AcquisitionLinks({ sectionId, listingId, canCreateInvite }: { sectionId: string; listingId: string; canCreateInvite: boolean }) {

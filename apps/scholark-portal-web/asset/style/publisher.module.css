@@ -1,34 +1,41 @@
-.page { width: min(1180px, 100%); flex: 1 0 auto; margin: 0 auto; padding: 24px clamp(16px, 3vw, 48px) 40px; }
-.pageHeader { display: flex; align-items: end; justify-content: space-between; gap: 28px; padding-bottom: 12px; }
-.pageHeader h1 { margin: 8px 0 10px; font-size: clamp(24px, 3vw, 32px); font-weight: 650; line-height: 1.04; overflow-wrap: anywhere; }
-.kicker { margin: 0; color: #147a74; font-family: var(--font-geist-mono); font-size: 11px; font-weight: 700; text-transform: uppercase; }
-.description { max-width: 680px; margin: 0; color: var(--muted-foreground); line-height: 1.55; }
-.period { flex: 0 0 auto; margin: 0; padding-left: 14px; border-left: 3px solid #c65039; color: var(--muted-foreground); font-family: var(--font-geist-mono); font-size: 12px; }
-.filters { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 20px; margin: 12px 0 20px; padding: 14px 16px; border-radius: 6px; background: rgba(255, 253, 247, 0.72); }
-.dateFields { display: flex; flex-wrap: wrap; gap: 12px; }
-.dateFields label { display: grid; min-width: 165px; gap: 6px; color: var(--muted-foreground); font-size: 12px; font-weight: 600; }
-.dateFields input { min-height: 40px; padding: 7px 9px; border: 1px solid var(--border); border-radius: 4px; color: var(--foreground); background: var(--card); font: inherit; font-size: 13px; }
-.intervalFieldset { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; }
-.intervalFieldset legend { margin-bottom: 6px; color: var(--muted-foreground); font-size: 12px; font-weight: 600; }
-.intervalControl { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: 4px; background: var(--card); }
-.intervalControl button { min-width: 58px; min-height: 32px; padding: 0 9px; border: 0; border-radius: 2px; color: var(--muted-foreground); background: transparent; font: inherit; font-size: 12px; cursor: pointer; }
-.intervalControl button:hover { color: var(--foreground); }
-.intervalControl .intervalSelected { color: #fff; background: #147a74; font-weight: 700; }
-.rangeError { color: #824331; font-size: 13px; }
-.metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 16px 0 24px; border-radius: 6px; background: rgba(255, 253, 247, 0.72); }
-.metric { display: grid; min-width: 0; gap: 7px; padding: 14px 18px; }
-.metric + .metric { padding-left: 24px; border-left: 1px solid var(--border); }
-.metricLabel { margin: 0; color: var(--muted-foreground); font-family: var(--font-geist-mono); font-size: 13px; font-weight: 600; }
-.metricValue { overflow-wrap: anywhere; font-family: var(--font-display); font-size: 30px; font-weight: 400; line-height: 1.15; font-variant-numeric: tabular-nums; }
-.metricNote { color: var(--muted-foreground); font-size: 12px; }
-.revenueSection { margin-top: 38px; }
-.sectionHeader { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-bottom: 14px; }
-.sectionHeader h2 { display: flex; align-items: center; gap: 9px; margin: 7px 0 0; font-family: var(--font-display); font-size: 30px; font-weight: 400; line-height: 1.12; }
-.sectionHeader h2 svg { width: 21px; height: 21px; color: #147a74; }
+.filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.filters label { display: grid; min-width: 0; gap: 4px; font-size: 13px; font-weight: 600; color: var(--muted-foreground); }
+.filters :is(select,input) { width: 100%; min-width: 0; font-weight: 400; }
+.filters > label:first-child { width: 235px; }
+.dateFields { width: 100%; display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.applyDates, .retryButton { border-radius: 8px; padding: 8px 14px; min-height: 40px; background: var(--primary); color: white; font-size: 14px; font-weight: 600; }
+.applyDates:disabled { opacity: .6; }
+.rangeError, .updateState [role=alert] { margin-bottom: 12px; color: var(--destructive); }
+.updateState { position: relative; font-size: 13px; color: var(--muted-foreground); }
+.updateState [role=status] { position: absolute; right: 0; top: -22px; }
+.metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 24px; }
+.metrics + .metrics { border-top: 1px solid var(--line); }
+.metrics > div + div { border-left: 1px solid var(--line); padding-left: 24px; }
+.metrics dt { color: var(--muted-foreground); font-size: 13px; font-weight: 600; }
+.metrics dd { font-size: 22px; font-weight: 700; color: var(--pine); margin-top: 3px; overflow-wrap: anywhere; }
+.metricNote { font-size: 13px; color: var(--muted-foreground); margin-top: 14px; }
+.report th:first-child { width: 25%; }
+.report tbody p { font-size: 13px; font-weight: 400; color: var(--muted-foreground); margin-top: 2px; }
+.report thead th:not(:first-child) button { justify-content: flex-end; text-align: right; }
+.report td { text-align: right; }
+.revenueSection { padding: 20px 22px; margin-top: 20px; font-size: 14px; }
+.sectionHeader h2 { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 18px; font-weight: 650; }
+.sectionHeader svg { width: 18px; color: var(--teal); }
+.chartValues { overflow-x: auto; }
+.chartValues summary { padding: 10px 0; cursor: pointer; color: var(--teal); font-weight: 650; }
+.tableWrap { overflow-x: auto; }
+.table { width: 100%; text-align: right; }
+.table th, .table td { padding: 10px; border-bottom: 1px solid var(--line); }
+.table th:first-child { text-align: left; }
+.table thead { background: var(--sage); color: var(--pine); }
+.emptyState { padding: 20px; border-radius: 8px; background: var(--secondary); }
+.state { padding: 36px; display: grid; justify-items: center; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: no-preference) { .spin { animation: spin 1.2s linear infinite; } }
 .chartList { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: 26px; }
 .chartPanel { min-width: 0; padding: 8px 0 10px; }
 .chartHeading { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 5px; }
-.chartHeading strong { font-family: var(--font-display); font-size: 20px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.chartHeading strong { font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; }
 .currencyLabel { color: var(--muted-foreground); font-family: var(--font-geist-mono); font-size: 11px; font-weight: 700; }
 .chartScroll { width: 100%; overflow-x: auto; }
 .chart { display: block; width: 100%; min-width: 680px; height: auto; overflow: visible; }
@@ -37,78 +44,21 @@
 .chartArea { fill: rgba(20, 122, 116, .1); }
 .chartLine { fill: none; stroke: #147a74; stroke-linecap: round; stroke-linejoin: round; stroke-width: 3; }
 .chartPoint { fill: var(--card); stroke: #147a74; stroke-width: 2; }
-.tableWrap { width: 100%; overflow-x: auto; }
-.table { width: 100%; min-width: 660px; border-collapse: collapse; text-align: left; }
-.table th, .table td { padding: 10px 12px; border-bottom: 1px solid rgba(203, 196, 181, 0.48); vertical-align: middle; }
-.table thead th { border-bottom-color: rgba(203, 196, 181, 0.8); color: var(--muted-foreground); font-family: var(--font-geist-mono); font-size: 13px; font-weight: 600; }
-.table tbody th { min-width: 190px; font-weight: 650; }
-.table tbody tr:hover { background: rgba(226, 237, 231, 0.5); }
-.table tbody td:nth-last-child(-n + 2) { font-variant-numeric: tabular-nums; }
-.emptyState { margin-top: 8px; padding: 24px; border-radius: 6px; background: var(--secondary); }
-.emptyState h3 { margin: 0 0 8px; font-family: var(--font-display); font-size: 25px; font-weight: 400; }
-.emptyState p { margin: 0; color: var(--muted-foreground); line-height: 1.55; }
-.state { display: flex; min-height: 320px; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; }
-.state > svg { width: 26px; height: 26px; color: #147a74; }
-.state h1 { margin: 0; font-family: var(--font-display); font-size: 30px; font-weight: 400; }
-.state p { max-width: 480px; margin: 0; color: var(--muted-foreground); line-height: 1.55; }
-.retryButton { min-height: 40px; margin-top: 5px; padding: 0 14px; border: 1px solid var(--foreground); color: var(--foreground); background: var(--card); font: inherit; font-size: 14px; font-weight: 650; cursor: pointer; }
-.retryButton:hover { color: white; background: var(--foreground); }
-.spin { animation: spin 1.2s linear infinite; }
-
-@keyframes spin { to { transform: rotate(360deg); } }
-
-@media (max-width: 680px) {
-	.page { padding-top: 20px; padding-bottom: 32px; }
-	.pageHeader { align-items: flex-start; flex-direction: column; gap: 18px; }
-	.pageHeader h1 { font-size: 26px; }
-	.filters { align-items: stretch; flex-direction: column; }
-	.dateFields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-	.dateFields label { min-width: 0; }
-	.intervalControl { display: flex; }
-	.intervalControl button { flex: 1; min-width: 0; padding: 0 6px; }
-	.metrics { grid-template-columns: 1fr; padding: 16px; }
-	.metric { padding: 16px 0; }
-	.metric + .metric { padding-left: 0; padding-top: 20px; border-top: 0; border-left: 0; }
-	.metricValue { font-size: 27px; }
-	.sectionHeader h2 { font-size: 27px; }
+@media (max-width: 800px) {
+  .filters { width: 100%; }
+  .filters > label, .dateFields label { flex: 1 1 120px; }
+  .filters > label:first-child { flex-basis: 100%; }
+  .metrics { padding: 16px; }
+  .metrics > div + div { padding-left: 12px; }
+  .metrics dd { font-size: 18px; }
+  .report th:first-child { width: auto; }
+  .report td { text-align: left; }
+  .mobileSort { padding: 0 14px 14px; border-bottom: 1px solid var(--line); }
+  .mobileSort select { width: 100%; }
+  .revenueSection { padding: 14px; }
 }
-
-@media (prefers-reduced-motion: reduce) {
-	.spin { animation: none; }
+@media (max-width: 580px) {
+  .metrics { grid-template-columns: 1fr; gap: 6px; }
+  .metrics > div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .metrics > div + div { border: 0; padding: 0; }
 }
-
-.periodPreset { display: grid; gap: 6px; color: var(--muted-foreground); font-size: 13px; font-weight: 600; }
-.periodPreset select, .applyDates { min-height: 40px; padding: 0 10px; border: 1px solid var(--border); border-radius: 4px; color: var(--foreground); background: var(--card); }
-.applyDates { align-self: end; font-size: 13px; font-weight: 650; }
-.applyDates:disabled { opacity: .6; }
-
-.chartValues summary { padding: 8px 0; cursor: pointer; font-size: 14px; font-weight: 650; }
-
-.metrics { margin-top: 8px; }
-.metricValue { font: 650 24px/1.3 var(--font-geist-sans), sans-serif; }
-.metricLabel { font-family: inherit; }
-.currencyList { display: grid; gap: 8px; font-size: 14px; margin-bottom: 12px; }
-.currencyList > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px 24px; }
-.periodPreset { min-width: 0; max-width: 100%; }
-.periodPreset select { max-width: 100%; }
-.updateState { min-height: 22px; color: var(--muted-foreground); font-size: 13px; }
-.sortControls { display: flex; flex-wrap: wrap; gap: 8px; }
-.sortControls button { cursor: pointer; }
-.table th, .table td { font-size: 13px; overflow-wrap: anywhere; padding-inline: 8px; }
-.table thead th { font-family: inherit; }
-.sectionHeader { flex-wrap: wrap; }
-.sectionHeader h2 { font: 650 21px/1.3 var(--font-geist-sans), sans-serif; }
-@media (max-width: 760px) {
-	.metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-	.metric, .metric + .metric { padding: 8px 0; border: 0; }
-	.metricValue { font-size: 20px; }
-	.currencyList > div { display: grid; gap: 4px; }
-	.table, .table tbody, .table tr, .table td, .table th { display: block; width: 100%; min-width: 0; }
-	.table thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
-	.table tbody tr { margin-bottom: 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); padding: 10px 12px; }
-	.table tbody td { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; }
-	.table tbody td::before { content: attr(data-label); color: var(--muted-foreground); }
-	.table tbody th { padding: 6px 0; font-size: 16px; }
-}
-
-.period { min-width: 0; overflow-wrap: anywhere; flex-shrink: 1; }

@@ -1,14 +1,17 @@
 "use client";
 
 import {
+	Banknote,
 	CalendarDays,
-	Gamepad2,
+	ChartColumn,
 	RefreshCw,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 
+import portal from "../../../../asset/style/portal.module.css";
 import styles from "../../../../asset/style/publisher.module.css";
+import { MobileSort, SortHeader } from "../../../layout/shared/component/table-sort";
 import {
 	type PublisherRevenueInterval,
 	type PublisherRevenueReportItem,
@@ -252,6 +255,23 @@ function RevenueChart({
 	);
 }
 
+const usageColumns = ["game", "learners", "events", "paidAcquisitions", "funded", "lastActivity"] as const;
+const revenueColumns = ["game", "paidSales", "institutionRevenue", "grossSales"] as const;
+type ReportColumn = typeof usageColumns[number] | typeof revenueColumns[number];
+
+function groupLicensesByGame(reportList: PublisherRevenueReportItem[]) {
+	const byGame = new Map<string, PublisherRevenueReportItem>();
+	for (const item of reportList) {
+		const previous = byGame.get(item.gameId);
+		if (!previous) byGame.set(item.gameId, { ...item });
+		else {
+			previous.paidAcquisitionCount += item.paidAcquisitionCount;
+			previous.institutionFundedLicenseCount += item.institutionFundedLicenseCount;
+		}
+	}
+	return [...byGame.values()];
+}
+
 export function PublisherDashboard() {
 	const locale = useLocale();
 	const t = useTranslations("publisher");
@@ -260,8 +280,11 @@ export function PublisherDashboard() {
 	const [datePreset, setDatePreset] = useState("30");
 	const [interval, setInterval] = useState<PublisherRevenueInterval>("day");
 	const [gameId, setGameId] = useState("");
-	const [sortBy, setSortBy] = useState<"game" | "learners" | "events" | "paidAcquisitions" | "funded" | "paidSales" | "institutionRevenue">("game");
-	const [ascending, setAscending] = useState(true);
+	const [view, setView] = useState<"usage" | "revenue">("usage");
+	const showUsage = view === "usage";
+	const [sort, setSort] = useState<{ field: ReportColumn; ascending: boolean }>({ field: "game", ascending: true });
+	const columns = (showUsage ? usageColumns : revenueColumns).map((column) => ({ column, label: t(column) }));
+	const sorting = { ...sort, onSort: (field: ReportColumn, ascending: boolean) => setSort({ field, ascending }) };
 	const isDraftInvalid = !draftRange.from || !draftRange.to || draftRange.from > draftRange.to;
 	const filters = { ...dateRange, interval, gameId: gameId || undefined };
 	const revenue = useGetPublisherRevenueReportQuery(filters);
@@ -283,8 +306,10 @@ export function PublisherDashboard() {
 		reportList.filter((item) => item.currency === currency).reduce((sum, item) => sum + item[key], 0);
 	const chartSeriesList = report?.timeSeriesList.length ? getRevenueChartSeries(reportList, report.timeSeriesList, report.from, report.to, report.interval)
 		.filter(({ amountList }) => amountList.some((amount) => amount > 0)) : [];
-	const sortedList = [...reportList].sort((a, b) => {
+	const sortedList = (showUsage ? groupLicensesByGame(reportList) : [...reportList]).sort((a, b) => {
 		const value = (item: PublisherRevenueReportItem) => ({
+			lastActivity: Date.parse(activityByGameId.get(item.gameId)?.lastActivityAt ?? "") || 0,
+			grossSales: item.paidSalesMinorUnitAmount + item.institutionRevenueMinorUnitAmount,
 			learners: activityByGameId.get(item.gameId)?.learnerCount ?? -1,
 			events: activityByGameId.get(item.gameId)?.eventCount ?? -1,
 			paidAcquisitions: item.paidAcquisitionCount,
@@ -292,171 +317,158 @@ export function PublisherDashboard() {
 			paidSales: item.paidSalesMinorUnitAmount,
 			institutionRevenue: item.institutionRevenueMinorUnitAmount,
 		});
-		const order = sortBy === "game" ? a.gameTitle.localeCompare(b.gameTitle, locale) : value(a)[sortBy] - value(b)[sortBy];
-		return (ascending ? order : -order) || a.gameId.localeCompare(b.gameId);
+		const order = sort.field === "game" ? a.gameTitle.localeCompare(b.gameTitle, locale) : value(a)[sort.field] - value(b)[sort.field];
+		return (sort.ascending ? order : -order) || a.gameId.localeCompare(b.gameId);
 	});
 	const activityDate = (value: string | null | undefined) => value
 		? new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(new Date(value))
 		: "—";
-	const metricList = [
-		[t("paidAcquisitions"), total("paidAcquisitionCount").toLocaleString(locale)],
-		[t("funded"), total("institutionFundedLicenseCount").toLocaleString(locale)],
-		[t("learners"), activity?.total.learnerCount.toLocaleString(locale) ?? t("unavailableUsage")],
-		[t("events"), activity?.total.eventCount.toLocaleString(locale) ?? t("unavailableUsage")],
-	];
+	const metrics = showUsage ? [{
+		key: "usage",
+		values: [
+			[t("learners"), activity?.total.learnerCount.toLocaleString(locale) ?? "—"],
+			[t("events"), activity?.total.eventCount.toLocaleString(locale) ?? "—"],
+			[t("licenses"), (total("paidAcquisitionCount") + total("institutionFundedLicenseCount")).toLocaleString(locale)],
+		],
+	}] : currencyList.map((currency) => {
+		const paid = revenueTotal(currency, "paidSalesMinorUnitAmount");
+		const funded = revenueTotal(currency, "institutionRevenueMinorUnitAmount");
+		return {
+			key: currency,
+			values: [
+				[t("grossSales"), formatMoney(paid + funded, currency, locale)],
+				[t("paidSales"), formatMoney(paid, currency, locale)],
+				[t("institutionRevenue"), formatMoney(funded, currency, locale)],
+			],
+		};
+	});
+	const busy = revenue.isFetching || (showUsage && usage.isFetching);
 
 	return (
-		<main className={styles.page}>
-			<header className={styles.pageHeader}>
+		<main className={portal.page}>
+			<header className={portal.heading}>
 				<div>
 					<h1>{t("pageTitle")}</h1>
-					<p className={styles.description}>{t("description")}</p>
+					<p>{periodLabel} · UTC{report?.gameId && ` · ${reportList[0]?.gameTitle ?? ""}`}</p>
 				</div>
-				<p className={styles.period}>{periodLabel} · UTC{report?.gameId && ` · ${reportList[0]?.gameTitle ?? ""}`}</p>
+				<form aria-label={t("filtersLabel")} className={styles.filters} onSubmit={(event) => {
+					event.preventDefault();
+					if (!isDraftInvalid) setDateRange(draftRange);
+				}}>
+					<label>
+						<span>{t("game")}</span>
+						<select value={gameId} onChange={(event) => setGameId(event.target.value)}>
+							<option value="">{t("allGames")}</option>
+							{gameList.map((item) => <option value={item.gameId} key={item.gameId}>{item.gameTitle} · {item.publisherName}</option>)}
+						</select>
+					</label>
+					<label>
+						<span>{t("periodPreset")}</span>
+						<select value={datePreset} onChange={(event) => {
+							const preset = event.target.value;
+							setDatePreset(preset);
+							if (!preset) return;
+							const range = getRecentDateRange(Number(preset));
+							setDraftRange(range);
+							setDateRange(range);
+						}}>
+							<option value="">{t("customDates")}</option>
+							<option value="30">{t("lastDays", { days: 30 })}</option>
+							<option value="90">{t("lastDays", { days: 90 })}</option>
+						</select>
+					</label>
+					<label>
+						<span>{t("intervalLabel")}</span>
+						<select value={interval} onChange={(event) => setInterval(event.target.value as PublisherRevenueInterval)}>
+							{intervalList.map((option) => <option value={option} key={option}>{t(intervalLabelByValue[option])}</option>)}
+						</select>
+					</label>
+					{!datePreset && <div className={styles.dateFields}>
+						<label>
+							<span>{t("fromDate")}</span>
+							<input
+								max={draftRange.to || undefined}
+								onChange={(event) => {
+									setDatePreset("");
+									setDraftRange({ ...draftRange, from: event.target.value });
+								}}
+								type="date"
+								value={draftRange.from}
+							/>
+						</label>
+						<label>
+							<span>{t("toDate")}</span>
+							<input
+								min={draftRange.from || undefined}
+								onChange={(event) => {
+									setDatePreset("");
+									setDraftRange({ ...draftRange, to: event.target.value });
+								}}
+								type="date"
+								value={draftRange.to}
+							/>
+						</label>
+						<button className={styles.applyDates} disabled={isDraftInvalid || (draftRange.from === dateRange.from && draftRange.to === dateRange.to)} type="submit">{t("applyDates")}</button>
+					</div>}
+				</form>
 			</header>
-
-			<form aria-label={t("filtersLabel")} className={styles.filters} onSubmit={(event) => {
-				event.preventDefault();
-				if (!isDraftInvalid) setDateRange(draftRange);
-			}}>
-				<label className={styles.periodPreset}>
-					<span>{t("game")}</span>
-					<select value={gameId} onChange={(event) => setGameId(event.target.value)}>
-						<option value="">{t("allGames")}</option>
-						{gameList.map((item) => <option value={item.gameId} key={item.gameId}>{item.gameTitle} · {item.publisherName}</option>)}
-					</select>
-				</label>
-				<label className={styles.periodPreset}>
-					<span>{t("periodPreset")}</span>
-					<select value={datePreset} onChange={(event) => {
-						const preset = event.target.value;
-						setDatePreset(preset);
-						if (!preset) return;
-						const range = getRecentDateRange(Number(preset));
-						setDraftRange(range);
-						setDateRange(range);
+			<div className={portal.tabs} role="group" aria-label={t("pageTitle")}>
+				{(["usage", "revenue"] as const).map((tab) => <button key={tab} type="button" aria-pressed={view === tab}
+					onClick={() => {
+						if (view === tab) return;
+						setView(tab);
+						setSort({ field: "game", ascending: true });
 					}}>
-						<option value="">{t("customDates")}</option>
-						<option value="30">{t("lastDays", { days: 30 })}</option>
-						<option value="90">{t("lastDays", { days: 90 })}</option>
-					</select>
-				</label>
-				<div className={styles.dateFields}>
-					<label>
-						<span>{t("fromDate")}</span>
-						<input
-							max={draftRange.to || undefined}
-							onChange={(event) => {
-								setDatePreset("");
-								setDraftRange({ ...draftRange, from: event.target.value });
-							}}
-							type="date"
-							value={draftRange.from}
-						/>
-					</label>
-					<label>
-						<span>{t("toDate")}</span>
-						<input
-							min={draftRange.from || undefined}
-							onChange={(event) => {
-								setDatePreset("");
-								setDraftRange({ ...draftRange, to: event.target.value });
-							}}
-							type="date"
-							value={draftRange.to}
-						/>
-					</label>
-					<button className={styles.applyDates} disabled={isDraftInvalid || (draftRange.from === dateRange.from && draftRange.to === dateRange.to)} type="submit">{t("applyDates")}</button>
-				</div>
-				<fieldset className={styles.intervalFieldset}>
-					<legend>{t("intervalLabel")}</legend>
-					<div className={styles.intervalControl} role="group" aria-label={t("intervalLabel")}>
-						{intervalList.map((option) => (
-							<button
-								aria-pressed={interval === option}
-								className={interval === option ? styles.intervalSelected : undefined}
-								key={option}
-								onClick={() => setInterval(option)}
-								type="button"
-							>
-								{t(intervalLabelByValue[option])}
-							</button>
-						))}
-					</div>
-				</fieldset>
-			</form>
-
+					{tab === "usage" ? <ChartColumn aria-hidden="true"/> : <Banknote aria-hidden="true"/>}{t(tab)}
+				</button>)}
+			</div>
 			{isDraftInvalid ? <p className={styles.rangeError} role="alert">{t("invalidDateRange")}</p> : null}
 			<div className={styles.updateState}>
-				{(revenue.isFetching || usage.isFetching) && <p role="status">{report ? t("updating") : t("loading")}</p>}
+				{busy && <p role="status">{report ? t("updating") : t("loading")}</p>}
 				{revenue.isError && <p role="alert">{report && revenue.fulfilledTimeStamp
 					? t("refreshFailed", { date: activityDate(new Date(revenue.fulfilledTimeStamp).toISOString()) })
 					: t("loadFailed")} <button type="button" className={styles.retryButton} onClick={() => void revenue.refetch()}>{t("tryAgain")}</button></p>}
-				{usage.isError && <p role="alert">{activity && usage.fulfilledTimeStamp
+				{showUsage && usage.isError && <p role="alert">{activity && usage.fulfilledTimeStamp
 					? t("refreshFailed", { date: activityDate(new Date(usage.fulfilledTimeStamp).toISOString()) })
 					: t("unavailableUsage")} <button type="button" className={styles.retryButton} onClick={() => void usage.refetch()}>{t("tryAgain")}</button></p>}
 			</div>
 			{!report && revenue.isFetching && <div className={styles.state}><RefreshCw className={styles.spin} aria-hidden="true"/></div>}
 			{report && !reportList.length && <div className={styles.emptyState}><h3>{t("emptyTitle")}</h3><p>{t("emptyDescription")}</p></div>}
 			{report && reportList.length > 0 && <>
-				<section aria-label={t("summaryLabel")} className={styles.metrics}>
-					{metricList.map(([label, value]) => <div className={styles.metric} key={label}>
-						<p className={styles.metricLabel}>{label}</p>
-						<strong className={styles.metricValue}>{value}</strong>
-					</div>)}
-				</section>
-				<div className={styles.currencyList}>
-					{currencyList.map((currency) => {
-						const paid = revenueTotal(currency, "paidSalesMinorUnitAmount");
-						const funded = revenueTotal(currency, "institutionRevenueMinorUnitAmount");
-						return <div key={currency}>
-							<strong>{currency}</strong>
-							<span>{t("paidSales")} · {formatMoney(paid, currency, locale)}</span>
-							<span>{t("institutionRevenue")} · {formatMoney(funded, currency, locale)}</span>
-							<strong>{t("grossSales")} · {formatMoney(paid + funded, currency, locale)}</strong>
-						</div>;
-					})}
-				</div>
-				<p className={styles.metricNote}>{t("revenueNote")}</p>
-				<section className={styles.revenueSection}>
-					<div className={styles.sectionHeader}>
-						<h2><Gamepad2 aria-hidden="true"/>{t("byGame")}</h2>
-						<div className={styles.sortControls}>
-							<label className={styles.periodPreset}>{t("sortBy")}<select value={sortBy} onChange={(event) => {
-								const value = event.target.value as typeof sortBy;
-								setSortBy(value);
-								setAscending(value === "game");
-							}}>
-								{(["game", "learners", "events", "paidAcquisitions", "funded", "paidSales", "institutionRevenue"] as const).map((value) =>
-									<option key={value} value={value}>{t(value)}</option>)}
-							</select></label>
-							<button type="button" className={styles.applyDates} onClick={() => setAscending(!ascending)}>{t(ascending ? "asc" : "desc")}</button>
-						</div>
-					</div>
-					<div className={styles.tableWrap}>
-						<table className={styles.table}>
-							<thead><tr>
-								{(["game", "learners", "events", "lastActivity", "paidAcquisitions", "funded", "paidSales", "institutionRevenue"] as const).map((label) => <th scope="col" key={label}>{t(label)}</th>)}
-							</tr></thead>
-							<tbody>{sortedList.map((item) => {
-								const gameActivity = activityByGameId.get(item.gameId);
-								return <tr key={`${item.gameId}:${item.currency}`}>
-									<th scope="row">{item.gameTitle}<p className={styles.metricNote}>{item.publisherName} · {item.currency}</p></th>
+				<section aria-label={t(view)} aria-busy={busy} className={portal.panel}>
+					{metrics.map(({ key, values }) => <dl className={styles.metrics} key={key}>
+						{values.map(([label, amount]) => <div key={label}>
+							<dt>{label}{!showUsage && currencyList.length > 1 && ` · ${key}`}</dt>
+							<dd>{amount}</dd>
+						</div>)}
+					</dl>)}
+					<div className={styles.mobileSort}><MobileSort {...sorting} columnList={columns}/></div>
+					<table className={`${portal.table} ${styles.report}`} aria-label={t("byGame")}>
+						<thead><tr>
+							{columns.map(({ column, label }) => <SortHeader key={column} {...sorting} column={column} label={label} defaultAscending={column === "game"}/>)}
+						</tr></thead>
+						<tbody>{sortedList.map((item) => {
+							const gameActivity = activityByGameId.get(item.gameId);
+							return <tr key={`${item.gameId}:${item.currency}`}>
+								<th scope="row">{item.gameTitle}<p>{item.publisherName}{!showUsage && ` · ${item.currency}`}</p></th>
+								{showUsage ? <>
 									<td data-label={t("learners")}>{gameActivity?.learnerCount.toLocaleString(locale) ?? "—"}</td>
 									<td data-label={t("events")}>{gameActivity?.eventCount.toLocaleString(locale) ?? "—"}</td>
-									<td data-label={t("lastActivity")}>{activityDate(gameActivity?.lastActivityAt)}</td>
 									<td data-label={t("paidAcquisitions")}>{item.paidAcquisitionCount.toLocaleString(locale)}</td>
 									<td data-label={t("funded")}>{item.institutionFundedLicenseCount.toLocaleString(locale)}</td>
+									<td data-label={t("lastActivity")}>{activityDate(gameActivity?.lastActivityAt)}</td>
+								</> : <>
 									<td data-label={t("paidSales")}>{formatMoney(item.paidSalesMinorUnitAmount, item.currency, locale)}</td>
 									<td data-label={t("institutionRevenue")}>{formatMoney(item.institutionRevenueMinorUnitAmount, item.currency, locale)}</td>
-								</tr>;
-							})}</tbody>
-						</table>
-					</div>
+									<td data-label={t("grossSales")}>{formatMoney(item.paidSalesMinorUnitAmount + item.institutionRevenueMinorUnitAmount, item.currency, locale)}</td>
+								</>}
+							</tr>;
+						})}</tbody>
+					</table>
 				</section>
-				{activity && <section className={styles.revenueSection}>
+				<p className={styles.metricNote}>{t(showUsage ? "usageNote" : "revenueNote")}</p>
+				{showUsage && activity && <section className={`${portal.panel} ${styles.revenueSection}`}>
 					<div className={styles.sectionHeader}><h2>{t("activity")}</h2></div>
-					<p className={styles.description}>{t("usageNote")}</p>
 					{activity.total.lastActivityAt && <p>{t("lastActivity")} · {activityDate(activity.total.lastActivityAt)} UTC</p>}
 					{activity.timeSeriesList.length ? <details className={styles.chartValues}>
 						<summary>{t("reported")}</summary>
@@ -470,7 +482,7 @@ export function PublisherDashboard() {
 						</table>
 					</details> : <p className={styles.emptyState}>{t("noEvents")}</p>}
 				</section>}
-				<section className={styles.revenueSection}>
+				{!showUsage && <section className={`${portal.panel} ${styles.revenueSection}`}>
 					<div className={styles.sectionHeader}>
 						<h2><CalendarDays aria-hidden="true"/>{t("revenueOverTime")}</h2>
 					</div>
@@ -479,7 +491,7 @@ export function PublisherDashboard() {
 							from={report.from} to={report.to} interval={report.interval} key={series.currency} locale={locale} series={series} t={t}
 						/>)}
 					</div> : <p className={styles.emptyState}>{t("noRevenue")}</p>}
-				</section>
+				</section>}
 			</>}
 		</main>
 	);

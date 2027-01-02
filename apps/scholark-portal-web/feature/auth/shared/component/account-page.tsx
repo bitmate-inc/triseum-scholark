@@ -13,7 +13,7 @@ interface AccountPageProps {
 export function AccountPage({ children, compact, kicker, title, description }: AccountPageProps) {
 	return (
 		<main className={compact ? styles.compactPage : styles.accountPage}>
-			{!compact && <section className={styles.accountIntro}>
+			{compact ? <h1 className="sr-only">{title}</h1> : <section className={styles.accountIntro}>
 				<p>{kicker}</p>
 				<h1>{title}</h1>
 				<p>{description}</p>

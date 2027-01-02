@@ -31,7 +31,7 @@ export type InstructorRosterListing = Omit<InstructorSectionGameListingResponseD
 };
 type InstructorRoster = Omit<InstructorSectionResponseDto, "sectionGameListingList"> & { sectionGameListingList: InstructorRosterListing[] };
 
-const rosterApi = api.injectEndpoints({
+export const rosterApi = api.injectEndpoints({
 	endpoints: (build) => ({
 		emailSectionAcquisitionLink: build.mutation<void, { sectionId: string; listingId: string; email: string; locale: "en" | "es" }>({
 			query: ({ sectionId, listingId, ...body }) => ({

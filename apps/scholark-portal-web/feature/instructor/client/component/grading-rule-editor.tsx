@@ -8,7 +8,11 @@ import {
 	Save,
 	Trash2
 } from "lucide-react";
-import { useFormatter, useTranslations } from "next-intl";
+import {
+	useFormatter,
+	useNow,
+	useTranslations
+} from "next-intl";
 import {
 	type FormEvent,
 	useId,
@@ -93,6 +97,7 @@ export function GradingRuleEditor({ sectionId, listing, onSaved, onEdited, onSav
 }) {
 	const t = useTranslations("instructor");
 	const library = useTranslations("library");
+	const now = useNow({ updateInterval: 60_000 });
 	const format = useFormatter();
 	const levelsHeading = useId();
 	const current = listing.gradingRule?.config;
@@ -188,7 +193,7 @@ export function GradingRuleEditor({ sectionId, listing, onSaved, onEdited, onSav
 					{library(value ? "completionCredit" : "graded")}
 				</label>)}
 			</div>
-			<p className={styles.gradingHelp}>{t("cutoff", { date: format.dateTime(new Date(listing.endAt), { dateStyle: "medium", timeStyle: "short" }) })} · {t("affected", { count: listing.studentCount })}</p>
+			<p className={styles.gradingHelp}>{library(Date.parse(listing.endAt) <= now.getTime() ? "gradeClosed" : "gradeCutoff")} {format.dateTime(new Date(listing.endAt), { dateStyle: "medium", timeStyle: "short" })} · {t("affected", { count: listing.studentCount })}</p>
 			{replacingLegacy && <p className={styles.gradingHelp}>{t("gradingLegacyRuleHelp")}</p>}
 			<fieldset className={styles.gradingPanel} aria-labelledby={levelsHeading}>
 				<div className={styles.gradingPanelHeader}>

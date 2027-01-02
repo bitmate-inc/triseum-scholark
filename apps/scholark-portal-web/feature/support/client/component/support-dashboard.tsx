@@ -248,7 +248,7 @@ export function SupportDashboard({ initialContext }: { initialContext: SupportCo
 					</aside>
 					<section className={styles.content} aria-live="polite">
 						{isComposing ? (
-							<form className={styles.requestForm} onSubmit={submitRequest}>
+							<form onSubmit={submitRequest}>
 								<div className={styles.sectionHeading}>
 									<h2>{t("newRequest")}</h2>
 								</div>

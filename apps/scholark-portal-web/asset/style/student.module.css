@@ -1,47 +1,47 @@
-.page { width: min(1180px, 100%); flex: 1 0 auto; margin: 0 auto; padding: 24px clamp(16px, 3vw, 48px) 40px; }
-.pageHeader { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; padding-bottom: 16px; }
-.pageHeader > div { min-width: 0; }
-.kicker, .eyebrow { color: #147a74; font-family: var(--font-geist-mono); font-size: 12px; font-weight: 650; }
-.pageHeader h1 { margin: 8px 0 10px; font-size: clamp(24px, 3vw, 32px); font-weight: 650; line-height: 1.08; }
-.finderLink, .runLink, .viewSectionLink { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 9px 13px; border: 1px solid var(--border); font-size: 14px; font-weight: 700; white-space: nowrap; }
-.finderLink { color: #126862; background: var(--card); }
-.finderLink:hover, .viewSectionLink:hover { background: var(--secondary); }
-.finderLink svg, .runLink svg, .viewSectionLink svg { width: 16px; height: 16px; flex: 0 0 auto; }
-.gameList { margin: 0; padding: 0; border-top: 1px solid var(--border); list-style: none; }
-.gameRow { border-bottom: 1px solid var(--border); }
-.gameItem { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 10rem; grid-template-areas: "identity progress play" "identity grade details"; align-items: start; column-gap: 24px; min-width: 0; padding: 12px 0; }
-.gameIdentity { grid-area: identity; min-width: 0; }
-.gameIdentity h2 { margin: 0 0 4px; overflow-wrap: anywhere; font-size: 18px; font-weight: 650; line-height: 1.12; }
-.sectionLink { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; color: var(--muted-foreground); font-size: 13px; }
-.sectionLink:hover { color: #126862; }
-.sectionLink svg { width: 15px; height: 15px; flex: 0 0 auto; }
-.sectionLink svg:last-child { margin-left: 2px; }
-.progressColumn { grid-area: progress; min-width: 0; width: min(100%, 15rem); }
-.progressHeading { margin-bottom: 6px; color: var(--muted-foreground); font-size: 13px; }
-.progressHeading strong { color: var(--foreground); font-variant-numeric: tabular-nums; }
-.progressTrack { height: 5px; overflow: hidden; background: #e6e0d2; }
-.progressTrack span { display: block; height: 100%; background: #147a74; }
-.gradeSummary { grid-area: grade; align-self: center; margin-top: 6px; color: var(--muted-foreground); font-size: 12px; }
-.gradeSummary[data-final="true"] { color: var(--foreground); font-weight: 600; }
-.gameIdentity .eyebrow { margin-bottom: 4px; }
-.gameContext { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; color: var(--muted-foreground); font-size: 13px; overflow-wrap: anywhere; }
-.accessDate { display: flex; align-items: center; gap: 6px; margin-top: 5px; color: var(--muted-foreground); font-size: 13px; }
-.accessDate svg { width: 14px; height: 14px; flex: none; }
-.studentGameButton { grid-area: play; min-width: 0; white-space: normal; text-align: center; }
-.runLink { border-color: var(--primary); color: var(--primary-foreground); background: var(--primary); }
-.runLink:hover { background: #126862; border-color: #126862; }
-.viewSectionLink { color: var(--foreground); }
-.state, .emptyState { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 32px 0; border-bottom: 1px solid var(--border); }
-.state > svg, .emptyState > svg { width: 22px; height: 22px; color: #147a74; }
-.state h2, .emptyState h2 { font-family: var(--font-display); font-size: 25px; font-weight: 400; }
-.state p, .emptyState p { color: var(--muted-foreground); line-height: 1.5; }
+.period { margin-bottom: 26px; }
+.period > h2 { font-size: 19px; font-weight: 650; }
+.sectionGroup { margin-top: 12px; overflow-wrap: anywhere; font-size: 14px; }
+.sectionGroup > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 5px 12px; padding: 16px 22px; background: var(--sage); color: var(--pine); border-bottom: 1px solid var(--line); }
+.sectionLink { display: inline-flex; align-items: center; gap: 8px; font-weight: 650; font-size: 18px; }
+.sectionLink:hover { text-decoration: underline; }
+.sectionLink svg { width: 18px; flex: none; }
+.gameItem { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr) minmax(162px, auto); align-items: center; gap: 24px; padding: 22px; }
+.gameIdentity { display: grid; gap: 8px; }
+.gameIdentity h3 { font-weight: 700; font-size: 21px; line-height: 1.3; }
+.gameIdentity small, .progressColumn p, .accessDate { color: var(--muted-foreground); font-size: 13px; font-weight: 400; }
+.deadline { display: flex; align-items: center; gap: 8px; color: var(--muted-foreground); margin-top: 3px; }
+.deadline svg { flex: none; color: var(--teal); }
+.progressHeading { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+.progressHeading > strong:first-child { color: var(--teal); }
+.progressColumn p { margin-top: 8px; }
+.actions { display: grid; gap: 8px; }
+.actions :is(.studentGameButton, .progressTrigger) { min-height: 40px; height: auto; white-space: normal; text-align: center; font-size: 14px; font-weight: 600; }
+.actions .studentGameButton { color: var(--primary-foreground); }
+.actions .progressTrigger { color: var(--foreground); background: white; border: 1px solid var(--input); }
+.actions .progressTrigger:hover { background: var(--secondary); }
+.accessDate { padding: 11px 22px; background: #f3f6f2; border-top: 1px solid var(--line); }
+.sectionGroup > ol > li + li { border-top: 1px solid var(--line); }
+.emptyState { padding: 24px; background: white; border: 1px solid var(--border); border-radius: 12px; }
+.emptyState h2 { font-weight: 650; font-size: 18px; margin-bottom: 6px; }
+.refreshState { color: var(--muted-foreground); font-size: 13px; }
+.refreshState[data-refresh=true] { position: relative; }
+.refreshState[data-refresh=true] p { position: absolute; right: 0; top: -19px; font-size: 12px; }
+.refreshState svg { display: inline-block; }
+@media (max-width: 800px) {
+  .gameItem { grid-template-columns: 1fr; gap: 18px; padding: 16px; }
+  .sectionGroup > header, .accessDate { padding-inline: 16px; }
+  .actions { grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr)); }
+  .actions :is(.studentGameButton, .progressTrigger) { min-height: 44px; }
+}
 .retryButton { min-height: 40px; padding: 8px 12px; border: 1px solid var(--border); font-weight: 700; }
 .spin { animation: spin 1.2s linear infinite; }
-.finderPage { width: min(1180px, 100%); flex: 1 0 auto; margin: 0 auto; padding: 24px clamp(16px, 3vw, 48px) 40px; }
+.finderPage { width: var(--portal-width); flex: 1 0 auto; margin: 0 auto; padding: 22px 0 42px; }
 .finderHeading { max-width: 760px; padding-bottom: 16px; }
 .institutionFinderHeading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px 24px; max-width: none; }
 .institutionFinderHeading > div { flex: 1 1 340px; max-width: 760px; min-width: 0; }
-.institutionFinderHeading > a { border-radius: 6px; white-space: normal; }
+.finderLink { display: inline-flex; gap: 8px; align-items: center; padding: 10px 14px; border-radius: 8px; background: white; border: 1px solid var(--input); font-size: 14px; font-weight: 600; }
+.finderLink svg { width: 16px; height: 16px; }
+.finderLink:hover { background: var(--secondary); }
 .finderHeading .kicker { color: #147a74; font-family: var(--font-geist-mono); font-size: 11px; font-weight: 700; text-transform: uppercase; }
 .finderHeading h1 { margin: 8px 0 10px; font-size: clamp(24px, 3vw, 32px); font-weight: 650; line-height: 1.08; }
 .finderHeading p:last-child { color: var(--muted-foreground); line-height: 1.55; }
@@ -49,45 +49,18 @@
 .finderSection h2 { margin-bottom: 14px; font-size: 17px; font-weight: 700; }
 
 @keyframes spin { to { transform: rotate(360deg); } }
-
-@media (max-width: 980px) {
-  .gameItem { column-gap: 16px; }
-}
-
-@media (max-width: 620px) {
-  .page, .finderPage { padding: 20px 16px 32px; }
-  .pageHeader { align-items: flex-start; flex-direction: column; gap: 18px; }
-  .pageHeader h1, .finderHeading h1 { font-size: 26px; }
-  .gameItem { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "identity identity" "progress progress" "grade grade" "play details"; gap: 0 12px; }
-  .progressColumn, .studentGameButton { margin-top: 8px; }
-  .gameItem > .progressTrigger { margin-top: 8px; }
-  .runLink, .viewSectionLink { width: 100%; }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .spin { animation: none; }
 }
-
-.history { margin-top: 18px; }
-.history > button, .history > h2 { padding: 10px 0; font-weight: 650; }
-.history > button { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
-.history > button svg { width: 16px; height: 16px; }
-.history > button[aria-expanded="true"] svg { transform: rotate(180deg); }
-
 .institutionSelector { display: grid; gap: 5px; width: min(100%, 250px); color: var(--foreground); font-size: 13px; font-weight: 650; }
 .institutionSelector select { appearance: auto; min-height: 40px; width: 100%; padding: 6px 12px; border: 1px solid var(--input); border-radius: 6px; background: var(--card); color: var(--foreground); font-size: 14px; }
 .institutionSelector select:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .institutionSelector select:disabled { color: var(--muted-foreground); }
-
-.gradeSummary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px 10px; }
-.gradeSummary span { padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; }
-.gradeSummary[data-final="true"] span { background: var(--secondary); }
-.gradeSummary strong { color: var(--foreground); font-size: 13px; }
-.progressTrigger { grid-area: details; margin-top: 6px; white-space: normal; background: var(--accent); color: var(--accent-foreground); }
-.progressTrigger:hover { background: color-mix(in srgb, var(--accent) 80%, white); }
-.progressButton { padding: 5px 0; border: 0; background: none; color: var(--foreground); text-decoration: underline; cursor: pointer; }
 .studentProgressDialog h3, .studentProgressDialog h4 { margin: 0; font-weight: 650; }
 .progressDetailContent { display: grid; gap: 20px; }
+.progressButton { color: var(--teal); font-weight: 600; text-decoration: underline; }
+.progressOverview { min-width: 0; }
+.progressDetailContent > .sectionLink { font-size: 14px; color: var(--teal); }
 .progressNotice { padding: 8px 0; color: var(--muted-foreground); }
 .progressGradeCard { padding: 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--background); }
 .progressGradeCard[data-final="true"] { border-color: #147a74; }
@@ -120,28 +93,6 @@
 .progressMetrics > div { min-width: 0; padding: 5px 8px; border-radius: 4px; background: var(--background); font-size: 12px; overflow-wrap: anywhere; }
 .progressMetrics dt { color: var(--muted-foreground); }
 .progressMetrics dd { margin: 2px 0 0; font-size: 14px; font-weight: 650; font-variant-numeric: tabular-nums; }
-
-.period { margin: 20px 0 32px; }
-.period > h2 { font-size: 19px; font-weight: 650; }
-.sectionGroup { background: var(--card); border: 1px solid var(--border); border-radius: 12px; margin: 12px 0; overflow-wrap: anywhere; }
-.sectionGroup > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 14px 20px; font-size: 14px; color: var(--muted-foreground); }
-.sectionGroup .sectionLink { font-weight: 650; font-size: 16px; color: #126862; }
-.gameIdentity h3 { font-weight: 650; font-size: 19px; }
-.gameItem { padding: 18px 20px; }
-.gameRow:last-child { border-bottom: 0; }
-.requirement { font-size: 14px; margin: 8px 0; }
-.studentGameButton { --primary-foreground: var(--accent-foreground); min-height: 42px; height: auto; background: var(--accent); color: var(--accent-foreground); font-weight: 650; }
-.studentGameButton:hover { background: #e9ba35; }
-.progressTrigger { background: transparent; color: #126862; }
-.progressTrigger:hover { background: #e2ede7; }
 .progressDetailContent summary { cursor: pointer; color: #126862; }
 .progressDetailContent a { text-decoration: underline; }
 .progressDetailContent { overflow-wrap: anywhere; }
-@media (max-width: 620px) {
-  .gameItem { padding: 16px; grid-template-areas: "identity identity" "grade grade" "progress progress" "play details"; }
-  .gameItem > button.studentGameButton { grid-column: 1 / -1; }
-  .sectionGroup > header { padding: 14px 16px; }
-}
-
-.refreshState { min-height: 22px; color: var(--muted-foreground); font-size: 13px; }
-.refreshState svg { display: inline-block; }

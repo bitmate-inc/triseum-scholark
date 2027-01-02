@@ -3,7 +3,11 @@
 import { Button } from "@repo/ui/button";
 import { Modal } from "@repo/ui/modal";
 import { CheckCircle2, ChevronDown } from "lucide-react";
-import { useFormatter, useTranslations } from "next-intl";
+import {
+	useFormatter,
+	useNow,
+	useTranslations
+} from "next-intl";
 import { useState } from "react";
 
 import styles from "../../../../asset/style/student.module.css";
@@ -32,6 +36,7 @@ function ProgressMetrics({ metrics, labels }: {
 export function StudentProgressDialog({ item, primary }: { item: UserLibraryItem; primary?: boolean }) {
 	const t = useTranslations("library");
 	const format = useFormatter();
+	const now = useNow();
 	const [open, setOpen] = useState(false);
 	const [load, request] = useLazyGetUserLibraryItemQuery();
 	const details = request.currentData?.itemList[0];
@@ -48,7 +53,7 @@ export function StudentProgressDialog({ item, primary }: { item: UserLibraryItem
 	const outcome = grade?.content.letterGrade ?? (grade?.content.passFail ? t(grade.content.passFail) : undefined);
 
 	return <>
-		<Button variant={primary ? "default" : "ghost"} size="sm" className={primary ? styles.studentGameButton : styles.progressTrigger} type="button" onClick={(event) => {
+		<Button variant={primary ? "default" : "outline"} size="sm" className={primary ? styles.studentGameButton : styles.progressTrigger} type="button" onClick={(event) => {
 			event.currentTarget.focus();
 			setOpen(true);
 			void load(item.id);
@@ -57,9 +62,6 @@ export function StudentProgressDialog({ item, primary }: { item: UserLibraryItem
 			{request.isFetching && <p className={styles.progressNotice} role="status">{t("loadingLibrary")}</p>}
 			{request.isError && <p className={styles.progressNotice} role="alert">{t("progressDetailsError")} <button type="button" className={styles.progressButton} onClick={() => void load(item.id)}>{t("retryProgressDetails")}</button></p>}
 			{details && <div className={styles.progressDetailContent}>
-				<section><h3>{t("requirements")}</h3><Requirements rule={details.requirements} detailed/>
-					{details.gradingEndAt && <p className={styles.progressDetailNote}>{t("gradeCutoff")} · {format.dateTime(new Date(details.gradingEndAt), { dateStyle: "medium", timeStyle: "short" })}</p>}
-				</section>
 				{details?.gradeCalculationState === "pending" && <p role="status">{t("gradeCalculating")}</p>}
 				{!grade && details?.gradeCalculationState === "needs_review" && <p>{t("gradeNeedsReview")}</p>}
 				{grade && <section className={styles.progressGradeCard} data-final={grade.isFinal}>
@@ -91,6 +93,9 @@ export function StudentProgressDialog({ item, primary }: { item: UserLibraryItem
 					{progress && <p className={styles.progressDetailNote}>{t("lastReport")} · {format.dateTime(new Date(progress.updatedAt), { dateStyle: "medium", timeStyle: "short" })}</p>}
 					{progress?.summary?.metrics && Object.keys(progress.summary.metrics).length > 0 && <details><summary>{t("rawMetrics")}</summary><ProgressMetrics metrics={progress.summary.metrics}/></details>}
 					{!progress && <p className={styles.progressDetailNote}>{t("notReported")} {t("unverified")}</p>}
+				</section>
+				<section><h3>{t("requirements")}</h3><Requirements rule={details.requirements} detailed/>
+					{details.gradingEndAt && <p className={styles.progressDetailNote}>{t(Date.parse(details.gradingEndAt) <= now.getTime() ? "gradeClosed" : "gradeCutoff")} · {format.dateTime(new Date(details.gradingEndAt), { dateStyle: "medium", timeStyle: "short" })}</p>}
 				</section>
 				{progress && sections.length > 0 && details.gameVersion.progressStructure?.schemaVersion === progress.schemaVersion && <section className={styles.progressLevels}>
 					<h3>{t("progressLevels")}</h3>
